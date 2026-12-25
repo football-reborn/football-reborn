@@ -49,9 +49,11 @@ async function termsAt(p: Page, one: OneRenewal, s: (typeof SIZES)[number], min:
   await resize(p, s.size)
   await openCard(p, one.cloneId)
   await expect(p.getByTestId('btn-card-renew'), `${s.tag}: Renew contract`).toBeVisible()
-  const release = (await p.getByTestId('btn-card-release').boundingBox())!, renew = (await p.getByTestId('btn-card-renew').boundingBox())!
-  expect(release.x + release.width, `${s.tag}: Release stands left of Renew contract`).toBeLessThanOrEqual(renew.x + 1)
-  expect(Math.abs(release.y - renew.y), `${s.tag}: the two keys stand on one line`).toBeLessThanOrEqual(1)
+  // both boxes in one reading, repeated until the card has taken its place at the new size
+  await expect.poll(() => p.getByTestId('dialog-card').evaluate((card) => {
+    const [release, renew] = ['release', 'renew'].map((k) => card.querySelector(`[data-testid="btn-card-${k}"]`)!.getBoundingClientRect())
+    return { left: release.right <= renew.left + 1, line: Math.abs(release.top - renew.top) <= 1 }
+  }), { message: `${s.tag}: Release stands left of Renew contract, on one line` }).toEqual({ left: true, line: true })
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${shot}-keys-${s.tag}.png` })
   await p.getByTestId('btn-card-renew').tap()
   const sheet = p.getByTestId('terms-sheet')

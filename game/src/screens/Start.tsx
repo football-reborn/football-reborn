@@ -69,6 +69,7 @@ export function bankLabel(b: CareerBankView): string {
 /** why a career's DNA bank could not be downloaded or used, one sentence for each reason; any check the build fails says so. */
 const BANK_FAILURE: Partial<Record<string, Key>> = {
   unreachable: 'start.bank-unreachable', missing: 'start.bank-missing', changed: 'start.bank-changed', local: 'start.bank-local',
+  'no-file': 'start.bank-file',
 }
 
 /** Why a career could not be resumed or exported, in plain words. */

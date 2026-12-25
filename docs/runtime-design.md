@@ -3494,7 +3494,13 @@ bytes stays the fingerprint only when the pin cannot be read, and a career then 
 fingerprint, while a game build that changes only how the runtime pack is built does not.
 
 - `world.almanac` records the almanac (name, repository, commit, fingerprint, version, description). §9.15 checks it: the
-  repository and its commit of 40 hex both set or both null, the fingerprint `sha256:<64 hex>`.
+  repository and its commit of 40 hex both set or both null, the fingerprint `sha256:<64 hex>`. An almanac opened from a file has
+  no repository and its own fingerprint for commit.
+- An almanac opened from a file (`open-almanac { file, name }`, plain or gzipped) passes the checks of a downloaded one and is kept
+  in the same database under `file@<fingerprint>`, with its record and the time it was opened. It stays until the player deletes
+  it (`remove-almanac`), which a saved career on it prevents, or opens another of its name while no career uses it. Another build with
+  the fingerprint of one in use is refused `almanac/changed`, and one the device cannot store `almanac/not-kept`. `almanac-files`
+  lists them. A career whose file is not on the device is refused `almanac/no-file`, whatever `download` says.
 - A community bank's build, once it passes New Career's checks, is kept on the device as downloaded and gzipped, in
   IndexedDB's database `football-reborn-banks` (store `builds`), under `<repo in lower case>@<commit>`
   (`game/src/persistence/bank-store.ts`). The device keeps the builds its saved careers' pointers name, the bank in force and New

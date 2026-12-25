@@ -58,6 +58,8 @@ export const PROTOCOL_VERSION = 1
 export const MAX_SEED_LENGTH = 64
 /** the longest GitHub repository name (`owner/name`) `use-almanac` takes. */
 export const MAX_REPO_LENGTH = 140
+/** the longest name of an opened file `open-almanac` takes. */
+export const MAX_FILE_NAME_LENGTH = 200
 /** the GitHub topic a community DNA bank carries to be listed on page 140; page 140's (i) names it. */
 export const ALMANAC_TOPIC = 'open-football-almanac'
 /** The most seasons a `bench` request plays. */
@@ -140,20 +142,28 @@ export type SessionRequest =
   // the banks the build carries (the official one, the local almanac in a build that serves one), read before the pack
   | { type: 'almanac-officials' }
   | { type: 'use-almanac'; almanac: AlmanacChoice }
+  // an almanac opened from a file of the player's, plain or gzipped, checked, kept on the device and put in force; the almanacs
+  // kept so; one deleted, which does nothing while a career plays on it
+  | { type: 'open-almanac'; file: Blob; name: string }
+  | { type: 'almanac-files' }
+  | { type: 'remove-almanac'; fingerprint: string }
 
 /**
  * the almanac New Career plays on: the official one the build ships; a community almanac of GitHub's search, read at its latest
- * published release when chosen; the local almanac, one a developer serves from a folder of their own (LOCAL_ALMANAC_DIR).
+ * published release when chosen; the local almanac, one a developer serves from a folder of their own (LOCAL_ALMANAC_DIR); one
+ * opened from a file and kept on the device, by its build's fingerprint.
  */
-export type AlmanacChoice = { kind: 'official' } | { kind: 'github'; repo: string } | { kind: 'local' }
+export type AlmanacChoice = { kind: 'official' } | { kind: 'github'; repo: string } | { kind: 'local' } | { kind: 'file'; fingerprint: string }
 
 /**
  * one almanac of New Career's list: `repo` and `stars` for a community almanac of GitHub's search; `version`, the latest published
  * release's name or tag (the official almanac's from its pin; null when none could be read); `description`, the manifest's (the
- * official almanac's from its pin, a community one's at its release, else GitHub's description of the repository).
+ * official almanac's from its pin, a community one's at its release, else GitHub's description of the repository). `file`, for one
+ * opened from a file: its fingerprint, when it was opened (an ISO time) and whether a saved career plays on it.
  */
 export interface AlmanacEntryView {
-  kind: 'official' | 'github' | 'local'; name: string; repo: string | null; version: string | null; description: string; stars: number | null
+  kind: 'official' | 'github' | 'local' | 'file'; name: string; repo: string | null; version: string | null; description: string; stars: number | null
+  file?: { fingerprint: string; opened: string; used: boolean }
 }
 /**
  * New Career's list: the official almanac first, the local almanac in a build that serves one, then GitHub's search by stars less the
@@ -179,7 +189,8 @@ export interface SavedCareerView {
   bank: CareerBankView | null
 }
 /**
- * a career's DNA bank: the official one the game ships, the local almanac of a build that serves one, or a community one on GitHub;
+ * a career's DNA bank: the official one the game ships, the local almanac of a build that serves one, a community one on GitHub, or
+ * one opened from a file;
  * `version` its release's name or tag, null when it records none.
  */
 export interface CareerBankView { kind: AlmanacEntryView['kind']; name: string; version: string | null }
@@ -220,6 +231,8 @@ export type ResultView =
   | { almanacs: AlmanacListView }   // `almanac-list`
   | { almanac: AlmanacRecord }      // `use-almanac`, the almanac now in force
   | { officials: AlmanacEntryView[] }   // `almanac-officials`, the banks the build carries
+  | { almanac: AlmanacRecord; files: AlmanacEntryView[] }   // `open-almanac`, the almanac now in force and those opened from a file
+  | { files: AlmanacEntryView[] }   // `almanac-files` and `remove-almanac`
 
 /** The operations a `bench` request times, each in ms of the worker's clock (runtime-design §19.8). */
 export type BenchOp =
@@ -261,9 +274,10 @@ export interface ProtocolError {
  * almanac). An almanac too small for the four-league world is taken, and the game generates what its size lacks.
  */
 // `changed`, a career's community bank whose build at the recorded commit no longer carries its fingerprint; `not-on-device`, a
-// career's community bank this device does not hold, which a resume with `download` fetches
+// career's community bank this device does not hold, which a resume with `download` fetches; `no-file`, a bank opened from a file
+// that this device does not hold; `not-kept`, an opened file the device could not store
 export type AlmanacRefusal = 'unreachable' | 'no-release' | 'missing' | 'too-large' | 'not-json' | 'format' | 'invalid' | 'local' | 'changed'
-  | 'not-on-device'
+  | 'not-on-device' | 'no-file' | 'not-kept'
 
 export type Response =
   | { v: 1; id: number; ok: true; result: ResultView }

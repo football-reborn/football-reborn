@@ -6,6 +6,8 @@
 
 export const ONLINE: boolean = typeof __GAME_ONLINE__ === 'boolean' ? __GAME_ONLINE__ : false
 export const APP: boolean = typeof __GAME_APP__ === 'boolean' ? __GAME_APP__ : false
+/** The online editor's origin, the only one whose almanac the game takes (stores/editor-almanac.ts); '' where it takes none. */
+export const EDITOR_ORIGIN: string = typeof __GAME_EDITOR_ORIGIN__ === 'string' ? __GAME_EDITOR_ORIGIN__ : ''
 
 const COMMIT: string = typeof __GAME_BUILD__ === 'object' ? __GAME_BUILD__.commit : ''
 

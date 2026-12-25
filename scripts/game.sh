@@ -10,6 +10,8 @@
 # LOCAL_ALMANAC_DIR=<folder> serves an almanac of the developer's own beside the official one, the local almanac: its
 # build/almanac.json, at /local/almanac.json on 127.0.0.1 or on the one address in LOCAL_ALMANAC_HOST; no other build carries
 # it or its address.
+# LOCAL_EDITOR_ORIGIN=http://127.0.0.1:<port> takes almanacs from an editor served on this computer in place of the online one's; a
+# published build refuses it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,6 +31,9 @@ case "${GAME_SERVE:-dev}" in
   build) [ -z "$LOCAL_DIR" ] || { echo "game.sh: GAME_SERVE=build makes the build that goes online; a local almanac is served, never built in" >&2; exit 1; } ;;
   app) [ -z "$LOCAL_DIR" ] || { echo "game.sh: GAME_SERVE=app makes the app build; a local almanac is served, never built in" >&2; exit 1; } ;;
   *) echo "game.sh: GAME_SERVE=$GAME_SERVE is not dev, preview, build or app" >&2; exit 1 ;;
+esac
+case "${GAME_SERVE:-dev}" in
+  build|app) [ -z "${LOCAL_EDITOR_ORIGIN:-}" ] || { echo "game.sh: GAME_SERVE=$GAME_SERVE makes a published build; LOCAL_EDITOR_ORIGIN is for local tests" >&2; exit 1; } ;;
 esac
 case "$PORT" in
   ''|*[!0-9]*) echo "game.sh: PORT=$PORT is not a port number" >&2; exit 1 ;;

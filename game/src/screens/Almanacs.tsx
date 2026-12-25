@@ -1,7 +1,8 @@
 // Page 140, the DNA bank: New career opens it before page 150, and its Back returns to Start. Every clone of the career is grown
 // from the bank chosen here. It lists the official almanac first, the local almanac in a build that serves one, then the community almanacs
 // GitHub's search finds for the topic open-football-almanac, most stars first, less the blocklist and those with no published
-// release; their group's (i) opens a sheet on where they come from.
+// release; their group's (i) opens a sheet on where they come from. Between the two stand the almanacs the player opened from a file,
+// kept on the device until deleted, which one a career plays on cannot be; Open a file picks one, checks it and selects it.
 //
 // Each row shows the almanac's version (its latest release's name or tag) and its description cut to three lines, whole on the
 // official and the chosen row. Each opening searches once; while it runs, with no network, a refused search or none found, the
@@ -19,12 +20,14 @@ import { useNav } from '../app/screens.ts'
 import { SETTINGS } from '../app/settings.ts'
 import { errorText } from '../components/ErrorPanel.tsx'
 import { Icon } from '../components/Icon.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { Spinner } from '../components/Spinner.tsx'
 import { Terminal } from '../components/Terminal.tsx'
 import { header, story } from '../components/terminal.ts'
 import type { Key } from '../i18n/en.ts'
 import { LOCAL_COPY } from '../i18n/local-almanac.ts'
+import { getLang } from '../i18n/lang.ts'
 import { almanacDescription, formatStamp, summerDayDate, t } from '../i18n/t.ts'
 import { deviceStorage, OFFICIAL_CHOICE, readLastAlmanac, sameChoice, writeLastAlmanac } from '../stores/last-almanac.ts'
 import { useSession } from '../stores/session.ts'
@@ -52,13 +55,13 @@ export function entryNote(e: AlmanacEntryView): string {
 /** The name of the almanac a career plays on, as its Almanac shows it. */
 export function recordName(r: AlmanacRecord | null): string {
   if (!r) return t('almanacs.official-name')
-  if (r.repo === null) return LOCAL_COPY ? t('almanacs.local-name') : r.name || t('almanacs.official-name')
+  if (r.repo === null) return LOCAL_COPY && r.commit === null ? t('almanacs.local-name') : r.name || t('almanacs.official-name')
   return r.name || r.repo
 }
 
 /** An almanac's label: Official, Local or Unofficial, a tag drawn as P8's flat slanted polygon. */
 export function AlmanacLabel({ kind }: { kind: AlmanacEntryView['kind'] }) {
-  const label = kind === 'github' ? 'unofficial' : kind
+  const label = kind === 'github' || kind === 'file' ? 'unofficial' : kind
   return (
     <span className={label === 'unofficial' ? 'tag tag-quiet t-label' : 'tag t-label'} data-testid="almanac-label" data-label={label}>
       {t(`almanacs.label.${label}` as Key)}
@@ -66,26 +69,28 @@ export function AlmanacLabel({ kind }: { kind: AlmanacEntryView['kind'] }) {
   )
 }
 
-/** True when the worker already holds the entry's almanac: the official one from the boot on, or the one chosen last. */
+/** True when the worker already holds the entry's almanac: the official one from the boot on, or the one chosen or opened last. */
 const inUse = (e: AlmanacEntryView, kind: AlmanacEntryView['kind'], r: AlmanacRecord | null): boolean =>
-  e.kind === kind && (e.kind !== 'github' || (r?.repo ?? '').toLowerCase() === e.repo!.toLowerCase())
+  e.kind === kind && (e.kind === 'github' ? (r?.repo ?? '').toLowerCase() === e.repo!.toLowerCase() : e.kind !== 'file' || r?.fingerprint === e.file?.fingerprint)
 
-const testId = (e: AlmanacEntryView): string => (e.kind === 'github' ? `row-almanac-github-${e.repo}` : `row-almanac-${e.kind}`)
+const testId = (e: AlmanacEntryView): string => (e.kind === 'github' ? `row-almanac-github-${e.repo}` : e.kind === 'file' ? `row-almanac-file-${e.file!.fingerprint.slice(7, 15)}` : `row-almanac-${e.kind}`)
 
 /** The choice an entry stands for. */
-export const choiceOf = (e: AlmanacEntryView): AlmanacChoice => (e.kind === 'github' ? { kind: 'github', repo: e.repo! } : { kind: e.kind })
+export const choiceOf = (e: AlmanacEntryView): AlmanacChoice =>
+  (e.kind === 'github' ? { kind: 'github', repo: e.repo! } : e.kind === 'file' ? { kind: 'file', fingerprint: e.file!.fingerprint } : { kind: e.kind })
 
 /**
- * The list's entry for a choice; before the list is read, or for a choice it does not hold, one made from the choice, the official
+ * The list's entry for a choice, or the opened file's; before the list is read, or for a choice it does not hold, one made from the choice, the official
  * one and the local one as the build carries them.
  */
-function entryFor(c: AlmanacChoice, list: AlmanacListView | null, officials: AlmanacEntryView[] | null): AlmanacEntryView {
-  const listed = list?.entries.find((e) => sameChoice(choiceOf(e), c))
+function entryFor(c: AlmanacChoice, list: AlmanacListView | null, officials: AlmanacEntryView[] | null, files: AlmanacEntryView[] | null): AlmanacEntryView {
+  const listed = [...(list?.entries ?? []), ...(files ?? [])].find((e) => sameChoice(choiceOf(e), c))
   if (listed) return listed
   const built = officials?.find((e) => sameChoice(choiceOf(e), c))
   if (built) return built
   if (c.kind === 'github') return { kind: 'github', name: c.repo, repo: c.repo, version: null, description: '', stars: null }
   if (c.kind === 'local') return { kind: 'local', name: '', repo: null, version: null, description: '', stars: null }
+  if (c.kind === 'file') return { kind: 'file', name: '', repo: null, version: null, description: '', stars: null, file: { fingerprint: c.fingerprint, opened: '', used: true } }
   return { kind: 'official', name: '', repo: null, version: null, description: '', stars: null }
 }
 
@@ -97,8 +102,15 @@ function goneReason(c: AlmanacChoice, list: AlmanacListView): 'local' | 'unliste
   return null
 }
 
+/** The day a file was opened, in figures, so it fits beside the tag on the phone; day first in English as the game writes its dates. */
+const openedOn = (iso: string): string => new Date(iso).toLocaleDateString(getLang() === 'en' ? 'en-GB' : getLang(), { dateStyle: 'short' })
+
+/** What Continue or Open a file is doing: a file is only checked. */
+const busyText = (e: AlmanacEntryView): string =>
+  e.kind === 'file' ? t('start.bank-checking', { bank: entryName(e) }) : t('almanacs.busy', { name: entryName(e) })
+
 export function Almanacs() {
-  const { almanac, almanacKind, almanacs, officials: builtOfficials, almanacBusy, almanacRefusal, loadAlmanacs, chooseAlmanac, refuseAlmanac } = useSession()
+  const { almanac, almanacKind, almanacs, officials: builtOfficials, files, opened, almanacBusy, almanacRefusal, loadAlmanacs, chooseAlmanac, refuseAlmanac } = useSession()
   const nav = useNav()
   // the default, the bank chosen last on this device, and the selection, which starts on it
   const [fallback, setFallback] = useState<AlmanacChoice>(() => readLastAlmanac(deviceStorage()))
@@ -110,12 +122,24 @@ export function Almanacs() {
     if (!list) return
     const reason = goneReason(fallback, list)
     if (!reason) return
-    refuseAlmanac(entryFor(fallback, list, null), { code: 'almanac', reason })
+    refuseAlmanac(entryFor(fallback, list, null, null), { code: 'almanac', reason })
     setFallback(OFFICIAL_CHOICE)
     if (sameChoice(selected, fallback)) setSelected(OFFICIAL_CHOICE)
   }, [almanacs, fallback, selected, refuseAlmanac])
+  // the file just opened is the one selected
+  useEffect(() => {
+    if (opened === null) return
+    setSelected({ kind: 'file', fingerprint: opened })
+    useSession.setState({ opened: null })
+  }, [opened])
+  // a file no longer on the device gives way to the official almanac, with no word
+  useEffect(() => {
+    const gone = (c: AlmanacChoice) => c.kind === 'file' && files !== null && !files.some((e) => sameChoice(choiceOf(e), c))
+    if (gone(fallback)) setFallback(OFFICIAL_CHOICE)
+    if (gone(selected)) setSelected(OFFICIAL_CHOICE)
+  }, [files, fallback, selected])
   const page = [header(140, formatStamp(summerDayDate(1, 1))), ...story(t('almanacs.story'))]
-  const chosen = entryFor(selected, almanacs, builtOfficials)
+  const chosen = entryFor(selected, almanacs, builtOfficials, files)
   const goOn = async () => {
     if (almanacBusy) return
     if (inUse(chosen, almanacKind, almanac) || await chooseAlmanac(chosen)) {
@@ -134,12 +158,14 @@ export function Almanacs() {
   const officials = almanacs ? almanacs.entries.filter((e) => e.kind !== 'github') : builtOfficials ?? []
   const [info, setInfo] = useState(false)
   const infoKey = useRef<HTMLButtonElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [doomed, setDoomed] = useState<AlmanacEntryView | null>(null)
   const closeInfo = () => {
     setInfo(false)
     infoKey.current?.focus()
   }
   const row = (e: AlmanacEntryView) => (
-    <li key={testId(e)}>
+    <li key={testId(e)} className={e.file ? 'almanac-file' : undefined}>
       <button
         type="button" className="row-btn almanac-row" data-testid={testId(e)} data-kind={e.kind} aria-pressed={sameChoice(choiceOf(e), selected)}
         disabled={almanacBusy !== null} onClick={() => setSelected(choiceOf(e))} aria-label={t('almanacs.choose', { name: entryName(e) })}
@@ -149,10 +175,18 @@ export function Almanacs() {
           <span className="almanac-chosen t-label" data-testid="almanac-chosen"><Icon name="tick" size={16} />{t('almanacs.chosen')}</span>
         )}
         {e.stars !== null && <span className="t-data text-muted almanac-stars" data-testid="almanac-stars">{t('almanacs.stars', { count: e.stars, n: e.stars })}</span>}
+        {e.file?.used && <span className="text-muted almanac-used" data-testid="almanac-used">{t('almanacs.file-used')}</span>}
         <AlmanacLabel kind={e.kind} />
+        {e.file && <span className="t-data text-muted almanac-version" data-testid="almanac-opened">{openedOn(e.file.opened)}</span>}
         {e.version && <span className="t-data text-muted wrap-anywhere almanac-version" data-testid="almanac-version">{e.version}</span>}
         <span className="text-muted almanac-note" data-testid="almanac-note">{entryNote(e)}</span>
       </button>
+      {e.file && !e.file.used && (
+        <button
+          type="button" className="btn" data-testid={`btn-delete-${testId(e)}`} disabled={almanacBusy !== null}
+          aria-label={t('almanacs.file-delete-label', { name: entryName(e) })} onClick={() => setDoomed(e)}
+        >{t('start.delete')}</button>
+      )}
     </li>
   )
   // the unofficial group's line: the search running, or why it lists none
@@ -162,6 +196,22 @@ export function Almanacs() {
       <section className="almanacs-group" data-testid="almanacs-official" aria-labelledby="almanacs-official-head">
         <h2 id="almanacs-official-head" className="t-label almanacs-group-head">{t('almanacs.group.official')}</h2>
         <ul className="rows m-0 list-none p-0">{officials.map(row)}</ul>
+      </section>
+      <section className="almanacs-group" data-testid="almanacs-files" aria-labelledby="almanacs-files-head">
+        <div className="almanacs-group-head almanacs-group-head-keyed">
+          <h2 id="almanacs-files-head" className="t-label m-0">{t('almanacs.group.file')}</h2>
+          <button type="button" className="btn-text ml-auto" data-testid="btn-open-almanac" disabled={almanacBusy !== null} onClick={() => input.current?.click()}>{t('almanacs.open-file')}</button>
+          {/* no accept: a file provider of Android's greys out a type it does not know */}
+          <input
+            ref={input} type="file" className="hidden" data-testid="input-open-almanac" aria-hidden="true" tabIndex={-1}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0] ?? null
+              e.currentTarget.value = ''
+              if (file) void useSession.getState().openAlmanacFile(file, file.name)
+            }}
+          />
+        </div>
+        {files && files.length > 0 && <ul className="rows m-0 list-none p-0">{files.map(row)}</ul>}
       </section>
       <section className="almanacs-group" data-testid="almanacs-unofficial" aria-labelledby="almanacs-unofficial-head">
         <div className="almanacs-group-head almanacs-group-head-keyed">
@@ -189,8 +239,8 @@ export function Almanacs() {
     <>
       {almanacBusy && (
         <div className="flex w-full items-center gap-3" role="status" aria-live="polite" data-testid="almanacs-busy">
-          <Spinner label={t('almanacs.busy', { name: entryName(almanacBusy) })} />
-          <p className="m-0">{t('almanacs.busy', { name: entryName(almanacBusy) })}</p>
+          <Spinner label={busyText(almanacBusy)} />
+          <p className="m-0 min-w-0 wrap-anywhere">{busyText(almanacBusy)}</p>
         </div>
       )}
       {almanacRefusal && !almanacBusy && (
@@ -217,6 +267,13 @@ export function Almanacs() {
       {almanacs
         ? <div className="mt-4" data-testid="list-almanacs" data-count={almanacs.entries.length}>{groups}</div>
         : <div className="mt-4" data-testid="almanacs-loading">{groups}</div>}
+      {doomed && (
+        <ConfirmDialog
+          id="delete-almanac" title={t('almanacs.file-delete-title')} text={t('almanacs.file-delete-text', { name: entryName(doomed) })}
+          confirm={t('start.delete')} busy={false} error={null}
+          onConfirm={() => { void useSession.getState().removeAlmanacFile(doomed.file!.fingerprint); setDoomed(null) }} onCancel={() => setDoomed(null)}
+        />
+      )}
       {info && (
         <div className="sheet-backdrop" data-testid="almanacs-info-backdrop" onClick={closeInfo} onKeyDown={(e) => { if (e.key === 'Escape') closeInfo() }}>
           <div

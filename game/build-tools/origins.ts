@@ -11,6 +11,24 @@ export const isOnlineBuild = (env: NodeJS.ProcessEnv = process.env): boolean => 
 /** the Android app's web bundle: scripts/game.sh with GAME_SERVE=app, never one with a local almanac. */
 export const isAppBuild = (env: NodeJS.ProcessEnv = process.env): boolean => env.GAME_SERVE === 'app' && !env.LOCAL_ALMANAC_DIR
 
+/** The online editor's origin: the one page beside the game's own whose almanac the game takes (src/stores/editor-almanac.ts). */
+export const EDITOR_ORIGIN = 'https://editor.footballreborn.com'
+const LOCAL_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/
+
+/**
+ * The editor's origin a build takes almanacs from: EDITOR_ORIGIN; `LOCAL_EDITOR_ORIGIN`, an address of this computer, in a dev
+ * server or a preview; none in the app build. Throws on a local one in a build that is published, or on any other address.
+ */
+export function editorOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  const local = env.LOCAL_EDITOR_ORIGIN
+  if (local) {
+    if (env.GAME_SERVE === 'build' || env.GAME_SERVE === 'app') throw new Error('LOCAL_EDITOR_ORIGIN is for local tests; a published build takes no local origin')
+    if (!LOCAL_ORIGIN.test(local)) throw new Error('LOCAL_EDITOR_ORIGIN must be http://127.0.0.1:<port> or http://localhost:<port>')
+    return local
+  }
+  return isAppBuild(env) ? '' : EDITOR_ORIGIN
+}
+
 /** A URL that leaves the page's own server: a scheme with a host, or a protocol-relative one. data:, blob: and paths stay. */
 const foreign = (url: string): boolean => /^\s*(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(url)
 

@@ -483,7 +483,7 @@ test('UI-782: the unofficial group keeps its heading and (i) while the search ru
   await expect(rows(page)).toHaveCount(1)
   await headed()
   await expect(unofficial.getByTestId('almanacs-search')).toHaveAttribute('data-search', 'offline')
-  await expect(unofficial.getByTestId('almanacs-search')).toHaveText('There is no network to search online, so only the official bank is listed.')
+  await expect(unofficial.getByTestId('almanacs-search')).toHaveText('There is no network to search online.')
 })
 
 test('UI-872: page 140 shows the official bank before the pack is loaded and while another bank is in force with the search held', async ({ page }) => {
@@ -604,7 +604,7 @@ test('UI-784: no line of the game\'s copy names GitHub but the (i) on the unoffi
     await expect(rows(page)).toHaveCount(4)
     await expect(page.getByTestId('tt-140').locator('.tt-grid .tt-row-line').filter({ hasText: STORY_END })).toBeVisible()
     expect((await page.getByTestId('tt-140').locator('.tt-grid .tt-row-line').allInnerTexts()).join(' ').replace(/\s+/g, ' '))
-      .toContain('The official bank ships with the game; the others are found online.')
+      .toContain('The official bank ships with the game; the others are online or in a file.')
     expect(await page.getByTestId('screen-almanacs').innerText(), `${name}: page 140 names no GitHub`).not.toMatch(/github/i)
     // a bank whose latest release cannot be read at the choice: the refusal and its first problem name no GitHub
     await page.route('https://api.github.com/repos/quiet-keeper/broken-almanac/releases/latest', (route) => route.fulfill({ status: 500, headers: CORS, contentType: 'application/json', body: '{}' }))

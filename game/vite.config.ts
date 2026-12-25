@@ -26,7 +26,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import { buildInfo } from './build-tools/build-info.ts'
 import { dependencyClosure, fontLicences, licencesHtml, packageLicence, packageOfModule } from './build-tools/licences.ts'
 import { offline } from './build-tools/offline.ts'
-import { foreignLoads, isAppBuild, isOnlineBuild } from './build-tools/origins.ts'
+import { editorOrigin, foreignLoads, isAppBuild, isOnlineBuild } from './build-tools/origins.ts'
 import { withoutComments } from './build-tools/public-pages.ts'
 import { pageSettings, readSettings, sponsorsDir } from './build-tools/settings.ts'
 import { sponsorsModule } from './build-tools/sponsors.ts'
@@ -295,6 +295,7 @@ export default defineConfig(({ command }) => {
       __GAME_BUILD__: JSON.stringify({ commit: BUILD.commit, date: BUILD.date, build: BUILD.build }),
       __GAME_ONLINE__: JSON.stringify(command === 'build' && isOnlineBuild()),
       __GAME_APP__: JSON.stringify(command === 'build' && isAppBuild()),
+      __GAME_EDITOR_ORIGIN__: JSON.stringify(editorOrigin()),
       __GAME_SETTINGS__: JSON.stringify(settings),
     },
     server: {

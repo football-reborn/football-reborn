@@ -48,6 +48,14 @@ const VERIFICATIONS: Record<string, Verification[]> = {
       'T1: a block name that leaves the almanac folder is rejected and the previous almanac stays',
       'T1: an almanac that is not an object is rejected and the previous almanac stays',
     ],
+  }, {
+    component: 'game',
+    file: 'game/test/almanac-file.security.ts',
+    tests: [
+      'T1: an oversized, garbled, cut short or invalid almanac file is refused and nothing is kept (PRT-053)',
+      'T1: an almanac is taken from the online editor alone, and only when it opened the game (PRT-057)',
+      'T1: a published build takes almanacs from the online editor alone, the app from none, and only a local address stands in for it',
+    ],
   }],
   T2: [{
     component: 'game/src/persistence',
@@ -139,6 +147,7 @@ const VERIFICATIONS: Record<string, Verification[]> = {
       'T6: check-no-deploy passes on the test workflows and fails on one that names a deploy',
       'T6: game.sh refuses a local almanac for the app',
       'T6: game.sh refuses a local almanac for the deploy',
+      'T6: game.sh refuses a local editor for a published build',
       'T6: game.sh refuses the local almanac on another host or an every-interface LOCAL_ALMANAC_HOST',
       'T6: check-no-deploy passes on an ignored, untracked game/dist',
     ],

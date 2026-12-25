@@ -44,6 +44,7 @@ export const en = {
   'start.bank-missing': 'The DNA bank {bank} could not be downloaded because it is no longer online.',
   'start.bank-changed': 'The DNA bank {bank} has changed since this career started, so the career cannot open on it.',
   'start.bank-invalid': 'The DNA bank {bank} no longer passes the game\'s checks, so the career cannot open on it.',
+  'start.bank-file': 'The DNA bank {bank} is not on this device. Open its file in New career, then continue this career.',
   'start.bank-local': 'This version of the game does not hold the DNA bank {bank}.',
   'start.delete': 'Delete',
   'start.delete-label': 'Delete the career of {coach} at {club}',
@@ -94,7 +95,7 @@ export const en = {
   'update.later': 'Later',
   // the almanac a new career draws from, and the list of almanacs
   'almanacs.title': 'Choose the DNA bank',
-  'almanacs.story': 'The machines grow every clone of the career from the DNA bank chosen here. The official bank ships with the game; the others are found online.',
+  'almanacs.story': 'The machines grow every clone of the career from the DNA bank chosen here. The official bank ships with the game; the others are online or in a file.',
   'almanacs.official-name': 'Official DNA bank',
   // the official bank's pin description, shown in the language in force
   'almanacs.official-description': 'A realistic world we created, with parameters that recall real football from the 1920s to the 2020s.',
@@ -106,8 +107,8 @@ export const en = {
   'almanacs.stars.other': '{n} stars',
   'almanacs.in-use': 'In use',
   'almanacs.searching': 'Searching online for DNA banks',
-  'almanacs.search.offline': 'There is no network to search online, so only the official bank is listed.',
-  'almanacs.search.refused': 'The online search was refused, as it is allowed 10 times a minute, so only the official bank is listed. Open this page again in a minute.',
+  'almanacs.search.offline': 'There is no network to search online.',
+  'almanacs.search.refused': 'The online search was refused, as it is allowed 10 times a minute. Open this page again in a minute.',
   'almanacs.search.none': 'No unofficial DNA bank was found online.',
   'almanacs.busy': 'Downloading and checking {name}',
   'almanacs.refusal': '{name} cannot be played: {reason}',
@@ -116,6 +117,15 @@ export const en = {
   'almanacs.chosen': 'Chosen',
   // page 140's two groups, and the (i) on where the unofficial banks come from, the one place the game's copy names GitHub
   'almanacs.group.official': 'Official DNA bank',
+  'almanacs.group.file': 'DNA banks from a file',
+  'almanacs.open-file': 'Open a file',
+  'almanacs.file-used': 'Used by a career',
+  'almanacs.file-delete-label': 'Delete {name}',
+  'almanacs.file-delete-title': 'Delete this DNA bank?',
+  'almanacs.file-delete-text': '{name} will be deleted from this device.',
+  'almanacs.editor-title': 'Open this DNA bank?',
+  'almanacs.editor-text': '{name} comes from the editor.',
+  'almanacs.editor-open': 'Open',
   'almanacs.group.unofficial': 'Unofficial DNA banks',
   'almanacs.info.label': 'Where the unofficial DNA banks come from',
   'almanacs.info.title': 'Unofficial DNA banks',
@@ -134,6 +144,7 @@ export const en = {
   'almanac.unlisted': 'it is no longer found online.',
   'almanac.changed': 'its build has changed since the career started.',
   'almanac.not-on-device': 'its build is not on this device.',
+  'almanac.not-kept': 'it could not be saved on this device, whose storage may be full.',
 
   // Loading and the pack
   'loading.title': 'Loading',

@@ -10,7 +10,7 @@ import {
 
 import { isRepoName } from './almanac-source.ts'
 import {
-  MAX_BENCH_SEASONS, MAX_CAREER_ID_LENGTH, MAX_FIRST_NAME_LENGTH, MAX_REDRAW_LEAGUES, MAX_REDRAWS, MAX_REPO_LENGTH, MAX_SEED_LENGTH, MAX_STARTERS,
+  MAX_BENCH_SEASONS, MAX_CAREER_ID_LENGTH, MAX_FILE_NAME_LENGTH, MAX_FIRST_NAME_LENGTH, MAX_REDRAW_LEAGUES, MAX_REDRAWS, MAX_REPO_LENGTH, MAX_SEED_LENGTH, MAX_STARTERS,
   PROTOCOL_VERSION, type AlmanacChoice, type CommandBody, type ProtocolError, type Request, type SessionRequest,
 } from './protocol.ts'
 
@@ -119,10 +119,13 @@ function sizeOf(x: unknown): { areas: number[]; secunda: boolean } {
   return { areas: list, secunda: boolOf(z.secunda, 'size.secunda') }
 }
 
-/** the almanac chosen: official, local, or a GitHub repository `owner/name`, read at its latest published release. */
+/** a build's fingerprint, `sha256:<64 hex>`. */
+const fingerprintOf = (x: unknown, what: string): string => (typeof x === 'string' && /^sha256:[0-9a-f]{64}$/.test(x) ? x : fail('invalid-field', what))
+/** the almanac chosen: official, local, one kept from a file, or a GitHub repository `owner/name`, read at its latest published release. */
 function almanacChoiceOf(x: unknown): AlmanacChoice {
   const kind = isPlain(x) ? x.kind : undefined
   if (kind === 'official' || kind === 'local') return { kind: record(x, 'almanac', ['kind']).kind as 'official' | 'local' }
+  if (kind === 'file') return { kind, fingerprint: fingerprintOf(record(x, 'almanac', ['kind', 'fingerprint']).fingerprint, 'almanac.fingerprint') }
   const c = record(x, 'almanac', ['kind', 'repo'])
   if (c.kind !== 'github') fail('invalid-field', 'almanac.kind')
   const repo = typeof c.repo === 'string' && c.repo.length <= MAX_REPO_LENGTH && isRepoName(c.repo) ? c.repo : fail('invalid-field', 'almanac.repo')
@@ -185,6 +188,16 @@ const SESSION: Decoders<SessionRequest> = {
   'legend-career': (raw) => ({ type: 'legend-career', dnaId: idOf(record(raw, 'legend-career', ['type', 'dnaId']).dnaId, 'dnaId') }),
   'almanac-list': bare('almanac-list'),
   'almanac-officials': bare('almanac-officials'),
+  // the file's size and what it holds are judged by the host
+  'open-almanac': (raw) => {
+    const b = record(raw, 'open-almanac', ['type', 'file', 'name'])
+    return {
+      type: 'open-almanac', file: b.file instanceof Blob ? b.file : fail('invalid-field', 'file'),
+      name: typeof b.name === 'string' && b.name.length <= MAX_FILE_NAME_LENGTH ? b.name : fail('invalid-field', 'name'),
+    }
+  },
+  'almanac-files': bare('almanac-files'),
+  'remove-almanac': (raw) => ({ type: 'remove-almanac', fingerprint: fingerprintOf(record(raw, 'remove-almanac', ['type', 'fingerprint']).fingerprint, 'fingerprint') }),
   'use-almanac': (raw) => ({ type: 'use-almanac', almanac: almanacChoiceOf(record(raw, 'use-almanac', ['type', 'almanac']).almanac) }),
   'simulate-to': (raw) => {
     const b = record(raw, 'simulate-to', ['type', 'target'])

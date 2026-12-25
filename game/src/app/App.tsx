@@ -40,6 +40,7 @@ import { Start } from '../screens/Start.tsx'
 import { Tactics } from '../screens/Tactics.tsx'
 import { Transfers } from '../screens/Transfers.tsx'
 import { warmCrests } from '../components/Crest.tsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ConsentNotice } from '../components/ConsentNotice.tsx'
 import { DraftReveal } from '../components/DraftReveal.tsx'
 import { MomentCard } from '../components/MomentCard.tsx'
@@ -50,6 +51,7 @@ import { useLang } from '../stores/lang.ts'
 import { listenDealReveals, useDealReveal } from '../stores/deal-reveal.ts'
 import { listenEndedTalks } from '../stores/ended-talks.ts'
 import { listenMoments, useMoments } from '../stores/moments.ts'
+import { useEditorAlmanac } from '../stores/editor-almanac.ts'
 import { useNotice } from '../stores/notice.ts'
 import { useSession } from '../stores/session.ts'
 import { currentScreen, useCard, useNav } from './screens.ts'
@@ -108,6 +110,18 @@ function MomentHost() {
   const watching = useNav((n) => n.stack[n.stack.length - 1]?.name === 'match-chronicle')
   useEffect(listenMoments, [])
   return head === null || revealing || busy || watching ? null : <MomentCard key={momentKey(head)} moment={head} onDone={done} />
+}
+
+/** the question on an almanac the online editor hands over. */
+function EditorAlmanacHost() {
+  const offer = useEditorAlmanac((s) => s.offer)
+  const { accept, decline } = useEditorAlmanac.getState()
+  return offer && (
+    <ConfirmDialog
+      id="editor-almanac" title={t('almanacs.editor-title')} text={t('almanacs.editor-text', { name: offer.name })} confirm={t('almanacs.editor-open')}
+      busy={false} error={null} onConfirm={() => void accept()} onCancel={decline}
+    />
+  )
 }
 
 /** the scroll after each move of the navigation: a screen opened at its anchor (the push or the reset already put the window at the
@@ -200,6 +214,7 @@ export function App() {
       </div>
       {/* the consent dialog stands above every screen and overlay from Start on; the intro does not show it */}
       {screen.name !== 'intro' && <ConsentNotice />}
+      {screen.name !== 'intro' && !noticeOpen && <EditorAlmanacHost />}
     </div>
   )
 }

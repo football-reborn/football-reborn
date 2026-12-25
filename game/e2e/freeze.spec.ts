@@ -102,6 +102,13 @@ async function toHalfTime(page: Page, ref: Ref): Promise<void> {
   await expect(sheet(page)).toHaveAttribute('data-plus', String(ref.plus))
 }
 
+/** The page plays at a twentieth of its pace until it is loaded again. At a minute every 40 ms a stop's sheet (club 652's injury at
+ *  18', a sending-off at 26') could open between the minute read and the break, its bar then over the panel's Reload. */
+async function slowPage(page: Page): Promise<void> {
+  const frame = (await (await page.locator(FRAME).elementHandle())!.contentFrame())!
+  await frame.evaluate('HOST.k = HOST.k / 20')
+}
+
 /** The page takes a minute it cannot build, so an exception is thrown in the page. */
 async function breakPage(page: Page): Promise<void> {
   const frame = (await (await page.locator(FRAME).elementHandle())!.contentFrame())!
@@ -151,13 +158,12 @@ test.describe.serial('a page that fails, and a match opened again after it faile
     test.setTimeout(MATCH_MS * 2)
     await watchMatchday(page)
     await expect(page.getByTestId('match-minute')).toBeAttached({ timeout: MATCH_MS })
+    await slowPage(page)
     await toMinute(page, 10)
     await breakPage(page)
     const panel = page.getByTestId('match-fault')
     await expect(panel).toBeVisible()
     await expect(panel).toContainText('The match stopped on an error')
-    // a stop met on the way to the minute may have its sheet open over the panel (club 652's injury at 18'): it is answered first
-    if (await sheet(page).isVisible()) await answerStop(page)
     const at = await shownMinute(page)
     await panel.getByTestId('btn-match-reload').tap()
     await expect(panel).toHaveCount(0)
@@ -167,10 +173,7 @@ test.describe.serial('a page that fails, and a match opened again after it faile
 
   test('UI-420: the match whose page failed again, after the phone\'s back gesture, stays on the chronicle screen with its panel; Reload shows the clubs and plays on from the minute it showed to the half-time sheet, and Resume plays it to the result', async () => {
     test.setTimeout(MATCH_MS * 2)
-    // on Made-Up Legends 1.0 a clone of the user's is sent off at 26'; at a minute every 40 ms its sheet could open between the
-    // minute read and the break, its bar then over the panel's Reload. The page plays at a twentieth of that pace until it breaks.
-    const frame = (await (await page.locator(FRAME).elementHandle())!.contentFrame())!
-    await frame.evaluate('HOST.k = HOST.k / 20')
+    await slowPage(page)
     await toMinute(page, 20)
     await breakPage(page)
     const panel = page.getByTestId('match-fault')

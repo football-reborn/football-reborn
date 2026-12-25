@@ -16,7 +16,7 @@ import {
 } from '@football-reborn/engine'
 
 import { decodeEnvelope, envelopeText, isSaveError, metaProblem, saveMeta, SAVE_CAPS, sizedFingerprint, type CareerStart, type OpenedSave, type SaveError } from '../persistence/envelope.ts'
-import { bankKey, pruneBanks, type BankStore } from '../persistence/bank-store.ts'
+import { aboutKey, bankKey, fileKey, filesOf, pruneBanks, type BankStore } from '../persistence/bank-store.ts'
 import { base64Of, bytesOfBase64, gunzipCapped, gzip } from '../persistence/gzip.ts'
 import { deleteCareer, exportBytes, listCareers, load, newCareerId, saveTo, writeSave, type ListEntry } from '../persistence/slots.ts'
 import type { KeyValueStore } from '../persistence/store.ts'
@@ -348,19 +348,20 @@ export function createHost(deps: HostDeps): Host {
   /**
    * the kind and name of the DNA bank a career's record names: the official one when it names none or the pin's repository, named
    * by the pin, as the career opens on the bank the game ships now; also when it names a build the game pinned before, whatever
-   * repository it was pinned as, so its commit is never fetched; the local almanac when it names no repository; else a community one
-   * on GitHub.
+   * repository it was pinned as, so its commit is never fetched; the one opened from a file when it names no repository and its
+   * fingerprint as the commit; the local almanac when it names neither; else a community one on GitHub.
    */
   async function bankOf(record: AlmanacRecord | null): Promise<CareerBankView> {
     const pin = await officialRecord()
     if (!record || (pin && record.repo !== null && (record.repo.toLowerCase() === pin.repo?.toLowerCase() || earlier.has(record.fingerprint)))) {
       return { kind: 'official', name: pin?.name || record?.name || '', version: (pin ? pin.version : record?.version) ?? null }
     }
-    if (record.repo === null) return { kind: 'local', name: record.name, version: record.version ?? null }
+    if (record.repo === null) return { kind: isFile(record) ? 'file' : 'local', name: record.name, version: record.version ?? null }
     return { kind: 'github', name: record.name || record.repo, version: record.version ?? null }
   }
   /**
-   * a career's DNA bank: none for the official one, which the game ships; the local almanac from this build; a community one read
+   * a career's DNA bank: none for the official one, which the game ships; the local almanac from this build; one opened from a file,
+   * read from the device by its fingerprint, else refused `no-file`; a community one read
    * from the device, else refused `not-on-device` unless `download`, which fetches it at the commit its record names, keeps it and
    * reports its progress. A build that no longer carries the record's fingerprint is refused `changed`. The bank in force is taken
    * again when it is the one.
@@ -368,12 +369,15 @@ export function createHost(deps: HostDeps): Host {
   async function bankFor(record: AlmanacRecord | null, download = false): Promise<{ bank: ChosenAlmanac | null } | BankRefusal> {
     const { kind } = await bankOf(record)
     if (kind === 'official' || !record) return { bank: null }
-    if (chosen && chosen.record.repo === record.repo && (kind === 'local' || chosen.record.fingerprint === record.fingerprint)) return { bank: chosen }
+    if (chosen && chosen.record.repo === record.repo && isFile(chosen.record) === (kind === 'file') && (kind === 'local' || chosen.record.fingerprint === record.fingerprint)) return { bank: chosen }
     let built: unknown, keep: { key: string; gz: Uint8Array } | null = null
     try {
       if (kind === 'local') {
         if (!deps.almanacs.localBuild) return { refused: 'local', message: 'this build serves no local almanac' }
         built = await deps.almanacs.localBuild()
+      } else if (kind === 'file') {
+        built = await deviceBuild(fileKey(record.fingerprint))
+        if (built === null) return { refused: 'no-file', message: `${record.fingerprint} is not on this device` }
       } else {
         if (!record.commit) return { refused: 'missing', message: `${record.repo} names no commit` }
         const key = bankKey(record.repo!, record.commit)
@@ -400,22 +404,27 @@ export function createHost(deps: HostDeps): Host {
     }
     if (!read.ok) return { refused: read.reason, message: read.message }
     const found = read.almanac.record.fingerprint
-    if (kind === 'github' && found !== record.fingerprint) {
+    if (kind !== 'local' && found !== record.fingerprint) {
       return { refused: 'changed', message: `${record.repo} at ${record.commit} is built with ${found}; the career was played on ${record.fingerprint}` }
     }
     if (keep) await keepBank(keep.key, keep.gz)
     return { bank: read.almanac }
   }
   const bankProgress = (stage: 'download' | 'check', received: number) => push({ v: PROTOCOL_VERSION, push: 'bank-progress', stage, received })
+  /** the bytes of the build kept on the device under `key`; null when none is. */
+  async function keptBytes(key: string): Promise<Uint8Array | null> {
+    const gz = await deps.banks!.get(key)
+    if (!gz) return null
+    const bytes = await gunzipCapped(gz, MAX_BUILD_BYTES)
+    if (typeof bytes === 'string') throw new Error(`the kept build is ${bytes}`)
+    return bytes
+  }
   /** the build kept on the device under `key`, parsed; null when none is, or when it cannot be read, which then goes. */
   async function deviceBuild(key: string): Promise<unknown> {
     if (!deps.banks) return null
     try {
-      const gz = await deps.banks.get(key)
-      if (!gz) return null
-      const bytes = await gunzipCapped(gz, MAX_BUILD_BYTES)
-      if (typeof bytes === 'string') throw new Error(`the kept build is ${bytes}`)
-      return parseBuild(bytes)
+      const bytes = await keptBytes(key)
+      return bytes && parseBuild(bytes)
     } catch {
       await deps.banks.delete(key).catch(() => {})
       return null
@@ -445,6 +454,99 @@ export function createHost(deps: HostDeps): Host {
       }
       await pruneBanks(deps.banks, keep)
     } catch { /* tried again at the next keep or deletion */ }
+  }
+
+  /** whether a record names an almanac opened from a file: no repository, its fingerprint as the commit. */
+  const isFile = (r: AlmanacRecord): boolean => r.repo === null && r.commit === r.fingerprint
+  /** the fingerprints of the opened files the saved careers play on; null when a career's bank cannot be told, and all count as used. */
+  async function filesInUse(): Promise<ReadonlySet<string> | null> {
+    if (!deps.store) return new Set()
+    try {
+      const { careers } = await queued(() => listCareers(deps.store!))
+      if (careers.some((c) => c.almanac === undefined)) return null
+      return new Set(careers.flatMap((c) => (c.almanac && isFile(c.almanac) ? [c.almanac.fingerprint] : [])))
+    } catch {
+      return null
+    }
+  }
+  /** the almanacs opened from a file and kept on the device, the last opened first. */
+  async function almanacFiles(): Promise<AlmanacEntryView[]> {
+    if (!deps.banks) return []
+    try {
+      const keys = await deps.banks.keys(), used = await filesInUse(), entries: AlmanacEntryView[] = []
+      for (const fingerprint of filesOf(keys)) {
+        const about = keys.includes(fileKey(fingerprint)) ? await deps.banks.get(aboutKey(fingerprint)) : null
+        if (!about) continue
+        const { name, description, opened } = JSON.parse(new TextDecoder().decode(about)) as { name: string; description: string; opened: string }
+        entries.push({ kind: 'file', name, repo: null, version: null, description, stars: null, file: { fingerprint, opened, used: used?.has(fingerprint) ?? true } })
+      }
+      return entries.sort((a, b) => (a.file!.opened < b.file!.opened ? 1 : -1))
+    } catch {
+      return []
+    }
+  }
+  /** an opened file's build and its entry off the device; a career that plays on it keeps both. */
+  async function removeFile(fingerprint: string): Promise<void> {
+    if (!deps.banks || ((await filesInUse())?.has(fingerprint) ?? true)) return
+    await deps.banks.delete(aboutKey(fingerprint)).catch(() => {})
+    await deps.banks.delete(fileKey(fingerprint)).catch(() => {})
+  }
+  /**
+   * an almanac opened from a file of the player's, plain or gzipped: checked as a downloaded one, kept on the device and put in
+   * force. It takes the place of a kept one with its name that no career plays on. A career finds it by its fingerprint, so a file
+   * that carries the fingerprint of one a career plays on and is not that same file is refused `changed`. A refusal leaves the
+   * almanac in force as it was.
+   */
+  async function openAlmanac(id: number, file: Blob, fileName: string): Promise<Response> {
+    const progress = (stage: 'fetch' | 'parse' | 'index', done: boolean) => push({ v: PROTOCOL_VERSION, push: 'pack-progress', stage, done })
+    if (file.size > MAX_BUILD_BYTES) return refuse(id, 'too-large', `the file is ${file.size} bytes, the limit ${MAX_BUILD_BYTES}`)
+    let bytes: Uint8Array, read: ReturnType<typeof readChosen>
+    try {
+      progress('fetch', false)
+      bytes = new Uint8Array(await file.arrayBuffer())
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        const plain = await gunzipCapped(bytes, MAX_BUILD_BYTES)
+        if (plain === 'too-large') return refuse(id, 'too-large', `the file unpacks to over ${MAX_BUILD_BYTES} bytes`)
+        if (plain === 'garbled') return refuse(id, 'not-json', 'the file is a damaged gzip')
+        bytes = plain
+      }
+      progress('fetch', true)
+      progress('parse', false)
+      await deps.yieldToLoop()
+    } catch {
+      return refuse(id, 'not-json', 'the file could not be read')
+    }
+    try {
+      read = readChosen(parseBuild(bytes), { repo: null, commit: null })
+    } catch (e) {
+      return e instanceof AlmanacFetchError ? refuse(id, e.reason, 'the file is not JSON') : refuse(id, 'invalid', (e as Error).message)
+    }
+    progress('parse', true)
+    if (!read.ok) return refuse(id, read.reason, read.message)
+    const { almanac } = read, { fingerprint } = almanac.record
+    almanac.record.commit = fingerprint
+    almanac.record.name ||= fileName.replace(/(\.json)?(\.gz)?$/i, '')
+    const { name, description } = almanac.record
+    if (deps.banks) {
+      const used = (await filesInUse())?.has(fingerprint) ?? true
+      const before = await keptBytes(fileKey(fingerprint)).catch(() => null)
+      if (used && before && !(before.length === bytes.length && before.every((b, i) => b === bytes[i]))) {
+        return refuse(id, 'changed', `a career plays on another build with the fingerprint ${fingerprint}`)
+      }
+      try {
+        await deps.banks.put(fileKey(fingerprint), await gzip(bytes))
+        await deps.banks.put(aboutKey(fingerprint), new TextEncoder().encode(JSON.stringify({ name, description, opened: deps.now?.() ?? new Date().toISOString() })))
+      } catch (e) {
+        if (!before) await deps.banks.delete(fileKey(fingerprint)).catch(() => {})
+        return refuse(id, 'not-kept', (e as Error)?.message ?? 'the device refused the write')
+      }
+      for (const e of await almanacFiles()) if (e.name === name && e.file!.fingerprint !== fingerprint) await removeFile(e.file!.fingerprint)
+    }
+    chosen = almanac
+    size = null
+    sized = null   // drawn on a build this one may stand in for under the same fingerprint
+    suggested = null
+    return ok(id, { almanac: { ...chosen.record }, files: await almanacFiles() })
   }
 
   /**
@@ -497,7 +599,8 @@ export function createHost(deps: HostDeps): Host {
 
   /**
    * the almanac New Career draws from next: the official one at once; a community one at its latest published release, asked now,
-   * downloaded at the commit its tag points to and checked; the local almanac of a build that serves one. A refusal leaves the almanac in
+   * downloaded at the commit its tag points to and checked; the local almanac of a build that serves one; one opened from a file, as the
+   * device keeps it. A refusal leaves the almanac in
    * force as it was.
    */
   async function useAlmanac(id: number, choice: AlmanacChoice): Promise<Response> {
@@ -516,6 +619,10 @@ export function createHost(deps: HostDeps): Host {
         if (!deps.almanacs.localBuild) return refuse(id, 'local', 'this build serves no local almanac')
         built = await deps.almanacs.localBuild()
         where = { repo: null, commit: null, version: null, description: '' }
+      } else if (choice.kind === 'file') {
+        built = await deviceBuild(fileKey(choice.fingerprint))
+        if (built === null) return refuse(id, 'not-on-device', `${choice.fingerprint} is not on this device`)
+        where = { repo: null, commit: choice.fingerprint, version: null, description: '' }
       } else {
         const latest = await deps.almanacs.latest(choice.repo)
         if (!latest.ok) return refuse(id, 'unreachable', latest.message)
@@ -614,6 +721,11 @@ export function createHost(deps: HostDeps): Host {
       case 'almanac-list': return almanacList(id)
       case 'almanac-officials': return almanacOfficials(id)
       case 'use-almanac': return useAlmanac(id, body.almanac)
+      case 'open-almanac': return openAlmanac(id, body.file, body.name)
+      case 'almanac-files': return ok(id, { files: await almanacFiles() })
+      case 'remove-almanac':
+        await removeFile(body.fingerprint)
+        return ok(id, { files: await almanacFiles() })
       case 'pack-status':
         try {
           await loaded()
@@ -973,6 +1085,8 @@ export function createHost(deps: HostDeps): Host {
       if (req.kind === 'session' && req.body.type === 'legend-career') return await legendCareer(req.id, req.body.dnaId)
       // page 140's search of GitHub, which reads no career, so the coach list behind it never waits for GitHub
       if (req.kind === 'session' && req.body.type === 'almanac-list') return await almanacList(req.id)
+      // the opened files the device keeps, read beside it
+      if (req.kind === 'session' && req.body.type === 'almanac-files') return ok(req.id, { files: await almanacFiles() })
       // the banks the build carries, read from its files with no pack load, so page 140 shows them while Start is on screen
       if (req.kind === 'session' && req.body.type === 'almanac-officials') return await almanacOfficials(req.id)
       if (simulation) return fail(req.id, { code: 'busy', reason: 'simulating' })

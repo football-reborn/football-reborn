@@ -5,8 +5,10 @@ import { create } from 'zustand'
 
 import { request, engine } from '../app/engine.ts'
 import { EngineError } from '../worker/client.ts'
-import type {
-  AlmanacEntryView, AlmanacListView, AlmanacRecord, CoachListView, ManagerNameView, PackStage, ProtocolError, WorldDrawView, WorldSizesView, WorldSizeView,
+import {
+  MAX_FILE_NAME_LENGTH,
+  type AlmanacChoice, type AlmanacEntryView, type AlmanacListView, type AlmanacRecord, type CoachListView, type ManagerNameView, type PackStage, type ProtocolError,
+  type WorldDrawView, type WorldSizesView, type WorldSizeView,
 } from '../worker/protocol.ts'
 
 export type BootState = 'booting' | 'pack-error' | 'ready'
@@ -41,6 +43,10 @@ export interface Session {
   /** the banks the build carries, the official one and the local almanac of a build that serves one, read at the boot before the pack,
    *  null while read. */
   officials: AlmanacEntryView[] | null
+  /** the almanacs opened from a file and kept on the device, the last opened first; null until read. */
+  files: AlmanacEntryView[] | null
+  /** the fingerprint of the file just opened, which page 140 selects and clears. */
+  opened: string | null
   /** the almanac being downloaded and checked, while it is. */
   almanacBusy: AlmanacEntryView | null
   /** the last almanac refused and why. */
@@ -54,6 +60,10 @@ export interface Session {
   refuseAlmanac(entry: AlmanacEntryView, error: ProtocolError): void
   /** the almanac chosen; once the worker accepts it, the coaches and the draw are read on it. */
   chooseAlmanac(entry: AlmanacEntryView): Promise<boolean>
+  /** an almanac opened from a file: checked, kept on the device and put in force; the refusal otherwise, null once in force. */
+  openAlmanacFile(file: Blob, name: string): Promise<ProtocolError | null>
+  /** an opened file deleted from the device, which does nothing while a career plays on it. */
+  removeAlmanacFile(fingerprint: string): Promise<void>
   loadCoaches(): Promise<void>
   chooseCoach(coachId: number): Promise<void>
   anotherName(): Promise<void>
@@ -105,6 +115,31 @@ const noRedraws = (sizes: WorldSizesView | null): number[] => (sizes?.chosen.are
 const packErrorOf = (e: unknown): ProtocolError | null => (e instanceof EngineError && e.error.code === 'pack' ? e.error : null)
 
 export const useSession = create<Session>((set, get) => {
+  /** The opened files the device keeps, read again; a failed read leaves them as they were. */
+  const loadFiles = () => request<{ files: AlmanacEntryView[] }>({ kind: 'session', body: { type: 'almanac-files' } }).then((r) => set({ files: r.files }), () => {})
+  /**
+   * `use` puts `entry`'s almanac in force in the worker; the coaches and the world are then read again on it, from a career's first
+   * choice, its sizes first, the worker holding its suggested size, so page 145 opens on it and the draw asks for as many leagues as
+   * it holds. The refusal, which the store keeps too, or null.
+   */
+  async function inForce(entry: AlmanacEntryView, use: () => Promise<{ almanac: AlmanacRecord; files?: AlmanacEntryView[] }>): Promise<ProtocolError | null> {
+    set({ almanacBusy: entry, almanacRefusal: null, stage: null })
+    try {
+      const r = await use()
+      set({
+        almanac: r.almanac, almanacKind: entry.kind, ...(r.files ? { files: r.files } : {}),
+        sizes: null, coaches: null, coachId: null, nameDraw: null, typedName: null, draw: null, redraws: noRedraws(null), drawn: false, league: 0, clubId: null,
+      })
+      await get().loadSizes()
+      await Promise.all([get().loadCoaches(), get().loadDraw()])
+      return null
+    } catch (e) {
+      if (e instanceof EngineError) { set({ almanacRefusal: { entry, error: e.error } }); return e.error }
+      throw e
+    } finally {
+      set({ almanacBusy: null })
+    }
+  }
   /** A request that turns a pack error into the PackError screen. */
   async function guarded<T>(run: () => Promise<T>): Promise<T | null> {
     try {
@@ -118,7 +153,7 @@ export const useSession = create<Session>((set, get) => {
   return {
     boot: 'booting', stage: null, packError: null, fault: null, seed: firstSeed(),
     coaches: null, coachId: null, nameDraw: null, nameSeed: null, typedName: null, draw: null, redraws: [0, 0, 0, 0], drawn: false, league: 0, clubId: null,
-    almanac: null, almanacKind: 'official', almanacs: null, officials: null, almanacBusy: null, almanacRefusal: null, bankProgress: null, sizes: null,
+    almanac: null, almanacKind: 'official', almanacs: null, officials: null, files: null, opened: null, almanacBusy: null, almanacRefusal: null, bankProgress: null, sizes: null,
 
     start() {
       engine().onPush((p) => {
@@ -130,6 +165,7 @@ export const useSession = create<Session>((set, get) => {
       // screen
       void request<{ officials: AlmanacEntryView[] }>({ kind: 'session', body: { type: 'almanac-officials' } })
         .then((r) => set({ officials: r.officials }), () => {})
+      void loadFiles()
       void guarded(() => request({ kind: 'session', body: { type: 'pack-status' } })).then(async (r) => {
         if (!r) return
         // the official almanac in force, named on Start; its pin is a file of the build, so no network is asked
@@ -145,27 +181,26 @@ export const useSession = create<Session>((set, get) => {
     },
     async loadAlmanacs() {
       set({ almanacs: null, almanacRefusal: null })
+      void loadFiles()   // which of them a career plays on may have changed
       const r = await guarded(() => request<{ almanacs: AlmanacListView }>({ kind: 'session', body: { type: 'almanac-list' } }))
       if (r) set({ almanacs: r.almanacs })
     },
     refuseAlmanac: (entry, error) => set({ almanacRefusal: { entry, error } }),
     async chooseAlmanac(entry) {
-      set({ almanacBusy: entry, almanacRefusal: null, stage: null })
-      const almanac = entry.kind === 'github' ? { kind: 'github' as const, repo: entry.repo! } : { kind: entry.kind }
-      try {
-        const r = await request<{ almanac: AlmanacRecord }>({ kind: 'session', body: { type: 'use-almanac', almanac } })
-        // the coaches and the world are read again on the new almanac, from a career's first choice; its sizes first, the worker
-        // holding its suggested size, so page 145 opens on it and the draw asks for as many leagues as it holds
-        set({ almanac: r.almanac, almanacKind: entry.kind, sizes: null, coaches: null, coachId: null, nameDraw: null, typedName: null, draw: null, redraws: noRedraws(null), drawn: false, league: 0, clubId: null })
-        await get().loadSizes()
-        await Promise.all([get().loadCoaches(), get().loadDraw()])
-        return true
-      } catch (e) {
-        if (e instanceof EngineError) { set({ almanacRefusal: { entry, error: e.error } }); return false }
-        throw e
-      } finally {
-        set({ almanacBusy: null })
-      }
+      const almanac: AlmanacChoice = entry.kind === 'github' ? { kind: 'github', repo: entry.repo! } : entry.kind === 'file' ? { kind: 'file', fingerprint: entry.file!.fingerprint } : { kind: entry.kind }
+      return await inForce(entry, () => request<{ almanac: AlmanacRecord }>({ kind: 'session', body: { type: 'use-almanac', almanac } })) === null
+    },
+    async openAlmanacFile(file, name) {
+      const entry: AlmanacEntryView = { kind: 'file', name, repo: null, version: null, description: '', stars: null }
+      set({ almanacBusy: entry, almanacRefusal: null })
+      await booted()   // the boot puts the official almanac in force at its end
+      const error = await inForce(entry, () => request<{ almanac: AlmanacRecord; files: AlmanacEntryView[] }>({ kind: 'session', body: { type: 'open-almanac', file, name: name.slice(0, MAX_FILE_NAME_LENGTH) } }))
+      if (error === null) set({ opened: get().almanac?.fingerprint ?? null })
+      return error
+    },
+    async removeAlmanacFile(fingerprint) {
+      const { files } = await request<{ files: AlmanacEntryView[] }>({ kind: 'session', body: { type: 'remove-almanac', fingerprint } })
+      set({ files })
     },
     async loadCoaches() {
       const { seed } = get()
@@ -244,6 +279,12 @@ export const useSession = create<Session>((set, get) => {
       return true
     },
   }
+})
+
+/** Resolves once the boot has ended, the pack read or refused. */
+const booted = (): Promise<void> => new Promise((resolve) => {
+  if (useSession.getState().boot !== 'booting') { resolve(); return }
+  const off = useSession.subscribe((s) => { if (s.boot !== 'booting') { off(); resolve() } })
 })
 
 /** The manager's first name in force: the typed one, else the drawn one. */

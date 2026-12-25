@@ -9,12 +9,12 @@ the tests that verify it; `bash run_tests.sh security` runs them.
 1. An almanac (the official one, pinned in `game/official-almanac.json`) → `packages/contract` → `build/runtime-pack.json` and `build/almanac/`
    (build time).
 2. `build/runtime-pack.json` → Web Worker (engine) at career start; a legend's page reads one block of the almanac.
-3. An almanac the player adds → `packages/contract` in the worker → a second IndexedDB database on the device.
+3. An almanac the player adds (downloaded, opened from a file or handed over by the online editor's page) → `packages/contract` in the worker → a second IndexedDB database on the device.
 4. UI (React, Zustand) ⇄ Worker through the typed command protocol (`game/src/worker/protocol.ts`).
 5. Worker → persistence adapter → IndexedDB snapshots; snapshot ⇄ `.frsave` file (export and import).
 6. Build → `game/dist` and the Android app.
 
-Trust boundaries: the almanac or pack (anyone may write one), the save file (any file the user picks), the UI→worker command channel, and the
+Trust boundaries: the almanac or pack (anyone may write one), the messages of the page that opened the game, the save file (any file the user picks), the UI→worker command channel, and the
 distribution of builds.
 
 ## Threats
@@ -22,8 +22,8 @@ distribution of builds.
 ### T1 — Malformed or hostile content pack
 **Asset:** engine integrity, app availability · **STRIDE:** Tampering, Denial of service
 **Failure:** a pack with a wrong `schemaVersion`, missing required fields, out-of-range ratings, dangling club/competition references, a repeated DNA code, or non-JSON content crashes world-gen or yields an illegal world. An almanac file with a wrong `almanacVersion`, a game rating, a number with no source, a block name that leaves its folder or a club missing from the pack breaks a legend's page or P3.
-**Control:** `validateContentPack()` in `packages/contract` runs before any runtime pack is written; the game re-checks the runtime pack header and shows an error screen. `writeAlmanac()` validates every block and the index before it replaces the almanac's folder. An almanac the player adds goes through `readOpenAlmanac()` and the same checks.
-**Verification:** security flow negative tests (`packages/contract/test/runtime-pack.security.ts`, `packages/contract/test/almanac.security.ts`): each malformed case is rejected with a named error and `build/runtime-pack.json` is not written or overwritten, and the previous almanac folder stays.
+**Control:** `validateContentPack()` in `packages/contract` runs before any runtime pack is written; the game re-checks the runtime pack header and shows an error screen. `writeAlmanac()` validates every block and the index before it replaces the almanac's folder. An almanac the player adds goes through `readOpenAlmanac()` and the same checks. Messages are heard from one origin, `EDITOR_ORIGIN` in `game/build-tools/origins.ts`, and from the window that opened the game; the player confirms before the almanac is read. The app build hears none.
+**Verification:** security flow negative tests (`packages/contract/test/runtime-pack.security.ts`, `packages/contract/test/almanac.security.ts`): each malformed case is rejected with a named error and `build/runtime-pack.json` is not written or overwritten, and the previous almanac folder stays. `game/test/almanac-file.security.ts`: a bad file and a message from another origin or window leave nothing kept.
 
 ### T2 — Malformed, oversized or future-version save
 **Asset:** the user's careers · **STRIDE:** Tampering, Denial of service

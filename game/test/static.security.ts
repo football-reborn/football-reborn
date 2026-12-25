@@ -119,6 +119,14 @@ test('T6: game.sh refuses a local almanac for the deploy', () => {
   assert.match(r.stderr, /a local almanac is served, never built in/)
 })
 
+test('T6: game.sh refuses a local editor for a published build', () => {
+  for (const GAME_SERVE of ['build', 'app']) {
+    const r = spawnSync('bash', [path.join(ROOT, 'scripts/game.sh')], { encoding: 'utf8', env: { ...process.env, GAME_SERVE, LOCAL_ALMANAC_DIR: '', LOCAL_EDITOR_ORIGIN: 'http://127.0.0.1:4700' } })
+    assert.equal(r.status, 1, r.stdout)
+    assert.match(r.stderr, /LOCAL_EDITOR_ORIGIN is for local tests/)
+  }
+})
+
 test('T6: game.sh refuses the local almanac on another host or an every-interface LOCAL_ALMANAC_HOST', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-almanac-'))
   try {

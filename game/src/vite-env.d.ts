@@ -8,5 +8,7 @@ declare const __GAME_BUILD__: { commit: string; date: string; build: number }
 declare const __GAME_ONLINE__: boolean
 /** whether this build is the Android app's web bundle (GAME_SERVE=app), false in the dev server and every other build. */
 declare const __GAME_APP__: boolean
+/** the online editor's origin (build-tools/origins.ts editorOrigin), '' in the app build. */
+declare const __GAME_EDITOR_ORIGIN__: string
 /** the publisher's build settings (build-tools/settings.ts), written in by vite.config.ts at build time. */
 declare const __GAME_SETTINGS__: import('./app/settings.ts').GameSettings

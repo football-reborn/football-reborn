@@ -394,7 +394,8 @@ const press = obj<PressState>({
 })
 
 /**
- * The record of the career's almanac (§13.7): a repository and the commit it was read at, both null for the local almanac; the
+ * The record of the career's almanac (§13.7): a repository and the commit it was read at, both null for the local almanac; no
+ * repository and the build's fingerprint as the commit for one opened from a file; the
  * build's fingerprint `sha256:<64 hex>`, which the save's pack carries too (the envelope checks that).
  */
 const COMMIT = /^[0-9a-f]{40}$/
@@ -403,8 +404,9 @@ const almanacRecord: Check = (v, p, r) => {
   const before = r.errors.length
   almanacFields(v, p, r)
   if (r.errors.length > before || !isObj(v)) return
-  if ((v.repo === null) !== (v.commit === null)) r.add('shape', at(p, 'commit'), 'a repository and its commit are both set or both null')
-  if (typeof v.commit === 'string' && !COMMIT.test(v.commit)) r.add('shape', at(p, 'commit'), 'not a commit of 40 hex')
+  const fromFile = v.repo === null && v.commit === v.fingerprint
+  if (!fromFile && (v.repo === null) !== (v.commit === null)) r.add('shape', at(p, 'commit'), 'a repository and its commit are both set or both null')
+  if (!fromFile && typeof v.commit === 'string' && !COMMIT.test(v.commit)) r.add('shape', at(p, 'commit'), 'not a commit of 40 hex')
   if (!FINGERPRINT_PATTERN.test(v.fingerprint as string)) r.add('shape', at(p, 'fingerprint'), 'not sha256:<64 hex>')
 }
 

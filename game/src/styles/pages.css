@@ -94,6 +94,10 @@
 .almanacs-group-head-keyed { display: flex; align-items: center; gap: 4px; margin: 0; }
 .almanacs-info { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-min); padding: 0; }
 .almanacs-line { margin: 0; }
+/* a file's row leaves its Delete key at the right */
+.almanac-file { display: flex; align-items: center; gap: 8px; }
+.almanac-file > .row-btn { flex: 1; min-width: 0; }
+.almanac-row > .almanac-used { grid-column: 1 / -1; grid-row: 4; }
 
 /* Start's footer under its keys (the links, the publisher, the version and build), and the links that leave the game, there and in
    the consent notice: accent keys 44 px high, underlined, as the links of a row of links in the label's size. Privacy settings is a

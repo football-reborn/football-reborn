@@ -10,6 +10,7 @@ import { startCounting } from './app/count.ts'
 import { persistStorage, saveWhenHidden } from './app/device-save.ts'
 import { registerOffline } from './app/offline.ts'
 import { APP, ONLINE } from './worker/release.ts'
+import { useEditorAlmanac } from './stores/editor-almanac.ts'
 import { startSponsors } from './sponsors/load.ts'
 
 // The faces are fetched and decoded while Start is on screen, so page 150 opens with it (P6).
@@ -32,6 +33,9 @@ registerOffline()
 
 // the app's native Back button, loaded only in the app build so the web bundles carry no Capacitor code
 if (APP) void import('./app/native.ts').then((m) => m.initNative())
+
+// an almanac the online editor hands over, when it opened this page for that
+useEditorAlmanac.getState().listen()
 
 // before the first render the kept or device language is put in force; English needs no wait, and a chunk that cannot be loaded
 // leaves English. The rest of the boot keeps its order and is not delayed.

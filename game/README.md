@@ -50,3 +50,7 @@ A build reads these environment variables. All are empty by default, and an empt
 ## A local almanac
 
 `LOCAL_ALMANAC_DIR=<folder> make game` adds an almanac of your own to page 140's list, read from `<folder>/build/almanac.json`. It is served on 127.0.0.1, or on the one address named in `LOCAL_ALMANAC_HOST`, and never goes into a build that is published.
+
+## An almanac from a file or from the editor
+
+Open a file, on page 140, takes a built almanac (`build/almanac.json`, plain or gzipped). It is checked as a downloaded one is and kept on the device. A page at `https://editor.footballreborn.com` can hand one over instead: it opens the game at `#almanac-from-editor`, and the messages are at the top of `src/stores/editor-almanac.ts`. `LOCAL_EDITOR_ORIGIN=http://127.0.0.1:<port>` takes them from an editor on your computer instead, in a dev or preview build only.

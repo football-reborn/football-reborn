@@ -379,7 +379,8 @@ export interface ManagerReport {
 
 /**
  * the almanac a career plays on: its manifest's name, its GitHub repository and the commit it was downloaded at (both null for
- * the local almanac, one a developer serves from a folder of their own (LOCAL_ALMANAC_DIR)), and its build's fingerprint
+ * the local almanac, one a developer serves from a folder of their own (LOCAL_ALMANAC_DIR); no repository, and its build's
+ * fingerprint as the commit, for an almanac opened from a file), and its build's fingerprint
  * (`sha256:<64 hex>`); the version, its GitHub release's name or tag (null for the local almanac), and its manifest's description
  * ('' when it gives none).
  */

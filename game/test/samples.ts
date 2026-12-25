@@ -33,6 +33,9 @@ export const VALID: Record<Kind, Record<string, Body>> = {
     'save': { type: 'save' },
     'almanac-list': { type: 'almanac-list' },
     'almanac-officials': { type: 'almanac-officials' },
+    'open-almanac': { type: 'open-almanac', file: new Blob(['{}']), name: 'almanac.json' },
+    'almanac-files': { type: 'almanac-files' },
+    'remove-almanac': { type: 'remove-almanac', fingerprint: `sha256:${'a'.repeat(64)}` },
     'use-almanac': { type: 'use-almanac', almanac: { kind: 'github', repo: 'pitchside-archive/amateur-league-almanac' } },   // the latest release, no branch
   },
   command: {
