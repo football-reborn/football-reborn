@@ -335,6 +335,8 @@ export interface World {
   answers?: AnswerNews[]                              // WM-113: the season's answers to the user's own offers, oldest first; absent until the first
   press?: PressState                                  // the newspaper's issues of the season; a career has it from createCareer, createWorld's world none
   almanac?: AlmanacRecord                             // the almanac the career plays on, as New Career chose it; absent when the caller names none
+  ownAreas?: true                                     // the career reads its almanac's own areas and leaves out the clubs it keeps out (WM-124); absent when the almanac has neither,
+                                                      // and in a career begun before the game read them, which plays the clubs by country
   delegation?: Delegation                             // WM-257: the parts the user leaves to his manager; absent when none is switched on
   managerReport?: ManagerReport                       // WM-259: what the user's manager decided while Season end ran on autopilot; absent without a run
   boards?: Record<ClubId, Board>                      // WM-280…WM-285: every club's board; absent only before the first objectives day

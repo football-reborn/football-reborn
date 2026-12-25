@@ -117,7 +117,8 @@ function careerQuery(_q: Asked<'career'>, { session, world, user }: Ask): ViewOf
     version: session.version,
     squadProblems: user !== null && world.phase.kind === 'summer-window' ? squadProblems(world, user) : [],
     followed: session.match !== undefined,
-    areas: world.leagues.map((_, l) => leagueArea(world, l)), secunda: hasSecunda(world),
+    areas: world.leagues.map((_, l) => leagueArea(world, l)),
+    areaNames: world.leagues.map((_, l) => session.pack.pack.areas?.[leagueArea(world, l)] ?? ''), secunda: hasSecunda(world),
     // WM-214: the user's friendlies of the season, each with its day, opponent, venue and, once played, its score
     friendlies: user === null ? [] : (world.seasonState.friendlies ?? []).map((f, index) => ({ f, index })).filter(({ f }) => f.homeId === user || f.awayId === user).map(({ f, index }) => ({
       day: f.day, opponentId: f.homeId === user ? f.awayId : f.homeId, home: f.homeId === user, homeGoals: f.result?.homeGoals ?? null, awayGoals: f.result?.awayGoals ?? null,

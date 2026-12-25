@@ -149,7 +149,7 @@ export function League({ open }: { open?: CompetitionOpen }) {
                 key={cupKey(c)} type="button" className="row-btn tables-rail-division" data-testid={`rail-cup-${cupKey(c)}`}
                 data-own={ownCup(c)} aria-pressed={sameCup(c, cup)} onClick={() => pickCup(c)}
               >
-                <span>{cupName(c)}</span>
+                <span className="min-w-0 wrap-anywhere">{cupName(c)}</span>
                 {ownCup(c) && <span className="tag tag-own">{t('league.you')}</span>}
               </button>
             ))}
@@ -159,7 +159,7 @@ export function League({ open }: { open?: CompetitionOpen }) {
           <nav className="tables-rail" aria-label={t('tables.picker')} data-testid="tables-rail">
             {world.map((l) => (
               <div key={l.league} className="tables-rail-league">
-                <h2 className="t-label m-0 text-muted">{leagueName(l.league)}</h2>
+                <h2 className="t-label m-0 text-muted wrap-anywhere">{leagueName(l.league)}</h2>
                 {l.divisions.map((d) => (
                   <button
                     key={d} type="button" className="row-btn tables-rail-division" data-testid={`rail-division-${d}`}
@@ -175,25 +175,25 @@ export function League({ open }: { open?: CompetitionOpen }) {
         )}
         <div className="tables-main">
           {section !== 'leagues' && cup ? (
-            <h2 className="t-heading m-0 mt-3" data-testid="cups-name" data-cup={cupKey(cup)}>
+            <h2 className="t-heading m-0 mt-3 wrap-anywhere" data-testid="cups-name" data-cup={cupKey(cup)}>
               {!rail && (many || all.length > 0) ? (
                 <button
                   type="button" className="comp-select" data-testid="comp-select" data-section={section}
                   aria-haspopup="dialog" aria-expanded={sheet} onClick={openSheet}
                 >
-                  <span>{cupName(cup)}</span>
+                  <span className="min-w-0">{cupName(cup)}</span>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><polygon points="2,5 12,5 7,11" /></svg>
                 </button>
               ) : cupName(cup)}
             </h2>
           ) : (
-            <h2 className="t-heading m-0 mt-3" data-testid="tables-division" data-division={division} data-current={shown !== null && tableAt === career?.version}>
+            <h2 className="t-heading m-0 mt-3 wrap-anywhere" data-testid="tables-division" data-division={division} data-current={shown !== null && tableAt === career?.version}>
               {!rail && (many || all.length > 0) ? (
                 <button
                   type="button" className="comp-select" data-testid="comp-select" data-section={section}
                   aria-haspopup="dialog" aria-expanded={sheet} onClick={openSheet}
                 >
-                  <span>{league ? divisionName(league.league, tier(league, division)) : ''}</span>
+                  <span className="min-w-0">{league ? divisionName(league.league, tier(league, division)) : ''}</span>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><polygon points="2,5 12,5 7,11" /></svg>
                 </button>
               ) : (league ? divisionName(league.league, tier(league, division)) : '')}

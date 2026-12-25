@@ -431,6 +431,7 @@ const worldCheck = obj<WorldJson>({
   seasonState, phase, history, nextCloneId: pos, nextCoachId: opt(pos), userManager: nullable(userManager), retiredManager: opt(userManager),
   market: opt(obj<MarketState>({ negotiations: arr(negotiation), nextNegotiationId: pos })), pendingTransfers: opt(arr(pendingTransfer)),
   news: opt(arr(transferNews)), transfers: opt(arr(transferMove)), answers: opt(arr(answerNews)), press: opt(press), almanac: opt(almanacRecord),
+  ownAreas: opt(yes),
   delegation: opt(obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) })),   // WM-257: absent in a save made before it
   managerReport: opt(managerReport),   // WM-259: absent without a run
   boards: opt(rec(boardCheck)),   // WM-280…WM-285: absent only before the first objectives day

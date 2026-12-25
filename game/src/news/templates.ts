@@ -8,7 +8,7 @@ import type { ClubRowView, CloneNameView, NewsClubNameView, NewsIssueView, NewsI
 import { wageText } from '../components/wage.ts'
 import { sponsorName } from '../sponsors/store.ts'
 import { pickVariant } from './variant.ts'
-import { divisionLeague, divisionTier, leagueArea } from '../app/world-shape.ts'
+import { divisionText } from '../components/competition-names.ts'
 import type { Person } from '../components/terminal.ts'
 import { reasonsText } from '../components/board-text.ts'
 
@@ -90,7 +90,7 @@ export function itemParams(c: TextContext, item: NewsItemView): Params {
       return { name: nameText(c, item.name), competition: item.competition ?? '', times: count('news.n-times', item.count ?? 1), born: item.birthYear ?? '' }
     case 'champion': return { club: clubText(c, item.clubId), points: item.points }
     case 'job-offer':
-      return { club: carriedClubText(c, item.club), division: item.division === null ? '' : t(`division.${divisionTier(item.division)}` as Key, { league: t(`league.genitive.${leagueArea(divisionLeague(item.division))}` as Key) }) }
+      return { club: carriedClubText(c, item.club), division: item.division === null ? '' : divisionText(item.division) }
     // WM-282, WM-286: the user's sacking carries its matchday and the board's reasons; a club's sacking and the board's worry
     case 'user-sacked': {
       const division = item.clubId === null ? 0 : c.clubs.find((x) => x.clubId === item.clubId)?.division ?? 0

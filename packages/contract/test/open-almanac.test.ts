@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  buildRuntimePack, checkRuntimePack, freeCode, nearestColour, readOpenAlmanac, starMidpoint, toStars, validateAlmanacBlock, validateContentPack,
+  buildRuntimePack, checkRuntimePack, freeCode, nearestColour, packByCountry, readOpenAlmanac, starMidpoint, toStars, validateAlmanacBlock, validateContentPack,
 } from '../src/index.ts'
 
 import { builtFixture, gameValues, smallBuiltFixture, type Json } from './open-almanac-fixture.ts'
@@ -13,6 +13,15 @@ import { builtFixture, gameValues, smallBuiltFixture, type Json } from './open-a
 const read = (built: Json) => {
   const result = readOpenAlmanac(built)
   return { ...result, pack: result.pack as Json, contentPack: result.pack }
+}
+
+/** The 1.2 fixture with two areas, each main club naming one. */
+const withAreas = (mutate?: (built: Json) => void) => {
+  const built = builtFixture('1.2')
+  built.manifest.areas = [{ id: 'north', name: 'Northern League' }, { id: 'south', name: 'Southern League' }]
+  Object.keys(built.clubs).sort().slice(0, 21).forEach((id, i) => { built.clubs[id].area = i % 2 ? 'south' : 'north' })
+  mutate?.(built)
+  return built
 }
 
 test('a built almanac of 22 clubs reads as a content pack and a runtime pack that pass the contract', () => {
@@ -142,6 +151,106 @@ test('a 1.x file of a newer minor version reads each unknown list value as its f
 test('a smaller almanac reads, and the contract names the league it lacks', () => {
   const { pack } = read(smallBuiltFixture(5))
   assert.deepEqual(validateContentPack(pack).map((e: Json) => e.code), ['league'])
+})
+
+test('two areas in use become the pack\'s areas and each fictional club\'s index', () => {
+  const { pack, contentPack, almanac, ids } = read(withAreas())
+  assert.deepEqual(validateContentPack(pack), [])
+  assert.deepEqual(pack.areas, [{ id: 'north', name: 'Northern League' }, { id: 'south', name: 'Southern League' }])
+  assert.deepEqual(pack.fictionalClubs.slice(0, 21).map((f: Json) => f.area), Array.from({ length: 21 }, (_, i) => i % 2))
+  assert.equal(pack.fictionalClubs[21].area, undefined)
+  const runtime = buildRuntimePack(contentPack, almanac)
+  assert.deepEqual(runtime.areas, ['Northern League', 'Southern League'])
+  assert.deepEqual(runtime.fictionalClubs.slice(0, 21).map((f) => f.area), Array.from({ length: 21 }, (_, i) => i % 2))
+  assert.equal(runtime.fictionalClubs.find((f) => f.id === ids.clubs.get('ashmere-1880'))!.area, 0)
+  const { areas, ...withoutAreas } = pack
+  const stripped = { ...withoutAreas, fictionalClubs: pack.fictionalClubs.map((f: Json) => { const { area, ...rest } = f; return rest }) }
+  assert.deepEqual(stripped, read(builtFixture('1.2')).pack)
+})
+
+test('areas in the manifest that no main club names are ignored', () => {
+  const built = builtFixture('1.2')
+  built.manifest.areas = [{ id: 'north', name: 'Northern League' }, { id: 'south', name: 'Southern League' }]
+  built.clubs['valdenza-1901'].area = 'north'
+  const withAreasRead = read(built), plain = read(builtFixture('1.2'))
+  assert.equal(withAreasRead.pack.areas, undefined)
+  assert.deepEqual(validateContentPack(withAreasRead.pack), [])
+  assert.deepEqual(buildRuntimePack(withAreasRead.contentPack, withAreasRead.almanac), buildRuntimePack(plain.contentPack, plain.almanac))
+})
+
+test('a club playable false keeps its player but is out of the league and has no area to name', () => {
+  const built = withAreas((b) => { b.clubs['ashmere-1880'].playable = false; delete b.clubs['ashmere-1880'].area })
+  const { pack, contentPack, almanac, ids } = read(built)
+  assert.deepEqual(validateContentPack(pack), [])
+  const f = pack.fictionalClubs.find((x: Json) => x.id === ids.clubs.get('ashmere-1880'))!
+  assert.equal(f.playable, false)
+  assert.equal(f.area, undefined)
+  assert.equal(f.competition, undefined)
+  assert.ok(pack.players.some((p: Json) => p.club === ids.clubs.get('ashmere-1880')))
+  const runtime = buildRuntimePack(contentPack, almanac)
+  assert.deepEqual(checkRuntimePack(runtime), [])
+  const rf = runtime.fictionalClubs.find((x) => x.id === ids.clubs.get('ashmere-1880'))!
+  assert.equal(rf.playable, false)
+  assert.equal(rf.heritage, 0)
+  assert.ok(runtime.players.some((p) => p.club === ids.clubs.get('ashmere-1880')))
+})
+
+test('an area name is cleaned of white space, control characters and bidi marks', () => {
+  const built = withAreas((b) => {
+    b.manifest.areas[0].name = '  Northern\n\t\u202eLeague\u200f  '
+    b.manifest.areas[1].name = 'Southern\u2066 League\u202c'
+  })
+  const { pack, contentPack, almanac } = read(built)
+  assert.deepEqual(pack.areas, [{ id: 'north', name: 'Northern League' }, { id: 'south', name: 'Southern League' }])
+  assert.deepEqual(validateContentPack(pack), [])
+  assert.deepEqual(buildRuntimePack(contentPack, almanac).areas, ['Northern League', 'Southern League'])
+})
+
+test('areas are refused with code area: wrong count, repeated or bad names, a bad index or a missing one', () => {
+  const base = () => read(withAreas()).pack
+  const areaErrors = (pack: Json) => validateContentPack(pack).filter((e: Json) => e.code === 'area')
+  const one = base()
+  one.areas = [one.areas[0]]
+  assert.ok(areaErrors(one).length)
+  const five = base()
+  five.areas = [...five.areas, { id: 'east', name: 'Eastern League' }, { id: 'west', name: 'Western League' }, { id: 'central', name: 'Central League' }]
+  assert.ok(areaErrors(five).length)
+  const repeated = base()
+  repeated.areas[1].name = repeated.areas[0].name
+  assert.ok(areaErrors(repeated).length)
+  const long = base()
+  long.areas[0].name = 'a'.repeat(41)
+  assert.ok(areaErrors(long).length)
+  const empty = base()
+  empty.areas[0].name = ''
+  assert.ok(areaErrors(empty).length)
+  const unlisted = base()
+  unlisted.fictionalClubs[0].area = -1
+  assert.ok(areaErrors(unlisted).length)
+  unlisted.fictionalClubs[0].area = 2
+  assert.ok(areaErrors(unlisted).length)
+  const missing = base()
+  delete missing.fictionalClubs[0].area
+  assert.ok(areaErrors(missing).length)
+  const noAreas = read(builtFixture('1.2')).pack
+  noAreas.fictionalClubs[0].area = 0
+  assert.ok(areaErrors(noAreas).length)
+})
+
+test('packByCountry forgets the areas and playable, restoring heritage from the players', () => {
+  const built = withAreas((b) => { b.clubs['ashmere-1880'].playable = false; delete b.clubs['ashmere-1880'].area })
+  const { contentPack, almanac } = read(built)
+  const runtime = buildRuntimePack(contentPack, almanac)
+  const plain = read(builtFixture('1.2'))
+  const plainRuntime = buildRuntimePack(plain.contentPack, plain.almanac)
+  const strip = (p: Json) => ({
+    ...p,
+    fictionalClubs: p.fictionalClubs.map((f: Json) => { const { competition, ...rest } = f; return rest }),
+  })
+  assert.deepEqual(strip(packByCountry(runtime)), strip(plainRuntime))
+  assert.ok(runtime.areas)
+  assert.equal(runtime.fictionalClubs.find((f) => f.id === 1)!.playable, false)
+  assert.equal(packByCountry(plainRuntime), plainRuntime)
 })
 
 test('free codes and nearest colours', () => {

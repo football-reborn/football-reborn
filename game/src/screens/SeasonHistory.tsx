@@ -11,7 +11,7 @@ import { useClubName } from '../components/club-name.ts'
 import { t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import type { HistoryView } from '../worker/protocol.ts'
-import { cupName, divisionName, leagueName } from '../components/competition-names.ts'
+import { cupName, leagueDivision } from '../components/competition-names.ts'
 import { divisionTier } from '../app/world-shape.ts'
 
 export function SeasonHistory() {
@@ -26,7 +26,7 @@ export function SeasonHistory() {
   }, [])
   const division = (d: number) => {
     const c = clubs?.clubs.find((x) => x.division === d)
-    return c ? `${leagueName(c.league)}, ${divisionName(c.league, divisionTier(d))}` : ''
+    return c ? leagueDivision(c.league, divisionTier(d)) : ''
   }
   const seasons = view ? [...view.seasons].sort((a, b) => b.season - a.season) : []
   return (
@@ -43,7 +43,7 @@ export function SeasonHistory() {
             <dl className="m-0 mb-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {(s.champions.length ? s.champions : [{ division: -1, clubId: s.championId }]).map((c) => (
                 <div key={c.division} className="contents">
-                  <dt className="text-muted">{c.division < 0 ? '' : division(c.division)}</dt>
+                  <dt className="text-muted wrap-anywhere">{c.division < 0 ? '' : division(c.division)}</dt>
                   <dd className="m-0" data-testid="history-champion" data-division={c.division} data-club={c.clubId}>{clubName(c.clubId)}</dd>
                 </div>
               ))}
@@ -54,7 +54,7 @@ export function SeasonHistory() {
                 <dl className="m-0 mb-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                   {s.cups.map((c) => (
                     <div key={JSON.stringify(c.cup)} className="contents">
-                      <dt className="text-muted">{cupName(c.cup)}</dt>
+                      <dt className="text-muted wrap-anywhere">{cupName(c.cup)}</dt>
                       <dd className="m-0" data-testid="history-cup-winner" data-club={c.winnerId}>{clubName(c.winnerId)}</dd>
                     </div>
                   ))}

@@ -18,7 +18,7 @@ import { useCareer } from '../stores/career.ts'
 import { useStaged } from '../components/staged.ts'
 import { useMediaQuery } from '../components/useRail.ts'
 import type { FinancesView, SeasonSummaryView } from '../worker/protocol.ts'
-import { cupName, divisionName, leagueName } from '../components/competition-names.ts'
+import { cupName, leagueDivision } from '../components/competition-names.ts'
 import { divisionTier } from '../app/world-shape.ts'
 import { worldDivisions } from '../app/competitions.ts'
 import { BoardReviewPanel } from '../components/BoardReviewPanel.tsx'
@@ -98,9 +98,9 @@ export function SeasonComplete() {
       {world.length > 0 && (world.length > 1 || world[0].divisions.length > 1) && (
         <label className="mb-3 flex items-center gap-3">
           <span className="t-label text-muted">{t('season.division')}</span>
-          <select className="input" data-testid="season-division" value={division} onChange={(e) => setPicked(Number(e.target.value))}>
+          <select className="input min-w-0" data-testid="season-division" value={division} onChange={(e) => setPicked(Number(e.target.value))}>
             {world.flatMap((l) => l.divisions.map((d) => (
-              <option key={d} value={d}>{`${leagueName(l.league)}, ${divisionName(l.league, l.divisions.indexOf(d))}`}</option>
+              <option key={d} value={d}>{leagueDivision(l.league, l.divisions.indexOf(d))}</option>
             )))}
           </select>
         </label>
@@ -150,7 +150,7 @@ export function SeasonComplete() {
               <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 {summary.cups.map((c) => (
                   <div key={JSON.stringify(c.cup)} className="contents">
-                    <dt className="text-muted">{cupName(c.cup)}</dt>
+                    <dt className="text-muted wrap-anywhere">{cupName(c.cup)}</dt>
                     <dd className="m-0" data-testid="season-cup-winner" data-club={c.winnerId}>{clubName(c.winnerId)}</dd>
                   </div>
                 ))}

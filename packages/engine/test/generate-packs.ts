@@ -54,3 +54,19 @@ function smallAlmanac(): RuntimePack {
 export const SMALL = smallAlmanac()
 export const TWO: { areas: number[]; secunda: boolean } = { areas: [0, 2], secunda: false }
 
+// An almanac with two areas of its own: area 0 holds 20 clubs of WM-124's area 2 and 10 of area 1 (most in 2), area 1 holds
+// 12 clubs of area 0 (Italian and Spanish), enough for a league in area 0 and too few in area 1; and one club it keeps out
+// (playable false, heritage 0) whose original has ex-players in the official clubs.json.
+function ownAlmanac(): RuntimePack {
+  const ofIds = (from: number, to: number) => OFFICIAL.fictionalClubs.filter((c) => c.id >= from && c.id < to)
+  const keptOut = OFFICIAL.fictionalClubs.find((c) => c.id === 5020)!
+  const fictionalClubs: RuntimeFictionalClub[] = [
+    ...ofIds(5200, 5220).map((c) => ({ ...c, area: 0 })),
+    ...ofIds(5100, 5110).map((c) => ({ ...c, area: 0 })),
+    ...ofIds(5000, 5012).map((c) => ({ ...c, area: 1 })),
+    { ...keptOut, area: 0, heritage: 0, playable: false as const },
+  ]
+  return { ...OFFICIAL, areas: ['Northern League', 'Southern League'], fictionalClubs }
+}
+export const OWN = ownAlmanac()
+

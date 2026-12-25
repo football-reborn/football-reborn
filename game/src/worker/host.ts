@@ -7,10 +7,10 @@
 // when a simulation stops, on going back to the start screen and on `save`, never while a followed match is open (runtime-design
 // §13.4). A save holds the worker only for the envelope's JSON text, then compresses and writes between requests; calendar moves
 // made while a save is written are saved once, when it ends. No worker global is touched here, so host.test.ts runs it in Node.
-import { checkRuntimePack, validateAlmanacClubs, type AlmanacClubs, type AlmanacLegend } from '@football-reborn/contract'
+import { checkRuntimePack, packByCountry, validateAlmanacClubs, type AlmanacClubs, type AlmanacLegend } from '@football-reborn/contract'
 import {
   FULL_WORLD, applyCommand, assertViewShape, autopilotStep, buildPackIndex, coachListView, createCareer, defaultSize, eventViews, exPlayerCandidates, fixtureList, generateWorld, legendCareerView, matchdayOf,
-  generatedPartProblem, managerNameView, nextStep, openSession, phaseView, runQuery, sizeNeeds, standings, takePacking, userDivision, withGenerated, worldDrawView, worldShortfall, worldSizesView,
+  generatedPartProblem, managerNameView, nextStep, openSession, phaseView, runQuery, sizeFits, sizeNeeds, standings, takePacking, userDivision, withGenerated, worldDrawView, worldFits, worldShortfall, worldSizesView,
   type AlmanacRecord, type CareerView, type ClubId, type Command, type EngineEvent, type GeneratedPart, type MatchdayResultView, type PackIndex, type Rejection, type Session,
   type SimulateTarget, type StandingsView, type World, type WorldSize,
 } from '@football-reborn/engine'
@@ -270,12 +270,17 @@ export function createHost(deps: HostDeps): Host {
     const { world, envelope } = r.save, c = envelope.career
     const got = await bankFor(world.almanac ?? null, download)
     if ('refused' in got) return got
-    const base = got.bank ? got.bank.index : await loaded()
+    let base = got.bank ? got.bank.index : await loaded()
+    // WM-124: a career begun before the game read an almanac's own areas keeps the areas by country
+    if (!world.ownAreas) {
+      const old = packByCountry(base.pack)
+      if (old !== base.pack) base = buildPackIndex(old, base.fingerprint)
+    }
     let index = base, almanac: AlmanacClubs | null = got.bank ? got.bank.clubs : null
     if (c.generated && c.size) {
       // the smaller world's generated players, coaches and clubs, checked, then added to the career's own bank again
-      const official = await loaded()
-      const problem = generatedPartProblem(c.generated, base.pack, official.pack)
+      const official = await loaded(), officialPack = world.ownAreas ? official.pack : packByCountry(official.pack)
+      const problem = generatedPartProblem(c.generated, base.pack, officialPack)
       if (problem) return { error: 'format', detail: `career.generated: ${problem}` }
       const rebuilt = withGenerated(base.pack, almanac ?? await clubsLoaded(), c.generated)
       // the one-league rule of the header check is left out, as page 140's check leaves it out of a community bank (openAlmanacGame)
@@ -284,6 +289,7 @@ export function createHost(deps: HostDeps): Host {
       index = buildPackIndex(rebuilt.pack, generatedFingerprint(base, c.size, c.generated.seed))
       almanac = rebuilt.clubs
     }
+    if (!worldFits(world, index.pack) || (c.size !== undefined && !sizeFits(index.pack, c.size))) return { error: 'format', detail: 'world.areas' }
     const s = openSession(index, world, envelope.journal)
     s.keepOwn = true   // the host packs the user's club's matches after each date
     if (envelope.reports?.length) s.reports = envelope.reports.map((r) => ({ ...r }))
@@ -816,8 +822,9 @@ export function createHost(deps: HostDeps): Host {
         chosen = r.bank   // New Career's views and a legend's page read the career's own bank
         const start = r.save.envelope.career
         career = { id: body.careerId, start }
-        // the career's size is the size in force, so New Career's views read again on its seed draw its world
-        size = start.size ? { areas: [...start.size.areas], secunda: start.size.secunda } : null
+        // the career's size is the size in force when the bank New Career reads can hold it, so its seed draws its world
+        const sizePack = chosen ? chosen.index.pack : r.session.pack.pack
+        size = start.size && sizeFits(sizePack, start.size) ? { areas: [...start.size.areas], secunda: start.size.secunda } : null
         lastSaved = r.fellBack ? null : { s: r.session, version: r.session.version, reports: r.session.reports?.length ?? 0 }
         const almanac = r.session.world.almanac ?? null
         return ok(id, {
@@ -938,7 +945,10 @@ export function createHost(deps: HostDeps): Host {
         } catch (e) {
           return packError(id, e)
         }
-        if (body.type === 'use-size') size = { areas: [...body.size.areas], secunda: body.size.secunda }
+        if (body.type === 'use-size') {
+          if (!sizeFits(index.pack, body.size)) return fail(id, { code: 'protocol', reason: 'invalid-field' })
+          size = { areas: [...body.size.areas], secunda: body.size.secunda }
+        }
         const shown = body.type === 'world-sizes' && body.size ? body.size : null
         return ok(id, engine(() => worldSizesView(index.pack, size, shown)))
       }

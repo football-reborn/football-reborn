@@ -4,7 +4,7 @@
 // of one division. The four-league world is drawn from the pack's areas (drawWorld), and each of its clubs first takes its
 // ex-players (addExPlayers).
 import { clubsChanged } from './club-index.ts'
-import type { AlmanacClubs, RuntimeFictionalClub, RuntimePlayer } from '@football-reborn/contract'
+import type { AlmanacClubs, RuntimeFictionalClub, RuntimePack, RuntimePlayer } from '@football-reborn/contract'
 import { ageOf } from './ageing.ts'
 import { startReputation } from './board.ts'
 import { chooseDraftPick } from './ai/draft.ts'
@@ -13,7 +13,7 @@ import { markPopularityStart } from './club-popularity.ts'
 import { managersOf, type Managers } from './coach.ts'
 import { seedFamiliarity } from './familiarity.ts'
 import { seasonOneContracts } from './contracts.ts'
-import { LEAGUE_SIZE, WM12, WM13, WM14, WM15, WM16, WM37, WM38, WM39, WM124, WM125, WM144, WM222 } from './constants.ts'
+import { LEAGUE_SIZE, WM12, WM13, WM14, WM15, WM16, WM37, WM38, WM39, WM124, WM125, WM128, WM144, WM222 } from './constants.ts'
 import { buildDerived, deriveClone, type Derived } from './derived.ts'
 import { freeOfRole, runDraft, startDraft } from './draft.ts'
 import { newClub, openFinances } from './finance.ts'
@@ -26,7 +26,7 @@ import type { CloneId, ClubId, CoachId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { startingPopularity } from './popularity.ts'
 import { stream, type Rng } from './rng.ts'
-import { divisionTier, leagueDivisions } from './fixtures.ts'
+import { divisionTier, leagueArea, leagueDivisions } from './fixtures.ts'
 import { assignShirts, setClub } from './shirts.ts'
 import { openValue } from './valuation.ts'
 import type { Clone, Club, CoachClone, Lineup, Manager, Role, UserManager, World, WorldSize } from './types.ts'
@@ -158,22 +158,56 @@ export function areaOf(country: string): number {
   return league < 0 ? WM124.leagues - 1 : league
 }
 
-/** WM-124, WM-125: each league's area clubs, the pack's clubs with at least one legend, in ascending id. */
-export function areaClubs(pack: PackIndex): RuntimeFictionalClub[][] {
-  const areas: RuntimeFictionalClub[][] = Array.from({ length: WM124.leagues }, () => [])
-  for (const club of [...pack.pack.fictionalClubs].sort((a, b) => a.id - b.id)) if (club.heritage > 0) areas[areaOf(club.country)].push(club)
+/** WM-124: the number of areas a pack has: its own areas' count, or the four WM-124 areas. */
+export const areaCount = (pack: RuntimePack): number => pack.areas?.length ?? WM124.leagues
+
+/** WM-124: the area a pack club is in: its own area when the pack has them, null when it names none or one out of range; else its country's area. */
+export function areaOfClub(pack: RuntimePack, club: RuntimeFictionalClub): number | null {
+  if (pack.areas === undefined) return areaOf(club.country)
+  const n = areaCount(pack)
+  return club.area !== undefined && Number.isInteger(club.area) && club.area >= 0 && club.area < n ? club.area : null
+}
+
+/** WM-124, WM-125: each area's clubs with at least one legend, in ascending id; a club in no area is in none. */
+export function areaClubLists(pack: RuntimePack): RuntimeFictionalClub[][] {
+  const areas: RuntimeFictionalClub[][] = Array.from({ length: areaCount(pack) }, () => [])
+  for (const club of [...pack.fictionalClubs].sort((a, b) => a.id - b.id)) {
+    if (club.heritage <= 0) continue
+    const area = areaOfClub(pack, club)
+    if (area !== null) areas[area].push(club)
+  }
   return areas
 }
 
+/** WM-124, WM-125: each league's area clubs, the pack's clubs with at least one legend, in ascending id. */
+export function areaClubs(pack: PackIndex): RuntimeFictionalClub[][] {
+  return areaClubLists(pack.pack)
+}
+
+/** WM-124: whether the pack has own areas or keeps a club out (playable false), which the world's ownAreas mark records. */
+export const readsOwnAreas = (pack: RuntimePack): boolean => pack.areas !== undefined || pack.fictionalClubs.some((c) => c.playable === false)
+
+/** WM-124, WM-248: whether a world's leagues name areas the pack has; true for a world of no several leagues. */
+export function worldFits(world: World, pack: RuntimePack): boolean {
+  if (world.leagues.length <= 1) return true
+  const n = areaCount(pack)
+  return world.leagues.every((_, l) => {
+    const area = leagueArea(world, l)
+    return Number.isInteger(area) && area >= 0 && area < n
+  })
+}
+
 /**
- * why `pack` cannot hold the four-league world of a career, the first shortfall as the draws count it, or null when it can: 40
- * clubs with a legend in each area (WM-124, WM-125), each role's DNA of a drawable stature for the pool of the world's clubs (WM-12,
- * WM-14), and WM-222's coach DNA with one more for the user's manager (WM-233). A community almanac that the contract accepts but that
+ * why `pack` cannot hold the four-league world of a career, the first shortfall as the draws count it, or null when it can: 43
+ * clubs with a legend in each area (WM-251: the 40 drawn and WM-128's 3 entering at a rollover), each role's DNA of a drawable
+ * stature for the pool of the world's clubs (WM-12, WM-14), and WM-222's coach DNA with one more for the user's manager (WM-233). A community almanac that the contract accepts but that
  * falls short here is refused before New Career draws from it.
  */
 export function worldShortfall(pack: PackIndex): string | null {
+  if (areaCount(pack.pack) < WM124.leagues) return `the almanac has ${areaCount(pack.pack)} areas, ${WM124.leagues} needed`
+  const need = WM125.clubs + WM128.exits
   for (const [league, cands] of areaClubs(pack).entries()) {
-    if (cands.length < WM125.clubs) return `league ${league} has ${cands.length} clubs with a legend, ${WM125.clubs} needed`
+    if (cands.length < need) return `league ${league} has ${cands.length} clubs with a legend, ${need} needed`
   }
   const pool = poolPerRole(WM124.leagues * WM125.clubs)
   for (const role of ROLES) {
@@ -213,6 +247,7 @@ export function drawWorld(pack: PackIndex, rng: Rng, redrawOf: (league: number) 
   const areas = areaClubs(pack), n = size.secunda ? WM125.clubs : WM125.division
   size.areas.forEach((area, league) => {
     const cands = areas[area]
+    if (!cands) throw new Error(`pack-too-small: the almanac has ${areas.length} areas`)
     if (cands.length < n) throw new Error(`pack-too-small: league ${league} has ${cands.length} clubs with a legend, ${n} needed`)
     const first = drawClubs(rng, cands, n)
     const again = redrawOf(league)
@@ -230,7 +265,10 @@ export function drawWorld(pack: PackIndex, rng: Rng, redrawOf: (league: number) 
 /** WM-144: each pack club's candidates, the people of the legends `clubs` lists at one of its originals, ascending. */
 export function exPlayerCandidates(pack: PackIndex, clubs: AlmanacClubs): ReadonlyMap<ClubId, readonly DnaId[]> {
   const fictionalOf = new Map<number, ClubId>()
-  for (const club of pack.pack.fictionalClubs) for (const original of club.originals) fictionalOf.set(original, club.id as ClubId)
+  for (const club of pack.pack.fictionalClubs) {
+    if (club.playable === false) continue
+    for (const original of club.originals) fictionalOf.set(original, club.id as ClubId)
+  }
   const found = new Map<ClubId, Set<DnaId>>()
   for (const player of pack.pack.players) {
     for (const real of clubs.legends[String(player.id)] ?? []) {

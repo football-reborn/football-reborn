@@ -74,7 +74,8 @@ export function WorldSize() {
     setBusy(false)
     if (done) nav.push({ name: 'coach' })
   }
-  const page = [header(145, formatStamp(summerDayDate(1, 1))), ...story(t('size.story')), gap(),
+  const storyKey: Key = view.areas.length === 2 ? 'size.story.2' : view.areas.length === 3 ? 'size.story.3' : 'size.story'
+  const page = [header(145, formatStamp(summerDayDate(1, 1))), ...story(t(storyKey)), gap(),
     ...facts(t('size.fact.prima'), t('size.fact.prima-text'), 14),
     ...facts(t('size.fact.secunda'), t('size.fact.secunda-text'), 14)]
   const foot = (
@@ -116,7 +117,7 @@ export function WorldSize() {
               <li key={a.area}>
                 <button type="button" className="row-btn size-region" data-testid={`btn-region-${a.area}`} aria-pressed={on} onClick={() => toggle(a.area)}>
                   <span className="region-box" aria-hidden="true">{on && <span className="region-tick" data-testid="region-tick"><Icon name="tick" size={16} /></span>}</span>
-                  <span className="size-region-name" data-testid="size-region-name">{t(`league.${a.area}` as Key)}</span>
+                  <span className="size-region-name wrap-anywhere" data-testid="size-region-name">{a.name ?? t(`league.${a.area}` as Key)}</span>
                   <span className="t-data text-muted size-region-clubs" data-testid="size-region-clubs">{t('size.area-clubs', { count: a.clubs, clubs: a.clubs })}</span>
                 </button>
               </li>

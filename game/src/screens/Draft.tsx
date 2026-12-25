@@ -248,7 +248,7 @@ export function Draft() {
       </>
 
   const clubLine = club && (
-    <p className="m-0" data-testid="draft-club">
+    <p className="m-0 wrap-anywhere" data-testid="draft-club">
       <span className="font-bold text-own" data-testid="draft-club-name">{clubNameText(club.c, mode)}</span>
       <span className="text-muted">{t('draft.club-division', { division: divisionName(club.league, club.tier) })}</span>
     </p>

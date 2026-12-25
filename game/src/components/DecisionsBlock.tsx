@@ -187,7 +187,7 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
               return (
                 <li key={key} tabIndex={-1} data-testid="decision" data-kind={d.kind} data-club={offer?.clubId} data-bench={offer?.bench ? 'true' : undefined}>
                   {offer ? t(offer.bench ? 'decisions.offer-bench' : 'decisions.offer', { club: club(offer.clubId) }) : decisionText(d)}
-                  {offer && <p className="m-0 text-muted" data-testid="offer-facts" data-stars={offer.squadStars}>{offerFacts(offer)}</p>}
+                  {offer && <p className="m-0 text-muted wrap-anywhere" data-testid="offer-facts" data-stars={offer.squadStars}>{offerFacts(offer)}</p>}
                   <div className="mt-2 flex flex-wrap justify-end gap-2">
                     <Act id={`decline-offer-${d.offerId}`} label={t('decisions.decline-offer')} run={() => send({ type: 'decline-offer', offerId: d.offerId })} />
                     <Act id={`accept-offer-${d.offerId}`} label={t('decisions.accept-offer')} primary run={() => send({ type: 'accept-offer', offerId: d.offerId })} />

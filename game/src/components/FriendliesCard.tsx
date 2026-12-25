@@ -68,7 +68,7 @@ function Sides({ homeId, awayId, neutral, score, clubs, mode, userClubId }: {
     const name = (
       <span className="friendly-name" data-name="">
         <span data-testid={home ? 'friendly-home' : 'friendly-away'} data-club={id ?? ''}>{id === null ? t('next-games.undrawn') : c ? clubNameText(c, mode) : ''}</span>
-        <small>{note(id, home)}</small>
+        <small className="wrap-anywhere">{note(id, home)}</small>
       </span>
     )
     const chip = id === null ? <span className="kit-chip" aria-hidden="true" /> : <KitChip club={c} />

@@ -18,7 +18,7 @@ import { cupToday, pacingOf, todaysFriendly } from '../app/pacing.ts'
 import { useNav } from '../app/screens.ts'
 import { ClubShirt } from '../components/ClubShirt.tsx'
 import { CompetitionLabel, cupTag, friendlyTag, leagueTag } from '../components/CompetitionLabel.tsx'
-import { cupName, divisionName, leagueName } from '../components/competition-names.ts'
+import { cupName, divisionName, leagueDivision } from '../components/competition-names.ts'
 import { ManagerKey, RefereeKey } from '../components/PersonCard.tsx'
 import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { InjuryTag } from '../components/InjuryTag.tsx'
@@ -74,7 +74,7 @@ function Side({ side, club, kit, home, line, formation, eleven, bench, out, prob
       {/* on both sides "Manager:" stands on its line and the name's key under it, as close as a second line of text (.pm-manager) */}
       {club && <p className="pm-manager m-0 text-muted" data-testid="prematch-manager"><ManagerKey clubId={club.clubId} line /></p>}
       {line && line.played > 0 && (
-        <p className="m-0 t-data" data-testid="prematch-place" data-position={line.position}>
+        <p className="m-0 t-data wrap-anywhere" data-testid="prematch-place" data-position={line.position}>
           {t(cup ? 'prematch.place-in' : 'prematch.place', {
             position: line.position, points: line.points,
             division: club ? divisionName(club.league, divisionTier(club.division)) : '',
@@ -186,7 +186,7 @@ export function PreMatch() {
   const nameOf = (cloneId: number) => lineup?.starters.find((s) => s.cloneId === cloneId)?.name ?? lineup?.bench.find((b) => b.row.cloneId === cloneId)?.row.name ?? null
   const problems = career.decisions.find((d) => d.kind === 'lineup-invalid')
   const fixSquad = () => { heldFocus.pending = true; nav.reset({ name: 'home' }) }
-  const competition = `${leagueName(career.league)}, ${divisionName(career.league, divisionTier(career.division))}`
+  const competition = leagueDivision(career.league, divisionTier(career.division))
   const where = friendly
     ? t('prematch.where-friendly', { day: friendly.day, club: host ? clubNameText(host, mode) : '' })
     : cup
@@ -230,8 +230,8 @@ export function PreMatch() {
         data-friendly={friendly?.day ?? ''} data-cup={cup ? cup.date : ''}
       >
         {/* the match's competition and round on the label of its kind */}
-        <p className="m-0"><CompetitionLabel tag={friendly ? friendlyTag(friendly.day) : cup ? cupTag(cup.cup, cup.stage) : leagueTag(career.division, fixture.matchday)} testId="prematch-label" /></p>
-        <p className="m-0 text-muted" data-testid="prematch-where">{where}</p>
+        <p className="m-0"><CompetitionLabel tag={friendly ? friendlyTag(friendly.day) : cup ? cupTag(cup.cup, cup.stage) : leagueTag(career.division, fixture.matchday)} className={friendly || cup ? '' : 'comp-whole'} testId="prematch-label" /></p>
+        <p className="m-0 text-muted wrap-anywhere" data-testid="prematch-where">{where}</p>
         {/* the match's referee, drawn for it before kickoff (WM-236), a key to his card */}
         {referee && (
           <p className="m-0 -mt-2 text-muted" data-testid="prematch-referee"><RefereeKey name={referee} /></p>

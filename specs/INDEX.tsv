@@ -10,7 +10,7 @@ specs/contract-coaches.tsv	packages/contract/*	16
 specs/contract-header.tsv	packages/contract/*	3
 specs/contract-referees.tsv	packages/contract/*	3
 specs/contract-kits.tsv	packages/contract/*	4
-specs/contract-open-almanac.tsv	packages/contract/*	6
+specs/contract-open-almanac.tsv	packages/contract/*	10
 specs/clone.tsv	packages/engine/src/clone.ts;packages/engine/src/ageing.ts;packages/engine/src/visible.ts;packages/engine/src/rng.ts;packages/engine/src/attrs.ts;packages/engine/src/constants.ts;packages/engine/src/math.ts;packages/contract/src/stars.ts;packages/engine/src/pack-index.ts;packages/engine/src/views.ts	27
 specs/draft.tsv	packages/engine/src/world.ts;packages/engine/src/draft.ts;packages/engine/src/ai/*;packages/engine/src/positions.ts;packages/engine/src/strength.ts;packages/engine/src/derived.ts;packages/engine/src/lineup.ts;packages/engine/src/career.ts;packages/engine/src/commands.ts;packages/engine/src/replay.ts	30
 specs/match.tsv	packages/engine/src/match.ts;packages/engine/src/lineup.ts;packages/engine/src/hungarian.ts;packages/engine/src/fatigue.ts;packages/engine/src/constants.ts;packages/engine/src/positions.ts;packages/engine/src/strength.ts;packages/engine/src/derived.ts;packages/engine/src/tactics.ts;packages/engine/src/ai/sliders.ts;packages/engine/src/chain.ts	40
@@ -98,7 +98,7 @@ specs/game-ui-friendlies.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.con
 specs/popularity.tsv	packages/engine/src/world.ts;packages/engine/src/match.ts;packages/engine/src/lifecycle.ts;packages/engine/src/valuation.ts;packages/engine/src/contracts.ts;packages/engine/src/negotiation.ts;packages/engine/src/popularity.ts;packages/engine/src/views.ts;packages/engine/src/constants.ts;packages/engine/src/club-popularity.ts;packages/engine/src/odds.ts;packages/engine/src/cups.ts	10
 specs/game-ui-selection.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	15
 specs/game-ui-swipe.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh;game/pages/*	4
-specs/world-sizes.tsv	packages/engine/src/generate.ts;packages/engine/src/world.ts;packages/engine/src/cups.ts;packages/engine/src/career.ts;packages/engine/src/fixtures.ts;packages/engine/src/lifecycle.ts;packages/engine/src/new-career.ts	7
+specs/world-sizes.tsv	packages/engine/src/generate.ts;packages/engine/src/world.ts;packages/engine/src/cups.ts;packages/engine/src/career.ts;packages/engine/src/fixtures.ts;packages/engine/src/lifecycle.ts;packages/engine/src/new-career.ts	11
 specs/game-ui-world-size.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;game/test/fixtures/*;scripts/game.sh;scripts/e2e-game.sh	4
 specs/game-ui-intro.tsv	game/src/*;game/e2e/*;game/test/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh;game/pages/*	5
 specs/save.tsv	packages/engine/src/codec.ts;packages/engine/src/validate-world.ts;packages/engine/test/codec-rows.ts;game/src/persistence/*;game/test/persistence-rows.ts;packages/engine/src/coach.ts;packages/engine/src/transfer-record.ts;packages/engine/test/season-news-rows.ts	29
@@ -129,4 +129,4 @@ specs/career-file.tsv	game/src/worker/*;game/src/persistence/*;game/test/*	9
 specs/game-ui-career-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	6
 specs/game-ui-fouls.tsv	game/src/*;game/e2e/*;scripts/match-scan.ts;scripts/match-scan-page.ts;game/pages/match/*	1
 specs/almanac-file.tsv	game/src/worker/*;game/src/persistence/*;game/src/stores/*;game/test/*	6
-specs/game-ui-almanac-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	4
+specs/game-ui-almanac-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	6

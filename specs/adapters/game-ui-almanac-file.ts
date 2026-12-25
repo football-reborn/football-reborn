@@ -4,4 +4,4 @@
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { passed, passedEach } from './game-ui.ts'
 
-export const rows: RowExecutors = { 'UI-3436': passed, 'UI-3437': passedEach, 'UI-3438': passedEach, 'UI-3439': passed }
+export const rows: RowExecutors = { 'UI-3436': passed, 'UI-3437': passedEach, 'UI-3438': passedEach, 'UI-3439': passed, 'UI-3440': passedEach, 'UI-3441': passedEach }

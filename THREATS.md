@@ -46,7 +46,7 @@ distribution of builds.
 ### T5 — Markup injection through pack strings
 **Asset:** the user's browser session · **STRIDE:** Tampering, Elevation of privilege
 **Failure:** a name or prose field such as `<img src=x onerror=…>` (anyone may write an almanac) executes script when rendered.
-**Control:** pack strings render as React text only; `dangerouslySetInnerHTML` is forbidden in `game/src`.
+**Control:** pack strings render as React text only; `dangerouslySetInnerHTML` is forbidden in `game/src`. An almanac's area names, shown as leagues' names, are cut of control and direction characters and refused over 40 characters (`packages/contract`), and the match page writes them with `textContent`.
 **Verification:** security flow: a static check fails on any `dangerouslySetInnerHTML` in `game/src`, and an e2e case renders a hostile name as literal text.
 
 ### T6 — Real names or crests in the repository or in a build

@@ -108,7 +108,7 @@ export function validateContentPack(input: unknown): ContractError[] {
   const fail = (code: ContractErrorCode, message: string) => errors.push({ code, message })
 
   if (!isDoc(input)) return [{ code: 'shape', message: 'content pack is not a JSON object' }]
-  const { schemaVersion, counts, competitions, clubs, fictionalClubs, people, players, coaches, referees, trophies } = input
+  const { schemaVersion, counts, competitions, clubs, fictionalClubs, people, players, coaches, referees, trophies, areas } = input
   if (schemaVersion !== SCHEMA_VERSION) fail('schema-version', `schemaVersion ${String(schemaVersion)}, expected ${SCHEMA_VERSION}`)
   if (!isDoc(counts) || ![competitions, clubs, fictionalClubs, people, players, coaches ?? [], referees ?? [], trophies ?? []].every((a) => Array.isArray(a) && a.every(isDoc))) {
     fail('shape', 'content pack needs counts and competitions, clubs, fictionalClubs, people, players arrays of objects, and coaches, referees and trophies, when given, too')
@@ -141,12 +141,43 @@ export function validateContentPack(input: unknown): ContractError[] {
     }
   }
 
+  // format 1.2: the areas are 2 to 4 entries with distinct ids and names of 1 to 40 code points.
+  const hasAreas = areas !== undefined && areas !== null
+  const areaList = hasAreas && Array.isArray(areas) ? areas : []
+  if (hasAreas) {
+    if (!Array.isArray(areas) || areas.length < 2 || areas.length > 4) {
+      fail('area', `areas must be a list of 2 to 4 entries, found ${Array.isArray(areas) ? areas.length : 'none'}`)
+    }
+    const areaIds = new Set<unknown>(), areaNames = new Set<unknown>()
+    for (const [i, a] of areaList.entries()) {
+      if (!isDoc(a)) {
+        fail('area', `area ${i + 1} is not an object { id, name }`)
+        continue
+      }
+      if (typeof a.id !== 'string' || a.id === '') fail('area', `area ${i + 1} id is not a non-empty string`)
+      else if (areaIds.has(a.id)) fail('area', `area ${i + 1} repeats the id ${a.id}`)
+      else areaIds.add(a.id)
+      const length = typeof a.name === 'string' ? [...a.name].length : 0
+      if (typeof a.name !== 'string' || length < 1 || length > 40) fail('area', `area ${i + 1} name is not a string of 1 to 40 characters`)
+      else if (areaNames.has(a.name)) fail('area', `area ${i + 1} repeats the name ${a.name}`)
+      else areaNames.add(a.name)
+    }
+  }
+
+  const playerClubs = new Set(lists.players.map((p) => p.club))
   const ids = new Set<unknown>(), names = new Set<unknown>(), shortNames = new Set<unknown>(), ownerOf = new Map<unknown, unknown>()
   for (const f of lists.fictionalClubs) {
     const who = `fictional club ${String(f.id)}`
     for (const field of ['name', 'shortName', 'latinCity']) if (absent(f[field])) fail('missing-field', `${who} has no ${field}`)
     if (!isCountryCode(f.country)) fail('dangling-ref', `${who} country ${String(f.country)} is not a resolved country code`)
     if (!absent(f.competition) && !competitionIds.has(f.competition)) fail('dangling-ref', `${who} references missing competition ${String(f.competition)}`)
+    if (f.playable !== undefined && f.playable !== false) fail('fictional-club', `${who} playable ${String(f.playable)} is not false`)
+    if (f.area !== undefined) {
+      if (!hasAreas) fail('area', `${who} has an area but the pack has no areas`)
+      else if (!Number.isInteger(f.area) || (f.area as number) < 0 || (f.area as number) >= areaList.length) {
+        fail('area', `${who} area ${String(f.area)} is not an integer index into areas`)
+      }
+    }
     if (ids.has(f.id)) fail('fictional-club', `${who} repeats the id`)
     ids.add(f.id)
     if (names.has(f.name)) fail('fictional-club', `${who} repeats the name ${String(f.name)}`)
@@ -163,6 +194,9 @@ export function validateContentPack(input: unknown): ContractError[] {
       if (!clubIds.has(original)) fail('dangling-ref', `${who} names missing original ${String(original)}`)
       else if (ownerOf.has(original)) fail('fictional-club', `${who} shares original ${String(original)} with fictional club ${String(ownerOf.get(original))}`)
       ownerOf.set(original, f.id)
+    }
+    if (hasAreas && f.playable !== false && f.area === undefined && f.originals.some((o) => playerClubs.has(o))) {
+      fail('area', `${who} has no area`)
     }
   }
 

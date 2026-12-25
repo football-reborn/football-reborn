@@ -13,13 +13,14 @@ import { useEffect, useState } from 'react'
 import { useNav } from '../app/screens.ts'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { Terminal, type TtKey } from '../components/Terminal.tsx'
-import { bar, facts, gap, header, line, story, title, type TtRow } from '../components/terminal.ts'
+import { bar, cut, facts, gap, header, line, story, title, type TtRow } from '../components/terminal.ts'
 import { clubNameText } from '../i18n/names.ts'
 import { formatDecimal, formatStamp, summerDayDate, t, upper } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import { useSession } from '../stores/session.ts'
 import { Loading } from './Loading.tsx'
 import { divisionName, leagueName } from '../components/competition-names.ts'
+import { leagueOwnName } from '../app/world-shape.ts'
 
 const PACE_MS = 300
 type Step = { bloc: null } | { bloc: number; part: 0 | 1 }
@@ -78,8 +79,10 @@ export function Draw() {
     rows = [header(no, stamp), title(leagueName(league.league)), bar(divisionName(league.league, step.part))]
     if (ready) division.clubs.slice(0, shown).forEach((c, i) => rows.push(line(`${String(i + 1).padStart(2)} ${clubNameText(c, mode)}`, formatDecimal(c.heritage), i % 2 ? 'own' : 'text', `club-${c.clubId}`)))
     if (ready) {
+      // the key holds 19 characters; a longer name of the almanac's own is cut, whole in the page's title
+      const label = t('tt.redraw', { bloc: leagueName(league.league) })
       keys.push({
-        id: 'redraw', label: t('tt.redraw', { bloc: leagueName(league.league) }), colour: 'red', quarter: 1, span: 2,
+        id: 'redraw', label: leagueOwnName(league.league) === null ? label : cut(label, 19), colour: 'red', quarter: 1, span: 2,
         onPress: () => { setInstant(false); setShown(0); setStep({ bloc, part: 0 }); void redrawLeague(bloc) },
       })
     }

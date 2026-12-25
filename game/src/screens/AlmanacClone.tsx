@@ -76,7 +76,7 @@ export function AlmanacClone({ cloneId }: { cloneId: number }) {
               ? <p className="m-0 text-muted">{t('almanac.no-trophies')}</p>
               : (
                   <ul className="m-0 list-none p-0" data-count={r.trophies.length}>
-                    {r.trophies.map((x, i) => <li key={i} data-testid="record-trophy">{seasonYears(x.season)} {competitionText(clubs, x.competition)}</li>)}
+                    {r.trophies.map((x, i) => <li key={i} className="wrap-anywhere" data-testid="record-trophy">{seasonYears(x.season)} {competitionText(clubs, x.competition)}</li>)}
                   </ul>
                 )}
           </Panel>

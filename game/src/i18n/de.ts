@@ -159,6 +159,8 @@ export const de: Partial<Record<Key, string>> = {
 
   'size.title': 'Wähle die Welt',
   'size.story': 'Die Welt hat 2, 3 oder 4 Ligen, eine pro Region. Spieler, Trainer und Vereine, die der DNA-Bank fehlen, erfindet das Spiel.',
+  'size.story.2': 'Die Welt hat 2 Ligen, eine pro Region. Spieler, Trainer und Vereine, die der DNA-Bank fehlen, erfindet das Spiel.',
+  'size.story.3': 'Die Welt hat 2 oder 3 Ligen, eine pro Region. Spieler, Trainer und Vereine, die der DNA-Bank fehlen, erfindet das Spiel.',
   'size.fact.prima': 'LIGA PRIMA',
   'size.fact.prima-text': 'die höchste Spielklasse jeder Liga, 20 Vereine',
   'size.fact.secunda': 'LIGA SECUNDA',
@@ -238,7 +240,7 @@ export const de: Partial<Record<Key, string>> = {
   'name.error.capital': 'Ein Vorname beginnt mit einem Großbuchstaben.',
 
   'draw.title': 'Die Auslosung der Welt',
-  'draw.story': 'Nach dem Abkommen teilen vier Maschinen Energie und Wasser der Erde nach Fußballergebnissen. Jede lost die 40 Vereine ihrer Liga; Tradition erhöht die Chance.',
+  'draw.story': 'Nach dem Abkommen teilen die Maschinen Energie und Wasser der Erde nach Fußballergebnissen. Jede lost die Vereine ihrer Liga; Tradition erhöht die Chance.',
   'draw.fact.heritage': 'TRADITION',
   'draw.fact.heritage-text': 'Legenden des Vereins in der DNA-Bank',
   'draw.page': 'Seite {no}',

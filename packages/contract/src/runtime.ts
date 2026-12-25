@@ -137,10 +137,12 @@ export function buildRuntimePack(pack: ContentPack, almanac?: RuntimeAlmanac): R
       id: f.id, name: f.name, shortName: f.shortName, latinCity: f.latinCity, country: f.country,
       primaryColour: f.primaryColour, secondaryColour: f.secondaryColour, crestPartition: f.crestPartition, crestCharge: f.crestCharge,
       originals: f.originals,
-      heritage: f.originals.reduce((sum: number, id: number) => sum + (legendsOf.get(id) ?? 0), 0),
+      heritage: f.playable === false ? 0 : f.originals.reduce((sum: number, id: number) => sum + (legendsOf.get(id) ?? 0), 0),
       ...(f.competition != null ? { competition: f.competition } : {}),
       ...(kit ? { kit } : {}),
       ...fictionalKits(f as { originals: number[] }, clubById),
+      ...(f.area !== undefined ? { area: f.area } : {}),
+      ...(f.playable === false ? { playable: false as const } : {}),
     }
   })
   const people = pack.people.map((p: Doc): RuntimePerson => {
@@ -189,5 +191,22 @@ export function buildRuntimePack(pack: ContentPack, almanac?: RuntimeAlmanac): R
     players,
     coaches,
     referees,
+    ...(pack.areas ? { areas: pack.areas.map((a) => a.name) } : {}),
+  }
+}
+
+/** The pack as a career begun before the game read areas knows it: no areas, no area or playable, heritage from players. */
+export function packByCountry(pack: RuntimePack): RuntimePack {
+  if (pack.areas === undefined && !pack.fictionalClubs.some((f) => f.playable === false)) return pack
+  const playersOf = new Map<number, number>()
+  for (const p of pack.players) playersOf.set(p.club, (playersOf.get(p.club) ?? 0) + 1)
+  const { areas: _areas, ...rest } = pack
+  return {
+    ...rest,
+    fictionalClubs: pack.fictionalClubs.map((f) => {
+      const { area: _area, playable, ...club } = f
+      if (playable !== false) return club
+      return { ...club, heritage: f.originals.reduce((sum, id) => sum + (playersOf.get(id) ?? 0), 0) }
+    }),
   }
 }

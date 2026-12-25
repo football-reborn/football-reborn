@@ -10,7 +10,7 @@ const USER = 3
 const phase = (name: string, day: number | null, matchday: number | null) => ({ name, day, matchday }) as CareerView['phase']
 const career = (p: CareerView['phase'], friendlies: UserFriendlyView[] = [], nextCup: NextCupView | null = null): CareerView => ({
   kind: 'career', season: 1, phase: p, userClubId: USER, league: 0, division: 0, budgetK: 1000, nextFixture: null, nextCup, lastCup: null, followed: false, almanac: null, manager: null, board: null, sacking: null, moments: [],
-  decisions: [], offers: [], version: 1, squadProblems: [], friendlies, areas: [0, 1, 2, 3], secunda: true,
+  decisions: [], offers: [], version: 1, squadProblems: [], friendlies, areas: [0, 1, 2, 3], areaNames: ['', '', '', ''], secunda: true,
 })
 const friendly = (day: number, played = false): UserFriendlyView => ({ day, opponentId: 40 + day, home: day % 2 === 1, homeGoals: played ? 1 : null, awayGoals: played ? 0 : null, referee: null })
 const FOUR = [friendly(5), friendly(9), friendly(13), friendly(17)]

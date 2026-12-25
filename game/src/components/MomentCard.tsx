@@ -6,6 +6,7 @@
 // last frame.
 import { useEffect, useRef } from 'react'
 
+import { worldShape } from '../app/world-shape.ts'
 import { momentHeadline, momentLine, momentTone, type MomentTone } from '../app/moments.ts'
 import { clubNameText } from '../i18n/names.ts'
 import { t } from '../i18n/t.ts'
@@ -64,7 +65,8 @@ export function MomentCard({ moment, onDone }: { moment: Moment; onDone: () => v
       {!sombre && sign}
       <div className="moment-band">
         <p className="t-label m-0" data-testid="moment-season">{t('moment.season', { season: moment.season })}</p>
-        <p className="t-title m-0" data-testid="moment-head">{headline}</p>
+        {/* an almanac's own league name may hold a word wider than the band */}
+        <p className={`t-title m-0${worldShape().names.some((n) => n !== null) ? ' wrap-anywhere!' : ''}`} data-testid="moment-head">{headline}</p>
         {club && <p className="t-data m-0" data-testid="moment-club">{clubNameText(club, mode)}</p>}
         <p className="moment-line m-0" data-testid="moment-line">{momentLine(moment)}</p>
       </div>

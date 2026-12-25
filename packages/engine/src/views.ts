@@ -193,14 +193,14 @@ export interface DrawClubView {
  */
 export interface WorldSizesView { kind: 'world-sizes'; chosen: WorldSizeView; suggested: WorldSizeView; areas: SizeAreaView[]; sizes: WorldSizeRowView[] }
 export interface WorldSizeView { areas: number[]; secunda: boolean }
-export interface SizeAreaView { area: number; clubs: number }
+export interface SizeAreaView { area: number; clubs: number; name: string | null }
 export interface WorldSizeRowView {
   leagues: number; secunda: boolean; areas: number[]; clubs: number; alone: boolean; players: SizeNeedView; coaches: SizeNeedView; generatedClubs: number
 }
 export interface SizeNeedView { need: number; have: number; generated: number }
 export interface WorldDrawView {
   kind: 'world-draw'; seed: string; redraws: number[]; suggested: number
-  leagues: { league: number; area: number; divisions: { division: number; clubs: DrawClubView[] }[] }[]   // area: the league's WM-124 area (WM-248)
+  leagues: { league: number; area: number; name: string | null; divisions: { division: number; clubs: DrawClubView[] }[] }[]   // area: the league's WM-124 area (WM-248); name: the almanac's own name for it, null without own areas
 }
 export interface PhaseView { name: 'draft' | 'summer-window' | 'matchday' | 'cup-day' | 'winter-window' | 'summary' | 'youth-draft'; day: number | null; matchday: number | null }
 /** WM-280, WM-281, WM-286: the user's board at his club: objectives, confidence out of 100, terms, worry and the last review. */
@@ -223,6 +223,7 @@ export interface CareerView {
   followed: boolean   // a followed match is open, and every other change waits until it ends
   friendlies: UserFriendlyView[]   // WM-214: the user's friendlies of the season in day order; none without a club or in a one-league world
   areas: number[]   // WM-248: each league's WM-124 area, which names it
+  areaNames: string[]   // parallel to `areas`: the almanac's own name for it, '' without own areas
   secunda: boolean   // WM-248: the leagues keep their Liga Secunda, so a division's tier is its id's parity; without, every division is a Liga Prima
   almanac: AlmanacRecord | null   // the almanac the career plays on, its repository, commit, fingerprint, version and description; null when the career was started without one
   manager: UserManagerView | null   // WM-233: the user's manager, or the one who retired while the pick of the next waits
@@ -753,7 +754,7 @@ const SHAPES = {
   'coach-legend': { developing: 'stars', motivating: 'stars', discipline: 'stars', reading: 'stars', style: '@coach-style' },
   'formation-slots': { formation: 'str', slots: '[]str' },
   'coach-style': { tempo: 'int', width: 'int', pressing: 'int', lineHeight: 'int', passingStyle: 'int', mentality: 'int' },
-  'draw-league': { league: 'int', area: 'int', divisions: '[]@draw-division' },
+  'draw-league': { league: 'int', area: 'int', name: 'str?', divisions: '[]@draw-division' },
   'draw-division': { division: 'int', clubs: '[]@draw-club' },
   'draw-club': { clubId: 'int', name: 'str', shortName: 'str', realName: 'str?', heritage: 'int', popularity: 'stars', seats: 'int', primaryColour: 'str', secondaryColour: 'str', crestPartition: 'str', crestCharge: 'str', kitShirt: 'str?', kitSecond: 'str?' },
   phase: { name: 'str', day: 'int?', matchday: 'int?' },
@@ -890,13 +891,13 @@ const SHAPES = {
   'world-draw': { kind: 'str', seed: 'str', redraws: '[]int', suggested: 'int', leagues: '[]@draw-league' },
   'world-sizes': { kind: 'str', chosen: '@world-size', suggested: '@world-size', areas: '[]@size-area', sizes: '[]@world-size-row' },
   'world-size': { areas: '[]int', secunda: 'bool' },
-  'size-area': { area: 'int', clubs: 'int' },
+  'size-area': { area: 'int', clubs: 'int', name: 'str?' },
   'world-size-row': { leagues: 'int', secunda: 'bool', areas: '[]int', clubs: 'int', alone: 'bool', players: '@size-need', coaches: '@size-need', generatedClubs: 'int' },
   'size-need': { need: 'int', have: 'int', generated: 'int' },
   career: {
     kind: 'str', season: 'int', phase: '@phase', userClubId: 'int?', league: 'int', division: 'int', budgetK: 'int?', nextFixture: '@next-fixture?', nextCup: '@next-cup?', lastCup: 'int?',
     decisions: '[]|decision', offers: '[]@offer', version: 'int', squadProblems: '[]|squad-problem', followed: 'bool', friendlies: '[]@user-friendly',
-    areas: '[]int', secunda: 'bool', almanac: '@almanac-record?',
+    areas: '[]int', areaNames: '[]str', secunda: 'bool', almanac: '@almanac-record?',
     manager: '@user-manager?',
     board: '@user-board?', sacking: '@user-sacking?',   // WM-280…WM-286
     moments: '[]@moment',

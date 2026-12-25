@@ -28,7 +28,7 @@ import { emptyPress, publishIssue } from './press.ts'
 import { userManagerFor } from './user-manager.ts'
 import { standings } from './standings.ts'
 import type { CareerError, CareerOptions, Command, Decision, Phase, Role, Session, SimulateTarget, SquadProblem, StopReason, World, WorldSize } from './types.ts'
-import { drawCoaches, drawReferees, drawWorld, exPlayerCandidates, FULL_WORLD, openEconomy, openingElevens, seedAcademy, seedFourLeagueWorld, seedWorld, type WorldShape } from './world.ts'
+import { drawCoaches, drawReferees, drawWorld, exPlayerCandidates, FULL_WORLD, openEconomy, openingElevens, readsOwnAreas, seedAcademy, seedFourLeagueWorld, seedWorld, type WorldShape } from './world.ts'
 
 /**
  * WM-124, WM-125: the four-league world a career on `seed` plays, the one New Career shows before the user chooses. `redraws[l]`
@@ -67,6 +67,7 @@ export function createCareer(pack: PackIndex, opts: CareerOptions): Session | { 
   session.world.press = emptyPress(session.world)
   publishIssue(session, { kind: 'draft', season: session.world.season })
   if (opts.almanac) session.world.almanac = { ...opts.almanac }   // the career's almanac, kept with the world
+  if ('league' in opts && readsOwnAreas(pack.pack)) session.world.ownAreas = true   // WM-124: the career plays its almanac's own areas
   if (opts.boardKeepsUser) session.boardKeepsUser = true   // tests only; the session keeps it, the world and the save never do
   return session
 }

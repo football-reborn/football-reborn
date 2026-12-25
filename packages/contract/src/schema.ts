@@ -109,6 +109,8 @@ export interface ContentPack {
   coaches?: Doc[]
   referees?: Doc[]
   trophies?: Doc[]
+  /** the almanac's areas, present only when a main club names one. */
+  areas?: { id: string; name: string }[]
 }
 
 export type ContractErrorCode =
@@ -116,7 +118,7 @@ export type ContractErrorCode =
   | 'rating-range' | 'proficiency' | 'dangling-ref' | 'league' | 'fictional-club' | 'dna-code' | 'duplicate-qid' | 'almanac'
   | 'dangling-person' | 'shared-person' | 'founded' | 'trophy' | 'look' | 'source'
   | 'dangling-coach-person' | 'shared-coach-person' | 'coach-stars' | 'coach-formation' | 'coach-characteristics'
-  | 'dangling-referee-person' | 'shared-referee-person' | 'kit'
+  | 'dangling-referee-person' | 'shared-referee-person' | 'kit' | 'area'
 export interface ContractError { code: ContractErrorCode; message: string }
 
 export interface RuntimeCompetition { id: number; name: string; country: string; tier: number; format: string }
@@ -140,6 +142,10 @@ export interface RuntimeFictionalClub {
   /** the home and away kits of that same original, as the followed match draws them; absent with `kit`, and the away kit when the original has none. */
   homeKit?: RuntimeKit
   awayKit?: RuntimeKit
+  /** index into the pack's areas; absent when the almanac has none in use or the club names none. */
+  area?: number
+  /** false keeps the club out of every world; absent otherwise. */
+  playable?: false
 }
 /** a real club's kit without its sources: colours as #rrggbb, the pattern plain, stripes, hoops, halves or sash. */
 export interface RuntimeKit { shirt: string; pattern: string; patternColour?: string; trim: string; shorts: string; socks: string; description: string }
@@ -236,4 +242,6 @@ export interface RuntimePack {
   coaches: RuntimeCoach[]
   /** absent in a pack built before runtime v7, which then has no referee. */
   referees?: RuntimeReferee[]
+  /** the almanac's area names in its order; absent when the almanac has none in use. */
+  areas?: string[]
 }

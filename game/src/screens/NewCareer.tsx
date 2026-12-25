@@ -60,7 +60,7 @@ export function NewCareer({ onStart }: { onStart(): void }) {
   // on a phone the club and its league take a row of their own over the two keys
   const foot = (
     <>
-      <p className="m-0 basis-full sm:flex-1" data-testid="club-foot">{chosen ? t('club.foot', { club: clubNameText(chosen.c, mode), division: divisionName(chosen.l, chosen.tier) }) : ''}</p>
+      <p className="m-0 basis-full sm:flex-1 wrap-anywhere" data-testid="club-foot">{chosen ? t('club.foot', { club: clubNameText(chosen.c, mode), division: divisionName(chosen.l, chosen.tier) }) : ''}</p>
       <button type="button" className="btn flex-1 sm:flex-none" data-testid="btn-new-draw" onClick={() => setAsking(true)}>{t('club.new-draw')}</button>
       <button type="button" className="btn btn-primary flex-1 sm:flex-none" data-testid="btn-start-career" disabled={!chosen} onClick={onStart}>{t('club.start')}</button>
     </>
@@ -79,7 +79,7 @@ export function NewCareer({ onStart }: { onStart(): void }) {
         {s.draw.leagues.map((l) => (
           <button
             key={l.league} type="button" role="tab" aria-selected={l.league === s.league} data-testid={`tab-league-${l.league}`}
-            className={`btn btn-back px-1 ${l.league === s.league ? 'btn-primary' : ''}`} onClick={() => s.chooseLeague(l.league)}
+            className={`btn btn-back px-1 wrap-anywhere ${l.league === s.league ? 'btn-primary' : ''}`} onClick={() => s.chooseLeague(l.league)}
           >
             {leagueName(l.league)}
           </button>
@@ -88,7 +88,7 @@ export function NewCareer({ onStart }: { onStart(): void }) {
       <div ref={lists}>
         {league.divisions.slice(0, both ? 2 : 1).map((d, tier) => (
           <section key={d.division} className="mt-4" data-testid={`division-${d.division}`}>
-            <h2 className="t-label m-0 mb-1 text-muted">{divisionName(league.league, tier)}</h2>
+            <h2 className="t-label m-0 mb-1 text-muted wrap-anywhere">{divisionName(league.league, tier)}</h2>
             <ul className="rows m-0 list-none p-0">
               <li className="club-cols club-head t-label text-muted" aria-hidden="true">
                 <span /><span>{t('club.club')}</span><span>{t('club.heritage')}</span><span>{t('club.popularity')}</span><span>{t('club.seats')}</span>

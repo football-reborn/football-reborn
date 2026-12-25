@@ -5,11 +5,12 @@ import assert from 'node:assert/strict'
 
 import { DNA_CODE_PATTERN, RATING_FIELDS, type RuntimePack } from '@football-reborn/contract'
 import {
-  WORLD_SIZES, applyCommand, areaOf, buildPackIndex, careerWorld, clubsNeeded, coachesNeeded, continentalPlaces, createCareer, cupGroupFixtures,
-  defaultSize, drawWorld, generateWorld, generatedPartProblem, harnessUserClub, leagueCupPlan, playersNeeded, runQuery, stream,
+  WORLD_SIZES, applyCommand, areaClubLists, areaOf, areaOfClub, buildPackIndex, careerWorld, clubsNeeded, coachesNeeded, continentalPlaces, createCareer,
+  cupGroupFixtures, defaultSize, drawWorld, exPlayerCandidates, generateWorld, generatedPartProblem, harnessUserClub, leagueCupPlan, playersNeeded, runQuery,
+  sizeNeeds, sizesOf, stream, worldSizesView,
   type ClubId, type CupGroup, type GeneratedWorld, type Role,
 } from '../../packages/engine/src/index.ts'
-import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from '../../packages/engine/test/generate-packs.ts'
+import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, OWN, SMALL, TWO } from '../../packages/engine/test/generate-packs.ts'
 import { testUser } from '../../packages/engine/test/synthetic-pack.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 
@@ -22,6 +23,9 @@ const profile = (p: RuntimePack['players'][number]) => JSON.stringify([
 
 let gen: GeneratedWorld | null = null
 const generated = () => (gen ??= generateWorld({ almanac: SMALL, almanacClubs: CLUBS, official: OFFICIAL, officialClubs: OFFICIAL_CLUBS, size: TWO, seed: 'wsz' }))
+const OWN_TWO = { areas: [0, 1], secunda: false }
+let own: GeneratedWorld | null = null
+const ownGenerated = () => (own ??= generateWorld({ almanac: OWN, almanacClubs: OFFICIAL_CLUBS, official: OFFICIAL, officialClubs: OFFICIAL_CLUBS, size: OWN_TWO, seed: 'wsz-own' }))
 
 export const rows: RowExecutors = {
   'WSZ-001'() {
@@ -166,5 +170,60 @@ export const rows: RowExecutors = {
     assert.ok(view.kind === 'career', 'the career view')
     assert.deepEqual(view.areas, [0, 2])
     assert.equal(view.secunda, false)
+  },
+  'WSZ-008'() {
+    assert.deepEqual(sizesOf(OWN), WORLD_SIZES.filter((s) => s.leagues === 2))
+    const view = worldSizesView(OWN, null)
+    assert.equal(view.sizes.length, 2)
+    assert.ok(view.sizes.every((r) => r.leagues === 2))
+    assert.deepEqual(defaultSize(OWN), { areas: [0, 1], secunda: false })
+  },
+  'WSZ-009'() {
+    const g = ownGenerated(), index = buildPackIndex(g.pack, 'wsz-own'), keptOut = OWN.fictionalClubs.find((c) => c.playable === false)!
+    assert.equal(exPlayerCandidates(index, g.clubs).get(keptOut.id as ClubId), undefined)
+    for (let s = 0; s < 10; s++) {
+      const shape = drawWorld(index, stream(`wsz-own-${s}`, 'world'), () => null, OWN_TWO)
+      assert.equal(shape.leagues.length, 2)
+      shape.leagues.forEach((l, i) => {
+        assert.equal(l.clubIds.length, 20)
+        for (const k of l.clubIds) {
+          assert.equal(areaOfClub(g.pack, index.clubById.get(k)!), i)
+          assert.notEqual(k, keptOut.id)
+        }
+      })
+    }
+  },
+  'WSZ-010'() {
+    const need = sizeNeeds(OWN, OWN_TWO).clubs.find((c) => c.area === 1)!
+    assert.deepEqual([need.need, need.have, need.generated], [20, 12, 8])
+    const g = ownGenerated(), added = g.pack.fictionalClubs.slice(OWN.fictionalClubs.length)
+    assert.equal(added.length, need.generated)
+    assert.equal(areaClubLists(g.pack)[1].length, 20)
+    const counts = Array.from({ length: 4 }, () => 0)
+    for (const c of OWN.fictionalClubs.filter((c) => c.area === 1 && c.playable !== false && c.heritage > 0)) counts[areaOf(c.country)]++
+    const donor = counts.reduce((best, n, a) => (n > counts[best] ? a : best), 0)
+    const countries = new Set(OFFICIAL.fictionalClubs.filter((c) => c.heritage > 0 && areaOf(c.country) === donor).map((c) => c.country))
+    for (const c of added) {
+      assert.equal(c.area, 1)
+      assert.ok(countries.has(c.country), `${c.name}: ${c.country}`)
+    }
+  },
+  'WSZ-011'() {
+    const g = ownGenerated(), pack = buildPackIndex(g.pack, 'wsz-own')
+    const shape = careerWorld(pack, 'wsz-own', [], OWN_TWO)
+    const s = createCareer(pack, { seed: 'wsz-own', league: 0, userClubId: harnessUserClub(pack, shape), clubs: g.clubs, ...testUser(pack), size: OWN_TWO })
+    if ('error' in s) assert.fail(s.error)
+    assert.equal(s.world.ownAreas, true)
+    const view = runQuery(s, { type: 'career' })
+    assert.ok(view.kind === 'career')
+    assert.deepEqual(view.areaNames, ['Northern League', 'Southern League'])
+    const off = buildPackIndex(OFFICIAL, 'wsz-off')
+    const offShape = careerWorld(off, 'wsz-off', [], TWO)
+    const o = createCareer(off, { seed: 'wsz-off', league: 0, userClubId: harnessUserClub(off, offShape), clubs: OFFICIAL_CLUBS, ...testUser(off), size: TWO })
+    if ('error' in o) assert.fail(o.error)
+    assert.equal('ownAreas' in o.world, false)
+    const ov = runQuery(o, { type: 'career' })
+    assert.ok(ov.kind === 'career')
+    assert.deepEqual(ov.areaNames, ['', ''])
   },
 }

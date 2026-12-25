@@ -18,8 +18,8 @@ export { buildDerived, deriveClone, type CloneDerived, type Derived } from './de
 export { draftOnClock, draftOrder, draftStep, draftTiers, draftTurn, freeOfRole, roundRole, runDraft, startDraft, type DraftChoice, type DraftState } from './draft.ts'
 export { chooseDraftPick, draftScore } from './ai/draft.ts'
 export {
-  FULL_WORLD, ROLES, addClone, addCoach, addExPlayers, areaClubs, areaOf, blockedDna, coachesFor, createWorld, drawClubs, drawCoachDna, drawCoaches, drawIntakeDna, drawWorld, emptyWorld, exPlayerCandidates, fillSquads,
-  freeAgents, heritageRank, managerOf, openEconomy, openingElevens, poolPerRole, redrawSquad, samplePool, seedAcademy, seedFourLeagueWorld, seedWorld, worldHash, worldShortfall, type WorldShape,
+  FULL_WORLD, ROLES, addClone, addCoach, addExPlayers, areaClubLists, areaClubs, areaCount, areaOf, areaOfClub, blockedDna, coachesFor, createWorld, drawClubs, drawCoachDna, drawCoaches, drawIntakeDna, drawWorld, emptyWorld, exPlayerCandidates, fillSquads,
+  freeAgents, heritageRank, managerOf, openEconomy, openingElevens, poolPerRole, readsOwnAreas, redrawSquad, samplePool, seedAcademy, seedFourLeagueWorld, seedWorld, worldFits, worldHash, worldShortfall, type WorldShape,
 } from './world.ts'
 export { assignShirts, classicNumbers, leaveTakers, setClub, signClone } from './shirts.ts'
 export { endLoanCostK, lendClone, loansIn, loansOut, ownerOf, returnLoan, returnLoans } from './loans.ts'   // WM-270, WM-276; WM-92; WM-87
@@ -57,7 +57,7 @@ export {
   divisionOf, divisionPositions, divisionTier, fixtureList, hasSecunda, leagueArea, leagueDivisions, leagueOf, matchdayOf, roundRobin, schedule, seasonPositions, userDivision, userLeague,
 } from './fixtures.ts'
 export {
-  WORLD_SIZES, areaClubCounts, clubsNeeded, coachesNeeded, defaultAreas, defaultSize, fillsAlone, generateWorld, playersNeeded, sizeChoices, sizeKey, sizeNeeds, withGenerated, generatedPartProblem,
+  WORLD_SIZES, areaClubCounts, clubsNeeded, coachesNeeded, defaultAreas, defaultSize, fillsAlone, generateWorld, playersNeeded, sizeChoices, sizeFits, sizeKey, sizeNeeds, sizesOf, withGenerated, generatedPartProblem,
   type GeneratedPart, type GeneratedWorld, type SizeNeeds,
 } from './generate.ts'
 export { advanceWatched, drawFriendlies, endSummerDay, friendliesDue, friendlyDaySteps, openSummerWindow, openWatch, playFriendlies, todaysFriendly, watchState } from './friendlies.ts'

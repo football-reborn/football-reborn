@@ -6,7 +6,7 @@
 // deal and answer lines, with no terms row.
 import { bar, compRow, fact, gap, keyed, line, lineRoom, story, wrap, type Ink, type Person, type TtRow } from './terminal.ts'
 import { cupTag, friendlyTag, leagueTag, type CompetitionTag } from './competition-tag.ts'
-import { cupName, divisionText } from './competition-names.ts'
+import { cupName, divisionText, leagueName } from './competition-names.ts'
 import { momentHeadline, momentKey, momentLine, momentTone } from '../app/moments.ts'
 import { waitsParams } from '../app/offer.ts'
 import { minuteLabel } from './match/clock.ts'
@@ -19,7 +19,6 @@ import { pickVariant } from '../news/variant.ts'
 import type {
   AnswerView, CloneNameView, MatchReportView, Moment, NewsIssueView, NewsItemView, NewsMissingView, NewsResultView, NewspaperView, RumourView, TransferItemView,
 } from '../worker/protocol.ts'
-import { leagueArea } from '../app/world-shape.ts'
 import { reasonsText } from './board-text.ts'
 
 export type PageContext = TextContext
@@ -491,13 +490,13 @@ function itemRows(c: PageContext, issue: NewsIssueView, item: NewsItemView): TtR
       return rows
     }
     case 'other-league': {
-      const rows: TtRow[] = [line(t(`league.${leagueArea(item.league)}` as Key), '', 'muted', `ol:${item.league}`)]
+      const rows: TtRow[] = [line(leagueName(item.league), '', 'muted', `ol:${item.league}`)]
       if (item.leader) rows.push(line(`${t('news.leader')} ${long(c, item.leader.clubId)}`, formatDecimal(item.leader.points), 'text', `ol:${item.league}:leader`))
       if (item.win) rows.push(...wrapped(`${long(c, item.win.homeId)} ${item.win.homeGoals}–${item.win.awayGoals} ${long(c, item.win.awayId)}`, t('news.biggest-win'), 'text', `ol:${item.league}:win`))
       return rows
     }
     case 'cup-match': {
-      const cup = item.cup.kind === 'league' ? t('news.cup.league', { league: t(`league.genitive.${leagueArea(item.cup.league)}` as Key) }) : t(`news.cup.continental-${item.cup.cup}` as Key)
+      const cup = cupName(item.cup)
       const extra = item.penaltiesWinner !== null ? ` · ${t('news.cup.penalties', { club: long(c, item.penaltiesWinner) })}` : item.extraTime ? ` · ${t('news.cup.extra-time')}` : ''
       // the cup and its round on the label of its kind
       const kind = item.cup.kind === 'league' ? 'national' : 'international'
@@ -520,7 +519,7 @@ function movesRows(c: PageContext, items: NewsItemView[]): TtRow[] {
   const rows: TtRow[] = []
   const moves = items.filter((i): i is Extract<NewsItemView, { kind: 'move' }> => i.kind === 'move')
   for (const league of [...new Set(moves.map((m) => m.league))]) {
-    rows.push(line(t(`league.${leagueArea(league)}` as Key), '', 'muted', `moves:${league}`))
+    rows.push(line(leagueName(league), '', 'muted', `moves:${league}`))
     for (const kind of ['promoted', 'relegated', 'left', 'entered'] as const) {
       const clubs = moves.filter((m) => m.league === league && m.case === kind).map((m) => carriedClubText(c, m.club))
       if (clubs.length) rows.push(...para(t(`news.move.${kind}` as Key, { clubs: listText(clubs) }), ink(c, ...moves.filter((m) => m.league === league && m.case === kind).map((m) => m.clubId)), `moves:${league}:${kind}`))

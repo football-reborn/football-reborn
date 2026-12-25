@@ -168,6 +168,8 @@ export const en = {
   // page 145: the world's size (WM-248)
   'size.title': 'Choose the world',
   'size.story': 'The world holds 2, 3 or 4 leagues, one per region. The game invents the players, coaches and clubs the DNA bank lacks.',
+  'size.story.2': 'The world holds 2 leagues, one per region. The game invents the players, coaches and clubs the DNA bank lacks.',
+  'size.story.3': 'The world holds 2 or 3 leagues, one per region. The game invents the players, coaches and clubs the DNA bank lacks.',
   'size.fact.prima': 'LIGA PRIMA',
   'size.fact.prima-text': 'each league’s first division, 20 clubs',
   'size.fact.secunda': 'LIGA SECUNDA',
@@ -249,7 +251,7 @@ export const en = {
 
   // pages 200–204: the world draw
   'draw.title': 'The world draw',
-  'draw.story': 'Under the Accord, four machines share Earth’s energy and water by football results. Each draws its league’s 40 clubs; heritage raises a club’s chance.',
+  'draw.story': 'Under the Accord, the machines share Earth’s energy and water by football results. Each draws its league’s clubs; heritage raises a club’s chance.',
   'draw.fact.heritage': 'HERITAGE',
   'draw.fact.heritage-text': 'the club’s legends in the DNA bank',
   'draw.page': 'page {no}',

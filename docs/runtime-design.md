@@ -3867,6 +3867,11 @@ The 20-club league of §5–§18 stays as the engine's test and calibration fixt
 its fixture behaviour, and the world is the same engine run over 8 divisions and 6 cups. The rules
 are WM-124…WM-142.
 
+An almanac may name 2 to 4 areas of its own and keep clubs out (format 1.2). The runtime pack then holds `areas`, the names, and on
+a fictional club `area`, an index into them, and `playable: false` with heritage 0; `areaOfClub` (`world.ts`) is the only function
+that says a club's area. The world of a career begun on such an almanac holds `ownAreas: true`. The host opens a saved world without
+it on `packByCountry(pack)`, the pack without the two fields, so its areas, names and entering clubs stay those it began with.
+
 ### 19.1 Competition model
 
 ```ts

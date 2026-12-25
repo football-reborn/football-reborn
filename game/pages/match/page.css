@@ -224,7 +224,7 @@ body:not(.full) .ctl{position:sticky;bottom:0;z-index:4;background:var(--bg);pad
   /* the competition's label is one run of text that wraps between its words onto a second line instead of being cut; the
      round ("· Matchday 1") goes to the next line whole when it does not fit after the name, and wraps between its own words only
      when it is wider than the label */
-  body:not(.full) .compl{order:1;display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+  body:not(.full) .compl{order:1;display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
   body:not(.full) .compl svg{display:inline-block;vertical-align:-1px;margin-right:6px}
   body:not(.full) .compl .r{display:inline-block;margin-left:.35em}
   body:not(.full) .compl .r::before{content:'·\00a0'}

@@ -157,7 +157,7 @@ function ManagerCard({ card }: { card: ManagerCardView }) {
         <dd className="m-0" data-testid="manager-card-trophies" data-count={card.trophies.length}>
           {card.trophies.length === 0 ? <span className="text-muted">{t('people.card.no-trophies')}</span> : (
             <ul className="m-0 list-none p-0">
-              {card.trophies.map((x) => <li key={`${x.season}-${x.competition}`} data-testid="manager-card-trophy"><span className="t-data">{seasonYears(x.season)}</span> {competitionText(clubs, x.competition)}</li>)}
+              {card.trophies.map((x) => <li key={`${x.season}-${x.competition}`} className="wrap-anywhere" data-testid="manager-card-trophy"><span className="t-data">{seasonYears(x.season)}</span> {competitionText(clubs, x.competition)}</li>)}
             </ul>
           )}
         </dd>
@@ -222,7 +222,7 @@ function RefereeMatch({ m }: { m: RefereeMatchView }) {
   const when = refereeMatchWhen(m, season, m.day === null ? competitionText(clubs, m.competition) : '')
   return (
     <li className="py-1" data-testid="referee-card-match" data-competition={m.competition} data-home={m.homeId} data-away={m.awayId} data-yellow={m.yellow} data-red={m.red} data-penalties={m.penalties}>
-      <span className="t-label block text-muted">{when}</span>
+      <span className="t-label block text-muted wrap-anywhere">{when}</span>
       <span className="block">{name(m.homeId)} {t('league.score', { home: m.homeGoals, away: m.awayGoals })} {name(m.awayId)}</span>
       <span className="t-data block text-muted">{t('people.ref.cards', { yellow: m.yellow, red: m.red, penalties: m.penalties })}</span>
     </li>

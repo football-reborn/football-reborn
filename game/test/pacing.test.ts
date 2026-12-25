@@ -10,7 +10,7 @@ import { FRIENDLY_COMPETITION, type CareerView, type Decision } from '../src/wor
 
 const career = (phase: CareerView['phase'], decisions: Decision[] = [], lastCup: number | null = null): CareerView => ({
   kind: 'career', season: 1, phase, userClubId: 3, league: 0, division: 0, budgetK: 1000, nextFixture: null, nextCup: null, lastCup, followed: false, almanac: null, manager: null, board: null, sacking: null, moments: [],
-  decisions, offers: [], version: 1, squadProblems: [], friendlies: [], areas: [0, 1, 2, 3], secunda: true,
+  decisions, offers: [], version: 1, squadProblems: [], friendlies: [], areas: [0, 1, 2, 3], areaNames: ['', '', '', ''], secunda: true,
 } as unknown as CareerView)
 const matchday = { name: 'matchday', day: null, matchday: 4 } as CareerView['phase']
 const summer = { name: 'summer-window', day: 3, matchday: null } as CareerView['phase']

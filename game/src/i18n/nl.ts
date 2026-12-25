@@ -159,6 +159,8 @@ export const nl: Partial<Record<Key, string>> = {
 
   'size.title': 'Kies de wereld',
   'size.story': 'De wereld telt 2, 3 of 4 competities, één per regio. Spelers, trainers en clubs die de DNA-bank mist, verzint het spel.',
+  'size.story.2': 'De wereld telt 2 competities, één per regio. Spelers, trainers en clubs die de DNA-bank mist, verzint het spel.',
+  'size.story.3': 'De wereld telt 2 of 3 competities, één per regio. Spelers, trainers en clubs die de DNA-bank mist, verzint het spel.',
   'size.fact.prima': 'LIGA PRIMA',
   'size.fact.prima-text': 'de hoogste divisie van elke competitie, 20 clubs',
   'size.fact.secunda': 'LIGA SECUNDA',
@@ -238,7 +240,7 @@ export const nl: Partial<Record<Key, string>> = {
   'name.error.capital': 'Een voornaam begint met een hoofdletter.',
 
   'draw.title': 'De loting van de wereld',
-  'draw.story': 'Volgens het Akkoord verdelen vier machines energie en water van de aarde op basis van voetbaluitslagen. Elk loot 40 clubs voor de eigen competitie; historie vergroot de kans van een club.',
+  'draw.story': 'Volgens het Akkoord verdelen de machines energie en water van de aarde op basis van voetbaluitslagen. Elk loot de clubs voor de eigen competitie; historie vergroot de kans van een club.',
   'draw.fact.heritage': 'HISTORIE',
   'draw.fact.heritage-text': 'de legendes van de club in de DNA-bank',
   'draw.page': 'pagina {no}',

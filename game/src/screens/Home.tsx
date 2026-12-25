@@ -376,7 +376,7 @@ export function Home() {
               {facts.map(([id, term, value, ddAttrs]) => (
                 <div key={id} className="contents">
                   <dt className="t-label text-muted" data-testid={`home-${id}-term`}>{term}</dt>
-                  <dd className="m-0" data-testid={`home-${id}`} {...ddAttrs}>{value}</dd>
+                  <dd className={`m-0${id === 'league' ? ' min-w-0 wrap-anywhere' : ''}`} data-testid={`home-${id}`} {...ddAttrs}>{value}</dd>
                 </div>
               ))}
             </dl>

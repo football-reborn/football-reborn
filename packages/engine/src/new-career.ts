@@ -4,7 +4,7 @@
 import { coachValue, toStars, type RuntimePack } from '@football-reborn/contract'
 
 import { careerWorld } from './career.ts'
-import { WORLD_SIZES, areaClubCounts, defaultAreas, defaultSize, fillsAlone, sizeNeeds } from './generate.ts'
+import { areaClubCounts, defaultAreas, defaultSize, fillsAlone, sizeFits, sizeNeeds, sizesOf } from './generate.ts'
 import type { WorldSize } from './types.ts'
 import { FULL_WORLD, ROLES } from './world.ts'
 import { WM18, WM125 } from './constants.ts'
@@ -77,7 +77,7 @@ export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly n
   const byHeritage = (ids: readonly ClubId[]) => [...ids].sort((a, b) => pack.clubById.get(b)!.heritage - pack.clubById.get(a)!.heritage || a - b)
   const tiers = size.secunda ? [0, 1] : [0]
   const leagues = shape.leagues.map((_, league) => ({
-    league, area: size.areas[league],
+    league, area: size.areas[league], name: pack.pack.areas?.[size.areas[league]] ?? null,
     divisions: tiers.map((tier) => ({ division: league * tiers.length + tier, clubs: byHeritage(shape.divisions[league * tiers.length + tier].clubIds).map(row) })),
   }))
   return { kind: 'world-draw', seed, redraws: leagues.map((l) => redraws[l.league] ?? 0), suggested: byHeritage(shape.leagues[0].clubIds)[0], leagues }
@@ -89,15 +89,16 @@ export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly n
  * areas with most of the almanac's clubs (defaultAreas).
  */
 export function worldSizesView(pack: RuntimePack, chosen: WorldSize | null, shown: WorldSize | null = null): WorldSizesView {
-  const suggested = defaultSize(pack), inForce = chosen ?? suggested, rows = shown ?? inForce
+  const fits = (s: WorldSize | null): s is WorldSize => s !== null && sizeFits(pack, s)
+  const suggested = defaultSize(pack), inForce = fits(chosen) ? chosen : suggested, rows = fits(shown) ? shown : inForce
   const sum = (xs: readonly { need: number; have: number; generated: number }[]) =>
     xs.reduce((t, x) => ({ need: t.need + x.need, have: t.have + x.have, generated: t.generated + x.generated }), { need: 0, have: 0, generated: 0 })
   return {
     kind: 'world-sizes',
     chosen: { areas: [...inForce.areas], secunda: inForce.secunda },
     suggested: { areas: [...suggested.areas], secunda: suggested.secunda },
-    areas: areaClubCounts(pack).map((clubs, area) => ({ area, clubs })),
-    sizes: WORLD_SIZES.map((s) => {
+    areas: areaClubCounts(pack).map((clubs, area) => ({ area, clubs, name: pack.areas?.[area] ?? null })),
+    sizes: sizesOf(pack).map((s) => {
       const areas = rows.areas.length === s.leagues ? [...rows.areas] : defaultAreas(pack, s.leagues)
       const n = sizeNeeds(pack, { areas, secunda: s.secunda })
       return {

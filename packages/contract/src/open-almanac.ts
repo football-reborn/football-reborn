@@ -16,6 +16,8 @@
 // and a short name of the place's letters, each free in the almanac; its colours the nearest of the 14 names to its own or to its current home kit's, the second white (black on
 // white) when it has one only (DEC-55), and with none, and for a crest left out, values drawn from its id;
 // - the league of the 20-club fixture (DEC-27) holds the 20 clubs with the most players whose main club they are (WM-103);
+// - the areas of a format 1.2 almanac are kept when a club that is some player's main club names one, and a club with
+// `playable: false` stays out of the league;
 // - the format's country codes that differ from the game's are mapped (Nigeria NGA → NGR and six more);
 // - a list value of a newer minor version reads as the format's fallback for it (docs/format.md, Versioning).
 // The pack passes validateContentPack when the almanac has 20 clubs or more; a smaller one fails `league` until the game
@@ -210,6 +212,23 @@ function roleOfLine(position: string): string {
   return 'M'
 }
 
+/** A manifest's area name cleaned: white space and control characters become one space, bidi marks are removed, ends trimmed. */
+const cleanAreaName = (name: string) => name.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()
+
+/** The manifest's areas when a club that is some player's main club, and not kept out, names one; else null. */
+function areasInUse(manifest: Doc, clubs: [string, Doc][], mainClubs: ReadonlySet<unknown>): { id: string; name: string }[] | null {
+  if (!Array.isArray(manifest.areas)) return null
+  const areas = manifest.areas.map((a: unknown): { id: string; name: string } => {
+    const entry = isDoc(a) ? a : {}
+    return {
+      id: typeof entry.id === 'string' ? entry.id : '',
+      name: cleanAreaName(typeof entry.name === 'string' ? entry.name : ''),
+    }
+  })
+  const ids = new Set(areas.map((a) => a.id))
+  return clubs.some(([id, c]) => mainClubs.has(id) && c.playable !== false && typeof c.area === 'string' && ids.has(c.area)) ? areas : null
+}
+
 /** A person's first and last name: given and family, else the known name's first word and the rest. */
 function namesOf(name: Doc): { firstName: string; lastName: string } {
   const words = String(name.known).trim().split(/\s+/)
@@ -355,7 +374,9 @@ export function readOpenAlmanac(built: unknown): OpenAlmanacRead {
   // Clubs and their fictional counterparts; the league takes the 20 with the most players whose main club they are.
   const heritage = new Map<string, number>()
   for (const [, p] of peopleIn) if (isDoc(p.player)) heritage.set(p.player.mainClub, (heritage.get(p.player.mainClub) ?? 0) + 1)
-  const league = new Set(clubsIn.map(([id]) => id).sort((a, b) => (heritage.get(b) ?? 0) - (heritage.get(a) ?? 0) || byCodePoint(a, b)).slice(0, LEAGUE_SIZE))
+  const areas = areasInUse(built.manifest, clubsIn, new Set(heritage.keys()))
+  const league = new Set(clubsIn.filter(([, c]) => c.playable !== false).map(([id]) => id)
+    .sort((a, b) => (heritage.get(b) ?? 0) - (heritage.get(a) ?? 0) || byCodePoint(a, b)).slice(0, LEAGUE_SIZE))
   const clubs: Doc[] = [], fictionalClubs: Doc[] = []
   const clubFile = new Map(clubsIn), clubIds = clubsIn.map(([id]) => id)
   const cloneNames = gameValues(clubIds, (id) => gameValue('clubs', clubFile.get(id)!, id, 'cloneName'), 'cloneName', 'clubs', report)
@@ -393,6 +414,8 @@ export function readOpenAlmanac(built: unknown): OpenAlmanacRead {
       crestPartition: onList(CREST_PARTITIONS, c.crest?.partition) ? c.crest.partition : CREST_PARTITIONS[draw(`${id}:partition`, CREST_PARTITIONS.length)],
       crestCharge: onList(CREST_CHARGES, c.crest?.charge) ? c.crest.charge : CREST_CHARGES[draw(`${id}:charge`, CREST_CHARGES.length)],
       originals: [clubId.get(id)], ...(league.has(id) ? { competition: 1 } : {}),
+      ...(areas && c.area !== undefined ? { area: areas.findIndex((a) => a.id === c.area) } : {}),
+      ...(c.playable === false ? { playable: false } : {}),
     })
   }
   const countryCount = new Map<string, number>()
@@ -408,6 +431,7 @@ export function readOpenAlmanac(built: unknown): OpenAlmanacRead {
       coaches: coaches.length, referees: referees.length, trophies: trophies.length,
     },
     competitions, clubs, fictionalClubs, people, players, coaches, referees, trophies,
+    ...(areas ? { areas } : {}),
   }
 
   // The Almanac: each player's career rows, national-team spells by year and individual awards.

@@ -6,7 +6,7 @@ export {
 export { legendsOf } from './legends.ts'
 export { QID_PATTERN, SOURCE_TYPES, qidOf, sourceError, type Source, type SourceType } from './sources.ts'
 export { validateContentPack } from './validate.ts'
-export { LIBERO_PROSE, buildRuntimePack, fictionalKitColours, homeKitColours, isLibero, type RuntimeAlmanac } from './runtime.ts'
+export { LIBERO_PROSE, buildRuntimePack, fictionalKitColours, homeKitColours, isLibero, packByCountry, type RuntimeAlmanac } from './runtime.ts'
 export { checkRuntimePack } from './header.ts'
 export { WM226, careerYear, coachAttributes, spellSeasons, type CoachAttributes, type CoachCareer } from './coach-attributes.ts'
 export { SLIDER_KINDS, WM234, coachRating, coachValue, characteristicsError, coachCharacteristics, type CoachCharacteristics } from './coach-characteristics.ts'

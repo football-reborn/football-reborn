@@ -3,9 +3,10 @@
 // without Liga Secunda) and generates the players, coaches and clubs the almanac lacks. A generated player or coach takes an
 // invented name, a first and a last name of two people of one nationality of the official almanac, and copies the whole profile
 // of one of its players or coaches no other generated one took, so the engine reads the values it is calibrated on; a generated
-// club takes an invented name, colours and crest, and the heritage and country of a club of the official almanac of its area,
-// with generated players as its ex-players (WM-144). The result is a runtime pack and a clubs.json the engine reads as it
-// reads any almanac's; the same almanac, size and seed always give the same pack.
+// club takes an invented name, colours and crest, and the heritage and country of a club of the official almanac of its area
+// (with own areas, the official area most of that area's clubs fall in), with generated players as its ex-players (WM-144).
+// The result is a runtime pack and a clubs.json the engine reads as it reads any almanac's; the same almanac, size and seed
+// always give the same pack.
 import {
   COLOURS, CREST_CHARGES, CREST_PARTITIONS, DNA_CODE_PATTERN, RATING_FIELDS, freeCode, inventCloneName,
   type AlmanacClubs, type RuntimeClub, type RuntimeCoach, type RuntimeFictionalClub, type RuntimePack, type RuntimePerson, type RuntimePlayer,
@@ -15,7 +16,7 @@ import { cloneFirstName } from './clone.ts'
 import { WM14, WM124, WM125, WM128, WM249 } from './constants.ts'
 import { stream, type Rng } from './rng.ts'
 import type { Role, WorldSize } from './types.ts'
-import { areaOf, drawClubs, FULL_WORLD, ROLES } from './world.ts'
+import { areaClubLists, areaCount, areaOf, drawClubs, FULL_WORLD, ROLES } from './world.ts'
 
 /** WM-14: a player of a stature the draws can take; a player of another stature never lives, so he neither fills a need nor is copied. */
 const drawable = (p: RuntimePlayer): boolean => p.statureScore >= WM14.minStature && p.statureScore <= WM14.maxStature
@@ -37,15 +38,18 @@ export const coachesNeeded = (size: WorldSize): number => WM249.coaches[sizeKey(
 /** WM-251: the clubs with a legend each league's area needs: 40 and WM-128's 3 entering with a Liga Secunda, 20 without. */
 export const clubsNeeded = (size: WorldSize): number => (size.secunda ? WM125.clubs + WM128.exits : WM125.division)
 
-/** WM-124: the fictional clubs of a pack with at least one legend, by area, ascending id. */
-function areaClubList(pack: RuntimePack): RuntimeFictionalClub[][] {
-  const areas: RuntimeFictionalClub[][] = Array.from({ length: WM124.leagues }, () => [])
-  for (const c of [...pack.fictionalClubs].sort((a, b) => a.id - b.id)) if (c.heritage > 0) areas[areaOf(c.country)].push(c)
-  return areas
-}
-
 /** WM-124: the almanac's clubs with a legend in each area. */
-export const areaClubCounts = (pack: RuntimePack): number[] => areaClubList(pack).map((cs) => cs.length)
+export const areaClubCounts = (pack: RuntimePack): number[] => areaClubLists(pack).map((cs) => cs.length)
+
+/** WM-248: the sizes of WORLD_SIZES an almanac can hold: at most areaCount(pack) leagues. */
+export const sizesOf = (pack: RuntimePack): readonly { leagues: number; secunda: boolean }[] =>
+  WORLD_SIZES.filter((s) => s.leagues <= areaCount(pack))
+
+/** WM-248: whether `size` names only areas the almanac has: its areas below areaCount(pack), at most that many leagues. */
+export const sizeFits = (pack: RuntimePack, size: WorldSize): boolean => {
+  const n = areaCount(pack)
+  return size.areas.length <= n && size.areas.every((a) => Number.isInteger(a) && a >= 0 && a < n)
+}
 
 /** WM-248: the areas of a world of `leagues` leagues, those with most of the almanac's clubs with a legend, ties to the lower area, ascending. */
 export function defaultAreas(pack: RuntimePack, leagues: number): number[] {
@@ -63,7 +67,7 @@ export interface SizeNeeds {
 
 /** WM-249…WM-252: what `size` asks of the almanac `pack`. */
 export function sizeNeeds(pack: RuntimePack, size: WorldSize): SizeNeeds {
-  const need = playersNeeded(size), coachNeed = coachesNeeded(size), clubNeed = clubsNeeded(size), areas = areaClubList(pack)
+  const need = playersNeeded(size), coachNeed = coachesNeeded(size), clubNeed = clubsNeeded(size), areas = areaClubLists(pack)
   const players = Object.fromEntries(ROLES.map((r) => {
     const have = pack.players.filter((p) => p.role === r && drawable(p)).length
     return [r, { need: need[r], have, generated: Math.max(0, need[r] - have) }]
@@ -76,9 +80,9 @@ export function sizeNeeds(pack: RuntimePack, size: WorldSize): SizeNeeds {
   }
 }
 
-/** WM-248: each size of WORLD_SIZES with its default areas, and what it asks of the almanac. */
+/** WM-248: each size of sizesOf(pack) with its default areas, and what it asks of the almanac. */
 export const sizeChoices = (pack: RuntimePack): SizeNeeds[] =>
-  WORLD_SIZES.map((s) => sizeNeeds(pack, { areas: defaultAreas(pack, s.leagues), secunda: s.secunda }))
+  sizesOf(pack).map((s) => sizeNeeds(pack, { areas: defaultAreas(pack, s.leagues), secunda: s.secunda }))
 
 /** Whether an almanac fills a size alone: the game generates none of its players and none of its clubs (WM-248). */
 export const fillsAlone = (n: SizeNeeds): boolean =>
@@ -148,7 +152,22 @@ export function generatedPartProblem(part: GeneratedPart, almanac: RuntimePack, 
     // a generated player has no prose of his own (WM-250), and a generated club no real kit, as its palette's colours dress it 
     // the real career belongs to the real coach (WM-252): a generated coach carries no spells and no honours
     const shaped = shapeOf(like, k === 'players' ? ['playingStyle', 'career'] : k === 'coaches' ? ['spells', 'honours'] : k === 'fictionalClubs' ? ['kit', 'homeKit', 'awayKit'] : [])
-    const i = (part[k] as readonly unknown[]).findIndex((x) => !shaped(x))
+    let xs = part[k] as readonly unknown[]
+    if (k === 'fictionalClubs' && almanac.areas !== undefined) {
+      const n = areaCount(almanac)
+      const bad = xs.findIndex((x) => {
+        if (typeOf(x) !== 'object') return false   // the shape check refuses it
+        const area = (x as Record<string, unknown>).area
+        return !Number.isInteger(area) || (area as number) < 0 || (area as number) >= n
+      })
+      if (bad >= 0) return `fictional club ${(xs[bad] as { id: number }).id}'s area`
+      xs = xs.map((x) => {
+        if (typeOf(x) !== 'object') return x
+        const { area: _area, ...rest } = x as Record<string, unknown>
+        return rest
+      })
+    }
+    const i = xs.findIndex((x) => !shaped(x) || (k === 'fictionalClubs' && typeOf(x) === 'object' && 'playable' in (x as object)))
     if (i >= 0) return `${k}[${i}] is not shaped as the almanac's ${k}`
   }
   const top = (xs: readonly { id: number }[]) => xs.reduce((m, x) => Math.max(m, x.id), 0)
@@ -250,6 +269,17 @@ function inventName(rng: Rng, byNationality: ReadonlyMap<string, RuntimePerson[]
 }
 
 /**
+ * WM-251: the official almanac's area whose clubs are the donors of `area`: `area` itself without own areas; with them the
+ * official (country) area most of that own area's clubs fall in, ties to the lower area, 0 when the area has no club.
+ */
+function donorArea(almanac: RuntimePack, area: number): number {
+  if (almanac.areas === undefined) return area
+  const counts = Array.from({ length: WM124.leagues }, () => 0)
+  for (const club of areaClubLists(almanac)[area] ?? []) counts[areaOf(club.country)]++
+  return counts.reduce((best, n, a) => (n > counts[best] ? a : best), 0)
+}
+
+/**
  * WM-250…WM-252: the runtime pack and clubs.json of a career that plays `size` with the almanac `almanac` (and its clubs.json),
  * the players, coaches and clubs it lacks generated from `official`, the official almanac's runtime pack (and its clubs.json),
  * from stream(seed, 'generate', …). With nothing to generate it returns the almanac as it is. Ids continue after the almanac's:
@@ -312,15 +342,17 @@ export function generateWorld(opts: { almanac: RuntimePack; almanacClubs: Almana
     }
   }
 
-  // WM-251: each area's missing clubs take the heritage and country of official clubs of the area, drawn by WM-125's weights
-  const officialAreas = areaClubList(official), exCounts = exPlayerCounts(official, opts.officialClubs)
+  // WM-251: each area's missing clubs take the heritage and country of official clubs of its donor area, drawn by WM-125's weights
+  const { areas: _officialAreas, ...officialByCountry } = official
+  const officialAreas = areaClubLists(officialByCountry), exCounts = exPlayerCounts(official, opts.officialClubs)
   const clubNames = new Set(almanac.fictionalClubs.map((c) => c.name)), shortNames = new Set(almanac.fictionalClubs.map((c) => c.shortName))
   const generatedPlayers = players.map((p) => p.id)
   for (const { area, generated } of needs.clubs) {
     if (generated === 0) continue
     const rng = stream(seed, 'generate', 'clubs', area)
-    if (officialAreas[area].length < generated) throw new Error(`pack-too-small: the official almanac has ${officialAreas[area].length} clubs in area ${area}, ${generated} needed`)
-    for (const donor of drawClubs(rng, officialAreas[area], generated)) {
+    const officialArea = donorArea(almanac, area), pool = officialAreas[officialArea] ?? []
+    if (pool.length < generated) throw new Error(`pack-too-small: the official almanac has ${pool.length} clubs in area ${officialArea}, ${generated} needed`)
+    for (const donor of drawClubs(rng, pool, generated)) {
       const id = nextFictional++, real = nextReal++
       const { name, place } = inventCloneName(`${seed}:generated-club:${id}`, clubNames)
       clubNames.add(name)
@@ -330,6 +362,7 @@ export function generateWorld(opts: { almanac: RuntimePack; almanacClubs: Almana
       fictionalClubs.push({
         id, name, shortName, latinCity: place, country: donor.country, primaryColour: primary, secondaryColour: secondary,
         crestPartition: pick(rng, CREST_PARTITIONS), crestCharge: pick(rng, CREST_CHARGES), originals: [real], heritage: donor.heritage,
+        ...(almanac.areas !== undefined ? { area } : {}),
       })
       realClubs.push({ id: real, name, longName: name, shortName, country: donor.country })
       // WM-251: as many ex-players as the donor has, of the generated players, drawn without replacement

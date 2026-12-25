@@ -45,7 +45,7 @@ export function CompetitionSheet({ world, national, international, own, ownCup, 
                 data-kept={keptHere !== null && sameCup(c, keptHere)} aria-pressed={pressed}
                 onClick={() => onPick({ section, cup: c })}
               >
-                <span>{cupName(c)}</span>
+                <span className="min-w-0 wrap-anywhere">{cupName(c)}</span>
                 {isOwn && <span className="tag tag-own">{t('league.you')}</span>}
               </button>
             )
@@ -70,7 +70,7 @@ export function CompetitionSheet({ world, national, international, own, ownCup, 
             <h3 className="t-label m-0 mb-2 text-muted">{t('comp.section.leagues')}</h3>
             {world.map((l) => (
               <div key={l.league} className="comp-sheet-league" data-testid={`comp-league-${l.league}`} data-own={l.divisions.includes(own)}>
-                <span className="comp-sheet-league-name" data-testid="comp-sheet-league-name">{leagueName(l.league)}</span>
+                <span className="comp-sheet-league-name wrap-anywhere" data-testid="comp-sheet-league-name">{leagueName(l.league)}</span>
                 {l.divisions.map((d) => {
                   const tier = l.divisions.indexOf(d)
                   const pressed = shown.section === 'leagues' && shown.division === d
