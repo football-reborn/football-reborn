@@ -21,8 +21,8 @@ import { answerStop, bootReady, homeSettled, resumeSave, watchMatchday } from '.
 import { seasonSaves } from './season-saves.ts'
 
 const SERVED = process.env.GAME_URL ?? 'http://127.0.0.1:2101'
-const FIRST_EN = 'The summers grew longer for fifty-four centuries. By 7460 the planet was too hot to live in the open, and the last humans left Earth for colonies around other stars.'
-const FIRST_IT = 'Per cinquantaquattro secoli le estati si allungarono. Nel 7460 il pianeta era troppo caldo per vivere all’aperto, e gli ultimi umani lasciarono la Terra per le colonie attorno ad altre stelle.'
+const FIRST_EN = 'For fifty-four centuries, the summers grow longer. By 7460, the planet is too hot to live in the open. The last humans leave Earth for colonies around other stars.'
+const FIRST_IT = 'Per cinquantaquattro secoli le estati si allungano. Nel 7460 il pianeta è ormai troppo caldo per vivere all’aperto. Gli ultimi umani lasciano la Terra per colonie attorno ad altre stelle.'
 const CATALOGUES = { es, pt, fr, de, tr, pl, nl }
 const SKIP = { es: 'Saltar ›', pt: 'Pular ›', fr: 'Passer ›', de: 'Weiter ›', tr: 'Atla ›', pl: 'Pomiń ›', nl: 'Sla over ›' } as const
 const CONTINUE = { es: 'Continuar', pt: 'Continuar', fr: 'Continuer', de: 'Weiter', tr: 'Devam', pl: 'Dalej', nl: 'Verder' } as const
