@@ -850,7 +850,7 @@ test('UI-645: Start\'s footer ends with the version and the build\'s commit and 
   const git = (...args: string[]) => execFileSync('git', args, { cwd: GAME, encoding: 'utf8' }).trim()
   const commit = git('rev-parse', 'HEAD')
   const version = (JSON.parse(fs.readFileSync(path.join(GAME, 'package.json'), 'utf8')) as { version: string }).version
-  expect(version).toBe('0.8.3')
+  expect(version).toBe('0.8.5')
   await freshStart(page)
   await expect(page.getByTestId('start-version')).toHaveText(`Version ${version} · Build ${commit.slice(0, 7)}, ${git('show', '-s', '--format=%cs', commit)}`)
 })

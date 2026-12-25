@@ -11,6 +11,7 @@ import { ensureGameData } from '../../scripts/official-almanac.ts'
 import { bankKey, fileKey, type BankStore } from '../src/persistence/bank-store.ts'
 import { MemoryStore } from '../src/persistence/memory-store.ts'
 import { EDITOR_HASH, listenEditor, type EditorAlmanac, type EditorWindow } from '../src/stores/editor-almanac.ts'
+import { browserShelfHost, connectShelf, shelfAlmanacOf, shelfListOf, type ShelfFrame, type ShelfHost, type ShelfMessage } from '../src/stores/editor-shelf.ts'
 import { createAlmanacSource, MAX_BUILD_BYTES } from '../src/worker/almanac-source.ts'
 import { decodeRequest } from '../src/worker/decode.ts'
 import { assertOutgoing } from '../src/worker/host.ts'
@@ -233,4 +234,336 @@ export function prt057(): void {
     assert.deepEqual([off.posted, off.taken], [[], []], 'with no address or no opener nothing is posted or taken')
   }
   assert.deepEqual(start(EDITOR_HASH, '').heard, {}, 'a build with no editor\'s origin listens to nothing')
+}
+
+interface ShelfHostStub {
+  host: ShelfHost
+  entries: { src: string; win: { postMessage(message: unknown, origin: string): void }; loads: Set<() => void>; removed: boolean }[]
+  posted: { message: { type?: unknown; v?: unknown; id?: unknown; key?: unknown }; origin: string }[]
+  messages: ((e: ShelfMessage) => void)[]
+  timers: Map<number, { run: () => void; at: number }>
+  frame(): { src: string; win: { postMessage(message: unknown, origin: string): void }; loads: Set<() => void>; removed: boolean }
+  load(): void
+  send(event: ShelfMessage): void
+  advance(ms: number): void
+}
+
+/** A stand-in for the browser's shelf host: one frame, one message listener, fake timers and what was posted. */
+function shelfHost(options: { throwOnPost?: boolean } = {}): ShelfHostStub {
+  const entries: ShelfHostStub['entries'] = []
+  const posted: ShelfHostStub['posted'] = []
+  const messages: ShelfHostStub['messages'] = []
+  const timers = new Map<number, { run: () => void; at: number }>()
+  const byFrame = new Map<ShelfFrame, ShelfHostStub['entries'][number]>()
+  let nextTimer = 1
+  let now = 0
+  const host: ShelfHost = {
+    createFrame(src) {
+      const win = {
+        postMessage(message: unknown, origin: string) {
+          if (options.throwOnPost) throw new Error('the frame is gone')
+          posted.push({ message: message as ShelfHostStub['posted'][number]['message'], origin })
+        },
+      }
+      const entry = { src, win, loads: new Set<() => void>(), removed: false }
+      const frame: ShelfFrame = {
+        get contentWindow() { return entry.removed ? null : entry.win },
+        addEventListener(type, heard) { if (type === 'load') entry.loads.add(heard) },
+        removeEventListener(type, heard) { if (type === 'load') entry.loads.delete(heard) },
+      }
+      entries.push(entry)
+      byFrame.set(frame, entry)
+      return frame
+    },
+    removeFrame(frame) {
+      const entry = byFrame.get(frame)
+      if (entry) entry.removed = true
+    },
+    addMessageListener(heard) { messages.push(heard) },
+    removeMessageListener(heard) {
+      const i = messages.indexOf(heard)
+      if (i >= 0) messages.splice(i, 1)
+    },
+    setTimeout(run, ms) {
+      const id = nextTimer++
+      timers.set(id, { run, at: now + ms })
+      return id
+    },
+    clearTimeout(id) { timers.delete(id) },
+  }
+  return {
+    host, entries, posted, messages, timers,
+    frame: () => entries[0]!,
+    load() { for (const heard of [...entries[0]!.loads]) heard() },
+    send(event) { for (const heard of [...messages]) heard(event) },
+    advance(ms) {
+      now += ms
+      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.run() }
+    },
+  }
+}
+
+const SHELF_ORIGIN_TEST = 'https://editor.example.org'
+
+/** PRT-058: the list of the editor's almanacs is heard from its frame alone, checked entry by entry, and closed cleanly. */
+export async function prt058(): Promise<void> {
+  // the frame's address, and the request posted only after the load and only to the origin
+  const h = shelfHost()
+  const conn = connectShelf(h.host, SHELF_ORIGIN_TEST)
+  assert.equal(h.frame().src, `${SHELF_ORIGIN_TEST}/shelf`)
+  const list = conn.list()
+  assert.equal(h.posted.length, 0, 'not posted before the frame loads')
+  h.load()
+  assert.equal(h.posted.length, 1)
+  const sent = h.posted[0]!
+  const id = sent.message.id as number
+  assert.equal(sent.origin, SHELF_ORIGIN_TEST)
+  assert.ok(Number.isSafeInteger(id) && id >= 0)
+  assert.deepEqual(sent.message, { type: 'fr-shelf-list', v: 1, id })
+  // an answer from another origin, window, id, type or version is not heard
+  const answer = (extra: Record<string, unknown> = {}, where: Partial<ShelfMessage> = {}) => h.send({
+    origin: SHELF_ORIGIN_TEST, source: h.frame().win, data: { type: 'fr-shelf', v: 1, id, almanacs: [{ key: 'new', name: 'New', changedAt: 300 }, { key: 'old', name: 'Old', changedAt: 100 }], ...extra }, ...where,
+  })
+  answer({}, { origin: 'https://elsewhere.example.org' })
+  answer({}, { source: {} })
+  answer({ id: id + 1 })
+  answer({ type: 'other' })
+  answer({ v: 2 })
+  let settled = false
+  void list.then(() => { settled = true })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(settled, false, 'another origin, window, id, type or version is not heard')
+  answer()
+  assert.deepEqual(await list, [{ key: 'new', name: 'New', changedAt: 300 }, { key: 'old', name: 'Old', changedAt: 100 }])
+  assert.equal(h.timers.size, 0, 'the timer goes with the answer')
+  conn.close()
+  assert.equal(h.frame().removed, true)
+  assert.equal(h.messages.length, 0)
+  assert.equal(h.frame().loads.size, 0)
+  // malformed lists and 201 entries
+  const entry = { key: 'a', name: 'A', changedAt: 1 }
+  for (const bad of [null, 'text', { v: 2, type: 'fr-shelf', id: 1, almanacs: [] }, { v: 1, type: 'other', id: 1, almanacs: [] }, { v: 1, type: 'fr-shelf', id: 2, almanacs: [] }, { v: 1, type: 'fr-shelf', id: 1, almanacs: {} }, { v: 1, type: 'fr-shelf', id: 1, almanacs: Array.from({ length: 201 }, (_, i) => ({ ...entry, key: `k${i}` })) }]) {
+    assert.equal(shelfListOf(bad, 1), null)
+  }
+  assert.equal(shelfListOf({ v: 1, type: 'fr-shelf', id: 1, almanacs: Array.from({ length: 200 }, (_, i) => ({ ...entry, key: `k${i}` })) }, 1)!.length, 200)
+  // bad entries left out
+  const badEntries: unknown[] = [
+    { key: '', name: 'Empty key', changedAt: 1 },
+    { key: 'k'.repeat(65), name: 'Long key', changedAt: 1 },
+    { key: 4, name: 'Number key', changedAt: 1 },
+    { key: 'no-name', changedAt: 1 },
+    { key: 'blank-name', name: '   ', changedAt: 1 },
+    { key: 'long-name', name: 'a'.repeat(1001), changedAt: 1 },
+    { key: 'nan', name: 'NaN', changedAt: Number.NaN },
+    { key: 'negative', name: 'Negative', changedAt: -1 },
+    { key: 'infinite', name: 'Infinite', changedAt: Number.POSITIVE_INFINITY },
+    { key: 'far', name: 'Far', changedAt: 9e15 },
+    { key: 'text-date', name: 'Text', changedAt: '1' },
+    null,
+  ]
+  const kept = shelfListOf({ v: 1, type: 'fr-shelf', id: 3, almanacs: [entry, ...badEntries] }, 3)
+  assert.deepEqual(kept, [entry])
+  // a key already taken is left out, and only key, name and changedAt are returned
+  const dupe = shelfListOf({ v: 1, type: 'fr-shelf', id: 3, almanacs: [
+    { key: 'dup', name: 'First', changedAt: 1, people: 2, clubs: 3, nations: 4 },
+    { key: 'dup', name: 'Second', changedAt: 2 },
+  ] }, 3)
+  assert.deepEqual(dupe, [{ key: 'dup', name: 'First', changedAt: 1 }])
+  assert.deepEqual(Object.keys(dupe![0]!), ['key', 'name', 'changedAt'])
+  // names cut to 200, the longest key kept, the oldest date kept and the newest first
+  const cut = shelfListOf({ v: 1, type: 'fr-shelf', id: 3, almanacs: [
+    { key: 'k'.repeat(64), name: `  ${'a'.repeat(300)}`, changedAt: 0 },
+    { key: 'b', name: 'B', changedAt: 10 },
+    { key: 'c', name: 'C', changedAt: 300 },
+  ] }, 3)!
+  assert.deepEqual(cut.map((a) => a.changedAt), [300, 10, 0])
+  assert.equal(cut.find((a) => a.key === 'k'.repeat(64))!.name, 'a'.repeat(200))
+  assert.equal(shelfListOf({ v: 1, type: 'fr-shelf', id: 3, almanacs: [{ key: 'x', name: 'a'.repeat(1000), changedAt: 1 }] }, 3)![0]!.name.length, 200)
+  // a malformed answer gives [] at once; no answer in 5 seconds gives []
+  for (const almanacs of ['no', Array.from({ length: 201 }, (_, i) => ({ ...entry, key: `m${i}` }))]) {
+    const b = shelfHost()
+    const c = connectShelf(b.host, SHELF_ORIGIN_TEST)
+    b.load()
+    const pending = c.list()
+    const messageId = b.posted[0]!.message.id as number
+    b.send({ origin: SHELF_ORIGIN_TEST, source: b.frame().win, data: { type: 'fr-shelf', v: 1, id: messageId, almanacs } })
+    assert.deepEqual(await pending, [])
+    assert.equal(b.timers.size, 0)
+    c.close()
+  }
+  const silent = shelfHost()
+  const sconn = connectShelf(silent.host, SHELF_ORIGIN_TEST)
+  silent.load()
+  const waiting = sconn.list()
+  assert.deepEqual([...silent.timers.values()].map((t) => t.at), [5000])
+  silent.advance(4999)
+  let done = false
+  void waiting.then(() => { done = true })
+  await Promise.resolve()
+  assert.equal(done, false)
+  silent.advance(1)
+  assert.deepEqual(await waiting, [])
+  assert.equal(silent.timers.size, 0)
+  // close removes the frame, the listener and every timer, and settles the list empty
+  const closed = shelfHost()
+  const cconn = connectShelf(closed.host, SHELF_ORIGIN_TEST)
+  closed.load()
+  const closing = cconn.list()
+  assert.equal(closed.timers.size, 1)
+  cconn.close()
+  assert.equal(closed.frame().removed, true)
+  assert.equal(closed.messages.length, 0)
+  assert.equal(closed.frame().loads.size, 0)
+  assert.equal(closed.timers.size, 0)
+  assert.deepEqual(await closing, [])
+  // a post that throws gives []
+  const broken = shelfHost({ throwOnPost: true })
+  const bconn = connectShelf(broken.host, SHELF_ORIGIN_TEST)
+  broken.load()
+  assert.deepEqual(await bconn.list(), [])
+  bconn.close()
+  // the browser host's frame: hidden, out of the accessibility tree and the tab order, sandboxed, no referrer, at the shelf's address
+  const attrs = new Map<string, string>()
+  let appended: unknown = null
+  let removed = false
+  const fakeFrame = {
+    hidden: false, tabIndex: 0, title: 'x', referrerPolicy: '', src: '',
+    setAttribute(name: string, value: string) { attrs.set(name, value) },
+    getAttribute(name: string) { return attrs.get(name) ?? null },
+    remove() { removed = true },
+    contentWindow: null,
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const globals = globalThis as unknown as Record<string, unknown>
+  const savedDocument = globals.document, savedWindow = globals.window
+  globals.document = {
+    createElement: (tag: string) => { assert.equal(tag, 'iframe'); return fakeFrame },
+    body: { append: (el: unknown) => { appended = el } },
+  }
+  globals.window = { addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, clearTimeout() {} }
+  try {
+    const frame = browserShelfHost.createFrame(`${SHELF_ORIGIN_TEST}/shelf`)
+    assert.equal(fakeFrame.src, `${SHELF_ORIGIN_TEST}/shelf`)
+    assert.equal(fakeFrame.hidden, true)
+    assert.equal(attrs.get('aria-hidden'), 'true')
+    assert.equal(fakeFrame.tabIndex, -1)
+    assert.equal(fakeFrame.title, '')
+    assert.equal(attrs.get('sandbox'), 'allow-scripts allow-same-origin')
+    assert.equal(fakeFrame.referrerPolicy, 'no-referrer')
+    assert.equal(appended, fakeFrame)
+    browserShelfHost.removeFrame(frame)
+    assert.equal(removed, true)
+  } finally {
+    if (savedDocument === undefined) delete globals.document; else globals.document = savedDocument
+    if (savedWindow === undefined) delete globals.window; else globals.window = savedWindow
+  }
+}
+
+/** PRT-059: an almanac of the editor's list is heard from its frame alone, and a malformed answer opens nothing. */
+export async function prt059(): Promise<void> {
+  const bytes = new TextEncoder().encode('{}').buffer
+  const message = (extra: Record<string, unknown> = {}) => ({ type: 'fr-shelf-almanac', v: 1, id: 5, name: ' My bank ', bytes, ...extra })
+  assert.deepEqual(shelfAlmanacOf(message(), 5), { name: 'My bank', bytes })
+  assert.equal((shelfAlmanacOf(message(), 5) as { bytes: ArrayBuffer }).bytes, bytes)
+  for (const error of ['gone', 'invalid', 'failed']) assert.deepEqual(shelfAlmanacOf(message({ error }), 5), { error })
+  for (const bad of [
+    message({ error: 'unknown' }),
+    message({ bytes: new ArrayBuffer(0) }),
+    message({ bytes: 'text' }),
+    message({ name: '  ' }),
+  ]) assert.deepEqual(shelfAlmanacOf(bad, 5), { error: 'failed' })
+  for (const bad of [null, 'text', message({ v: 2 }), message({ type: 'other' }), message({ id: 6 })]) assert.equal(shelfAlmanacOf(bad, 5), null)
+
+  // the request is posted only after the load and only to the origin
+  const h = shelfHost()
+  const conn = connectShelf(h.host, SHELF_ORIGIN_TEST)
+  assert.equal(h.frame().src, `${SHELF_ORIGIN_TEST}/shelf`)
+  const opened = conn.open('key-1')
+  assert.equal(h.posted.length, 0, 'not posted before the frame loads')
+  h.load()
+  assert.equal(h.posted.length, 1)
+  const sent = h.posted[0]!
+  const id = sent.message.id as number
+  assert.equal(sent.origin, SHELF_ORIGIN_TEST)
+  assert.ok(Number.isSafeInteger(id) && id >= 0)
+  assert.deepEqual(sent.message, { type: 'fr-shelf-open', v: 1, id, key: 'key-1' })
+  const answer = (data: Record<string, unknown>, where: Partial<ShelfMessage> = {}) => h.send({
+    origin: SHELF_ORIGIN_TEST, source: h.frame().win, data: { type: 'fr-shelf-almanac', v: 1, id, name: 'My bank', bytes, ...data }, ...where,
+  })
+  // another origin, window, id, type or version is not heard
+  answer({}, { origin: 'https://elsewhere.example.org' })
+  answer({}, { source: {} })
+  answer({ id: id + 1 })
+  answer({ type: 'other' })
+  answer({ v: 2 })
+  let settled = false
+  void opened.then(() => { settled = true })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(settled, false, 'another origin, window, id, type or version is not heard')
+  answer({})
+  assert.deepEqual(await opened, { name: 'My bank', bytes })
+  assert.equal(h.timers.size, 0, 'the timer goes with the answer')
+
+  // each error, and the unknown error and bad almanacs as failed
+  for (const error of ['gone', 'invalid', 'failed']) {
+    const pending = conn.open('k')
+    const openId = h.posted.at(-1)!.message.id as number
+    h.send({ origin: SHELF_ORIGIN_TEST, source: h.frame().win, data: { type: 'fr-shelf-almanac', v: 1, id: openId, error } })
+    assert.deepEqual(await pending, { error })
+  }
+  for (const bad of [
+    { error: 'unknown' },
+    { bytes: new ArrayBuffer(0) },
+    { bytes: 'text' },
+    { name: '  ' },
+  ]) {
+    const pending = conn.open('k')
+    const openId = h.posted.at(-1)!.message.id as number
+    h.send({ origin: SHELF_ORIGIN_TEST, source: h.frame().win, data: { type: 'fr-shelf-almanac', v: 1, id: openId, name: 'A bank', bytes, ...bad } })
+    assert.deepEqual(await pending, { error: 'failed' })
+  }
+  // a malformed answer opens nothing
+  const malformed = conn.open('k')
+  const malformedId = h.posted.at(-1)!.message.id as number
+  h.send({ origin: SHELF_ORIGIN_TEST, source: h.frame().win, data: { type: 'fr-shelf-almanac', v: 1, id: malformedId, name: 'A bank', bytes: 'text' } })
+  const refused = await malformed
+  assert.deepEqual(refused, { error: 'failed' })
+  assert.equal('bytes' in refused, false)
+
+  // no answer in 120 seconds gives failed
+  const silent = shelfHost()
+  const sconn = connectShelf(silent.host, SHELF_ORIGIN_TEST)
+  silent.load()
+  const waiting = sconn.open('k')
+  assert.deepEqual([...silent.timers.values()].map((t) => t.at), [120_000])
+  silent.advance(119_999)
+  let done = false
+  void waiting.then(() => { done = true })
+  await Promise.resolve()
+  assert.equal(done, false)
+  silent.advance(1)
+  assert.deepEqual(await waiting, { error: 'failed' })
+  assert.equal(silent.timers.size, 0)
+  // close while open gives null
+  const closed = shelfHost()
+  const cconn = connectShelf(closed.host, SHELF_ORIGIN_TEST)
+  closed.load()
+  const closing = cconn.open('k')
+  assert.equal(closed.timers.size, 1)
+  cconn.close()
+  assert.equal(closed.frame().removed, true)
+  assert.equal(closed.messages.length, 0)
+  assert.equal(closed.frame().loads.size, 0)
+  assert.equal(closed.timers.size, 0)
+  assert.equal(await closing, null)
+  // a post that throws gives failed
+  const broken = shelfHost({ throwOnPost: true })
+  const bconn = connectShelf(broken.host, SHELF_ORIGIN_TEST)
+  broken.load()
+  assert.deepEqual(await bconn.open('k'), { error: 'failed' })
+  bconn.close()
+  conn.close()
 }

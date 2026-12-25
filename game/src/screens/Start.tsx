@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { LanguageKey } from '../components/LanguageKey.tsx'
 import { OutLink } from '../components/OutLink.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
+import { Spinner } from '../components/Spinner.tsx'
 import { Terminal } from '../components/Terminal.tsx'
 import { fact, header, story } from '../components/terminal.ts'
 import type { Key } from '../i18n/en.ts'
@@ -87,6 +88,16 @@ function importFailure(e: ProtocolError): string {
   return t('start.import-failed')
 }
 
+/** what Start waits for: the turning bar of page 140's download beside its line. */
+function Waiting({ id, text }: { id: string; text: string }) {
+  return (
+    <div className="flex items-center gap-3 pt-2" role="status" aria-live="polite" data-testid={id}>
+      <Spinner label={text} />
+      <p className="m-0 min-w-0 wrap-anywhere">{text}</p>
+    </div>
+  )
+}
+
 function CareerRow({ c }: { c: SavedCareerView }) {
   const resuming = useCareers((s) => s.resuming)
   const exporting = useCareers((s) => s.exporting)
@@ -111,7 +122,7 @@ function CareerRow({ c }: { c: SavedCareerView }) {
         </span>
         {bank && <span id={`career-bank-${id}`} className="text-muted wrap-anywhere" data-testid={`career-bank-${id}`}>{t('start.career-bank', { bank })}</span>}
         {imported === id && <span role="status" className="text-accent" data-testid={`career-imported-${id}`}>{t('start.imported')}</span>}
-        {resuming === id && <span className="text-muted" role="status" data-testid={`career-opening-${id}`}>{opening}</span>}
+        {resuming === id && <Waiting id={`career-opening-${id}`} text={opening} />}
         {error && <span id={`career-error-${id}`} role="alert" className="text-danger" data-testid={`career-error-${id}`}>{failure(error, c)}</span>}
       </div>
       <div className="career-keys">
@@ -213,7 +224,7 @@ export function Start() {
           >{t('start.new-career')}</button>
           <div className="flex flex-col gap-1">
             <button
-              type="button" className="btn" data-testid="btn-import-career"
+              type="button" className="btn" data-testid="btn-import-career" disabled={importing === 'reading'}
               onClick={() => { useCareers.getState().clearImported(); input.current?.click() }}
             >{t('start.import-career')}</button>
             <input
@@ -224,6 +235,7 @@ export function Start() {
                 if (file) void useCareers.getState().checkFile(file)
               }}
             />
+            {importing === 'reading' && <Waiting id="import-reading" text={t('start.import-reading')} />}
             {!staged && importError && <p role="alert" className="m-0 text-danger" data-testid="import-error">{importFailure(importError)}</p>}
           </div>
           {list && list.length > 0 && (

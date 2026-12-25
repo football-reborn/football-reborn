@@ -4,7 +4,7 @@
 // whitespace minified, which drops every comment (esbuild's printer keeps some, such as those inside an object literal, unless it
 // minifies whitespace); names and syntax stay as written, so the pages' globals that the game and the tests reach keep their names.
 // A script of another type (the match page's JSON) is kept as it is, and so is a script with no body.
-import { transformWithEsbuild } from 'vite'
+import { transform } from 'esbuild'
 
 const PARTS = /<!--[\s\S]*?-->|<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi
 const SCRIPT_TYPES = new Set(['', 'module', 'text/javascript', 'application/javascript'])
@@ -12,7 +12,7 @@ const SCRIPT_TYPES = new Set(['', 'module', 'text/javascript', 'application/java
 const typeOf = (attrs: string): string => (/\stype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs)?.slice(1).find((v) => v !== undefined) ?? '').trim().toLowerCase()
 
 async function printed(code: string, loader: 'js' | 'css', name: string): Promise<string> {
-  const out = await transformWithEsbuild(code, name, { loader, legalComments: 'none', charset: 'utf8', target: 'esnext', minifyWhitespace: true })
+  const out = await transform(code, { sourcefile: name, loader, legalComments: 'none', charset: 'utf8', target: 'esnext', minifyWhitespace: true })
   return out.code
 }
 

@@ -32,7 +32,7 @@ test('the build names GITHUB_SHA when it is the checkout, else HEAD, else nothin
     fs.rmSync(bare, { recursive: true, force: true })
   }
   const info = buildInfo(GAME, {})
-  assert.equal(info.version, '0.8.3')
+  assert.equal(info.version, '0.8.5')
   assert.equal(info.commit, HEAD.slice(0, 7))
   assert.match(info.date, /^\d{4}-\d{2}-\d{2}$/)
   // the unit job's checkout is shallow, where the build number is 0

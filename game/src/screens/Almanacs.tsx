@@ -1,8 +1,10 @@
 // Page 140, the DNA bank: New career opens it before page 150, and its Back returns to Start. Every clone of the career is grown
 // from the bank chosen here. It lists the official almanac first, the local almanac in a build that serves one, then the community almanacs
 // GitHub's search finds for the topic open-football-almanac, most stars first, less the blocklist and those with no published
-// release; their group's (i) opens a sheet on where they come from. Between the two stand the almanacs the player opened from a file,
-// kept on the device until deleted, which one a career plays on cannot be; Open a file picks one, checks it and selects it.
+// release; their group's (i) opens a sheet on where they come from. Between the official and the unofficial groups stand the almanacs the
+// player opened from a file, kept on the device until deleted, which one a career plays on cannot be; Open a file picks one, checks it and
+// selects it. In the online build, after the files, the banks kept in the editor in this browser are listed from its hidden shelf page,
+// and a tap opens one as a file is.
 //
 // Each row shows the almanac's version (its latest release's name or tag) and its description cut to three lines, whole on the
 // official and the chosen row. Each opening searches once; while it runs, with no network, a refused search or none found, the
@@ -29,6 +31,7 @@ import type { Key } from '../i18n/en.ts'
 import { LOCAL_COPY } from '../i18n/local-almanac.ts'
 import { getLang } from '../i18n/lang.ts'
 import { almanacDescription, formatStamp, summerDayDate, t } from '../i18n/t.ts'
+import { useEditorShelf } from '../stores/editor-shelf.ts'
 import { deviceStorage, OFFICIAL_CHOICE, readLastAlmanac, sameChoice, writeLastAlmanac } from '../stores/last-almanac.ts'
 import { useSession } from '../stores/session.ts'
 import { ALMANAC_TOPIC, type AlmanacChoice, type AlmanacEntryView, type AlmanacListView, type AlmanacRecord } from '../worker/protocol.ts'
@@ -111,11 +114,16 @@ const busyText = (e: AlmanacEntryView): string =>
 
 export function Almanacs() {
   const { almanac, almanacKind, almanacs, officials: builtOfficials, files, opened, almanacBusy, almanacRefusal, loadAlmanacs, chooseAlmanac, refuseAlmanac } = useSession()
+  const shelf = useEditorShelf((s) => s.almanacs)
   const nav = useNav()
   // the default, the bank chosen last on this device, and the selection, which starts on it
   const [fallback, setFallback] = useState<AlmanacChoice>(() => readLastAlmanac(deviceStorage()))
   const [selected, setSelected] = useState<AlmanacChoice>(fallback)
   useEffect(() => { void loadAlmanacs() }, [loadAlmanacs])
+  useEffect(() => {
+    useEditorShelf.getState().start()
+    return () => { useEditorShelf.getState().stop() }
+  }, [])
   useEffect(() => {
     // the list of this opening: the store's, which the opening has cleared, never the last opening's still rendered
     const list = useSession.getState().almanacs
@@ -213,6 +221,26 @@ export function Almanacs() {
         </div>
         {files && files.length > 0 && <ul className="rows m-0 list-none p-0">{files.map(row)}</ul>}
       </section>
+      {shelf.length > 0 && (
+        <section className="almanacs-group" data-testid="almanacs-editor" aria-labelledby="almanacs-editor-head">
+          <h2 id="almanacs-editor-head" className="t-label almanacs-group-head">{t('almanacs.group.editor')}</h2>
+          <ul className="rows m-0 list-none p-0">
+            {shelf.map((a) => (
+              <li key={a.key}>
+                <button
+                  type="button" className="row-btn almanac-row" data-testid={`row-almanac-editor-${a.key}`} data-kind="editor"
+                  disabled={almanacBusy !== null} aria-label={t('almanacs.choose', { name: a.name })}
+                  onClick={() => void useEditorShelf.getState().open(a)}
+                >
+                  <span className="min-w-0 wrap-anywhere almanac-name" data-testid="almanac-name">{a.name}</span>
+                  <AlmanacLabel kind="file" />
+                  <span className="t-data text-muted almanac-version" data-testid="almanac-changed">{openedOn(new Date(a.changedAt).toISOString())}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="almanacs-group" data-testid="almanacs-unofficial" aria-labelledby="almanacs-unofficial-head">
         <div className="almanacs-group-head almanacs-group-head-keyed">
           <h2 id="almanacs-unofficial-head" className="t-label m-0">{t('almanacs.group.unofficial')}</h2>

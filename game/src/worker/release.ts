@@ -8,6 +8,8 @@ export const ONLINE: boolean = typeof __GAME_ONLINE__ === 'boolean' ? __GAME_ONL
 export const APP: boolean = typeof __GAME_APP__ === 'boolean' ? __GAME_APP__ : false
 /** The online editor's origin, the only one whose almanac the game takes (stores/editor-almanac.ts); '' where it takes none. */
 export const EDITOR_ORIGIN: string = typeof __GAME_EDITOR_ORIGIN__ === 'string' ? __GAME_EDITOR_ORIGIN__ : ''
+/** The origin whose `/shelf` page lists the editor's almanacs (stores/editor-shelf.ts); '' where the build lists none. */
+export const SHELF_ORIGIN: string = typeof __GAME_SHELF_ORIGIN__ === 'string' ? __GAME_SHELF_ORIGIN__ : ''
 
 const COMMIT: string = typeof __GAME_BUILD__ === 'object' ? __GAME_BUILD__.commit : ''
 

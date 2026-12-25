@@ -29,6 +29,16 @@ export function editorOrigin(env: NodeJS.ProcessEnv = process.env): string {
   return isAppBuild(env) ? '' : EDITOR_ORIGIN
 }
 
+/**
+ * The origin whose `/shelf` page lists the almanacs the player keeps in the online editor in the same browser: the editor's
+ * origin in the build that goes online and where `LOCAL_EDITOR_ORIGIN` is set, none in a dev server, a preview or the app.
+ */
+export function shelfOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  if (isAppBuild(env)) return ''
+  if (!isOnlineBuild(env) && !env.LOCAL_EDITOR_ORIGIN) return ''
+  return editorOrigin(env)
+}
+
 /** A URL that leaves the page's own server: a scheme with a host, or a protocol-relative one. data:, blob: and paths stay. */
 const foreign = (url: string): boolean => /^\s*(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(url)
 

@@ -126,7 +126,7 @@ specs/game-ui-squad-place.tsv	game/src/*;game/e2e/*;game/test/*;game/index.html;
 specs/game-ui-live-match.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh;game/pages/match/*;game/pages/shared/*	13
 specs/game-ui-tables-almanac.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	8
 specs/career-file.tsv	game/src/worker/*;game/src/persistence/*;game/test/*	9
-specs/game-ui-career-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	6
+specs/game-ui-career-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	7
 specs/game-ui-fouls.tsv	game/src/*;game/e2e/*;scripts/match-scan.ts;scripts/match-scan-page.ts;game/pages/match/*	1
-specs/almanac-file.tsv	game/src/worker/*;game/src/persistence/*;game/src/stores/*;game/test/*	6
-specs/game-ui-almanac-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	6
+specs/almanac-file.tsv	game/src/worker/*;game/src/persistence/*;game/src/stores/*;game/test/*	8
+specs/game-ui-almanac-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	8

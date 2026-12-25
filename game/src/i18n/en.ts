@@ -56,6 +56,7 @@ export const en = {
   'start.export': 'Export',
   'start.export-label': 'Export the career of {coach} at {club}',
   'start.import-career': 'Import a career',
+  'start.import-reading': 'Checking the career',
   'start.import-title': 'Import this career?',
   'start.import-text': '{coach} at {club}: {phase}. It is added beside the careers on this device.',
   'start.import': 'Import',
@@ -118,6 +119,7 @@ export const en = {
   // page 140's two groups, and the (i) on where the unofficial banks come from, the one place the game's copy names GitHub
   'almanacs.group.official': 'Official DNA bank',
   'almanacs.group.file': 'DNA banks from a file',
+  'almanacs.group.editor': 'DNA banks from the editor',
   'almanacs.open-file': 'Open a file',
   'almanacs.file-used': 'Used by a career',
   'almanacs.file-delete-label': 'Delete {name}',

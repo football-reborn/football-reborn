@@ -54,6 +54,8 @@ const VERIFICATIONS: Record<string, Verification[]> = {
     tests: [
       'T1: an oversized, garbled, cut short or invalid almanac file is refused and nothing is kept (PRT-053)',
       'T1: an almanac is taken from the online editor alone, and only when it opened the game (PRT-057)',
+      'T1: the list of the editor\'s almanacs is heard from the editor\'s frame alone and checked entry by entry (PRT-058)',
+      'T1: an almanac of the editor\'s list is heard from the editor\'s frame alone, and a malformed answer opens nothing (PRT-059)',
       'T1: a published build takes almanacs from the online editor alone, the app from none, and only a local address stands in for it',
     ],
   }],

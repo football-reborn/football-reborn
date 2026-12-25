@@ -8,9 +8,13 @@ export interface Awake { stop(): void }
 
 type KeepAwakeModule = { KeepAwake: { keepAwake(): Promise<void>; allowSleep(): Promise<void> } }
 
+// the constant is read here, not through APP: only so does the bundler leave the plugin out of the web build
+const plugin = (): Promise<KeepAwakeModule> =>
+  typeof __GAME_APP__ === 'boolean' && __GAME_APP__ ? import('@capacitor-community/keep-awake') : Promise.reject(new Error('the web build has no keep-awake plugin'))
+
 /** a promise must never resolve to the plugin itself: Capacitor's plugin answers every name, `then` included, so the promise takes
  *  it for another promise, calls KeepAwake.then and never settles. The module that holds it is passed on instead. */
-export function nativeAwake(load: () => Promise<KeepAwakeModule> = () => import('@capacitor-community/keep-awake')): Awake {
+export function nativeAwake(load: () => Promise<KeepAwakeModule> = plugin): Awake {
   let on = true
   let kept = false
   const loaded = load()

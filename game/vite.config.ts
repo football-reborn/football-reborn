@@ -26,7 +26,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import { buildInfo } from './build-tools/build-info.ts'
 import { dependencyClosure, fontLicences, licencesHtml, packageLicence, packageOfModule } from './build-tools/licences.ts'
 import { offline } from './build-tools/offline.ts'
-import { editorOrigin, foreignLoads, isAppBuild, isOnlineBuild } from './build-tools/origins.ts'
+import { editorOrigin, foreignLoads, isAppBuild, isOnlineBuild, shelfOrigin } from './build-tools/origins.ts'
 import { withoutComments } from './build-tools/public-pages.ts'
 import { pageSettings, readSettings, sponsorsDir } from './build-tools/settings.ts'
 import { sponsorsModule } from './build-tools/sponsors.ts'
@@ -187,7 +187,7 @@ function appViewport(): Plugin {
   }
 }
 
-/** every page the build emits leaves its comments behind (build-tools/public-pages.ts): the match and intro pages cut from the
+/** every page and stylesheet the build emits leaves its comments behind (build-tools/public-pages.ts): the match and intro pages cut from the
  * mockups and the bench page carry development notes in theirs. Runs after every other plugin's generateBundle, before ownOrigins. */
 function pagesWithoutComments(): Plugin {
   return {
@@ -196,8 +196,10 @@ function pagesWithoutComments(): Plugin {
     enforce: 'post',
     async generateBundle(_options, bundle) {
       for (const f of Object.values(bundle)) {
-        if (f.type !== 'asset' || !f.fileName.endsWith('.html')) continue
-        f.source = await withoutComments(typeof f.source === 'string' ? f.source : Buffer.from(f.source).toString('utf8'), f.fileName)
+        if (f.type !== 'asset' || !/\.(html|css)$/.test(f.fileName)) continue
+        const text = typeof f.source === 'string' ? f.source : Buffer.from(f.source).toString('utf8')
+        // Tailwind heads its stylesheet with its licence, which the Licences page carries
+        f.source = f.fileName.endsWith('.css') ? text.replace(/\/\*![\s\S]*?\*\//g, '') : await withoutComments(text, f.fileName)
       }
     },
   }
@@ -296,6 +298,7 @@ export default defineConfig(({ command }) => {
       __GAME_ONLINE__: JSON.stringify(command === 'build' && isOnlineBuild()),
       __GAME_APP__: JSON.stringify(command === 'build' && isAppBuild()),
       __GAME_EDITOR_ORIGIN__: JSON.stringify(editorOrigin()),
+      __GAME_SHELF_ORIGIN__: JSON.stringify(shelfOrigin()),
       __GAME_SETTINGS__: JSON.stringify(settings),
     },
     server: {
@@ -305,6 +308,8 @@ export default defineConfig(({ command }) => {
     preview: { host, port, strictPort: true, allowedHosts: [host] },
     worker: { format: 'es', plugins: () => [onlineCopy(), workerModules()] },
     // the engine bench is a second page of the build, at /bench.html; the app build leaves it out and writes dist-app
-    build: { outDir: isAppBuild() ? 'dist-app' : 'dist', rollupOptions: { input } },
+    // esbuild keeps a selector list as written; Lightning CSS, Vite's default, wraps some in :is(), which gives every selector of
+    // the list the weight of its heaviest and lets rules win that should lose
+    build: { outDir: isAppBuild() ? 'dist-app' : 'dist', cssMinify: 'esbuild', rollupOptions: { input } },
   }
 })

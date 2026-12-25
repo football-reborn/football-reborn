@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { BrowserContext, Page, Route } from '@playwright/test'
 
+import { EDITOR_ORIGIN } from '../build-tools/origins.ts'
 import { gitHubRouted } from './flow.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -32,6 +33,7 @@ export const tagOf = (repo: string): string => RELEASES.latest[repo]!.tag_name
 export async function github(target: Page | BrowserContext, search: 'recorded' | 'offline' | 'refused', builds: Record<string, Build> = {}, hidden: string[] = []) {
   const seen = { searches: 0, releases: [] as string[], heads: [] as string[], manifests: [] as string[], builds: [] as string[] }
   gitHubRouted.add(target)
+  await target.route(`${EDITOR_ORIGIN}/**`, (route: Route) => route.abort('internetdisconnected'))
   const answer = hidden.length ? (() => {
     const a = JSON.parse(SEARCH_ANSWER) as { total_count: number; items: { full_name: string }[] }
     a.items = a.items.filter((i) => !hidden.includes(i.full_name))

@@ -2,6 +2,7 @@
 // first coach → his drawn first name → page 200 → Draw all, which opens page 300.
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
+import { EDITOR_ORIGIN } from '../build-tools/origins.ts'
 import { place, type Saved } from './season-saves.ts'
 
 /**
@@ -155,6 +156,7 @@ export const gitHubRouted = new WeakSet<Page | BrowserContext>()
 export async function offlineGitHub(page: Page): Promise<void> {
   if (gitHubRouted.has(page) || gitHubRouted.has(page.context())) return
   await page.route('https://api.github.com/**', (route) => route.abort('internetdisconnected'))
+  await page.route(`${EDITOR_ORIGIN}/**`, (route) => route.abort('internetdisconnected'))
   gitHubRouted.add(page)
 }
 

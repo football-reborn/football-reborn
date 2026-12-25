@@ -1,4 +1,4 @@
-// specs/game-ui-career-file.tsv UI-3404…UI-3409: a saved career exports as a named.frsave file and imports from one as a new career
+// specs/game-ui-career-file.tsv UI-3404…UI-3409 and UI-3444: a saved career exports as a named.frsave file and imports from one as a new career
 // beside those on the device, after a confirmation; a garbled file and a file of another format are refused with their sentence and
 // the list unchanged; the same file chosen again is checked again; the row's three keys and the Import a career key fit on the
 // phone and the MatePad in both orientations with no sideways scroll. A saved career at matchday 2 comes from
@@ -147,6 +147,41 @@ test.describe.serial('a career as a file', () => {
     await expect(row).toBeVisible()
     await expect(page.locator('[data-testid^="career-row-"]')).toHaveCount(1)
     expect(await pointers(page)).toEqual(before)
+  })
+
+  test('UI-3444: the turning bar stands beside its line while a file is read and while a career opens', async () => {
+    await ensureStart(page)
+    // the file's bytes and the worker's resume-career held until each line is read
+    await page.evaluate(() => {
+      const w = window as unknown as { letGo: () => void }
+      const read = File.prototype.arrayBuffer, post = Worker.prototype.postMessage as (this: Worker, ...a: unknown[]) => void
+      let go = () => {}
+      const held = new Promise<void>((r) => { go = r })
+      File.prototype.arrayBuffer = async function () { await held; return read.call(this) }
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        if (!JSON.stringify(a[0] ?? null).includes('"resume-career"')) { post.apply(this, a); return }
+        void new Promise<void>((r) => { w.letGo = r }).then(() => post.apply(this, a))
+      } as typeof Worker.prototype.postMessage
+      w.letGo = go
+    })
+    await chooseFile(page, exportedFile)
+    const reading = page.getByTestId('import-reading')
+    await expect(reading).toHaveText(en['start.import-reading'])
+    await expect(reading.locator('.spinner')).toBeInViewport()
+    await expect(page.getByTestId('btn-import-career')).toBeDisabled()
+    await page.evaluate(() => (window as unknown as { letGo: () => void }).letGo())
+    await page.getByTestId('btn-import-career-cancel').click()
+    await expect(reading).toHaveCount(0)
+
+    await page.getByTestId(`btn-resume-${originalId}`).tap()
+    const opening = page.getByTestId(`career-opening-${originalId}`)
+    await expect(opening).toHaveText(en['start.career-opening'])
+    await expect(opening.locator('.spinner')).toBeInViewport()
+    await page.evaluate(() => (window as unknown as { letGo: () => void }).letGo())
+    await expect(page.getByTestId('screen-home')).toBeVisible({ timeout: 60_000 })
+    await homeSettled(page, 60_000)
+    await page.reload()   // the page's own functions back
+    await bootReady(page)
   })
 
   test('UI-3405: the exported file imports after confirmation as a second career, which resumes with the identical league table', async () => {

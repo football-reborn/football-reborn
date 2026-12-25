@@ -54,3 +54,5 @@ A build reads these environment variables. All are empty by default, and an empt
 ## An almanac from a file or from the editor
 
 Open a file, on page 140, takes a built almanac (`build/almanac.json`, plain or gzipped). It is checked as a downloaded one is and kept on the device. A page at `https://editor.footballreborn.com` can hand one over instead: it opens the game at `#almanac-from-editor`, and the messages are at the top of `src/stores/editor-almanac.ts`. `LOCAL_EDITOR_ORIGIN=http://127.0.0.1:<port>` takes them from an editor on your computer instead, in a dev or preview build only.
+
+In the build that goes online, page 140 also lists the almanacs the player keeps in the editor in the same browser: the game loads the editor's page `/shelf` in a hidden frame and asks it for the list and for the chosen bank, and the messages are at the top of `src/stores/editor-shelf.ts`. In Safari the frame has a database of its own, so the list is empty and the section is not shown. `LOCAL_EDITOR_ORIGIN=http://127.0.0.1:<port>` turns that list on in a dev or preview build too.

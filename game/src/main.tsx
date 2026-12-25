@@ -9,7 +9,7 @@ import { keptLang, useLang } from './stores/lang.ts'
 import { startCounting } from './app/count.ts'
 import { persistStorage, saveWhenHidden } from './app/device-save.ts'
 import { registerOffline } from './app/offline.ts'
-import { APP, ONLINE } from './worker/release.ts'
+import { ONLINE } from './worker/release.ts'
 import { useEditorAlmanac } from './stores/editor-almanac.ts'
 import { startSponsors } from './sponsors/load.ts'
 
@@ -32,7 +32,8 @@ startSponsors()
 registerOffline()
 
 // the app's native Back button, loaded only in the app build so the web bundles carry no Capacitor code
-if (APP) void import('./app/native.ts').then((m) => m.initNative())
+// the constant is read here, not through APP: only so does the bundler leave the native modules out of the web build
+if (typeof __GAME_APP__ === 'boolean' && __GAME_APP__) void import('./app/native.ts').then((m) => m.initNative())
 
 // an almanac the online editor hands over, when it opened this page for that
 useEditorAlmanac.getState().listen()

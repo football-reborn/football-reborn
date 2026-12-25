@@ -2,17 +2,12 @@
 // with no connection. The online build is made once into a temporary folder outside the repo and served by a small node server on
 // 127.0.0.1 that answers as Cloudflare Pages does; no connection means that server stopped with its connections closed and GitHub's
 // routes aborted. UI-907 reads the suite's own preview build (GAME_URL), which registers no worker and has no sw.js.
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import http from 'node:http'
-import type { AddressInfo } from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
-import { buildInfo } from '../build-tools/build-info.ts'
+import { EDITOR_ORIGIN } from '../build-tools/origins.ts'
 import { writeServiceWorker } from '../build-tools/offline.ts'
 import { en } from '../src/i18n/en.ts'
 import { TEST_ENV } from '../test/settings.ts'
@@ -20,12 +15,10 @@ import { PHONE } from './devices.ts'
 import { bootReady, drawAll, gitHubRouted, goKey, homeSettled, newCareer, nextWindowDay, pastSize, watchMatchday } from './flow.ts'
 import { github } from './github.ts'
 import { packPerson, partOfName } from './pack-people.ts'
+import { GAME, ROOT, makeOnlineBuild, pagesServer, type OnlineBuild, type PagesServer } from './pages-server.ts'
 import { shots } from './shots.ts'
 import { newChosenContext } from './context.ts'
 
-const GAME = fileURLToPath(new URL('..', import.meta.url))
-const ROOT = path.resolve(GAME, '..')
-const VITE = [path.join(ROOT, 'node_modules/.bin/vite'), path.join(GAME, 'node_modules/.bin/vite')].find((f) => fs.existsSync(f))!
 const SEED = 'g161-offline'
 const OFFICIAL_BUILD = path.join(ROOT, 'build/official-almanac.json')
 const AMATEUR = 'pitchside-archive/amateur-league-almanac'
@@ -34,117 +27,26 @@ const BANK_NAME = 'Amateur League Legends'
 const BANK_FINGERPRINT = `sha256:${'5'.repeat(64)}`
 const LEGEND = packPerson(10900)
 
-/** The process's environment with the suite's build settings, less a local almanac's variables. */
-function buildEnv(): Record<string, string> {
-  const env = { ...process.env, ...TEST_ENV } as Record<string, string>
-  delete env.LOCAL_ALMANAC_DIR
-  delete env.LOCAL_ALMANAC_HOST
-  delete env.VITE_LOCAL_ALMANAC_URL
-  return env
-}
-
 let scratch = ''
 let baseDir = ''
 let commit = ''
+let online: OnlineBuild | null = null
 
 test.beforeAll(() => {
   test.setTimeout(300_000)
-  scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'g161-'))
-  baseDir = path.join(scratch, 'x')
-  const env = { ...buildEnv(), GAME_SERVE: 'build' }
-  execFileSync(VITE, ['build', '--logLevel', 'error', '--outDir', baseDir, '--emptyOutDir'], { cwd: GAME, env, stdio: 'pipe' })
-  commit = buildInfo(GAME, env).commit
-  expect(commit).toMatch(/^[0-9a-f]{7}$/)
+  online = makeOnlineBuild()
+  scratch = online.scratch
+  baseDir = online.dir
+  commit = online.commit
 })
-test.afterAll(() => { if (scratch) fs.rmSync(scratch, { recursive: true, force: true }) })
-
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-  '.gz': 'application/gzip',
-}
-
-interface PagesServer {
-  readonly url: string
-  readonly requests: string[]
-  setRoot(dir: string): void
-  start(): Promise<void>
-  stop(): Promise<void>
-}
-
-/** A small server of a build folder on 127.0.0.1, answering as Cloudflare does: Pages' answers, and sw.js kept by its whole address, so a
- * new release's script is served only at an address not asked for before (the edge keeps it for hours). */
-function pagesServer(initialRoot: string): PagesServer {
-  let current = initialRoot
-  let server: http.Server | null = null
-  let port = 0
-  let url = ''
-  const requests: string[] = []
-  const keptScripts = new Map<string, Buffer>()
-  const handler = (req: http.IncomingMessage, res: http.ServerResponse): void => {
-    const u = new URL(req.url ?? '/', 'http://127.0.0.1')
-    requests.push(u.pathname + u.search)
-    const send = (status: number, body: string | Buffer, type: string, headers: Record<string, string> = {}): void => {
-      res.writeHead(status, { 'content-type': type, 'cache-control': 'public, max-age=0, must-revalidate', ...headers })
-      res.end(body)
-    }
-    let pathname: string
-    try { pathname = decodeURIComponent(u.pathname) } catch { pathname = u.pathname }
-    if (pathname === '/index.html') { send(308, '', 'text/plain', { location: '/' }); return }
-    if (pathname.endsWith('.html')) { send(308, '', 'text/plain', { location: pathname.slice(0, -5) }); return }
-    let file: string | null = null
-    if (pathname === '/') file = path.join(current, 'index.html')
-    else {
-      const candidate = path.resolve(current, `.${pathname}`)
-      if (candidate.startsWith(path.resolve(current) + path.sep)) {
-        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) file = candidate
-        else if (fs.existsSync(`${candidate}.html`) && fs.statSync(`${candidate}.html`).isFile()) file = `${candidate}.html`
-      }
-    }
-    if (!file) file = path.join(current, 'index.html')
-    if (path.basename(file) === 'sw.js') {
-      const address = u.pathname + u.search
-      if (!keptScripts.has(address)) keptScripts.set(address, fs.readFileSync(file))
-      send(200, keptScripts.get(address)!, TYPES['.js']!)
-      return
-    }
-    send(200, fs.readFileSync(file), TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream')
-  }
-  return {
-    get url() { return url },
-    requests,
-    setRoot(dir: string) { current = dir },
-    async start() {
-      server = http.createServer(handler)
-      await new Promise<void>((resolve, reject) => {
-        server!.once('error', reject)
-        server!.listen(port || 0, '127.0.0.1', () => resolve())
-      })
-      port = (server.address() as AddressInfo).port
-      url = `http://127.0.0.1:${port}`
-    },
-    async stop() {
-      const s = server
-      if (!s) return
-      server = null
-      s.closeAllConnections()
-      await new Promise<void>((resolve) => s.close(() => resolve()))
-    },
-  }
-}
+test.afterAll(() => { online?.remove(); online = null })
 
 /** GitHub's routes and the other origins the game names answer as with no connection. */
 async function noExternal(context: BrowserContext): Promise<void> {
   await context.route(/^https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//, (route) => route.abort('internetdisconnected'))
   await context.route('https://static.cloudflareinsights.com/**', (route) => route.abort('internetdisconnected'))
   await context.route(`${new URL(TEST_ENV.SITE_URL!).origin}/**`, (route) => route.abort('internetdisconnected'))
+  await context.route(`${EDITOR_ORIGIN}/**`, (route) => route.abort('internetdisconnected'))
   gitHubRouted.add(context)
 }
 

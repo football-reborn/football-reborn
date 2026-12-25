@@ -10,5 +10,7 @@ declare const __GAME_ONLINE__: boolean
 declare const __GAME_APP__: boolean
 /** the online editor's origin (build-tools/origins.ts editorOrigin), '' in the app build. */
 declare const __GAME_EDITOR_ORIGIN__: string
+/** the origin of the editor's `/shelf` page (build-tools/origins.ts shelfOrigin), '' outside the online build and local editor. */
+declare const __GAME_SHELF_ORIGIN__: string
 /** the publisher's build settings (build-tools/settings.ts), written in by vite.config.ts at build time. */
 declare const __GAME_SETTINGS__: import('./app/settings.ts').GameSettings
