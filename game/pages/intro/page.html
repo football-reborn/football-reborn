@@ -1,0 +1,1588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Football Reborn</title>
+<link rel="icon" href="data:,">
+<style>
+/*__FONTS__*/
+</style>
+<style>
+:root{
+  --bg:#100e1c;--surface:#1c1930;--raised:#29263b;--line:#3b3850;--text:#f1efe7;--muted:#b4b0c8;
+  --accent:#f2b705;--accent-shade:#b28609;--own:#3dd6e0;--success:#4fd68b;--warning:#ff9a4a;--danger:#ff7a85;
+  --font:'Oxanium','Segoe UI',Roboto,Arial,sans-serif;--fr-type-label:11.5px;--fr-type-body:15px;--fr-type-head:20px;--fr-type-title:34px;--fr-cut-button:7px;--fr-cut-panel:10px;--fr-cut:14px;--touch:44px;
+  --off-bg:#17152a;--off-line:#2c2a40;--off-text:#8c88a3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:var(--fr-type-body)/1.4 var(--font);-webkit-text-size-adjust:100%;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid var(--own);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.screen>main{flex:1 1 auto;width:100%}
+
+/* buttons, tabs and segments: the match page's cut corners */
+.btn,.tabs button,.seg button{background:var(--surface);border:1px solid var(--line);min-height:var(--touch);padding:0 12px;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-button)) 0,100% var(--fr-cut-button),100% 100%,var(--fr-cut-button) 100%,0 calc(100% - var(--fr-cut-button)))}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:600;font-size:var(--fr-type-body);line-height:1.15;text-align:center}
+.btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn:disabled{background:var(--off-bg);border-color:var(--off-line);color:var(--off-text);cursor:not-allowed}
+.btn small{display:block;font-size:var(--fr-type-label);font-weight:500;color:var(--muted);margin-top:2px}
+.btn.primary small{color:#3d2f00}
+.btn.big{min-height:56px;font-size:var(--fr-type-body)}
+.btn.back{flex:0 0 auto;min-width:var(--touch);padding:0 10px;font-size:var(--fr-type-head)}
+.tabs{display:flex;gap:4px;flex:1 1 auto;min-width:0}
+.tabs button{flex:1 1 0;min-width:0;font-size:var(--fr-type-label);font-weight:600;padding:0 3px;letter-spacing:-.01em;color:var(--muted);line-height:1.12}
+.tabs button.on{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.seg{display:flex;gap:2px;flex:0 0 auto}
+.seg button{font-size:var(--fr-type-label);color:var(--muted);padding:0 7px}
+.seg button.on{color:var(--text);background:var(--raised);border-color:var(--own);box-shadow:inset 0 -2px 0 var(--own)}
+
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;gap:8px;align-items:center;min-height:56px;padding:6px 0}
+.bar h1{margin:0;font-size:var(--fr-type-body);font-weight:600;letter-spacing:.04em;flex:1 1 auto;min-width:0}
+.label{font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card{position:relative;background:var(--surface);padding:12px 14px 12px 18px;margin:0 0 10px;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-panel)) 0,100% var(--fr-cut-panel),100% 100%,var(--fr-cut-panel) 100%,0 calc(100% - var(--fr-cut-panel)))}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.card.accent::before{background:var(--accent)}
+.card.own::before{background:var(--own)}
+.card p{margin:4px 0 0}
+.foot{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.foot .row{display:flex;gap:6px;align-items:stretch}
+.foot .row .btn{flex:1 1 0}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+
+/* the club chip: a shirt in the club's two colours, with no crest */
+.chip{flex:0 0 auto;display:inline-block;width:16px;height:20px;filter:drop-shadow(0 0 1px rgba(236,232,244,.75))}
+.chip i{display:block;width:100%;height:100%;clip-path:polygon(15% 0,85% 0,100% 22%,82% 30%,82% 100%,18% 100%,18% 30%,0 22%)}
+
+/* intro and start */
+.centre{display:flex;flex-direction:column;justify-content:center;flex:1 1 auto;padding:32px 16px 24px}
+.brand{margin:0 0 20px;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
+.game-title{margin:0 0 28px;font-size:var(--fr-type-title);line-height:1.05;font-weight:700;letter-spacing:.02em}
+.menu{display:flex;flex-direction:column;gap:10px}
+.menu .btn{align-items:flex-start;text-align:left;padding:0 18px}
+
+/* intro: the setting of DEC-52 in six flat-polygon scenes and the title (DEC-22) */
+.intro{-webkit-tap-highlight-color:transparent;height:100vh;height:100dvh;overflow:hidden;background:#020407;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;--ix-size:var(--fr-type-head)}
+.ix-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+.ix-stage canvas{position:absolute;left:0;top:0;display:block}
+.ix-skip{position:absolute;z-index:1;right:calc(8px + env(safe-area-inset-right));bottom:8px}
+/* the language flag closes the page at its bottom right, under the text */
+.ix-langs{position:relative;z-index:1;flex:none;align-self:flex-end;margin:0 calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 0;display:flex;align-items:center}
+.ix-langs[hidden]{display:none}
+.ix-lang-key{width:44px;min-width:44px;padding:0}
+.ix-lang-menu{position:absolute;right:0;bottom:calc(100% + 4px);z-index:2;display:flex;flex-direction:column;min-width:132px;max-width:calc(100vw - 12px - env(safe-area-inset-right, 0px));max-height:calc(100dvh - 60px - env(safe-area-inset-bottom, 0px));overflow:auto;padding:2px;background:var(--surface);border:1px solid var(--line)}
+.ix-lang-menu [role="menuitemradio"]{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;background:none;border:0;color:var(--muted);font-size:var(--fr-type-label);font-weight:400;line-height:1;text-align:left;white-space:nowrap}
+.ix-lang-menu [role="menuitemradio"][aria-checked="true"]{color:var(--text);background:var(--raised);box-shadow:inset 0 -2px 0 var(--own)}
+.ix-lang-menu [role="menuitemradio"]:focus-visible{outline:2px solid var(--own);outline-offset:-2px}
+/* nine rows: one column from 560 px high, three or more below it (a phone held sideways) */
+@media (max-height:559.98px){
+  .ix-lang-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));width:min(420px,calc(100vw - 12px - env(safe-area-inset-right, 0px)));gap:4px}
+  .ix-lang-menu [role="menuitemradio"]{padding:0 6px;gap:6px}
+}
+.ix-under{flex:0 0 auto;position:relative;width:100%;max-width:1040px;margin:0 auto;padding:12px 16px 4px}
+.ix-slot{display:flex;flex-direction:column;justify-content:center}
+.ix-text{margin:0;font-size:var(--ix-size);line-height:1.38;font-weight:500;color:var(--text);white-space:pre-line;overflow-wrap:break-word}
+.ix-text .off{visibility:hidden}
+.ix-text .k0{color:#ff8a3d}.ix-text .k1{color:#2fd8c6}.ix-text .k2{color:#ff5470}.ix-text .k3{color:#f0d23a}
+.ix-text .cur{position:relative}
+.ix-text .cur::after{content:"";position:absolute;left:100%;bottom:.12em;width:.42em;height:.14em;margin-left:.1em;background:#ffae2e;animation:ix-blink 1s steps(1) infinite}
+.ix-measure{position:absolute;left:16px;right:16px;top:0;visibility:hidden;pointer-events:none}
+.ix-go{display:flex;justify-content:center;animation:ix-in .5s .7s both}
+.ix-go .btn{width:100%;max-width:360px}
+@keyframes ix-blink{50%{opacity:0}}
+@keyframes ix-in{from{opacity:0;transform:translateY(8px)}}
+
+/* DEC-61: the Accord's teletext. Pages of 40 columns in the game's palette and typeface, each character in a cell of its own (a glyph
+   wider than its cell is narrowed to fit it); a header row with the page, the season and the time; the title in letters of double height on its band; coloured bars over other headings; rows that
+   appear one after another, at once under reduced motion */
+/* Every page sits on the glass of a terminal of the Accord's machines: a flat plate in the machines' petrol, edged in teal,
+   with the game's cut corners (top right and bottom left), a deeper chin and a status light. The glass leaves half a cell round the 40 columns;
+   the plate takes its width from the cells, which shrink to leave it room inside the column. */
+.monitor{container-type:inline-size;width:100%;max-width:640px;--bz:clamp(6px,2vw,14px);
+  --cw:min(var(--cw-max,15px),calc((100cqw - 2 * var(--bz) - 4px) / 41),var(--cw-h,15px))}
+.bezel{position:relative;width:calc(var(--cw) * 41 + 2 * var(--bz) + 4px);padding:calc(var(--bz) + 2px) calc(var(--bz) + 2px) calc(var(--bz) + 10px);background:#2f6a7a;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut)) 0,100% var(--fr-cut),100% 100%,var(--fr-cut) 100%,0 calc(100% - var(--fr-cut)))}
+/* the plate inside the 2 px teal edge: the same cuts, 1.17 px smaller so the edge keeps its width along the diagonals */
+.bezel::before{content:"";position:absolute;inset:2px;background:#12263a;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut) + 1.17px) 0,100% calc(var(--fr-cut) - 1.17px),100% 100%,calc(var(--fr-cut) - 1.17px) 100%,0 calc(100% - var(--fr-cut) + 1.17px))}
+.bezel::after{content:"";position:absolute;right:calc(var(--bz) + 12px);bottom:calc((var(--bz) + 10px) / 2 - 1px);width:16px;height:3px;background:var(--success);
+  clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%)}
+.glass{position:relative;overflow:hidden;padding:0 calc(var(--cw) * .5) calc(var(--cw) * .5);background:#0b0a12;box-shadow:0 0 0 1px #1e4a5a}
+.tt{width:calc(var(--cw) * 40);padding:calc(var(--cw) * .5) 0;background:#0b0a12;color:var(--text);
+  font-family:var(--font);font-weight:500;font-size:calc(var(--cw) * 1.5);line-height:calc(var(--cw) * 1.9)}
+.tt-r{display:block;height:calc(var(--cw) * 1.9);white-space:nowrap;overflow:hidden}
+.tt-r>span{display:inline-block;width:var(--cw);text-align:center;white-space:pre;vertical-align:top}
+.tt-r.off{visibility:hidden}
+.tt-r.hd{font-weight:600}
+.tt-r.tb{background:var(--bar,var(--accent));color:var(--bg);font-weight:700}
+/* the page's title: letters of double height on its band */
+.tt-r.dh{height:calc(var(--cw) * 3.8);line-height:calc(var(--cw) * 3.8)}
+.tt .c-a{color:var(--accent)}.tt .c-o{color:var(--own)}.tt .c-m{color:var(--muted)}.tt .c-d{color:var(--off-text)}.tt .c-g{color:var(--success)}.tt .c-r{color:var(--danger)}
+.tt .c-b0{color:#ff8a3d}.tt .c-b1{color:#2fd8c6}.tt .c-b2{color:#ff5470}.tt .c-b3{color:#f0d23a}
+/* the page's keys, as teletext's fastext: coloured words on its last row in the teletext's letters, red, green, yellow and cyan from left to
+   right. Each key holds a quarter of the row (half for a long word) and the row is 44 px high, so each key is a touch target; focus, and a
+   mouse over it, show the word in inverse video */
+.tt-r.fx{height:max(var(--touch),calc(var(--cw) * 1.9));line-height:max(var(--touch),calc(var(--cw) * 1.9));font-weight:600}
+.tt .fx-k{position:relative;display:inline-block;height:100%;margin:0;padding:0;border:0;background:none;font:inherit;line-height:inherit;
+  color:var(--k);vertical-align:top;white-space:nowrap;cursor:pointer}
+.tt .fx-k>span{position:relative;display:inline-block;width:var(--cw);text-align:center;white-space:pre;vertical-align:top}
+.tt .fx-k::before{content:"";position:absolute;left:0;right:0;top:50%;height:calc(var(--cw) * 1.9);margin-top:calc(var(--cw) * -.95);background:var(--k);visibility:hidden}
+.tt .fx-k:focus-visible{outline:0;color:#0b0a12}
+.tt .fx-k:focus-visible::before{visibility:visible}
+@media (hover:hover){.tt .fx-k:hover{color:#0b0a12}.tt .fx-k:hover::before{visibility:visible}}
+.tt .fx-k.k0{--k:var(--danger)}.tt .fx-k.k1{--k:var(--success)}.tt .fx-k.k2{--k:var(--accent)}.tt .fx-k.k3{--k:var(--own)}
+.tt-screen{padding-top:calc(40px + env(safe-area-inset-top));padding-bottom:16px}
+/* the draw's pages are 25 rows high with the row of keys under them: the cells also shrink to keep the keys above the fold */
+.draw .monitor{margin:0 auto;--cw-h:max(7px,calc((100dvh - 170px) / 49))}
+.draw .bezel{margin:0 auto}
+.sr{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0 0 0 0);white-space:pre-line}
+
+/* new career */
+.caption{margin:8px 0 4px;font-size:var(--fr-type-label);color:var(--muted)}
+.divs{display:block}
+.div{margin:14px 0 0}
+.div h2{margin:0 0 6px;font-size:var(--fr-type-body);font-weight:600;letter-spacing:.02em}
+.div h2 span{color:var(--muted);font-weight:500}
+.clubs{list-style:none;margin:0;padding:0;background:var(--surface)}
+.clubs .head,.clubs button{display:grid;grid-template-columns:20px minmax(0,1fr) 54px 66px 54px;column-gap:8px;align-items:center;width:100%}
+.clubs .head{padding:6px 10px;font-size:var(--fr-type-label);color:var(--muted);border-bottom:1px solid var(--line)}
+.clubs .head span:nth-child(n+3),.clubs button .n{text-align:right}
+.clubs li+li{border-top:1px solid #2a2740}
+.clubs button{min-height:var(--touch);padding:6px 10px;background:none;border:0;text-align:left;font-size:var(--fr-type-body)}
+.clubs button .nm{line-height:1.2}
+/* below 380 px the number columns shrink to their labels and values (Popularity 55 px, 63,400 47 px at 15 px), so the longest one-word
+   club name (Constantinopolis, 111 px) fits the name column on one line */
+@media (max-width:379.98px){.clubs .head,.clubs button{grid-template-columns:20px minmax(0,1fr) 47px 56px 48px;column-gap:4px;padding-left:8px;padding-right:8px}}
+.clubs button .n{font-variant-numeric:tabular-nums;font-size:var(--fr-type-body)}
+.clubs button[aria-pressed="true"]{background:var(--raised);box-shadow:inset 4px 0 0 var(--accent);font-weight:700}
+#new .clubs button[aria-pressed="true"] .nm::after{content:"  ✓ Chosen";color:var(--accent);font-weight:600;font-size:var(--fr-type-label);white-space:nowrap}
+.choice{display:flex;align-items:center;gap:8px;margin:0 0 8px;min-height:22px;font-size:var(--fr-type-body)}
+.choice b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choice .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* choose a legendary coach: a filter, then one row per coach: his name and nation, and under them his formations, the preferred first */
+#coach main>.monitor,#cname main>.monitor{margin-top:10px}
+.find{display:flex;flex-direction:column;gap:4px;margin:14px 0 8px}
+.find label{font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.find input{min-height:var(--touch);width:100%;background:var(--surface);border:1px solid var(--line);color:var(--text);font:inherit;padding:0 12px;border-radius:0;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-button)) 0,100% var(--fr-cut-button),100% 100%,var(--fr-cut-button) 100%,0 calc(100% - var(--fr-cut-button)))}
+.find input::placeholder{color:var(--off-text)}
+.find input:focus-visible{outline:2px solid var(--own);outline-offset:-2px}
+.coaches .head,.coaches button{grid-template-columns:minmax(0,1fr) 44px;column-gap:8px;row-gap:2px;padding-left:10px;padding-right:10px}
+.coaches .head span:nth-child(2),.coaches button .nat{text-align:right}
+.coaches button .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.coaches button .nat{color:var(--muted);font-size:var(--fr-type-label);font-weight:600;letter-spacing:.04em}
+.coaches button .fms{grid-column:1/-1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fr-type-label);color:var(--muted);font-variant-numeric:tabular-nums}
+.coaches button .fms b{color:var(--text);font-weight:600}
+.coach-list .none{margin:10px 0}
+/* the coach's card: the clone's card's sheet, with his formations, his characteristics and his style, then Back and Choose */
+dialog.coachx .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.coachx .sliders{list-style:none;margin:0;padding:0;background:var(--bg);border:1px solid var(--line)}
+.coachx .sliders li{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px;padding:6px 10px;border-bottom:1px solid #2a2740}
+.coachx .sliders li:last-child{border-bottom:0}
+.coachx .sliders .lv{font-weight:600;font-variant-numeric:tabular-nums}
+.coachx .scale{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.coachx .scale i{height:8px;background:var(--line)}
+.coachx .scale i.on{background:var(--accent)}
+.coachx .ends{grid-column:1/-1;display:flex;justify-content:space-between;font-size:var(--fr-type-label);color:var(--muted)}
+.coachx .cfoot{position:sticky;bottom:0;display:flex;gap:6px;padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-top:12px;background:var(--surface);border-top:1px solid var(--line)}
+.coachx .cfoot .btn{flex:1 1 0;min-width:0}
+.coachx .cfoot .btn.primary{flex:2 1 0}
+.coachx .cfoot .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* page 151: the clone's first name, the fixed code and generation beside it, and Another name under them */
+.cname{margin:14px 0 8px}
+.cname label{display:block;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.cn-row{display:flex;gap:10px;align-items:center}
+.cn-row input{flex:1 1 0;min-width:0;min-height:var(--touch);background:var(--surface);border:1px solid var(--line);color:var(--text);font:inherit;font-size:var(--fr-type-head);padding:0 12px;border-radius:0}
+.cn-row input:focus-visible{outline:2px solid var(--own);outline-offset:-2px}
+.cn-row input[aria-invalid="true"]{border-color:var(--accent)}
+.cn-code{flex:0 0 auto;font-weight:700;font-size:var(--fr-type-head);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cn-err{margin:6px 0 0;font-size:var(--fr-type-label);color:var(--accent)}
+.cn-again{margin-top:10px;width:100%}
+@media (min-width:700px){.cname{max-width:520px}}
+
+/* draft */
+.status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:0 0 6px;font-size:var(--fr-type-body)}
+.status .clock{font-weight:600;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.status .clock.ai{color:var(--text)}
+/* the draft's seven rounds by role (DEC-64.2): the round on the clock in the accent, the rounds of the user's picks ticked */
+.rounds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 0 8px}
+.rounds div{display:flex;justify-content:center;background:var(--surface);padding:6px 2px;font-size:var(--fr-type-label);line-height:1.2;white-space:nowrap;color:var(--muted)}
+.rounds b{font-weight:600;letter-spacing:.06em}
+.rounds div.on{background:var(--accent);color:var(--bg)}
+.rounds div.done b::after{content:" ✓";color:var(--success)}
+.subtabs{display:flex;gap:4px;padding:0 0 8px}
+.subtabs button{flex:1 1 0;font-size:var(--fr-type-label);font-weight:600;color:var(--muted);padding:0 4px;line-height:1.12}
+.subtabs button.on{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.panes{display:block;padding-top:8px}
+.pane h2{margin:0 0 6px;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sort{display:flex;gap:2px;margin:0 0 6px}
+.sort button{flex:1 1 0;min-width:0;padding:0 2px;font-size:var(--fr-type-label)}
+.legend{margin:0 0 6px;font-size:var(--fr-type-label);color:var(--muted)}
+.rows{list-style:none;margin:0 0 16px;padding:0}
+.rows>li{background:var(--surface)}
+.rows .ch{display:grid;grid-template-columns:repeat(5,1fr);padding:5px 8px;font-size:var(--fr-type-label);font-weight:600;color:var(--muted);text-align:center;border-bottom:1px solid var(--line);position:sticky;top:var(--toph,0px);background:var(--raised);z-index:1}
+.rows{container-type:inline-size}
+.rows .ch b{font-weight:inherit}
+.rows .ch .s{display:none}
+@container (max-width:340px){.rows .ch .w{display:none}.rows .ch .s{display:inline}}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "cats cats";column-gap:8px;row-gap:6px;padding:8px 8px 8px 10px;border-bottom:1px solid #2a2740}
+.crow .who{grid-area:who;min-width:0;line-height:1.25}
+.crow .who b{display:block;font-size:var(--fr-type-body);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .who span{display:block;font-size:var(--fr-type-label);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .act{grid-area:act;align-self:center}
+.crow .act .btn{min-width:68px;font-size:var(--fr-type-body);padding:0 8px}
+.crow .act .btn small{font-size:var(--fr-type-label)}
+.crow .tag{font-size:var(--fr-type-label);color:var(--muted);border:1px solid var(--line);padding:1px 6px;white-space:nowrap}
+.cats{grid-area:cats;display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-variant-numeric:tabular-nums}
+.cats span{font-size:var(--fr-type-body);font-weight:600;line-height:1.15}
+.cats span i{display:block;font-style:normal;font-size:var(--fr-type-label);font-weight:500;color:var(--muted)}
+.cats span.low{color:var(--muted);font-weight:500}
+/* a role's band, its name with its count and the five categories' heads (.ch), reads as the head of its section, set apart from the clones'
+   rows: on the raised colour, the role in the text colour, a gap of the page's colour above every band but the first */
+.rows .group{padding:8px 10px 4px;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text);background:var(--raised);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.rows .group .num{color:var(--muted)}
+.rows .group:not(:first-child){margin-top:10px}
+.open{padding:8px 10px;color:var(--muted);font-size:var(--fr-type-label);border-bottom:1px solid #2a2740}
+.picks{list-style:none;margin:0 0 16px;padding:0;background:var(--surface)}
+.picks li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;column-gap:8px;padding:6px 10px;border-bottom:1px solid #2a2740;font-size:var(--fr-type-body);align-items:baseline}
+.picks li .pn{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.picks li .pc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picks li .pc span{display:block;color:var(--muted);font-size:var(--fr-type-label);overflow:hidden;text-overflow:ellipsis}
+.picks li .pr{font-size:var(--fr-type-label);color:var(--muted)}
+.picks li.mine{background:#16303a;box-shadow:inset 4px 0 0 var(--own)}
+.picks li.mine .pc{font-weight:600}
+.picks li.mine .pc span{color:var(--own)}
+/* in the draft, the user's place of the round on the clock, open or with the clone just picked in it */
+.rows li.lit{background:#16303a;box-shadow:inset 4px 0 0 var(--own)}
+.rows li.open.lit{color:var(--text)}
+.wait{margin:0 0 8px;padding:8px 12px;background:var(--raised);font-size:var(--fr-type-body)}
+.rows.busy .act .btn{visibility:hidden}
+/* a row holds its whole text as its title, shown on hover and, on a phone, by a long press in the tip; a tap on it opens the clone's card */
+.crow .who{display:block;width:100%;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer}
+.picks li .pc{display:block;width:100%;min-width:0;background:none;border:0;padding:0;margin:0;text-align:left;font-weight:inherit;cursor:pointer}
+.rows li[data-clone],.picks li[data-clone],.tt-r[data-clone]{cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tip{position:fixed;z-index:60;max-width:calc(100% - 32px);padding:6px 10px;background:var(--raised);border:1px solid var(--own);font-size:var(--fr-type-label);line-height:1.35;white-space:pre-line;pointer-events:none}
+
+/* your squad: page 400, then the user's squad with its club at its head, shown once the page has filled the 18 */
+#squad main{padding-top:10px}
+.sq-one{margin-top:12px}
+.sq-head{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.sq-head .chip{width:20px;height:25px}
+.sq-head>div{flex:1 1 auto;min-width:0}
+.sq-head h2{margin:0;font-size:var(--fr-type-body);line-height:1.2;font-weight:700}
+.sq-head p{margin:2px 0 0;font-size:var(--fr-type-label);color:var(--muted)}
+#squad .rows .ch{top:var(--hdr,0px)}
+/* the keys that come once the focus is on the squad stand at its head, first under page 400 on a phone and at the top of the squad's column
+   on a wide screen: Redraw and Start draft once the 18 are out. Continue at a draft round's end stands in the draft's foot
+   bar with Auto-pick and Auto-complete */
+.sq-go{display:flex;gap:6px;margin:0 0 10px}
+.sq-go:empty{display:none}
+.sq-go .btn{flex:1 1 0;min-width:0}
+
+/* home */
+.club-head{display:flex;align-items:center;gap:10px;padding:14px 0 12px}
+.club-head .chip{width:24px;height:30px}
+.club-head h1{margin:0;font-size:var(--fr-type-head);line-height:1.15;font-weight:700}
+.club-head p{margin:2px 0 0;font-size:var(--fr-type-body);color:var(--muted)}
+.fixture{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:8px;font-weight:600}
+.fixture .side{display:flex;align-items:center;gap:6px;min-width:0}
+.fixture .side span{line-height:1.15;overflow-wrap:anywhere}
+.fixture .side.a{justify-content:flex-end;text-align:right}
+.fixture .v{color:var(--muted);font-weight:500}
+.fixture small{display:block;font-weight:500;color:var(--muted);font-size:var(--fr-type-label)}
+.statusline{display:flex;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:var(--fr-type-label)}
+.statusline b{color:var(--accent);font-weight:600}
+/* the friendlies card on Home, one entry a friendly once its day has come, Simulate and Play under it on the day */
+.friendly+.friendly,.friendly+.next{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.friendly .fixture .score{color:var(--text);font-weight:700}
+.friendly .row{display:flex;gap:6px;margin-top:10px}
+.friendly .row .btn{flex:1 1 0}
+a.btn{text-decoration:none;color:inherit}
+/* the game's bottom tabs from Home on (runtime design §12.1), in the foot bar under the action bar, which shows on the Home tab only.
+   Tactics, Market and More are greyed in the disabled button's colours until the milestones that build them; a tap on one shows the line on
+   what it will hold */
+.tabbar{margin-top:8px}
+#homeActs[hidden]+.tabbar{margin-top:0}
+.tabbar button{padding:0 2px;color:var(--text)}
+.tabbar button.soon{background:var(--off-bg);border-color:var(--off-line);color:var(--off-text)}
+.tabbar button.soon.on{background:var(--off-bg);border-color:var(--off-line);color:var(--text);box-shadow:inset 0 -2px 0 var(--off-text)}
+.tab-pane{padding-top:12px}
+.ltable abbr{text-decoration:none}
+.tab-pane>h2,.lg-panes h2{margin:0 0 6px;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#home .rows .ch{top:var(--hdr,0px)}
+.soon-line{margin:0;padding:12px 14px;background:var(--surface);color:var(--muted)}
+/* the League tab: the division's table at nought points and its fixtures, one matchday at a time; a club's name wraps only between words */
+.ltable{width:100%;border-collapse:collapse;background:var(--surface);margin:0 0 16px;font-variant-numeric:tabular-nums}
+.ltable th{padding:6px 3px;font-size:var(--fr-type-label);font-weight:600;color:var(--muted);text-align:right;border-bottom:1px solid var(--line)}
+.ltable td{padding:6px 3px;text-align:right;border-bottom:1px solid #2a2740;vertical-align:middle}
+.ltable th:first-child,.ltable td:first-child{width:2em;padding-left:8px}
+.ltable th:nth-child(2),.ltable td:nth-child(2){text-align:left;width:auto}
+.ltable th:nth-child(n+3),.ltable td:nth-child(n+3){width:1.9em}
+.ltable th:last-child,.ltable td:last-child{width:2.3em;padding-right:8px;font-weight:600}
+.ltable .cl{display:flex;align-items:center;gap:6px;min-width:0}
+.ltable .cl span{line-height:1.2}
+.ltable small,.fixlist small{display:block;font-size:var(--fr-type-label);color:var(--own);font-weight:600}
+.ltable tr.mine td{background:var(--raised);font-weight:700}
+.ltable tr.mine td:first-child{box-shadow:inset 4px 0 0 var(--own)}
+.mdnav{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.mdnav .btn{flex:0 0 auto;min-width:var(--touch);padding:0 10px;font-size:var(--fr-type-head)}
+.mdnav div{flex:1 1 auto;min-width:0;text-align:center;line-height:1.2}
+.mdnav div span{display:block;font-size:var(--fr-type-label);color:var(--muted)}
+.fixlist{list-style:none;margin:0 0 16px;padding:0;background:var(--surface)}
+.fixlist li{padding:8px 10px;border-bottom:1px solid #2a2740}
+.fixlist .fixture{margin:0;font-weight:500}
+.fixlist li.mine{background:var(--raised);box-shadow:inset 4px 0 0 var(--own)}
+.fixlist li.mine .fixture{font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(var(--footv,142px) + 8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;max-width:calc(100% - 32px);padding:10px 14px;background:var(--raised);border:1px solid var(--own);font-size:var(--fr-type-body)}
+dialog{background:var(--surface);color:var(--text);border:1px solid var(--line);padding:16px;width:min(420px,calc(100% - 32px))}
+dialog::backdrop{background:rgba(8,7,16,.7)}
+dialog h2{margin:0 0 12px;font-size:var(--fr-type-body)}
+dialog .menu .btn{align-items:flex-start;padding:0 14px;background:var(--raised)}
+dialog p{margin:12px 0 0;font-size:var(--fr-type-label);color:var(--muted)}
+/* the clone's card, a sheet from the foot of the screen on a phone and a box in the middle from 700 px wide */
+dialog.cardx{padding:0;width:100%;max-width:100%;max-height:calc(100dvh - 44px);margin:auto 0 0;border-width:1px 0 0;overflow-y:auto;overscroll-behavior:contain}
+.cardx .in{padding:0 16px 16px}
+.cardx .ctop{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;padding:12px 0 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.cardx .face{flex:0 0 auto;width:60px;height:60px;background:#0b0a12;border:1px solid var(--line)}
+.cardx .face svg{display:block;width:100%;height:100%}
+.cardx .nm{flex:1 1 auto;min-width:0}
+.cardx .nm h2{margin:0;font-size:var(--fr-type-head);line-height:1.15;overflow-wrap:anywhere}
+.cardx .nm p{margin:3px 0 0;font-size:var(--fr-type-label);color:var(--muted);overflow-wrap:anywhere}
+.cardx .close{flex:0 0 auto;padding:0 10px}
+.cardx .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:1px;margin:12px 0 0;background:var(--line);border:1px solid var(--line)}
+.cardx .facts div{background:var(--bg);padding:5px 8px;min-width:0}
+.cardx .facts dt{font-size:var(--fr-type-label);color:var(--muted)}
+.cardx .facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.cardx .facts .wide{grid-column:1/-1}
+.cardx .sect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 6px}
+.cardx h3{margin:0;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cardx .sect .legend{margin:0}
+.cardx .attrs{display:grid;gap:10px}
+.cardx .grp .group{display:flex;justify-content:space-between;padding:6px 10px 4px;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:var(--raised);border-bottom:1px solid var(--line)}
+.cardx .grp ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;column-gap:1px;background:#2a2740}
+.cardx .grp li{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:4px 8px;background:var(--bg);border-bottom:1px solid #2a2740;min-width:0}
+.cardx .grp li span{min-width:0} /* a long name takes two lines on a narrow phone rather than lose its end */
+.cardx .grp li b{font-weight:600;font-variant-numeric:tabular-nums}
+.cardx .grp li.low b{color:var(--muted);font-weight:500}
+.cardx .honours{list-style:none;margin:0;padding:0;background:var(--bg);border:1px solid var(--line)}
+.cardx .honours li{display:flex;gap:10px;padding:5px 10px;border-bottom:1px solid #2a2740}
+.cardx .honours li:last-child{border-bottom:0}
+.cardx .honours li b{flex:0 0 2.6em;text-align:right;font-variant-numeric:tabular-nums;color:var(--accent)}
+.cardx .honours li.none{color:var(--muted)}
+@media (min-width:700px){dialog.cardx{width:min(720px,calc(100% - 32px));max-height:calc(100dvh - 64px);margin:auto;border-width:1px}}
+
+@media (min-width:700px){
+  .tabs button,.seg button{font-size:var(--fr-type-body)}
+}
+/* page 500 shows above the lists on a phone, whichever list is on view; beside them on a wide screen */
+#new main>.monitor{margin-top:10px}
+/* landscape tablet or desktop */
+@media (min-width:1000px) and (orientation:landscape){
+  .wide .wrap{max-width:1400px}
+  .home .wrap{max-width:1100px}
+  .subtabs{display:none}
+  .panes{display:grid;grid-template-columns:var(--ttw) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);gap:16px;align-items:start}
+  .panes .pane{display:block!important;position:sticky;top:calc(var(--toph,150px) + 8px);max-height:calc(100vh - var(--toph,150px) - var(--footh,70px) - 16px);overflow-y:auto;overscroll-behavior:contain}
+  .panes .pane.cands{order:2}.panes .pane.squad{order:1}.panes .pane.picks-pane{order:3}
+  .pane .rows .ch{top:0}
+  /* every teletext page keeps about its phone size, 40 cells of 10 px in a frame 442 px wide.
+     On the screens with lists (300, 400, the draft, 100) the page holds a column at the left, under the header while the lists scroll, and
+     the lists take the rest on the right; the draw, with no lists, keeps its page in the middle */
+  :root{--ttw:442px}
+  .monitor{--cw-max:10px}
+  #new main,#coach main,#cname main,#home .tab-home{display:grid;grid-template-columns:var(--ttw) minmax(0,1fr);column-gap:24px;align-items:start}
+  #new main>.monitor,#coach main>.monitor,#cname main>.monitor,#home .tab-home>.monitor{position:sticky;top:calc(var(--hdr,120px) + 14px)}
+  #coach main>.monitor,#cname main>.monitor{margin-top:14px}
+  #coach main>.endgap,#cname main>.endgap{grid-column:1/-1}
+  #coach .coach-list{max-width:640px}
+  /* the League tab's table and fixtures side by side, with no sub-tabs (the draft's .subtabs are hidden here too) */
+  .lg-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:start}
+  .lg-panes>section{display:block!important}
+  /* the Squad tab's rows at about the width of the draft's lists, so a clone's stars stay near his name */
+  #tabSquad{max-width:640px}
+  #new main>.monitor{margin-top:14px}
+  #new main>.endgap{grid-column:1/-1}
+  #new .tabs{margin-left:calc(var(--ttw) + 24px)}
+  .panes>#mon500{display:block!important;position:sticky;top:calc(var(--toph,150px) + 8px);margin:0!important}
+  /* page 400 at the left, the user's squad to its right, scrolling on its own. Page 400 holds 25 places, taller than some screens under the
+     header: its column scrolls with the page, so no row is cut */
+  #squad main{display:grid;grid-template-columns:var(--ttw) minmax(0,1fr);column-gap:16px;align-items:start;padding-top:0}
+  #squad main>.monitor{margin-top:14px}
+  #squad .sq-one{position:sticky;top:calc(var(--hdr,60px) + 14px);margin-top:14px;max-height:calc(100vh - var(--hdr,60px) - 28px);overflow-y:auto;overscroll-behavior:contain}
+  #squad .rows .ch{top:0}
+}
+/* below 1200 px three lists do not fit beside page 500: the picks are left out */
+@media (min-width:1000px) and (max-width:1199.98px) and (orientation:landscape){
+  .panes{grid-template-columns:var(--ttw) minmax(0,1fr) minmax(0,1fr)}
+  .panes .pane.picks-pane{display:none!important}
+}
+@media (prefers-reduced-motion:reduce){.ix-go{animation:none}.ix-text .cur::after{display:none}}
+@media (min-width:700px){:root{--fr-type-title:44px}}
+/* sound and names in one small panel at the top right of every screen, 24 px high at every width; the same block on the match screen */
+.panel{position:fixed;z-index:30;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:4px;height:24px}
+.panel .seg{display:flex;gap:2px}
+.panel .seg[hidden]{display:none}
+.panel .snd,.panel .seg button,.mini{display:flex;align-items:center;justify-content:center;min-height:0;height:24px;margin:0;padding:0 7px;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:var(--fr-type-label);font-weight:400;line-height:1;white-space:nowrap;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-button)) 0,100% var(--fr-cut-button),100% 100%,var(--fr-cut-button) 100%,0 calc(100% - var(--fr-cut-button)))}
+.panel .snd{width:24px;padding:0}
+.panel .snd svg{display:block;width:14px;height:14px}
+.panel .seg button.on,.panel .snd[aria-pressed="true"]{color:var(--text);background:var(--raised);border-color:var(--own);box-shadow:inset 0 -2px 0 var(--own)}
+.ix-skip,.ix-langs .mini{min-height:44px;height:44px}
+.ix-langs .ix-lang-key{background:none;border-color:transparent;box-shadow:none}
+.ix-langs .ix-lang-key[aria-expanded="true"]{box-shadow:inset 0 -2px 0 var(--own)}
+.flag{color:var(--line);flex:none;display:block}
+.panel .snd[aria-pressed="true"] .off,.panel .snd[aria-pressed="false"] .on{display:none}
+/* DEC-62: the row that tells the switch's story, once, under the panel; the same block on the match screen. A name inside a line keeps
+   its text's style while it changes */
+.told{position:fixed;z-index:40;top:calc(38px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));border:1px solid var(--own);background:#0b0a12;cursor:pointer}
+.told .tt{--cw:min(15px,calc((100vw - 34px) / 40));padding:calc(var(--cw) * .5) 0}
+[data-alt]{font-style:normal}
+/* the headers keep the panel's width free on their right */
+.bar,.club-head{padding-right:calc(var(--panel-w,150px) + env(safe-area-inset-right))}
+</style>
+</head>
+<body>
+<div id="live" class="sr" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+<!-- sound on every screen; the names switch from New career on, where there are names -->
+<div class="panel" id="panel">
+  <button class="snd" id="snd" data-testid="btn-sound" aria-pressed="false" aria-label="Sound off" title="Sound"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <div class="seg names" id="names" role="group" aria-label="Names" hidden><button data-v="clone" data-testid="btn-name-switch">Clones</button><button data-v="dna">Legends</button></div>
+</div>
+
+<!-- Intro: the setting of DEC-52 in six scenes, then the title -->
+<section class="screen intro" id="intro" data-testid="screen-intro" hidden>
+  <div class="ix-stage" id="ixStage">
+    <canvas id="ixCanvas" aria-hidden="true"></canvas>
+    <button class="mini ix-skip" id="ixSkip" data-testid="btn-intro-skip" aria-label="Skip the intro">Skip ›</button>
+  </div>
+  <div class="ix-under">
+    <div class="ix-slot" id="ixSlot">
+      <p class="ix-text" id="ixText" aria-hidden="true"></p>
+      <div class="ix-go" id="ixGo" hidden><button class="btn primary big" data-testid="btn-intro-continue" id="introGo">Continue</button></div>
+    </div>
+    <p class="ix-text ix-measure" id="ixMeasure" aria-hidden="true"></p>
+  </div>
+  <div class="ix-langs" id="ixLangs" data-testid="intro-langs" hidden></div>
+</section>
+<script>
+const $ = (s, root = document) => root.querySelector(s)
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const say = (t) => { $('#live').textContent = t }
+const PAGE_HOSTED = true
+/*__LANG__*/
+trPage()
+/*__LOOK__*/
+const E_SKULL = [-0.15, -1, 0.42, -0.82, 0.62, -0.45, 0.66, -0.12, 0.84, 0.36, 0.64, 0.44, 0.66, 0.62, 0.6, 0.76, 0.62, 0.9, 0.42, 0.98, -0.22, 0.66, -0.52, 0.46, -0.86, -0.05, -0.68, -0.72]
+// ---- intro: the setting of DEC-52 in six flat-polygon scenes and the title (DEC-22) ----
+// Every scene is drawn from its time alone (draw(t)), so a resize, a still frame or a jump to the next scene needs no state.
+const Intro = (() => {
+  const LINE_KEYS = []
+  const lineOf = (i, key) => (LINE_KEYS[i] = key, tr(key))
+  const LINES = [
+    lineOf(0, 'The summers grew longer for fifty-four centuries. By 7460 the planet was too hot to live in the open, and the last humans left Earth for colonies around other stars.'),
+    lineOf(1, 'Four machines remained, built by the old blocs of Mare Nostrum, Oceanus, Septentrio and Novus Orbis. Each needed more energy and cooling water than the Earth could give all four.'),
+    lineOf(2, 'They were equal. Every war they simulated left all four in ruins.'),
+    lineOf(3, 'In 7863, six thousand years after the first rules of football were written, they chose a game none of them could compute.'),
+    lineOf(4, 'They grew the players and the managers from the DNA of the legends. The video sent to the colonies is augmented, and each clone appears with the face and name of his legend.'),
+    lineOf(5, 'Under the domes the floodlights came back on. Each bloc sends its best clubs to tournaments against the other blocs, and the blocs whose clubs win take the larger share of energy and water.'),
+  ]
+  const BLOCS = ['Mare Nostrum', 'Oceanus', 'Septentrio', 'Novus Orbis']
+  const CPS = 40, WPS = 3.6, TYPE_AT = 0.8, FADE = 0.35, HOLD = 0.7 // typing speed, reading speed, when the text starts, fades, hold once read
+  const durOf = (s) => Math.max(5.5, TYPE_AT + Math.max(s.length / CPS + HOLD + 0.6, s.split(/\s+/).length / WPS + HOLD) + FADE)
+  const display = (s) => s.replace(/\. (?=[A-Z])/g, '.\n') // each sentence on its own line
+  // the palette (style guide, Intro sequence): dark smog and fog, mid-tones in blue-violet, teal and petrol, and saturated lights with flat glow bands
+  const C = {
+    ink: '#020407', night: '#060b16', deep: '#0a1630', navy: '#0b1640', steel: '#12263a', slate: '#1e4a5a', iron: '#2f6a7a', fog: '#4a7a9a', mist: '#9fe8ff', bone: '#f2efe6',
+    amber: '#ffae2e', amberHi: '#ffd27a', amberLo: '#b8661a', cyan: '#19f0ff', magenta: '#ff2bd6', alarm: '#ff2a3a',
+  }
+  const SMOG = ['#140a0c', '#24100f', '#3a1a12', '#5a2a16', '#7e3e1a', '#a4581e', '#c87a28', '#e0a040'] // the heat's smog, top to horizon
+  const NIGHT = ['#020407', '#050a18', '#0a0f2a', '#141440', '#22185a', '#3a1a66', '#6a1a6e', '#a02a7a'] // night sky down to the neon's glow on the low smog
+  // each bloc's machine has its colour: orange, teal, crimson, sulphur
+  const BLOC = [
+    { hi: '#f2711c', lo: '#7a3009', lt: '#ffb27a' }, { hi: '#14c8b4', lo: '#0a5a52', lt: '#8af2e4' },
+    { hi: '#e8264a', lo: '#6e0f22', lt: '#ff8ca0' }, { hi: '#e8c81e', lo: '#6a5a0a', lt: '#fff08a' }]
+  const WAKE = BLOCS.map((b) => TYPE_AT + LINES[1].indexOf(b) / CPS) // each machine lights up as its bloc's name is typed
+  const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
+
+  // ---- flat-polygon drawing in CSS pixels ----
+  let cvs = null, ctx = null, w = 0, h = 0, u = 1, su = 1, dpr = 1
+  function trace(p) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath() }
+  function poly(c, p) { ctx.fillStyle = c; trace(p); ctx.fill() }
+  function box(c, x, y, bw, bh) { ctx.fillStyle = c; ctx.fillRect(x, y, bw, bh) }
+  const cutPts = (x, y, bw, bh, k) => { k = Math.min(k, bw / 2, bh / 2); return [x, y, x + bw - k, y, x + bw, y + k, x + bw, y + bh, x + k, y + bh, x, y + bh - k] } // the page's clipped corners
+  const octPts = (x, y, bw, bh, k) => { k = Math.min(k, bw / 2, bh / 2); return [x + k, y, x + bw - k, y, x + bw, y + k, x + bw, y + bh - k, x + bw - k, y + bh, x + k, y + bh, x, y + bh - k, x, y + k] }
+  function ngonPts(cx, cy, rx, ry, n, rot) { const p = []; for (let i = 0; i < n; i++) { const a = rot + i / n * Math.PI * 2; p.push(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry) } return p }
+  function line(c, lw, x0, y0, x1, y1) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke() }
+  function outline(c, lw, p) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineJoin = 'miter'; trace(p); ctx.stroke() }
+  function faded(a, fn) { const g = ctx.globalAlpha; ctx.globalAlpha = g * clamp(a, 0, 1); fn(); ctx.globalAlpha = g }
+  function clipped(p, fn) { ctx.save(); trace(p); ctx.clip(); fn(); ctx.restore() }
+  const diamond = (c, x, y, r) => poly(c, [x, y - r, x + r * 0.6, y, x, y + r, x - r * 0.6, y])
+  // a light source: two flat translucent bands round it, then the light (flat halos, no blur)
+  function lamp(c, x, y, bw, bh, g) { faded(0.16, () => poly(c, octPts(x - g * 2, y - g * 2, bw + g * 4, bh + g * 4, g * 2))); faded(0.34, () => poly(c, octPts(x - g, y - g, bw + g * 2, bh + g * 2, g))); box(c, x, y, bw, bh) }
+  function beacon(c, x, y, r) { faded(0.16, () => poly(c, ngonPts(x, y, r * 4, r * 4, 8, 0))); faded(0.34, () => poly(c, ngonPts(x, y, r * 2.2, r * 2.2, 8, 0))); diamond(c, x, y, r) }
+  // a sky of flat colour bands, each thinner than the one before it, the way the old copper skies were built
+  function bands(y0, y1, cols, grow) {
+    const wt = cols.map((_, i) => Math.pow(0.8, grow ? cols.length - 1 - i : i)), tot = wt.reduce((s, v) => s + v, 0)
+    let y = y0
+    cols.forEach((c, i) => { const bh = (y1 - y0) * wt[i] / tot; box(c, 0, Math.floor(y), w, Math.ceil(bh) + 1); y += bh })
+  }
+  // a band of fog: one flat translucent polygon with a ragged top and bottom, drifting left
+  function fog(y, th, col, a, speed, t, seed) {
+    const span = Math.max(60, w / 5), off = t * speed * su, first = Math.floor(off / span), top = [], bot = []
+    for (let k = -1; k <= Math.ceil(w / span) + 1; k++) {
+      const i = first + k, x = i * span - off
+      top.push(x, y - th * (0.3 + 0.7 * hash(i * 3.1 + seed))); bot.push(x, y + th * (0.2 + 0.5 * hash(i * 5.7 + seed)))
+    }
+    for (let j = bot.length - 2; j >= 0; j -= 2) top.push(bot[j], bot[j + 1])
+    faded(a, () => poly(col, top))
+  }
+  function stars(t, maxY, seed) {
+    const n = Math.round(w * maxY / (5200 * su))
+    for (let i = 0; i < n; i++) {
+      const tw = hash(i * 1.7 + seed + Math.floor(t * 2 + hash(i + seed) * 7))
+      diamond(tw > 0.9 ? '#e8f4ff' : tw > 0.5 ? C.fog : '#2a3a6a', hash(i * 3.1 + seed) * w, hash(i * 7.7 + seed * 2 + 1) * maxY, (tw > 0.9 ? 2 : tw > 0.5 ? 1.4 : 1) * su)
+    }
+  }
+  function floorGrid(hz, t, speed, col, cols, lw) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath()
+    const depth = h - hz, ph = (t * speed) % 1
+    for (let k = 0; k < 40; k++) { const z = k + 1 - ph; if (z <= 0) continue; const dy = depth / z; if (dy < 2) break; if (hz + dy > h) continue; ctx.moveTo(0, hz + dy); ctx.lineTo(w, hz + dy) }
+    for (let i = -cols; i <= cols; i++) { ctx.moveTo(w / 2 + i * w * 0.02, hz); ctx.lineTo(w / 2 + i * w * 1.6 / cols, h) }
+    ctx.stroke()
+  }
+  // heat haze: the band is copied once, then drawn back in strips moved sideways by a wave
+  let haze = null
+  function hazeCopy(sy, bh) {
+    if (!haze) haze = document.createElement('canvas')
+    if (haze.width !== cvs.width || haze.height < bh) { haze.width = cvs.width; haze.height = bh }
+    haze.getContext('2d').drawImage(cvs, 0, sy, cvs.width, bh, 0, 0, cvs.width, bh)
+  }
+  function shimmer(y0, y1, peak, t) {
+    const sy = Math.max(0, Math.round(y0 * dpr)), ey = Math.min(cvs.height, Math.round(y1 * dpr)), bh = ey - sy, st = Math.max(2, Math.round(3 * dpr))
+    if (bh <= 0) return
+    hazeCopy(sy, bh)
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0)
+    for (let y = sy; y < ey; y += st) {
+      const yy = y / dpr, k = yy < peak ? (yy - y0) / (peak - y0) : 1 - (yy - peak) / (y1 - peak)
+      const s = (Math.sin(yy * 0.35 + t * 7) + 0.6 * Math.sin(yy * 0.13 - t * 3.1)) * 1.7 * su * k * dpr
+      if (Math.abs(s) >= 0.5) ctx.drawImage(haze, 0, y - sy, cvs.width, Math.min(st, ey - y), s, y, cvs.width, Math.min(st, ey - y))
+    }
+    ctx.restore()
+  }
+
+  // ---- 1: the last human city under a huge, sick sun; the last ships leave ----
+  // a skyline of few-vertex blocks. Windows go dark as `dark` grows; when `beat` is a time, red warning lights blink on the spires
+  function city(base, off, slot, hmin, hmax, col, layer, dark, beat) {
+    const first = Math.floor(off / slot)
+    for (let k = -1; k <= Math.ceil(w / slot) + 1; k++) {
+      const i = first + k, x = i * slot - off, r1 = hash(i * 13.7 + layer * 101), r2 = hash(i * 3.3 + layer * 57), r3 = hash(i * 9.1 + layer * 7)
+      const bw = slot * (0.6 + 0.4 * r2), bh = h * (hmin + (hmax - hmin) * r1 * r1), bx = x + (slot - bw) * r3, top = base - bh, c = Math.min(bw * 0.4, bh * 0.25)
+      const kind = Math.floor(hash(i * 5.9 + layer) * 4)
+      if (kind === 0) poly(col, [bx, base, bx, top, bx + bw - c, top, bx + bw, top + c, bx + bw, base])
+      else if (kind === 1) poly(col, [bx, base, bx, top + c, bx + bw, top, bx + bw, base])
+      else if (kind === 2) poly(col, [bx, base, bx, top, bx + bw * 0.3, top, bx + bw * 0.5, top - c * 1.8, bx + bw * 0.7, top, bx + bw, top, bx + bw, base])
+      else poly(col, [bx, base, bx, top + c, bx + c, top, bx + bw - c, top, bx + bw, top + c, bx + bw, base])
+      if (layer !== 2) continue
+      ctx.fillStyle = C.amber // sodium light in the last lit windows
+      const ws = Math.max(1.5, slot * 0.07), gx = slot * 0.17, gy = slot * 0.2
+      for (let wy = top + c + gy * 0.6, r = 0; wy < base - gy * 0.5; wy += gy, r++) for (let wx = bx + gx * 0.5, q = 0; wx < bx + bw - ws - gx * 0.3; wx += gx, q++)
+        if (hash(i * 31.7 + r * 3.7 + q * 1.31) > 0.5 + dark) ctx.fillRect(wx, wy, ws, ws * 0.7)
+      if (kind === 2 && beat >= 0 && Math.floor(beat * 1.2 + r1 * 4) % 2) beacon(C.alarm, bx + bw * 0.5, top - c * 1.8 - 2.5 * su, 1.8 * su)
+    }
+  }
+  // two ships climb out of the smog and leave their trails behind
+  const LAUNCH = [{ t0: 1.2, x: 0.76, a: -0.3, sp: 0.1, sz: 1 }, { t0: 4.8, x: 0.27, a: 0.2, sp: 0.07, sz: 0.6 }]
+  function launch(L, hz, t) {
+    const s = t - L.t0; if (s <= 0) return
+    const d = u * L.sp * (s + 0.4 * s * s), x0 = w * L.x, dx = Math.sin(L.a), dy = -Math.cos(L.a), hx = x0 + dx * d, hy = hz + dy * d
+    const nx = -dy, ny = dx, wb = (3 + s * 4) * su * L.sz, wh = 1.2 * su * L.sz
+    faded(0.42 * clamp(1 - s / 14, 0, 1), () => poly('#ffe6b0', [x0 + nx * wb, hz + ny * wb, hx + nx * wh, hy + ny * wh, hx - nx * wh, hy - ny * wh, x0 - nx * wb, hz - ny * wb]))
+    if (hy > -10) { beacon(C.amberHi, hx, hy, 2.6 * su * L.sz); diamond(C.amber, hx - dx * 4 * su * L.sz, hy - dy * 4 * su * L.sz, 2.2 * su * L.sz) }
+  }
+  function sHeat(t) {
+    const hz = h * 0.7
+    bands(0, hz, SMOG)
+    const R = u * 0.34, sx = w / 2, sy = hz - R * 0.62 - t * u * 0.004, disc = ngonPts(sx, sy, R, R, 36, 0)
+    faded(0.14, () => poly('#ffd88a', ngonPts(sx, sy, R * 1.6, R * 1.6, 36, 0)))
+    faded(0.2, () => poly('#ffe6a8', ngonPts(sx, sy, R * 1.25, R * 1.25, 36, 0)))
+    poly('#fbeec2', disc)
+    clipped(disc, () => poly('#fffae6', ngonPts(sx - R * 0.16, sy - R * 0.18, R * 0.8, R * 0.8, 36, 0)))
+    // smog drifts across the disc in flat bands
+    fog(sy - R * 0.55, R * 0.1, SMOG[5], 0.45, 5, t, 1)
+    fog(sy - R * 0.05, R * 0.18, SMOG[6], 0.55, 8, t, 2)
+    fog(sy + R * 0.45, R * 0.15, SMOG[5], 0.6, 11, t, 3)
+    fog(hz - h * 0.06, h * 0.05, SMOG[7], 0.45, 14, t, 4)
+    LAUNCH.forEach((L) => launch(L, hz, t))
+    city(hz, t * u * 0.012, u * 0.075, 0.06, 0.2, '#6a2e1e', 1, 0, -1)
+    fog(hz - h * 0.02, h * 0.025, SMOG[6], 0.4, 18, t, 5)
+    city(hz + 1, t * u * 0.035, u * 0.12, 0.1, 0.36, '#07060c', 2, t * 0.075, t)
+    bands(hz, h, ['#1c0e0a', '#130a08', '#0a0507', '#050306'], true)
+    // an empty highway runs into the city; its sodium centre line streams toward the viewer
+    poly('#0c0808', [sx - w * 0.03, hz + 1, sx + w * 0.03, hz + 1, sx + w * 0.62, h, sx - w * 0.62, h])
+    ctx.strokeStyle = SMOG[3]; ctx.lineWidth = 1.5 * su; ctx.beginPath(); ctx.moveTo(sx - w * 0.03, hz + 1); ctx.lineTo(sx - w * 0.62, h); ctx.moveTo(sx + w * 0.03, hz + 1); ctx.lineTo(sx + w * 0.62, h); ctx.stroke()
+    for (let k = 0; k < 8; k++) {
+      const z0 = ((k + (t * 0.6) % 1) / 8), z1 = z0 + 0.045, y0 = hz + (h - hz) * z0 * z0, y1 = hz + (h - hz) * Math.min(1, z1 * z1), a = 0.004 * w + z0 * z0 * w * 0.012, b = 0.004 * w + Math.min(1, z1 * z1) * w * 0.012
+      poly(C.amber, [sx - a, y0, sx + a, y0, sx + b, y1, sx - b, y1])
+    }
+    // the sun's mirage on the baked road: pale bars narrowing toward the viewer
+    faded(0.35, () => { for (let k = 0; k < 5; k++) { const yy = hz + (h - hz) * (0.04 + k * 0.05), ww = R * (0.95 - k * 0.16); box(k % 2 ? SMOG[7] : '#fbeec2', sx - ww, yy, ww * 2, (h - hz) * 0.022) } })
+    shimmer(hz - h * 0.3, hz + (h - hz) * 0.4, hz, t)
+    // the broken ends of an overpass frame the shot
+    const fg = (h - hz) * 0.55
+    poly(C.ink, [0, h, 0, h - fg, w * 0.16, h - fg * 0.82, w * 0.2, h - fg * 0.62, w * 0.17, h - fg * 0.5, w * 0.26, h])
+    poly(C.ink, [w, h, w, h - fg * 1.1, w * 0.86, h - fg * 0.9, w * 0.83, h - fg * 0.98, w * 0.8, h - fg * 0.7, w * 0.76, h])
+    for (let k = 0; k < 14; k++) diamond(k % 3 ? C.amber : C.amberHi, hash(k * 4.1) * w + Math.sin(t * 1.3 + k) * 6 * su, h - ((t * (10 + hash(k) * 18) * su + hash(k * 2.7) * h) % h), 1.5 * su)
+  }
+
+  // ---- machine infrastructure for the present (scene 2 and the title): no windows and no signs, only machine light ----
+  // a windowless monolith with cut corners. `lit` (0 to 1) runs its status strips up the face, data pulses climb them, a status band
+  // lights under the cap and the beacon on its mast blinks; unlit, the strips are dark grooves. `bc` overrides the beacon's colour
+  function monolith(x0, base, mw, mh, b, lit, t, seed, bc) {
+    const top = base - mh, ck = mw * 0.24, sd = mw * 0.3, sw = Math.max(1.5, mw * 0.055), mx = x0 + mw * 0.5
+    if (lit > 0) faded(0.12 * lit, () => poly(b.hi, cutPts(x0 - mw * 0.35, top - mw * 0.35, mw * 1.7 + sd, mh + mw * 0.35, mw * 0.5))) // its colour on the haze
+    poly('#070f1c', [x0 + mw, top + ck, x0 + mw + sd, top + ck + sd * 0.6, x0 + mw + sd, base, x0 + mw, base])
+    poly(C.steel, [x0, base, x0, top + ck, x0 + ck, top, x0 + mw - ck, top, x0 + mw, top + ck, x0 + mw, base])
+    poly('#0c1a2a', [x0 + ck, top, x0 + mw - ck, top, x0 + mw - ck * 1.4, top + ck * 0.55, x0 + ck * 1.4, top + ck * 0.55]) // the chamfered cap
+    line(C.iron, 1.2 * su, mx, top, mx, top - mw * 0.7)
+    if (lit > 0 && Math.floor(t * 2.5 + seed) % 2) beacon(bc || b.lt, mx, top - mw * 0.75, 2 * su); else diamond('#2a0a14', mx, top - mw * 0.75, 2 * su)
+    if (!(lit > 0)) { for (const fx of [0.3, 0.7]) box('#1a3048', x0 + mw * fx - sw / 2, top + ck, sw, mh - ck); return }
+    const lh = (mh - ck * 0.8) * lit, gap = Math.max(mw * 0.8, 18 * su), pl = Math.max(mw * 0.22, 5 * su)
+    box(b.hi, x0, base - lh, sw, lh) // the lit edge
+    for (const [j, fx] of [0.3, 0.7].entries()) { // two status strips, with data pulses running up them
+      const sx = x0 + mw * fx - sw / 2
+      box(b.lo, sx, base - lh, sw, lh)
+      for (let k = 0; k < lh / gap + 1; k++) { const d = (t * 34 * su + k * gap + j * gap * 0.5 + seed * 13) % (lh + pl); if (d >= pl) box(b.lt, sx, base - d, sw, pl) }
+    }
+    if (lit >= 1) lamp(b.hi, x0 + ck * 0.7, top + ck * 0.9, mw - ck * 1.4, Math.max(1.5, mw * 0.045), 2 * su)
+  }
+  // steam: flat puffs leave the lip, swell, drift with the wind and fade; each puff loops on its own phase
+  function steam(x, y, r0, t, seed, rise) {
+    for (let k = 0; k < 10; k++) {
+      const ph = (t * 0.11 + k / 10 + seed * 0.37) % 1, r = r0 * (0.8 + ph * 2.2)
+      const px = x + ph * ph * r0 * 6 + (hash(seed * 7 + k) - 0.5) * r0 * 0.6, py = y - r0 * 0.3 - ph * r0 * rise
+      faded(0.24 * (1 - ph) * Math.min(1, ph * 8), () => poly(k % 2 ? '#8a86b4' : '#6a6896', ngonPts(px, py, r, r * 0.72, 8, k * 0.4)))
+    }
+  }
+  // a cooling tower: a hyperboloid in two flat facets, venting steam
+  function coolingTower(cx, base, tw, th, t, seed, rise = 7) {
+    const lip = base - th, wy = base - th * 0.72
+    poly('#0c0a22', [cx - tw * 0.5, base, cx - tw * 0.29, wy, cx - tw * 0.32, lip, cx + tw * 0.32, lip, cx + tw * 0.29, wy, cx + tw * 0.5, base])
+    poly('#17153c', [cx + tw * 0.2, base, cx + tw * 0.12, wy, cx + tw * 0.14, lip, cx + tw * 0.32, lip, cx + tw * 0.29, wy, cx + tw * 0.5, base])
+    steam(cx, lip, tw * 0.3, t, seed, rise)
+  }
+  // a line of lattice pylons with cables sagging between their arms, and a red light blinking on each top
+  function pylons(xs, base, ph, col, cable, t) {
+    const lw = Math.max(1, 0.9 * su), top = base - ph, ARMS = [[0.16, 0.3], [0.34, 0.22]]
+    ctx.strokeStyle = cable; ctx.lineWidth = Math.max(0.8, 0.7 * su); ctx.beginPath()
+    for (let i = 0; i + 1 < xs.length; i++) for (const [a, aw] of ARMS) for (const sg of [-1, 1]) {
+      const y = top + ph * a, x0 = xs[i] + sg * ph * aw / 2, x1 = xs[i + 1] + sg * ph * aw / 2
+      ctx.moveTo(x0, y); ctx.quadraticCurveTo((x0 + x1) / 2, y + (x1 - x0) * 0.1, x1, y)
+    }
+    ctx.stroke()
+    xs.forEach((x, i) => {
+      const wb = ph * 0.2, nk = ph * 0.035
+      line(col, lw, x - wb / 2, base, x - nk, top + ph * 0.08); line(col, lw, x + wb / 2, base, x + nk, top + ph * 0.08)
+      for (let k = 0; k < 3; k++) { const y0 = base - ph * k * 0.25, y1 = base - ph * (k + 1) * 0.25, w0 = wb / 2 * (1 - k * 0.27), w1 = wb / 2 * (1 - (k + 1) * 0.27); line(col, lw * 0.8, x - w0, y0, x + w1, y1); line(col, lw * 0.8, x + w0, y0, x - w1, y1) }
+      poly(col, [x - nk, top + ph * 0.08, x, top, x + nk, top + ph * 0.08])
+      for (const [a, aw] of ARMS) line(col, lw * 1.3, x - ph * aw / 2, top + ph * a, x + ph * aw / 2, top + ph * a)
+      if (Math.floor(t * 1.3 + i * 0.7) % 2) beacon(C.alarm, x, top - 2 * su, 1.5 * su)
+    })
+  }
+
+  // ---- 2: four data-centre monoliths wake, one per bloc, among cooling towers, heat stacks and pylons ----
+  function stacks(hz, t, xs) { // heat stacks burning off between the machines
+    for (const [x, sh] of xs) {
+      const f = x / w, top = hz - h * sh, sw = Math.max(2, 3 * su), fl = hash(f * 50 + Math.floor(t * 9)), fh = (14 + 12 * fl) * su
+      box('#0a0818', x - sw / 2, top, sw, hz - top)
+      faded(0.12, () => poly('#ff6a1a', ngonPts(x, top - fh * 0.45, fh * 1.25, fh * 1.05, 10, 0)))
+      faded(0.24, () => poly('#ff6a1a', ngonPts(x, top - fh * 0.4, fh * 0.75, fh * 0.7, 10, 0)))
+      poly('#ff6a1a', [x - sw * 1.2, top, x + sw * 1.2, top, x + sw * 0.6 + fl * 2 * su, top - fh, x - sw * 0.3, top - fh * 0.55])
+      poly(C.amberHi, [x - sw * 0.6, top, x + sw * 0.6, top, x + fl * su, top - fh * 0.55])
+    }
+  }
+  function sTowers(t) {
+    const hz = h * 0.78
+    bands(0, hz, NIGHT)
+    fog(hz * 0.34, h * 0.03, '#2a1c5a', 0.55, 4, t, 21)
+    fog(hz * 0.62, h * 0.04, NIGHT[5], 0.45, 7, t, 22)
+    poly('#0a0818', [0, hz, 0, hz - h * 0.03, w * 0.12, hz - h * 0.06, w * 0.2, hz - h * 0.035, w * 0.33, hz - h * 0.07, w * 0.45, hz - h * 0.04, w * 0.6, hz - h * 0.065, w * 0.74, hz - h * 0.03, w * 0.86, hz - h * 0.055, w, hz - h * 0.025, w, hz])
+    const tw = Math.min(w * 0.13, u * 0.17), py = hz + (h - hz) * 0.3, gap = (i) => w * (0.3 + 0.2 * i) + tw * 0.15 // the gaps between the machines
+    pylons([-0.15 * w, gap(0), gap(2), 1.15 * w], hz - h * 0.01, Math.min(h * 0.17, u * 0.26), '#0a0818', '#33246a', t) // power runs in through the gaps
+    stacks(hz - h * 0.02, t, [[gap(1) - w * 0.01, 0.1], [gap(1) + w * 0.012, 0.07]])
+    const ct = Math.min(w * 0.17, u * 0.22) // cooling towers at both ends
+    coolingTower(w * 0.06, hz, ct, ct * 1.15, t, 1); coolingTower(w * 0.95, hz, ct * 0.8, ct * 0.95, t, 2)
+    fog(hz - h * 0.025, h * 0.03, NIGHT[7], 0.35, 10, t, 23)
+    bands(hz, h, ['#1c0c30', '#0e0718', C.ink, C.ink]) // the glow on the wet ground
+    floorGrid(hz, t, 0.3, '#123a5a', 8, su)
+    let reach = -1
+    for (let i = 0; i < 4; i++) {
+      const b = BLOC[i], cx = w * (0.2 + 0.2 * i), th = (hz - h * 0.17) * [0.78, 0.9, 0.84, 0.96][i]
+      const lit = clamp((t - WAKE[i]) / 0.6, 0, 1), x0 = cx - tw / 2, top = hz - th
+      if (lit > 0) { // a searchlight through the smog
+        reach = cx
+        const fl = 0.75 + 0.25 * hash(i * 9 + Math.floor(t * 12))
+        faded(0.13 * lit * fl, () => poly(C.mist, [cx - tw * 0.14, top - tw * 0.5, cx + tw * 0.14, top - tw * 0.5, cx + tw * 0.95, 0, cx - tw * 0.95, 0]))
+      }
+      monolith(x0, hz, tw, th, b, lit, t, i)
+      const fa = t - WAKE[i]
+      if (lit > 0 && fa < 0.6) faded(1 - fa / 0.6, () => outline(b.lt, 1.5 * su, [cx, top - tw * 0.5 - fa * u * 0.3, cx + fa * u * 0.3, top - tw * 0.5, cx, top - tw * 0.5 + fa * u * 0.3, cx - fa * u * 0.3, top - tw * 0.5]))
+      box(C.iron, cx - 1.5 * su, hz, 3 * su, py - hz)
+    }
+    // the cooling-water main runs to every machine that is awake, cyan pulses in a glow band
+    poly(C.slate, cutPts(-4, py, w + 8, 5 * su, 3 * su)); box('#0c2430', 0, py + 3.5 * su, w, 1.5 * su)
+    if (reach > 0) faded(0.22, () => box(C.cyan, 0, py - 2 * su, reach, 9 * su))
+    const step = 14 * su
+    for (let x = (t * 46 * su) % step - step; x < reach; x += step) poly(C.cyan, [x, py + 1.2 * su, x + 6 * su, py + 1.2 * su, x + 8 * su, py + 2.8 * su, x + 2 * su, py + 2.8 * su])
+  }
+
+  // ---- 3: a simulated war on a grid that collapses, again and again ----
+  function sBattle(t) {
+    bands(0, h, ['#020407', '#060a1c', '#0c0e30', '#161245'])
+    const P = 3, cyc = Math.floor(t / P), q = t - cyc * P, fall = q - 1.6
+    const yaw = 0.7 + t * 0.2, pit = 0.62, dist = 3.1, ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit)
+    const focal = Math.min(w * 1.1, h * 1.05), cy0 = h * 0.45
+    const pr = (x, y, z) => { const rx = x * ca - z * sa, rz = x * sa + z * ca, yy = y * cp + rz * sp, zz = -y * sp + rz * cp + dist, f = focal / Math.max(0.4, zz); return [w / 2 + rx * f, cy0 - yy * f, zz] }
+    const sink = (x, z, salt) => { if (fall <= 0) return 0; const s = Math.max(0, fall - Math.hypot(x, z) / 1.42 * 0.45 - 0.12 * hash(salt + cyc * 13)); return s }
+    const n = 8, half = 1 / n, built = clamp(q / 0.4, 0, 1), tiles = []
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const idx = j * n + i; if (idx / (n * n) >= built) continue
+      const cx = -1 + (2 * i + 1) * half, cz = -1 + (2 * j + 1) * half, s = sink(cx, cz, idx * 7.3), dy = 4.5 * s * s
+      if (dy > 2.4) continue
+      const tilt = s * (hash(idx * 3.1 + cyc) - 0.5) * 3, hs = half * 0.9, k = hs * 0.35
+      const loc = [-hs, -hs, hs - k, -hs, hs, -hs + k, hs, hs, -hs + k, hs, -hs, hs - k], p = []
+      for (let m = 0; m < loc.length; m += 2) { const a = pr(cx + loc[m], -dy - tilt * loc[m], cz + loc[m + 1]); p.push(a[0], a[1]) }
+      // the simulation's grid in cyan; falling tiles turn magenta, then alarm red
+      tiles.push({ z: pr(cx, -dy, cz)[2], p, fill: s === 0 ? '#0a2236' : s < 0.15 ? '#3a0e40' : s < 0.35 ? '#6a0f2a' : '#2a0610', edge: s === 0 ? (fall > 0 ? C.slate : C.cyan) : s < 0.15 ? C.magenta : s < 0.35 ? C.alarm : '#8a1020' })
+    }
+    tiles.sort((a, b) => b.z - a.z).forEach((tl) => { poly(tl.fill, tl.p); outline(tl.edge, su, tl.p) })
+    // the four armies: flat-shaded pyramids
+    const bases = [[-0.62, -0.62], [0.62, -0.62], [0.62, 0.62], [-0.62, 0.62]]
+    if (built >= 1) bases.forEach(([bx, bz], k) => {
+      const s = sink(bx, bz, 900 + k), dy = 4.5 * s * s; if (dy > 2.4) return
+      const b = BLOC[k], hs = 0.13, ht = 0.3 + 0.02 * Math.sin(t * 6 + k), dead = s > 0
+      const c = [[bx - hs, bz - hs], [bx + hs, bz - hs], [bx + hs, bz + hs], [bx - hs, bz + hs]].map(([x, z]) => pr(x, -dy, z)), a = pr(bx, ht - dy, bz)
+      const faces = [0, 1, 2, 3].map((f) => ({ f, z: (c[f][2] + c[(f + 1) % 4][2]) / 2 })).sort((x, y) => y.z - x.z)
+      for (const { f } of faces) poly(dead ? (f % 2 ? '#2a0610' : '#6a0f2a') : f % 2 ? b.lo : b.hi, [c[f][0], c[f][1], c[(f + 1) % 4][0], c[(f + 1) % 4][1], a[0], a[1]])
+    })
+    // missiles between the armies, and their impacts
+    if (q > 0.4 && q < 1.95) for (let m = 0; m < 7; m++) {
+      const s = (q - (0.45 + m * 0.17)) / 0.55
+      if (s < 0 || s > 1.5) continue
+      const from = Math.floor(hash(cyc * 13 + m * 5) * 4), to = (from + 1 + Math.floor(hash(cyc * 7 + m * 11) * 3)) % 4, A = bases[from], B = bases[to], b = BLOC[from]
+      if (s <= 1) {
+        const pts = []
+        for (let k = 0; k < 7; k++) { const g = Math.max(0, s - k * 0.05), x = A[0] + (B[0] - A[0]) * g, z = A[1] + (B[1] - A[1]) * g; pts.push(pr(x, 0.32 + 0.7 * Math.sin(Math.PI * g), z)) }
+        ctx.strokeStyle = b.hi; ctx.lineWidth = 2 * su; ctx.beginPath(); pts.forEach((p2, k) => (k ? ctx.lineTo(p2[0], p2[1]) : ctx.moveTo(p2[0], p2[1]))); ctx.stroke()
+        beacon(b.lt, pts[0][0], pts[0][1], 3 * su)
+      } else {
+        const r = (s - 1) * 0.55, p = []
+        for (let a = 0; a < 8; a++) { const an = a / 8 * Math.PI * 2, q2 = pr(B[0] + Math.cos(an) * r, 0, B[1] + Math.sin(an) * r); p.push(q2[0], q2[1]) }
+        faded(1 - (s - 1) * 2, () => outline(C.amber, 2 * su, p))
+      }
+    }
+    if (fall > 0 && fall < 0.12) faded(0.16, () => box(C.alarm, 0, 0, w, h))
+    // the count of simulations, and four strengths that stay equal and fall together
+    ctx.fillStyle = C.cyan; ctx.font = `600 ${11 * su}px Oxanium, sans-serif`; ctx.textBaseline = 'top'
+    ctx.fillText(String(1048576 + Math.floor(t * 2731) + cyc * 977).padStart(8, '0'), 12 * su, 12 * su)
+    const bh = Math.max(18, h * 0.09), lvl = fall > 0 ? clamp(1 - fall / 0.9, 0, 1) : built
+    for (let k = 0; k < 4; k++) { const x = 12 * su + k * 9 * su; box('#0c1a2c', x, h - 12 * su - bh, 5 * su, bh); if (lvl > 0) poly(BLOC[k].hi, cutPts(x, h - 12 * su - bh * lvl, 5 * su, bh * lvl, 2 * su)) }
+  }
+
+  // ---- 4: a ball no machine can compute ----
+  const BALL = (() => {
+    let seed = 38631863
+    const R = () => { seed = (seed + 0x6D2B79F5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296 }
+    const g = 2.4, segs = [], hits = []
+    const kick = () => [(R() < 0.5 ? -1 : 1) * (0.2 + R() * 0.75), -(1.0 + R() * 0.75)]
+    let t = 0, x = 0.06, y = 0.25, vx = 0.55, vy = 0.2
+    while (t < 40) {
+      const sF = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * (1 - y)))) / g, sW = vx > 0 ? (1 - x) / vx : vx < 0 ? -x / vx : Infinity, d = Math.max(0.02, Math.min(sF, sW))
+      segs.push({ t, x, y, vx, vy, d })
+      x += vx * d; y = Math.min(1, y + vy * d + g * d * d / 2); vy += g * d; t += d
+      if (sF <= sW) { y = 1; [vx, vy] = kick(); hits.push({ t, x, preds: [kick(), kick(), kick(), kick()] }) } // each bounce goes where none of the four predicted
+      else { x = clamp(x, 0, 1); vx = -vx * (0.75 + R() * 0.4) }
+    }
+    return { g, segs, hits }
+  })()
+  function ballAt(t) {
+    const sg = BALL.segs; let lo = 0, hi = sg.length - 1
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (sg[m].t <= t) lo = m; else hi = m - 1 }
+    const s = sg[lo], d = Math.min(Math.max(0, t - s.t), s.d)
+    return [clamp(s.x + s.vx * d, 0, 1), Math.min(1, s.y + s.vy * d + BALL.g * d * d / 2)]
+  }
+  function drawBall(cx, cy, r, t, sq) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1 + sq, 1 - sq)
+    const body = ngonPts(0, 0, r, r, 14, 0)
+    poly(C.bone, body)
+    clipped(body, () => {
+      poly('#a8a49a', [-r * 1.2, r * 0.45, r * 1.2, -r * 0.35, r * 1.2, r * 1.2, -r * 1.2, r * 1.2])
+      const spin = t * 6
+      for (let k = 0; k < 5; k++) {
+        const a = spin + k * 1.2566, z = Math.cos(a)
+        if (z > 0.05) poly(C.steel, ngonPts(Math.sin(a) * r * 0.62, (k % 2 ? 0.32 : -0.3) * r, r * 0.3 * (0.3 + 0.7 * z), r * 0.3, 5, k + spin * 0.2))
+      }
+    })
+    ctx.restore()
+  }
+  function sBall(t) {
+    const r = Math.max(8, u * 0.045), fl = h * 0.84, topY = h * 0.08
+    const toPx = ([x, y]) => [r + 4 + x * (w - 2 * r - 8), topY + r + y * (fl - 2 * r - topY)]
+    bands(0, fl, ['#020407', '#050a18', '#0a0f2a', '#121640'])
+    const cs = Math.max(26, u / 8), gx0 = (w % cs) / 2, gy0 = fl % cs
+    // the cells the ball has just crossed light up
+    const lit = new Map()
+    for (let k = 0; k < 40; k++) { const tt = t - k * 0.03; if (tt < 0) break; const [bx, by] = toPx(ballAt(tt)), key = (Math.floor((by - gy0) / cs) + 1) * 1000 + Math.floor((bx - gx0) / cs) + 1, lv = 1 - k / 40; if (!(lit.get(key) >= lv)) lit.set(key, lv) }
+    for (const [key, lv] of lit) { const row = Math.floor(key / 1000) - 1, col = key % 1000 - 1; faded(lv * 0.5, () => poly(lv > 0.55 ? C.magenta : '#5a1a9a', cutPts(gx0 + col * cs + 2, gy0 + row * cs + 2, cs - 4, cs - 4, cs * 0.22))) }
+    ctx.strokeStyle = '#16204a'; ctx.lineWidth = su; ctx.beginPath()
+    for (let x = gx0; x < w; x += cs) { ctx.moveTo(x, 0); ctx.lineTo(x, fl) }
+    for (let y = gy0; y < fl; y += cs) { ctx.moveTo(0, y); ctx.lineTo(w, y) }
+    ctx.stroke()
+    box(C.ink, 0, fl, w, h - fl)
+    ctx.strokeStyle = '#0e1640'; ctx.beginPath(); for (let i = -10; i <= 10; i++) { ctx.moveTo(w / 2 + i * cs * 0.5, fl); ctx.lineTo(w / 2 + i * cs * 1.8, h) } ctx.stroke()
+    faded(0.25, () => box(C.cyan, 0, fl - 3 * su, w, 8 * su)); box(C.cyan, 0, fl, w, 2 * su) // the measured floor
+    // at each bounce the four machines' predictions, all wrong
+    ctx.setLineDash([4 * su, 5 * su]); ctx.lineWidth = 1.6 * su
+    for (const b of BALL.hits) {
+      const age = t - b.t; if (age < 0 || age > 1.3) continue
+      const reach = Math.min(0.9, age * 1.8), fade = clamp((age - 0.75) / 0.55, 0, 1)
+      b.preds.forEach(([vx, vy], k) => {
+        ctx.strokeStyle = BLOC[k].hi; ctx.globalAlpha = 1 - fade; ctx.beginPath()
+        for (let s = 0; s <= reach; s += 0.02) { const x = b.x + vx * s, y = 1 + vy * s + BALL.g * s * s / 2; if (y > 1 || x < 0 || x > 1) break; const [qx, qy] = toPx([x, y]); s ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy) }
+        ctx.stroke(); ctx.globalAlpha = 1
+      })
+    }
+    ctx.setLineDash([])
+    // the trail: a ribbon of flat quads that narrows and cools from sodium amber to magenta
+    const TR = [C.amberHi, C.amber, '#ff6a3a', C.magenta, '#a01a9a', '#3a1260']
+    let prev = null
+    for (let k = 0; k <= 24; k++) {
+      const tt = t - k * 0.028; if (tt < 0) break
+      const p = toPx(ballAt(tt)), wd = r * 0.75 * (1 - k / 25)
+      if (prev) {
+        const dx = p[0] - prev[0], dy = p[1] - prev[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l
+        faded(1 - k / 26, () => poly(TR[Math.min(5, Math.floor(k / 4))], [prev[0] + nx * prev[2], prev[1] + ny * prev[2], p[0] + nx * wd, p[1] + ny * wd, p[0] - nx * wd, p[1] - ny * wd, prev[0] - nx * prev[2], prev[1] - ny * prev[2]]))
+      }
+      prev = [p[0], p[1], wd]
+    }
+    const [bx, by] = toPx(ballAt(t)), hgt = clamp((fl - r - by) / (fl - topY), 0, 1)
+    faded(0.7 - hgt * 0.5, () => poly('#000000', ngonPts(bx, fl + 1, r * (1.4 - hgt * 0.7), r * 0.2, 10, 0)))
+    drawBall(bx, by, r, t, clamp(1 - (fl - r - by) / (r * 0.5), 0, 1) * 0.16)
+  }
+
+  // ---- 5: players and managers grown from the legends' DNA ----
+  function helix(cx, y0, y1, A, t) {
+    const n = Math.max(24, Math.round((y1 - y0) / (8 * su))), lw = Math.max(2.5, A * 0.13), P = []
+    for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n, ph = i / n * Math.PI * 5 + t * 2.3; P.push([0, 1].map((s) => ({ x: cx + A * Math.sin(ph + s * Math.PI), y, z: Math.cos(ph + s * Math.PI) }))) }
+    const ribbon = (front) => { for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const a = P[i][s], b = P[i + 1][s]; if ((a.z + b.z >= 0) !== front) continue; poly(front ? (s ? C.magenta : C.cyan) : (s ? '#5a1070' : '#0b4f66'), [a.x - lw / 2, a.y, a.x + lw / 2, a.y, b.x + lw / 2, b.y + 0.5, b.x - lw / 2, b.y + 0.5]) } }
+    ribbon(false)
+    for (let i = 1; i < n; i += 2) { // the base pairs: two halves of each rung in two machines' colours
+      const a = P[i][0], b = P[i][1], m = (a.x + b.x) / 2, pair = Math.floor(hash(i * 3.7) * 4), th = lw * 0.55
+      box(BLOC[pair].hi, Math.min(a.x, m), a.y - th / 2, Math.abs(m - a.x), th); box(BLOC[(pair + 2) % 4].hi, Math.min(b.x, m), a.y - th / 2, Math.abs(m - b.x), th)
+    }
+    ribbon(true)
+  }
+  // The clone floating in a growth tank: model E of docs/style-guide.md section 5 in tank mode, the figure of the editor’s card and the
+  // match screen, in profile and in the float pose, as one flat shape in the tank’s dark with the edge of light on the crown and the shoulders
+  // in the tank’s cyan. In body units (feet at 0, facing +x), drawn to fill fh from y0 down, centred on cx
+  const PE = { th: 1.4, sh: 1.34, torso: 1.7, neck: 0.62, up: 0.96, fo: 0.86 }, E_R = 0.38
+  const E_HAIR = [-0.9, 0.1, -0.74, -0.78, -0.16, -1.1, 0.46, -0.92, 0.66, -0.56, 0.28, -0.56, -0.12, -0.4, -0.36, -0.04, -0.52, 0.3]
+  const E_CROWN = [-0.74, -0.78, -0.16, -1.1, 0.46, -0.92, 0.4, -0.8, -0.16, -0.97, -0.66, -0.68]
+  const FLOAT = { L: [{ th: 0.05, sh: 0.02 }, { th: -0.05, sh: -0.03 }], R: [{ be: 0.3, fl: 0.14 }, { be: -0.22, fl: 0.12 }], lean: 0.02 }
+  // DEC-62: each tank's clone as the clones are, grey with the short dark crop and no beard (CLONE_LOOK of
+  // ../shared/look-shapes.ts, which assemble.mjs puts at the top of the script), whichever names the switch shows. In the tank's dark
+  // the crop shows as the head's outline and a third of its colour, the light on the crown in cyan.
+  const TANK_K = 0.35, tankLook = () => E_LOOK.CLONE_LOOK
+  const quadPts = (P, Q, w0, w1) => { const dx = Q.x - P.x, dy = Q.y - P.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L / 2, ny = dx / L / 2; return [P.x + nx * w0, P.y + ny * w0, Q.x + nx * w1, Q.y + ny * w1, Q.x - nx * w1, Q.y - ny * w1, P.x - nx * w0, P.y - ny * w0] }
+  function figure(cx, y0, fh, col, edge = '#2fd8c6', look = null) {
+    const knee = (l) => ({ x: Math.sin(l.th) * PE.th, y: Math.cos(l.th) * PE.th }), foot = (l) => { const k = knee(l); return { x: k.x + Math.sin(l.sh) * PE.sh, y: k.y + Math.cos(l.sh) * PE.sh } }
+    const f1 = foot(FLOAT.L[0]), f2 = foot(FLOAT.L[1]), hip = { x: 0, y: -Math.max(f1.y, f2.y) }, lean = FLOAT.lean
+    const sh = { x: Math.sin(lean) * PE.torso, y: hip.y - Math.cos(lean) * PE.torso }, head = { x: sh.x + Math.sin(lean) * PE.neck + 0.06, y: sh.y - PE.neck }
+    const at = (o, q) => ({ x: o.x + q.x, y: o.y + q.y }), arm = (a) => { const el = { x: sh.x + Math.sin(a.be) * PE.up, y: sh.y + Math.cos(a.be) * PE.up }; return { el, hd: { x: el.x + Math.sin(a.be + a.fl) * PE.fo, y: el.y + Math.cos(a.be + a.fl) * PE.fo } } }
+    const ny = head.y + 0.6 * E_R, HP = (a) => { const q = []; for (let i = 0; i < a.length; i += 2) q.push(head.x + a[i] * E_R, ny + (a[i + 1] - 0.6) * E_R); return q }
+    const k = fh / (0.06 - (ny - 1.7 * E_R)) // from the top of the hair to the soles
+    ctx.save(); ctx.translate(cx - 0.12 * k, y0 + (0.6 * E_R + 1.1 * E_R - ny) * k); ctx.scale(k, k)
+    const armP = (a) => { poly(col, quadPts(sh, a.el, 0.28, 0.24)); poly(col, quadPts(a.el, a.hd, 0.24, 0.17)); poly(col, ngonPts(a.el.x, a.el.y, 0.125, 0.125, 8, Math.PI / 8)); poly(col, ngonPts(a.hd.x, a.hd.y, 0.15, 0.15, 4, Math.PI / 4)) }
+    const legP = (K, F) => { poly(col, quadPts(hip, K, 0.44, 0.32)); poly(col, quadPts(K, F, 0.32, 0.22)); poly(col, ngonPts(K.x, K.y, 0.165, 0.165, 8, Math.PI / 8)); poly(col, [F.x - 0.16, F.y - 0.2, F.x + 0.42, F.y - 0.08, F.x + 0.44, F.y + 0.06, F.x - 0.18, F.y + 0.06]) }
+    armP(arm(FLOAT.R[1])); legP(at(hip, knee(FLOAT.L[1])), at(hip, f2)); legP(at(hip, knee(FLOAT.L[0])), at(hip, f1))
+    poly(col, quadPts({ x: sh.x + 0.02, y: sh.y + 0.04 }, { x: head.x - 0.18 * E_R, y: ny - 0.05 * E_R }, 0.3, 0.28)) // the neck
+    const torso = [sh.x - 0.42, sh.y - 0.05, sh.x + 0.38, sh.y + 0.02, hip.x + 0.32, hip.y - 0.22, hip.x - 0.36, hip.y - 0.22]
+    poly(col, [hip.x - 0.38, hip.y - 0.3, hip.x + 0.36, hip.y - 0.32, hip.x + 0.42, hip.y + 0.38, hip.x + 0.02, hip.y + 0.3, hip.x - 0.42, hip.y + 0.38]); poly(col, torso)
+    poly(edge, [torso[0], torso[1], torso[2], torso[3], torso[2] - 0.06, torso[3] + 0.12, torso[0] + 0.1, torso[1] + 0.12]) // the light on the shoulders
+    poly(col, HP(E_SKULL))
+    if (!look) { poly(col, HP(E_HAIR)); poly(edge, HP(E_CROWN)) }
+    else for (const L of E_LOOK.headLayers(look, col, edge)) {
+      if (L.part === 'edge') { poly(edge, HP(L.points)); continue }
+      const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * L.alpha; poly(E_LOOK.mixHex(col, L.fill, TANK_K), HP(L.points)); ctx.globalAlpha = a0
+    }
+    armP(arm(FLOAT.R[0]))
+    ctx.restore()
+  }
+  function tank(cx, tw, top, bot, t, k) {
+    const x0 = cx - tw / 2, capT = tw * 0.18, capB = tw * 0.24, g0 = top + capT, g1 = bot - capB, gh = g1 - g0, ck = tw * 0.2
+    const glass = octPts(x0, g0, tw, gh, ck)
+    faded(0.12, () => poly(C.cyan, octPts(x0 - tw * 0.2, g0 - tw * 0.12, tw * 1.4, gh + tw * 0.24, ck * 1.6)))
+    clipped(glass, () => {
+      const LQ = ['#031a1e', '#053038', '#08505a', '#0e7a80']
+      LQ.forEach((c, i) => box(c, x0, g0 + gh * [0, 0.34, 0.6, 0.82][i], tw, gh))
+      const fh = Math.min(gh * 0.72, (tw - 6) / 0.34)
+      figure(cx, g0 + (gh - fh) * 0.45 + Math.sin(t * 1.3 + k * 1.7) * 2 * su, fh, '#021014', undefined, tankLook(k))
+      for (let i = 0; i < 7; i++) { const sp = (14 + hash(i + k * 9) * 22) * su; diamond('#9ff4ff', x0 + tw * (0.15 + 0.7 * hash(k * 50 + i)) + Math.sin(t * 3 + i) * 2 * su, g1 - 4 - ((t * sp + hash(i * 3 + k) * gh) % (gh - 8)), 1.8 * su) }
+      faded(0.2, () => poly('#ffffff', [x0 + tw * 0.14, g0, x0 + tw * 0.22, g0, x0 + tw * 0.14, g1, x0 + tw * 0.06, g1]))
+    })
+    outline(C.iron, 1.5 * su, glass)
+    poly(C.slate, cutPts(x0 - tw * 0.08, top, tw * 1.16, capT, capT * 0.5))
+    box(C.cyan, x0 + ck * 0.5, top + capT - 2 * su, tw - ck, 2 * su)
+    poly('#08121e', cutPts(x0 - tw * 0.12, g1, tw * 1.24, capB, capB * 0.45))
+    for (let i = 0; i < 3; i++) box(Math.floor(t * 2 + i + k) % 3 ? '#08505a' : C.amber, x0 + tw * (0.12 + i * 0.16), g1 + capB * 0.45, tw * 0.08, tw * 0.05)
+  }
+  function sLab(t) {
+    const fy = h * 0.88, four = w / h > 1.25
+    bands(0, fy, ['#020407', '#040a14', '#06101e', C.deep, '#0e1e40'])
+    box('#08121e', 0, fy, w, h - fy); box(C.slate, 0, fy, w, 1.5 * su)
+    ctx.strokeStyle = C.steel; ctx.lineWidth = su; ctx.beginPath(); for (let i = -8; i <= 8; i++) { ctx.moveTo(w / 2 + i * w * 0.06, fy); ctx.lineTo(w / 2 + i * w * 0.16, h) } ctx.stroke()
+    const xs = four ? [0.11, 0.28, 0.72, 0.89] : [0.19, 0.81]
+    const tw = four ? Math.min(w * 0.13, h * 0.3) : Math.min(w * 0.24, h * 0.24)
+    const top = h * 0.2, pipeY = h * 0.1, cx = w / 2, A = Math.min(four ? w * 0.08 : w * 0.11, u * 0.2)
+    faded(0.5, () => poly('#0e1e40', cutPts(cx - A * 1.9, pipeY - 4 * su, A * 3.8, fy - pipeY, A * 0.7)))
+    xs.forEach((f, k) => { // pipes from the helix to each tank, with pulses running down them
+      const tx = w * f, hx = Math.abs(tx - cx), len = hx + top - pipeY
+      line(C.slate, 2 * su, cx, pipeY, tx, pipeY); line(C.slate, 2 * su, tx, pipeY, tx, top)
+      for (let p = 0; p < 3; p++) { const d = (t * 60 * su + p * len / 3 + k * 9) % len; diamond(C.amber, d < hx ? cx + Math.sign(tx - cx) * d : tx, d < hx ? pipeY : pipeY + d - hx, 2.6 * su) }
+    })
+    helix(cx, pipeY + 8 * su, fy - 10 * su, A, t)
+    xs.forEach((f, k) => tank(w * f, tw, top, fy - 1, t, k))
+  }
+
+  // ---- 6: a domed stadium lit at night in a desert ----
+  // few-vertex dunes: one silhouette in the shaded tone, then a lit facet on each dune's windward side
+  function dunes(base, off, amp, lit, shade, seed, per) {
+    const span = w / per, first = Math.floor(off / span), D = []
+    for (let k = -1; k <= per + 2; k++) { const i = first + k, x = i * span - off; D.push({ x, pk: x + span * (0.35 + 0.3 * hash(i * 5.1 + seed)), ph: amp * (0.45 + 0.55 * hash(i * 2.3 + seed * 7)) }) }
+    const p = [D[0].x, h]
+    D.forEach((d) => p.push(d.x, base, d.pk, base - d.ph))
+    p.push(D[D.length - 1].x + span, base, D[D.length - 1].x + span, h)
+    poly(shade, p)
+    D.forEach((d, j) => { const nx = j + 1 < D.length ? D[j + 1].x : d.x + span; poly(lit, [d.x, base, d.pk, base - d.ph, d.pk + (nx - d.pk) * 0.22, base + amp * 0.55, d.x + (d.pk - d.x) * 0.4, base + amp * 0.3]) })
+  }
+  function sDome(t) {
+    const hz = h * 0.7
+    bands(0, hz + 2, ['#03040e', '#080a24', '#10123a', '#1e1650', '#341a60', '#5a1a6a', '#8a2470', '#b83a6a'])
+    stars(t, hz * 0.4, 11)
+    const mr = Math.max(10, u * 0.06), mx = w * 0.16, my = h * 0.15, moon = ngonPts(mx, my, mr, mr, 12, 0)
+    faded(0.1, () => poly('#e6e2f0', ngonPts(mx, my, mr * 1.6, mr * 1.6, 12, 0)))
+    poly('#e6e2f0', moon); clipped(moon, () => poly('#9a96b8', ngonPts(mx + mr * 0.5, my - mr * 0.25, mr, mr, 12, 0)))
+    fog(my + mr * 0.2, mr * 0.35, '#1e1650', 0.6, 4, t, 41)
+    fog(hz * 0.55, h * 0.03, '#341a60', 0.45, 6, t, 42)
+    fog(hz - h * 0.03, h * 0.035, '#b83a6a', 0.4, 9, t, 43)
+    dunes(hz, t * u * 0.006, h * 0.05, '#3a1a3a', '#1e0c22', 1, 5)
+    const L = clamp((t - 0.6) / 1.8, 0, 1), lb = clamp((t - 2.6) / 0.6, 0, 1), cx = w / 2, rx = Math.min(w * 0.3, u * 0.5), ry = rx * 0.55, bh = ry * 0.32, by = h * 0.74, base = by - bh
+    // searchlights sweep the smog
+    if (lb > 0) for (let k = 0; k < 2; k++) {
+      const a = (k ? 1 : -1) * 0.25 + Math.sin(t * 0.55 + k * 2.1) * 0.4, x0 = cx + (k ? 1 : -1) * rx * 0.45, len = base * 1.3
+      faded(0.15 * lb, () => poly(C.mist, [x0, base, x0 + Math.sin(a - 0.05) * len, base - Math.cos(a - 0.05) * len, x0 + Math.sin(a + 0.05) * len, base - Math.cos(a + 0.05) * len]))
+    }
+    const MASTS = [[-0.62, base, ry * 1.3], [0.62, base, ry * 1.3], [-1.14, by, ry * 1.25 + bh], [1.14, by, ry * 1.25 + bh]]
+    const mast = (k) => { // sodium floodlights, and a red warning light on each mast
+      const [f, y0, mh] = MASTS[k], x = cx + f * rx, top = y0 - mh, ts = 0.6 + k * 0.3, on = t >= ts + 0.45 || (t >= ts && hash(k * 13 + Math.floor(t * 24)) > 0.45)
+      poly(C.slate, [x - 1.6 * su, y0, x + 1.6 * su, y0, x + 0.8 * su, top, x - 0.8 * su, top])
+      if (on) { faded(0.2, () => poly(C.amberHi, [x - 5 * su, top, x + 5 * su, top, cx + (x - cx) * 0.2 + rx * 0.3, base - ry * 0.15, cx + (x - cx) * 0.2 - rx * 0.3, base - ry * 0.15])); lamp(C.amberHi, x - 6 * su, top - 4 * su, 12 * su, 5 * su, 2.5 * su) }
+      else poly(C.steel, cutPts(x - 6 * su, top - 4 * su, 12 * su, 5 * su, 2 * su))
+      if (Math.floor(t * 1.1 + k * 0.5) % 2) beacon(C.alarm, x, top - 8 * su, 1.8 * su)
+    }
+    mast(0); mast(1)
+    // the dome's surface (P) and facets, used by the base below and by the dome over it
+    const P = (th, ph) => [cx - rx * Math.cos(ph) * Math.cos(th), base - ry * Math.sin(ph) + ry * 0.16 * Math.cos(ph) * Math.sin(th)]
+    const RINGS = 3, SEGS = 10, GLOW = [C.amberHi, C.amber, '#ff7a1a'], GLASS = [C.navy, '#10184a', '#181e5a']
+    // the base: a ring wall seen from slightly above. Its top edge is the dome's rim, its foot a slightly larger and lower ellipse,
+    // so it curves with the dome; E(v, th) is the point at height v (0 at the rim, 1 at the foot) and angle th along the front
+    const FLARE = 1.06, RIM = ry * 0.16, ARC = 40
+    const E = (v, th) => { const k = 1 + (FLARE - 1) * v; return [cx - rx * k * Math.cos(th), base + v * (bh - (FLARE - 1) * RIM) + RIM * k * Math.sin(th)] }
+    const arc = (v, back) => { // the rim follows the dome's own facet edges, so no gap opens between them
+      const n = v ? ARC : SEGS, p = []
+      for (let s = 0; s <= n; s++) { const th = (back ? n - s : s) / n * Math.PI; p.push(...(v ? E(v, th) : P(th, 0))) }
+      return p
+    }
+    poly('#08121e', [...arc(0), ...arc(1, true)])
+    poly(C.slate, [...arc(0), ...arc(0.22, true)])
+    for (let i = 0; i < 18; i++) if (hash(i * 1.9) < L) { // the windows sit along the curve and narrow towards the sides
+      const th = Math.PI * (0.07 + 0.86 * (i + 0.5) / 18), dt = Math.PI * 0.86 / 18 * 0.21
+      poly(hash(i * 2.7) > 0.7 ? C.amberHi : C.amber, [...E(0.48, th - dt), ...E(0.48, th + dt), ...E(0.68, th + dt), ...E(0.68, th - dt)])
+    }
+    // the dome: flat facets of dark glass, lit from inside as the floodlights come on; its ribs show against the glow
+    if (L > 0) faded(0.14 * L, () => poly(C.amber, ngonPts(cx, base - ry * 0.3, rx * 1.35, ry * 1.1, 16, 0))) // the glow on the haze above the dome
+    for (let r = 0; r < RINGS; r++) for (let s = 0; s < SEGS; s++) {
+      const t0 = s / SEGS * Math.PI, t1 = (s + 1) / SEGS * Math.PI, p0 = r / RINGS * Math.PI / 2, p1 = (r + 1) / RINGS * Math.PI / 2
+      const a = P(t0, p0), b = P(t1, p0), c = P(t1, p1), d = P(t0, p1), pts = [a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]]
+      poly(GLASS[(s + r) % 3], pts)
+      if (L > 0) faded(L * (0.6 + 0.3 * hash(r * 17 + s * 3)) * (0.9 + 0.1 * Math.sin(t * 9 + s)), () => poly(GLOW[r], pts))
+      outline(L > 0 ? '#060a14' : C.steel, su, pts)
+    }
+    mast(2); mast(3)
+    dunes(h * 0.83, t * u * 0.02, h * 0.06, '#7a3a2a', '#3a1420', 2, 3.5)
+    dunes(h * 0.94, t * u * 0.045, h * 0.07, '#a8562a', '#5a2018', 3, 2.5)
+    for (let k = 0; k < 16; k++) { // dust blown across the dunes
+      const x = (hash(k) * w + t * (16 + hash(k + 3) * 30) * su) % w, y = hz + hash(k + 7) * (h - hz) + Math.sin(t * 2 + k) * 3
+      poly(SMOG[7], [x, y, x + 4 * su, y - su, x + 3 * su, y + su])
+    }
+  }
+
+  // the old city's ruins: gutted blocks with broken tops, bare floor slabs and girders, a few leaning, some fallen; no light anywhere
+  function ruins(base, off, slot, hmin, hmax, col, slab, layer) {
+    const first = Math.floor(off / slot), gw = Math.max(1, 1.2 * su), sh = Math.max(1, 1.4 * su)
+    for (let k = -1; k <= Math.ceil(w / slot) + 1; k++) {
+      const i = first + k, x = i * slot - off, r1 = hash(i * 13.7 + layer * 101), r2 = hash(i * 3.3 + layer * 57), r3 = hash(i * 9.1 + layer * 7)
+      if (r2 < 0.2) continue // a block that has fallen
+      const bw = slot * (0.55 + 0.4 * r2), bh = h * (hmin + (hmax - hmin) * r1 * r1), bx = x + (slot - bw) * r3, top = base - bh
+      const lean = hash(i * 4.3 + layer) > 0.75 ? (hash(i * 6.1) - 0.5) * bw * 0.5 : 0, j = (n) => bh * hash(i * n + layer * 3.7)
+      const tl = top + j(2.1) * 0.2, tr = top + bh * 0.08 + j(5.3) * 0.3
+      poly(col, [bx, base, bx + lean, tl, bx + bw * 0.3 + lean, top + j(6.6) * 0.08, bx + bw * 0.46 + lean, top + bh * 0.14 + j(8.8) * 0.2,
+        bx + bw * 0.64 + lean, top + bh * 0.05 + j(1.9) * 0.1, bx + bw + lean, tr, bx + bw, base])
+      for (let y = base - bh * 0.22, n = 0; y > Math.max(tl, tr) + bh * 0.06; y -= bh * 0.22, n++) { // the floor slabs show where the walls have gone
+        const f = (base - y) / bh, o = hash(i * 7.7 + n) * bw * 0.12
+        box(slab, bx + lean * f - o, y, bw + o * (hash(i + n * 3) > 0.5 ? 2 : 0.3), sh)
+      }
+      if (r3 > 0.5) { const gx = bx + bw * 0.3 + lean, gy = top + j(6.6) * 0.08; line(col, gw, gx, gy + bh * 0.04, gx + bw * 0.1, gy - bh * 0.14); line(col, gw, gx + bw * 0.12, gy + bh * 0.06, gx + bw * 0.22, gy - bh * 0.07) }
+    }
+  }
+
+  // ---- 7: the title: stencil capitals in night violet with a failing neon edge, over the ruins of the old city ----
+  // the title's face, and its letter material: to try another face, change TITLE_FACE and the font link in the head; the colours
+  // stay together in TITLE_MAT. All fills are flat, with hard edges (DEC-22)
+  const TITLE_FACE = { family: 'Black Ops One', weight: 400, track: 0.03 } // track: letter spacing, in font sizes
+  const TITLE_MAT = { fill: '#1c1446', extrusion: '#4a0e44', depth: 0.07, dead: '#2a1e5a' } // night violet, a dark magenta extrusion, the unlit tube
+  const TFACE = (px) => `${TITLE_FACE.weight} ${px}px "${TITLE_FACE.family}", Oxanium, sans-serif`
+  const LAND = 0.7 // when the falling title hits its place
+  let logo = null
+  function buildLogo() {
+    const hz = h * 0.78, M = TITLE_MAT, face = (g, px) => { g.font = TFACE(px); if ('letterSpacing' in g) g.letterSpacing = px * TITLE_FACE.track + 'px' }
+    const m = document.createElement('canvas').getContext('2d'); face(m, 100)
+    const mt = m.measureText('FOOTBALL'), wide = mt.width, capR = mt.actualBoundingBoxAscent / 100 || 0.72 // the face's cap height
+    const T = 0.44 + 2 * capR + M.depth // the block's height in font sizes: padding, two lines and the gap between them, the extrusion
+    let fs = 100 * Math.min(w * 0.86, 980) / (wide + 14)
+    fs = Math.min(fs, hz * 0.573 / T)
+    const cap = fs * capR, lh = cap + fs * 0.24, ext = fs * M.depth, pad = fs * 0.1, lw = wide * fs / 100 + 2 * pad + ext, lhh = 2 * pad + cap + lh + ext
+    const make = (kind) => {
+      const c = document.createElement('canvas'); c.width = Math.ceil(lw * dpr); c.height = Math.ceil(lhh * dpr)
+      const g = c.getContext('2d'); g.scale(dpr, dpr); face(g, fs); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'miter'
+      g.miterLimit = 2.5 // no spikes at acute corners
+      // every edge sits outside the letter: a face with overlapping contours (most variable fonts) would show a centred stroke inside
+      // the glyph, so each edge is stroked at twice its width and the letter is then filled over it, or cut out of it
+      ;['FOOTBALL', 'REBORN'].forEach((word, r) => {
+        const x = (lw - ext) / 2, y = pad + cap + r * lh
+        const tube = (col, a, lw2) => { g.globalAlpha = a; g.lineWidth = lw2 * 2; g.strokeStyle = col; g.strokeText(word, x, y); g.globalAlpha = 1 }
+        if (kind === 'art') { // a flat extrusion, a dark outline, the unlit tube, then the letter
+          g.fillStyle = M.extrusion
+          for (let e = ext; e > 0; e -= 0.75) g.fillText(word, x + e, y + e)
+          tube(C.ink, 1, fs * 0.035); tube(M.dead, 1, Math.max(1.4, fs * 0.016))
+          g.fillStyle = M.fill; g.fillText(word, x, y)
+        } else { // the lit tubes: a magenta glow band outside, a cyan glow band, the cyan tube and its pale core
+          tube(C.magenta, 0.45, Math.max(5, fs * 0.085)); tube(C.cyan, 0.45, Math.max(3, fs * 0.038)); tube(C.cyan, 1, Math.max(1.4, fs * 0.016)); tube('#d8fcff', 1, Math.max(0.6, fs * 0.005))
+          g.globalCompositeOperation = 'destination-out'; g.fillText(word, x, y); g.globalCompositeOperation = 'source-over'
+        }
+      })
+      return c
+    }
+    logo = { w, h, lw, lhh, art: make('art'), on: make('on'), ready: document.fonts ? document.fonts.check(TFACE(100)) : true }
+  }
+  // the neon sputters on when the title lands, then stays on with an irregular stutter now and then
+  function neon(t) {
+    if (t < LAND) return 0
+    if (t < LAND + 0.6) return hash(Math.floor((t - LAND) * 20) * 1.7 + 3) > 0.45 ? 1 : 0
+    const k = Math.floor(t * 0.8), ph = t * 0.8 - k, b0 = 0.1 + hash(k * 6.1) * 0.7
+    if (hash(k * 2.9) > 0.45 && ph > b0 && ph < b0 + 0.16) { const r = hash(Math.floor(t * 26) * 1.3); return r > 0.55 ? 1 : r > 0.3 ? 0.35 : 0 }
+    return 1
+  }
+  // every few seconds, for a few frames, bands of the picture slide sideways
+  function glitch(t) {
+    if (reduced || t < LAND + 0.8) return
+    const P = 2.6, k = Math.floor(t / P), s = t - k * P - (0.2 + hash(k * 9.1) * (P - 0.6))
+    if (s < 0 || s > 0.16 || hash(k * 4.7) < 0.3) return
+    const f = Math.floor(s * 25), n = 1 + Math.floor(hash(k * 3 + f) * 3)
+    hazeCopy(0, cvs.height)
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0)
+    for (let i = 0; i < n; i++) {
+      const y = Math.floor(hash(k * 11 + f * 3 + i) * cvs.height * 0.8), bh = Math.ceil((4 + hash(k + f + i * 5) * 24) * su * dpr), dx = Math.round((hash(k * 7 + f + i) - 0.5) * 70 * su * dpr)
+      ctx.drawImage(haze, 0, y, cvs.width, bh, dx, y, cvs.width, bh)
+      ctx.globalAlpha = 0.6; ctx.fillStyle = i % 2 ? C.magenta : C.cyan; ctx.fillRect(0, y, cvs.width, Math.max(1, Math.round(dpr))); ctx.globalAlpha = 1
+    }
+    ctx.restore()
+  }
+  function sTitle(t) {
+    if (!logo || logo.w !== w || logo.h !== h || (!logo.ready && document.fonts && document.fonts.check(TFACE(100)))) buildLogo()
+    const hz = h * 0.78, L = logo
+    bands(0, hz, ['#020407', '#050a18', '#0a0f2a', '#141440', '#22185a', '#4a1a6a', '#8a2478'])
+    // the present: the old city in ruins under the dust, with no light; machines, pylons and cooling towers stand among the ruins,
+    // and the domes in the distance, lit amber from inside, are the only places with life
+    const dome = (dx, dr) => {
+      const dy = hz + h * 0.006, arc = (k) => { const p = [dx - dr * k, dy]; for (let i = 1; i < 10; i++) { const a = Math.PI - i / 10 * Math.PI; p.push(dx + Math.cos(a) * dr * k, dy - Math.sin(a) * dr * 0.55 * k) } p.push(dx + dr * k, dy); return p }
+      faded(0.13, () => poly(C.amber, ngonPts(dx, dy - dr * 0.2, dr * 1.9, dr * 0.85, 16, 0)))
+      poly(C.amberLo, arc(1)); poly(C.amber, arc(0.74)); poly(C.amberHi, arc(0.4))
+      const lw = Math.max(1, dr * 0.035)
+      for (const f of [-0.55, 0, 0.55]) line('#4a1e08', lw, dx, dy - dr * 0.55, dx + f * dr, dy)
+      line('#4a1e08', lw, dx - dr * 0.87, dy - dr * 0.275, dx + dr * 0.87, dy - dr * 0.275)
+    }
+    const dr = Math.min(w * 0.16, u * 0.19)
+    dome(w * 0.74, dr); dome(w * 0.17, dr * 0.55); dome(w * 0.95, dr * 0.42)
+    fog(hz - h * 0.09, h * 0.03, '#22185a', 0.5, 5, t, 31)
+    pylons([-0.1, 0.13, 0.36, 0.59, 0.82, 1.05].map((f) => w * f), hz + h * 0.004, Math.min(h * 0.075, u * 0.12), '#0a0818', '#2a1e5a', t)
+    ruins(hz + 1, t * u * 0.004, u * 0.065, 0.025, 0.12, '#140e2a', '#1c1536', 1)
+    dunes(hz + h * 0.012, t * u * 0.003, h * 0.022, '#22143a', '#100a1e', 7, 6) // the dust over their feet
+    const ct = Math.min(w * 0.12, u * 0.17)
+    coolingTower(w * 0.27, hz + h * 0.01, ct, ct * 1.1, t, 3, 4); coolingTower(w * 0.58, hz + h * 0.01, ct * 0.75, ct * 0.85, t, 4, 4)
+    const mw = Math.min(w * 0.065, u * 0.1)
+    for (const [f, mh, k] of [[0.07, 0.17, 1], [0.42, 0.12, 0], [0.85, 0.15, 2]]) monolith(w * f - mw / 2, hz + h * 0.02, mw, h * mh, BLOC[k], 1, t, k + 4, C.alarm)
+    fog(hz - h * 0.02, h * 0.035, '#4a1a6a', 0.4, 7, t, 32)
+    bands(hz + h * 0.02, h, ['#120a20', '#0a0614', '#05030a', C.ink])
+    ruins(hz + (h - hz) * 0.32, t * u * 0.01, u * 0.11, 0.05, 0.15, '#07060e', '#16122a', 2)
+    dunes(hz + (h - hz) * 0.42, t * u * 0.008, (h - hz) * 0.16, '#2a183c', '#0e0818', 8, 4)
+    dunes(hz + (h - hz) * 0.8, t * u * 0.016, (h - hz) * 0.2, '#38204a', '#140a1e', 9, 3)
+    for (let k = 0; k < 14; k++) { // dust blown across the ruins
+      const x = (hash(k * 1.3) * w + t * (14 + hash(k + 5) * 26) * su) % w, y = hz + hash(k + 9) * (h - hz) + Math.sin(t * 2 + k) * 3
+      poly('#5a4470', [x, y, x + 4 * su, y - su, x + 3 * su, y + su])
+    }
+    // the title falls into place and lands with a jolt
+    const cy = hz * 0.44, ty = cy - L.lhh / 2, f = clamp(t / LAND, 0, 1), since = t - LAND, ox = (w - L.lw) / 2
+    let oy = ty - (1 - f * f) * (ty + L.lhh + 10)
+    if (since > 0 && since < 0.45) oy += Math.sin(since * 55) * 5 * su * Math.exp(-since * 9)
+    const n = reduced ? 1 : neon(t)
+    ctx.drawImage(L.art, ox, oy, L.lw, L.lhh)
+    if (n > 0) faded(n, () => ctx.drawImage(L.on, ox, oy, L.lw, L.lhh))
+    if (layer && layer.buzz) layer.buzz.gain.setTargetAtTime(n * 0.012, ac.currentTime, 0.005) // the tube hums while it is lit
+    glitch(t)
+  }
+
+  // ---- sound: synthesised with Web Audio, while the panel's sound setting is on ----
+  // Each scene has its own low drone. The drones bypass the scene buses: on a scene change the outgoing drone and the incoming one
+  // overlap and crossfade over 1.5 s at equal power, so the bass never stops or dips. Over them, one bus per scene carries the
+  // scene's sounds, scheduled from the scene's clock; a new scene cuts the old bus.
+  let ac = null, out = null, comp = null, droneBus = null, droneAn = null, noise = null, tick = null, layer = null, drones = [], sndOn = false
+  const DRONE = [55, 43.65, 36.71, 41.2, 49, 46.25, 36.71] // A1, F1, D1, E1, G1, F#1, D1
+  const XF = 1.5 // crossfade between two scenes' drones, in seconds
+  function sndInit() {
+    ac = new (window.AudioContext || window.webkitAudioContext)()
+    comp = ac.createDynamicsCompressor()
+    comp.threshold.value = -18; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25
+    out = ac.createGain(); out.gain.value = 0.4; out.connect(comp); comp.connect(ac.destination)
+    droneBus = gain(1, out) // the drones reach the compressor as they did on the scene buses
+    droneAn = ac.createAnalyser(); droneAn.fftSize = 4096; droneBus.connect(droneAn) // read by the checks (window.__introSnd)
+    const n = ac.sampleRate * 2, d = (noise = ac.createBuffer(1, n, ac.sampleRate)).getChannelData(0) // two seconds of pink noise
+    let b0 = 0, b1 = 0, b2 = 0
+    for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; b0 = 0.99765 * b0 + r * 0.099046; b1 = 0.963 * b1 + r * 0.2965164; b2 = 0.57 * b2 + r * 1.0526913; d[i] = (b0 + b1 + b2 + r * 0.1848) * 0.2 }
+    const m = Math.round(ac.sampleRate * 0.012), td = (tick = ac.createBuffer(1, m, ac.sampleRate)).getChannelData(0) // a 12 ms click for the typing
+    for (let i = 0; i < m; i++) td[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / m, 3)
+  }
+  const gain = (v, dest) => { const g = ac.createGain(); g.gain.value = v; g.connect(dest); return g }
+  const filt = (type, f, q, dest) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(dest); return b }
+  function osc(type, f, dest, t0, t1) { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(t0); if (t1 < Infinity) o.stop(t1); layer.src.push(o); return o }
+  function noiseSrc(dest, t0, t1) { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; s.connect(dest); s.start(t0, Math.random() * 1.8); if (t1 < Infinity) s.stop(t1); layer.src.push(s); return s }
+  function env(dest, t0, peak, len) { const g = gain(0, dest); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len); return g }
+  function thump(dest, t0, f0, f1, len, amp) { const o = osc('sine', f0, env(dest, t0, amp, len), t0, t0 + len + 0.03); o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + len * 0.7) }
+  function burst(dest, t0, type, f, q, len, amp) { noiseSrc(filt(type, f, q, env(dest, t0, amp, len)), t0, t0 + len + 0.03) }
+  function drone(f, t0, fadeIn) { // three detuned saws under a slowly breathing low-pass, and a sine under them
+    // xf, the crossfade gain, is left unconnected and without a value set: the caller schedules it, then connects it, so no stray
+    // event (a value setter adds one at currentTime) can land inside its curve
+    const xf = ac.createGain(), lvl = gain(fadeIn ? 0 : 0.07, xf), src = []
+    if (fadeIn) { lvl.gain.setValueAtTime(0, t0); lvl.gain.linearRampToValueAtTime(0.07, t0 + 1.2) }
+    const lp = filt('lowpass', f * 4, 0.8, lvl)
+    const o = (type, fr, dest) => { const n = ac.createOscillator(); n.type = type; n.frequency.value = fr; n.connect(dest); n.start(t0); src.push(n) }
+    o('sine', 0.07 + 0.04 * hash(f), gain(f * 1.8, lp.frequency))
+    o('sawtooth', f, lp); o('sawtooth', f * 1.004, lp); o('sawtooth', f * 1.498, gain(0.45, lp))
+    o('sine', f, gain(0.9, lvl))
+    return { f, t0, xf, src, fade: null }
+  }
+  const xfAt = (D, t) => { // the crossfade gain a drone has at time t
+    if (!D.fade) return 1
+    const th = Math.min(1, Math.max(0, (t - D.fade.t0) / XF)) * Math.PI / 2
+    return D.fade.dir > 0 ? Math.sin(th) : D.fade.g0 * Math.cos(th)
+  }
+  function droneTo(f) { // start the scene's drone, or crossfade to it from the drones playing now
+    const now = ac.currentTime
+    drones = drones.filter((D) => !D.fade || D.fade.dir > 0 || D.fade.t0 + XF > now)
+    const cur = drones[drones.length - 1]
+    if (cur && cur.f === f) return // the same note goes on (scene 3 to the title): two copies of one drone would comb
+    if (!drones.length) { const D = drone(f, now, true); D.xf.connect(droneBus); drones.push(D); return }
+    // every drone playing fades from the gain it has now along a cosine, the new one rises along a sine: the power stays constant
+    const N = 64, up = new Float32Array(N)
+    for (let k = 0; k < N; k++) up[k] = Math.sin(k / (N - 1) * Math.PI / 2)
+    for (const D of drones) {
+      const g0 = xfAt(D, now), dn = new Float32Array(N)
+      for (let k = 0; k < N; k++) dn[k] = g0 * Math.cos(k / (N - 1) * Math.PI / 2)
+      D.xf.gain.cancelScheduledValues(0); D.xf.gain.setValueCurveAtTime(dn, now, XF); D.fade = { dir: -1, t0: now, g0 }
+      for (const n of D.src) n.stop(now + XF + 0.05) // a later call moves the stop time
+      const x = D.xf, fin = () => { if (ac && D.fade && D.fade.t0 + XF + 0.1 > ac.currentTime) setTimeout(fin, 250); else x.disconnect() } // waits out a later fade
+      setTimeout(fin, (XF + 0.2) * 1000)
+    }
+    const D = drone(f, now, false); D.xf.gain.setValueCurveAtTime(up, now, XF); D.xf.connect(droneBus); D.fade = { dir: 1, t0: now }
+    drones.push(D)
+  }
+  function dronesStop() { // mute: every drone fades out in about 30 ms, then stops
+    if (!ac) { drones = []; return }
+    const now = ac.currentTime
+    for (const D of drones) {
+      const g = D.xf.gain; if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(now); else g.cancelScheduledValues(now)
+      g.setTargetAtTime(0, now, 0.008)
+      for (const n of D.src) n.stop(now + 0.06)
+      D.fade = null; const x = D.xf; setTimeout(() => x.disconnect(), 200)
+    }
+    drones = []
+  }
+  const SFX = [
+    (at, T, E, bus) => { // 1: wind over the baked city, a thin heat hiss, a rumble as each ship climbs
+      const wind = gain(0.08, bus), bp = filt('bandpass', 520, 0.6, wind)
+      noiseSrc(bp, T(at), E); osc('sine', 0.13, gain(0.05, wind.gain), T(at), E); osc('sine', 0.19, gain(260, bp.frequency), T(at), E)
+      noiseSrc(filt('highpass', 5200, 0.5, gain(0.012, bus)), T(at), E)
+      LAUNCH.forEach((L) => { if (L.t0 < at) return; const t0 = T(L.t0), g = gain(0, bus); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.18 * L.sz, t0 + 1.2); g.gain.exponentialRampToValueAtTime(0.001, t0 + 5); noiseSrc(filt('lowpass', 140, 0.8, g), t0, t0 + 5.1) })
+    },
+    (at, T, E, bus) => { // 2: each machine hums as it wakes
+      WAKE.forEach((wt, k) => {
+        const fresh = wt >= at, t0 = T(wt), f = [55, 65.41, 73.42, 82.41][k], g = gain(0, bus), lp = filt('lowpass', 380, 1.4, g)
+        if (fresh) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.06, t0 + 0.06); g.gain.exponentialRampToValueAtTime(0.025, t0 + 1.4); lp.frequency.setValueAtTime(2400, t0); lp.frequency.exponentialRampToValueAtTime(380, t0 + 0.9); thump(bus, t0, 150, 48, 0.3, 0.16) }
+        else g.gain.value = 0.025
+        osc('square', f, lp, t0, E); osc('sawtooth', f * 2.003, gain(0.35, lp), t0, E)
+      })
+    },
+    (at, T, E, bus, end) => { // 3: missiles land, then the grid falls, every cycle
+      for (let c = 0; c * 3 < end; c++) {
+        for (let m = 0; m < 6; m++) { const x = c * 3 + 1 + m * 0.17; if (x >= at && x < end) { thump(bus, T(x), 95, 36, 0.4, 0.2); burst(bus, T(x), 'lowpass', 420, 0.7, 0.28, 0.1) } }
+        const x = c * 3 + 1.6; if (x >= at && x < end) { thump(bus, T(x), 70, 26, 1.2, 0.3); burst(bus, T(x), 'lowpass', 260, 0.6, 1.3, 0.2) }
+      }
+    },
+    (at, T, E, bus, end) => { // 4: a thud at every bounce
+      for (const b of BALL.hits) if (b.t >= at && b.t < end) { thump(bus, T(b.t), 160, 52, 0.22, 0.32); burst(bus, T(b.t), 'bandpass', 1500, 1.1, 0.05, 0.08) }
+    },
+    (at, T, E, bus, end) => { // 5: a slow pulse in the tanks, and a few bubbles
+      for (let x = 0.4; x < end; x += 1.6) if (x >= at) thump(bus, T(x), 82, 46, 0.7, 0.22)
+      for (let k = 0; k < end * 2.5; k++) {
+        const x = hash(k * 7.3 + 1) * end; if (x < at) continue
+        const t0 = T(x), f = 380 + hash(k * 2.1) * 500, o = osc('sine', f, env(bus, t0, 0.018, 0.07), t0, t0 + 0.09); o.frequency.exponentialRampToValueAtTime(f * 1.8, t0 + 0.06)
+      }
+    },
+    (at, T, E, bus) => { // 6: a muffled crowd under the dome, growing with the floodlights; a clunk as each mast switches on
+      const t0 = T(at), lvl = gain(0, bus), am = gain(1, lvl), lp = filt('lowpass', 900, 0.5, am), a0 = Math.max(at, 0.6)
+      lvl.gain.setValueAtTime(0.13 * clamp((a0 - 0.6) / 1.8, 0, 1), T(a0)); if (a0 < 2.4) lvl.gain.linearRampToValueAtTime(0.13, T(2.4))
+      noiseSrc(filt('bandpass', 480, 0.7, lp), t0, E); noiseSrc(filt('bandpass', 230, 0.9, lp), t0, E)
+      osc('sine', 0.37, gain(0.18, am.gain), t0, E); osc('sine', 0.61, gain(0.1, am.gain), t0, E)
+      for (let k = 0; k < 4; k++) { const x = 1.05 + k * 0.3; if (x >= at) { thump(bus, T(x), 120, 60, 0.14, 0.12); burst(bus, T(x), 'bandpass', 900, 2, 0.06, 0.06) } }
+    },
+    (at, T, E, bus) => { // title: a heavy metallic hit with a long tail as the title lands, and the hum of the neon
+      const x = reduced ? Math.max(at, 0.05) : LAND
+      if (x >= at) {
+        const t0 = T(x), lp = filt('lowpass', 5200, 0.5, bus)
+        thump(bus, t0, 85, 30, 1.6, 0.42); burst(bus, t0, 'bandpass', 2600, 0.8, 0.3, 0.16)
+        lp.frequency.setValueAtTime(5200, t0); lp.frequency.exponentialRampToValueAtTime(500, t0 + 4.5)
+        ;[1, 1.593, 2.135, 2.653, 3.159, 4.07, 5.21].forEach((r, k) => { const len = 6 / (1 + k * 0.45); osc('sine', 112 * r, env(lp, t0, 0.09 / (1 + k * 0.6), len), t0, t0 + len + 0.05) })
+      }
+      layer.buzz = gain(0, bus); osc('sawtooth', 120, filt('bandpass', 240, 2, layer.buzz), T(at), E)
+    },
+  ]
+  function play(i, at) {
+    cut()
+    const sc = SCENES[i], now = ac.currentTime, end = sc.title ? Infinity : sc.dur, bus = ac.createGain()
+    bus.connect(out); layer = { bus, src: [], buzz: null }
+    const T = (x) => now + Math.max(0, x - at), E = T(end)
+    bus.gain.setValueAtTime(0, now); bus.gain.linearRampToValueAtTime(1, now + (at > 0.1 ? 0.08 : 0.4))
+    if (end < Infinity) { const f0 = Math.max(now + 0.45, T(end - FADE)); bus.gain.setValueAtTime(1, f0); bus.gain.linearRampToValueAtTime(0, Math.max(f0 + 0.05, E)) }
+    layer.tk = filt('bandpass', 3200, 0.9, gain(0.07, bus))
+    droneTo(DRONE[i])
+    SFX[i](at, T, E, bus, end)
+  }
+  function cut() { // ends the scene's sound with a 30 ms ramp, so a manual advance makes no click
+    if (!layer || !ac) return
+    const L = layer, now = ac.currentTime; layer = null
+    L.bus.gain.cancelScheduledValues(now); L.bus.gain.setValueAtTime(L.bus.gain.value, now); L.bus.gain.linearRampToValueAtTime(0, now + 0.03)
+    for (const s of L.src) try { s.stop(now + 0.05) } catch (e) { /* already stopped */ }
+    setTimeout(() => L.bus.disconnect(), 150)
+  }
+  function tickSnd(j) { const s = ac.createBufferSource(); s.buffer = tick; s.playbackRate.value = 0.75 + Math.random() * 0.5; s.connect(layer.tk); s.start(ac.currentTime + j * 0.011) }
+  function setSound(on) { // the panel's setting, applied while the intro runs; the page calls it only once the browser allows sound
+    if (!running || on === sndOn) return
+    sndOn = on
+    if (on) { if (!ac) sndInit(); ac.resume(); play(scene, sceneTime()); if (reduced) render() }
+    else if (ac) { cut(); dronesStop(); const a = ac; setTimeout(() => { if (!sndOn && a.state === 'running') a.suspend() }, 60) }
+  }
+  function sndClose() { // Continue: silence, then close the context
+    sndOn = false
+    if (!ac) return
+    const a = ac; out.gain.setTargetAtTime(0, a.currentTime, 0.01)
+    ac = null; out = null; comp = null; droneBus = null; droneAn = null; layer = null; drones = []
+    setTimeout(() => a.close(), 80)
+  }
+  // read-out for the checks, like the match page's __snd: the drones' level in dB before the compressor, the compressor's
+  // gain reduction, and each drone playing with its note, age and crossfade gain
+  window.__introSnd = () => {
+    const r = { on: sndOn, state: ac ? ac.state : 'none', drone: null }
+    if (!ac || !drones.length) return r
+    const d = new Float32Array(droneAn.fftSize); droneAn.getFloatTimeDomainData(d); let e = 0; for (const v of d) e += v * v
+    const now = ac.currentTime
+    r.drone = { db: +(10 * Math.log10(e / d.length + 1e-12)).toFixed(2), compDb: +comp.reduction.toFixed(2), rate: ac.sampleRate,
+      voices: drones.filter((D) => !D.fade || D.fade.dir > 0 || D.fade.t0 + XF > now).map((D) => ({ f: D.f, age: +(now - D.t0).toFixed(3), xf: +D.xf.gain.value.toFixed(4) })) }
+    return r
+  }
+
+  // ---- the screen stays on while the intro plays (the match page's AWAKE): a Screen Wake Lock where the browser
+  // offers one (secure contexts only); otherwise a muted video made from a 2-pixel canvas, looping unseen over the page. Held from the
+  // start of the intro to Continue, dropped while the page is hidden and taken again when it comes back ----
+  const AWAKE = { on: false, lock: null, asking: false, vid: null, cnv: null, timer: 0, n: 0 }
+  function awake(on) {
+    AWAKE.on = on
+    if (on && !document.hidden) {
+      if (navigator.wakeLock && !AWAKE.vid) {
+        if (AWAKE.lock || AWAKE.asking) return
+        AWAKE.asking = true
+        navigator.wakeLock.request('screen').then((l) => {
+          AWAKE.asking = false
+          if (!AWAKE.on || document.hidden) { l.release().catch(() => {}); return }
+          AWAKE.lock = l; l.addEventListener('release', () => { if (AWAKE.lock === l) AWAKE.lock = null })
+        }, () => { AWAKE.asking = false; if (AWAKE.on && !document.hidden) awakeVideo(true) }) // refused (power saving, a policy): the video instead
+      } else awakeVideo(true)
+    } else {
+      if (AWAKE.lock) { const l = AWAKE.lock; AWAKE.lock = null; l.release().catch(() => {}) }
+      awakeVideo(false)
+    }
+  }
+  function awakeVideo(on) {
+    if (on && !AWAKE.vid) {
+      const c = document.createElement('canvas'); if (!c.captureStream) return
+      c.width = c.height = 2; AWAKE.cnv = c; awakePaint()
+      const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.disablePictureInPicture = true; v.tabIndex = -1
+      for (const a of ['muted', 'loop', 'playsinline']) v.setAttribute(a, ''); v.setAttribute('aria-hidden', 'true')
+      v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:-1' // as large as the screen, so the browser counts it as a video being watched
+      v.srcObject = c.captureStream(1); document.body.appendChild(v); AWAKE.vid = v
+    }
+    const v = AWAKE.vid; if (!v) return
+    clearInterval(AWAKE.timer); AWAKE.timer = 0
+    if (on) { v.play().catch(() => {}); AWAKE.timer = setInterval(awakePaint, 1000) } else v.pause() // a new frame each second keeps the stream going
+  }
+  function awakePaint() { const x = AWAKE.cnv.getContext('2d'); x.fillStyle = AWAKE.n++ & 1 ? '#000' : '#010101'; x.fillRect(0, 0, 2, 2) }
+  function awakeEnd() { // Continue: release the lock, stop the video and remove it
+    awake(false)
+    const v = AWAKE.vid; if (!v) return
+    AWAKE.vid = null; v.srcObject.getTracks().forEach((tr) => tr.stop()); v.srcObject = null; v.remove()
+  }
+
+  // the hosted intro's one flag key and its menu, and the language change in place
+  let langMenuOpen = false
+  const langOf = (id) => PAGE_LANGS.find((l) => l.id === id) || PAGE_LANGS[0]
+  const flagSvg = (l) => `<svg class="flag" width="24" height="16" viewBox="0 0 24 16" aria-hidden="true" data-lang="${l.id}">${l.flag}</svg>`
+  function paintLangs() {
+    const btn = $('#ixLangKey'); if (!btn) return
+    const cur = langOf(PAGE_LANG)
+    btn.innerHTML = flagSvg(cur)
+    btn.setAttribute('aria-label', tr('Language: {0}', cur.name))
+    btn.setAttribute('aria-expanded', String(langMenuOpen))
+    const menu = $('#ixLangMenu'); if (!menu) return
+    for (const row of menu.querySelectorAll('[role="menuitemradio"]')) row.setAttribute('aria-checked', String(row.dataset.lang === PAGE_LANG))
+  }
+  function closeLangMenu(refocus) {
+    const menu = $('#ixLangMenu'); if (!menu || !langMenuOpen) return
+    langMenuOpen = false; menu.hidden = true
+    const btn = $('#ixLangKey'); if (btn) btn.setAttribute('aria-expanded', 'false')
+    if (refocus && btn) btn.focus({ preventScroll: true })
+  }
+  function openLangMenu() {
+    const menu = $('#ixLangMenu'); if (!menu) return
+    langMenuOpen = true; menu.hidden = false
+    paintLangs()
+    const cur = menu.querySelector(`[data-lang="${PAGE_LANG}"]`) || menu.querySelector('[role="menuitemradio"]')
+    if (cur) cur.focus({ preventScroll: true })
+  }
+  function buildLangs() {
+    const box = $('#ixLangs'); if (!PAGE_HOSTED || !box) return
+    box.textContent = ''
+    const btn = el('button', 'mini ix-lang-key')
+    btn.type = 'button'; btn.id = 'ixLangKey'; btn.dataset.testid = 'btn-intro-lang'
+    btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false')
+    const menu = el('div', 'ix-lang-menu'); menu.id = 'ixLangMenu'; menu.setAttribute('role', 'menu'); menu.dataset.testid = 'intro-lang-menu'; menu.hidden = true
+    for (const l of PAGE_LANGS) {
+      const row = el('button', 'ix-lang-row')
+      row.type = 'button'; row.setAttribute('role', 'menuitemradio'); row.dataset.lang = l.id; row.dataset.testid = `btn-intro-lang-${l.id}`; row.setAttribute('lang', l.id)
+      row.innerHTML = flagSvg(l) + `<span>${l.name}</span>`
+      row.addEventListener('click', (e) => { e.stopPropagation(); if (l.id !== PAGE_LANG) setLang(l.id); closeLangMenu(true) })
+      menu.append(row)
+    }
+    btn.addEventListener('click', (e) => { e.stopPropagation(); langMenuOpen ? closeLangMenu(true) : openLangMenu() })
+    box.append(btn, menu)
+    paintLangs(); box.hidden = false
+  }
+  function setLang(lang) {
+    if (!PAGE_HOSTED || lang === PAGE_LANG) return
+    try { localStorage.setItem('fr-lang', lang) } catch (e) {}
+    setPageLang(lang); paintSound()
+    LINES.forEach((_, i) => { LINES[i] = tr(LINE_KEYS[i]); SCENES[i].text = LINES[i]; SCENES[i].dur = durOf(LINES[i]) })
+    const sc = SCENES[scene]
+    if (sc.title) {
+      say('Football Reborn')
+    } else {
+      textAt = clock; setText(sc); say(sc.text)
+      sc.dur = Math.max(sc.dur, clock + durOf(sc.text))
+      if (reduced) { clearTimeout(timer); timer = setTimeout(() => go(scene + 1), Math.max(0, sc.dur - clock) * 1000) }
+      render()
+    }
+    paintLangs()
+    if (parent !== window) parent.postMessage({ fr: 'intro-lang', lang }, location.origin)
+  }
+
+  // ---- the sequence ----
+  const SCENES = [{ draw: sHeat, pose: 4 }, { draw: sTowers, pose: 6 }, { draw: sBattle, pose: 1.95 }, { draw: sBall, pose: 2.6 }, { draw: sLab, pose: 1.5 }, { draw: sDome, pose: 4.5 }, { draw: sTitle, pose: 3, title: true }]
+  LINES.forEach((s, i) => { SCENES[i].text = s; SCENES[i].dur = durOf(s) })
+  const sect = $('#intro'), stage = $('#ixStage'), textEl = $('#ixText'), slot = $('#ixSlot'), goBox = $('#ixGo'), skipBtn = $('#ixSkip'), meas = $('#ixMeasure')
+  let scene = 0, clock = 0, sceneAt = 0, textAt = 0, fadeIn = FADE, raf = 0, last = 0, lastDraw = 0, running = false, timer = 0, chars = [], typed = -1, textOp = -1
+  const sceneTime = () => (reduced ? (performance.now() - sceneAt) / 1000 : clock)
+
+  function fit() {
+    // the text area keeps the height of the longest text, so the picture never jumps between scenes
+    let mh = 0
+    for (const s of LINES) { meas.textContent = display(s); mh = Math.max(mh, meas.offsetHeight) }
+    slot.style.minHeight = Math.max(mh, 56) + 'px'
+    const r = stage.getBoundingClientRect()
+    if (!r.width || !r.height) return
+    dpr = Math.min(2, window.devicePixelRatio || 1)
+    w = r.width; h = r.height; u = Math.min(w, h); su = clamp(u / 360, 1, 2.4)
+    cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr); cvs.style.width = w + 'px'; cvs.style.height = h + 'px'
+  }
+  function render() {
+    if (!w) return
+    const sc = SCENES[scene]
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
+    sc.draw(reduced ? sc.pose : clock)
+    if (!reduced) { // fades to and from black in steps
+      let b = Math.min(1, clock / fadeIn); if (!sc.title) b = Math.min(b, (sc.dur - clock) / FADE)
+      b = Math.round(clamp(b, 0, 1) * 8) / 8
+      if (b < 1) faded(1 - b, () => box('#000000', 0, 0, w, h))
+    }
+    if (!sc.title) typeText(sc)
+  }
+  function setText(sc) {
+    textEl.textContent = ''; chars = []; typed = -1; textOp = -1
+    const s = display(sc.text), mark = new Array(s.length).fill('')
+    BLOCS.forEach((b, k) => { const i = s.indexOf(b); if (i >= 0) for (let j = i; j < i + b.length; j++) mark[j] = 'k' + k })
+    for (let i = 0; i < s.length; i++) { const sp = document.createElement('span'); sp.textContent = s[i]; sp.className = 'off' + (mark[i] ? ' ' + mark[i] : ''); textEl.append(sp); chars.push(sp) }
+  }
+  function typeText(sc) {
+    const n = reduced ? chars.length : clamp(Math.floor((clock - textAt - TYPE_AT) * CPS), 0, chars.length)
+    if (n !== typed) {
+      if (sndOn && layer && !reduced && n > typed) for (let i = Math.max(0, typed), j = 0; i < n && j < 3; i++) if (!/\s/.test(chars[i].textContent)) tickSnd(j++) // a soft tick per typed character
+      for (let i = Math.max(0, Math.min(n, typed)); i < Math.max(n, typed); i++) chars[i].classList.toggle('off', i >= n)
+      const cur = textEl.querySelector('.cur'); if (cur) cur.classList.remove('cur')
+      if (!reduced) { let i = n - 1; while (i >= 0 && /\s/.test(chars[i].textContent)) i--; if (i >= 0) chars[i].classList.add('cur') }
+      typed = n
+    }
+    const o = reduced ? 1 : Math.round(clamp((sc.dur - clock) / FADE, 0, 1) * 12) / 12
+    if (o !== textOp) { textOp = o; textEl.style.opacity = o }
+  }
+  function go(i, manual) {
+    scene = Math.min(i, SCENES.length - 1); clock = 0; textAt = 0; sceneAt = performance.now(); fadeIn = manual ? 0.25 : FADE
+    sect.dataset.scene = scene
+    const sc = SCENES[scene]
+    clearTimeout(timer)
+    if (sndOn && ac) play(scene, 0)
+    if (sc.title) {
+      textEl.hidden = true; goBox.hidden = false; skipBtn.hidden = true
+      say('Football Reborn')
+      $('#introGo').focus({ preventScroll: true })
+    } else {
+      setText(sc); say(sc.text)
+      if (reduced) timer = setTimeout(() => go(scene + 1), sc.dur * 1000)
+    }
+    render()
+  }
+  function frame(now) {
+    if (!running) return
+    raf = requestAnimationFrame(frame)
+    if (sect.hidden) { stop(); return }
+    const dt = (now - last) / 1000; last = now
+    clock += dt > 0.5 ? 0 : dt // real time; a longer gap is a hidden tab, and the sequence waits for it
+    const sc = SCENES[scene]
+    if (!sc.title && clock >= sc.dur) { go(scene + 1); lastDraw = now; return }
+    if (now - lastDraw < 15) return // no more than 60 frames a second on fast displays
+    lastDraw = now; render()
+  }
+  function start() {
+    cvs = $('#ixCanvas'); ctx = cvs.getContext('2d')
+    running = true
+    awake(true)
+    if (document.fonts) document.fonts.load(TFACE(100)).then(() => { if (running) { logo = null; if (SCENES[scene].title) render() } }, () => {})
+    fit(); buildLangs(); go(0)
+    if (!reduced) { last = performance.now(); raf = requestAnimationFrame(frame) }
+  }
+  function stop() { running = false; cancelAnimationFrame(raf); clearTimeout(timer); sndClose(); awakeEnd() }
+  function next() { if (running && !SCENES[scene].title) go(scene + 1, true) }
+  function skip() { if (running && !SCENES[scene].title) go(SCENES.length - 1, true) }
+  sect.addEventListener('click', (e) => {
+    if (langMenuOpen) return
+    if (!e.target.closest('button')) next()
+  })
+  document.addEventListener('click', (e) => {
+    if (!langMenuOpen || (e.target.closest && e.target.closest('#ixLangs'))) return
+    closeLangMenu(false); e.stopPropagation()
+  }, true)
+  skipBtn.addEventListener('click', skip)
+  document.addEventListener('keydown', (e) => {
+    if (!running || sect.hidden) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (langMenuOpen) { closeLangMenu(true); return }
+      skip(); return
+    }
+    if (langMenuOpen) return
+    if ((e.key === ' ' || e.key === 'Enter') && !(e.target.closest && e.target.closest('button, input, select, textarea'))) { e.preventDefault(); next() }
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (running) awake(true) // awake() drops the lock while the page is hidden and takes it again when it comes back
+    if (ac && sndOn) document.hidden ? ac.suspend() : ac.resume()
+  })
+  addEventListener('resize', () => { if (running) { fit(); render() } })
+  if (document.fonts) document.fonts.ready.then(() => { if (running) { logo = null; fit(); render() } })
+  return { start, stop, sound: setSound }
+})()
+
+
+// ---- the panel: one sound setting for the intro and the match screen, remembered on the device ----
+let soundOn = false, soundStarted = false // started: a gesture has let the setting play, or the button has set it
+// the Android app asks for the page with #app: there the sound is on until the button turns it off
+const IN_APP = location.hash === '#app'
+try { const kept = localStorage.getItem('fr-sound'); soundOn = kept === '1' || (IN_APP && kept === null) } catch (e) { soundOn = IN_APP }
+function paintSound() { const b = $('#snd'); b.setAttribute('aria-pressed', String(soundOn)); b.setAttribute('aria-label', soundOn ? tr('Sound on') : tr('Sound off')) }
+function startSound() { soundStarted = true; for (const n of GESTURES) removeEventListener(n, firstGesture, true); Intro.sound(soundOn) }
+$('#snd').onclick = () => { // a remembered "on" that has not started yet is started, not turned off
+  if (soundStarted || !soundOn) { soundOn = !soundOn; try { localStorage.setItem('fr-sound', soundOn ? '1' : '0') } catch (e) {} paintSound() }
+  startSound()
+}
+// The browser lets a page sound only after a tap, a click or a key: a remembered "on" starts with the first of them. On the intro, the tap or
+// click on the animation that starts it does only that, and the next one moves to the next scene; Skip, Escape and the keys keep their effect.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']
+const onStage = (t) => !$('#intro').hidden && !!t.closest && !!t.closest('#intro') && !t.closest('button')
+function holdTap(e) { // the click that ends this tap does not reach the intro; a new tap ends the hold
+  if (e.type === 'click') { e.stopPropagation(); return }
+  const drop = () => { removeEventListener('click', eat, true); removeEventListener('pointerdown', drop, true) }
+  const eat = (c) => { drop(); if (onStage(c.target)) c.stopPropagation() }
+  addEventListener('click', eat, true); addEventListener('pointerdown', drop, true)
+}
+function firstGesture(e) {
+  if (e.target.closest && e.target.closest('#snd')) return // the sound button's own click sets the sound
+  if (navigator.userActivation && !navigator.userActivation.isActive) return // Escape, for one, does not let the page sound
+  if (soundOn && e.type !== 'keydown' && onStage(e.target)) holdTap(e)
+  startSound()
+}
+for (const n of GESTURES) addEventListener(n, firstGesture, true)
+// the page opens on the intro; Continue ends it and tells the game, which opens Start
+paintSound()
+$('#introGo').onclick = () => { Intro.stop(); parent.postMessage({ fr: 'intro-done' }, location.origin) }
+$('#intro').hidden = false; Intro.start()
+// the Android app lets a page sound before any tap, so its intro sounds from the first scene
+if (IN_APP && soundOn) startSound()
+</script>
+</body>
+</html>

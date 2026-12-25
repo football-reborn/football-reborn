@@ -1,0 +1,16 @@
+{
+  "name": "football-reborn",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "game"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

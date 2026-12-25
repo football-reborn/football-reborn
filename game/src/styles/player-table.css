@@ -1,0 +1,343 @@
+/* The draft and the table of clones that the draft, the squad, the Market and the contracts share; the reveal of a pick. */
+/* the Draft: one column on the phone, the ticker first; from the tablet's landscape width the squad, the candidates and the ticker
+   side by side. A candidate row is its card's button and its Pick beside it; the head's columns sort. */
+.draft-board, .draft-intro { display: flex; flex-direction: column; gap: 16px; }
+.draft-intro-squad { display: flex; flex-direction: column; gap: 12px; }
+/* the draft's Restart, a secondary key under the list, apart from the foot bar's keys */
+.draft-restart { display: flex; margin-top: 32px; }
+/* the intro's roles in two columns on the tablet, Goalkeepers and Defenders then Midfielders and Forwards, each under its own head;
+   one column and one head on the phone. The places' head and rows share one grid: position, name, age. */
+.places-col { display: flex; flex-direction: column; gap: 12px; }
+.places-col-2 > .places-cols[data-testid='places-head'] { display: none; }
+.draft-place.places-cols { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; align-items: baseline; }
+.places-cols > :last-child { text-align: right; }
+/* a clone's name with a word wider than its column takes the age's column too, and the age goes under its head */
+.draft-place.places-cols[data-long] > :nth-child(2) { grid-column: 2 / -1; grid-row: 1; }
+.draft-place.places-cols[data-long] > :nth-child(3) { grid-column: 3; grid-row: 2; }
+.dt-row, .dt-head { display: flex; align-items: center; }
+.dt-pick { margin: 0 4px; width: 72px; padding-inline: 2px; flex: none; }
+.dt-pick-gap { flex: none; width: 80px; }
+/* a draft's Pick that cannot be used, while the others pick or its role is full, is dimmed */
+.draft-pick:disabled { opacity: 0.45; }
+/* Search's key reads Negotiate on a clone in the user's talks, wider than the draft's Pick, so the market's key column fits it
+   whole at every size; the head's gap with it */
+.dt-cols-club-value .dt-pick { width: 96px; }
+.dt-cols-club-value .dt-pick-gap { width: 104px; }
+/* the key of an offer for next season reads "Next season" on two lines, clear of the key's slanted edges */
+.dt-pick[data-next] { padding-inline: calc(var(--slant) + 2px); line-height: 1.1; text-align: center; }
+/* both panels share one grid cell, so the sheet keeps the taller panel's height and the tabs do not move when the tab changes */
+.offer-panels { display: grid; }
+.offer-panels > [role='tabpanel'] { grid-area: 1 / 1; min-width: 0; }
+.offer-panel-off { visibility: hidden; }
+/* a panel showing a refusal keeps its Back key at the panel's foot, where the other tab's keys stand */
+.offer-panel-refusal { display: flex; flex-direction: column; }
+.offer-panel-refusal > :last-child { margin-top: auto; }
+/* on the phone the position and the name share the first line; the age and the five ratings sit below, each in a cell of 2rem on
+   the same grid in the head and the rows, so every label stands over its numbers and a narrow screen (a phone with its text
+   enlarged) shrinks only the empty column at the end, never a number's cell. The head and the rows are one grid with no wrapper of
+   their own: the position spans the first two cells and the name starts at the third, in the head as in the rows, and each number
+   and its label are centred in their cell, so a label stands over its value whatever their widths. */
+.dt-cells {
+  flex: 1; min-width: 0; display: grid; column-gap: 4px; row-gap: 2px; align-items: center; text-align: left;
+  grid-template-columns: repeat(6, 2rem) minmax(0, 1fr);
+  grid-template-areas: 'pos pos name name name name name' 'age technical physical mental tactical goalkeeping .';
+}
+.row-btn.dt-cells, .dt-row > div.dt-cells { padding: 6px 8px; }
+.dt-head .dt-cells { padding: 0 8px; }
+.dt-name { grid-area: name; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; align-self: baseline; }
+/* the names wrap between their words and are never cut; the name's cell spans five columns, wider than the longest word */
+.dt-dna, .dt-clone { min-width: 0; }
+/* the name's own parts; on the phone they wrap, on one line a row they keep one line, so a mark never cuts the name. When the two
+   names do not fit the name's column side by side, the clone's goes under the DNA's, both whole */
+.dt-name-main { display: contents; }
+/* a name that opens the card (Finances' contracts) starts at its column: the link's 4 px of touch padding reach into the gap */
+.dt-name .name-link { margin-left: -4px; }
+.dt-pos { grid-area: pos; display: inline-flex; align-items: baseline; gap: 3px; align-self: baseline; }
+/* a starter's fit shirt centred on the line, the slot's name on the row's baseline */
+.dt-pos > svg { align-self: center; }
+.dt-num { text-align: right; }
+/* a row's marks (Academy, Listed, an injury, a deal waiting) on a line of their own under the name, from the name's left edge (past
+   a shirt number, which stands in the cell's indent), on every list and at every width; marks too many for the line wrap under the
+   first */
+.dt-marks { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
+/* each starter's level in his slot, in its colour, at the right end of his name's line; a row's level for a selected starter's slot
+   takes the same place; where the name leaves the line no room (a long name on the phone) the word goes under it at the right */
+.dt-fit { flex: none; margin-left: auto; display: inline-flex; align-items: center; white-space: nowrap; }
+.pick-fit { display: inline-flex; align-items: baseline; gap: 4px; }
+.fit-word-1 { color: var(--color-shirt-1); }
+.fit-word-2 { color: var(--color-shirt-2); }
+.fit-word-3 { color: var(--color-shirt-3); }
+.fit-word-4 { color: var(--color-shirt-4); }
+/* a mark keeps one line while it fits the line and moves under the one before it when it does not; a mark wider than the whole line
+   (an injury or a suspension with its matchdays, on the phone) wraps inside the name's cell, so it never runs into the card key at
+   the row's end */
+.dt-mark { font-size: var(--text-label); }
+/* a wrapped out line keeps its cross or red card on its first line */
+.dt-mark .injury, .dt-mark .suspension { align-items: flex-start; }
+.dt-mark .injury > svg, .dt-mark .suspension > svg { flex: none; margin-top: calc((1lh - 14px) / 2); }
+/* a list's own figures on one more line under the row, in the muted data type of the draft's clone name, never as columns; an item
+   never breaks, and a list too narrow for the line wraps whole items. The shirt number leads the name in the lists that carry one. */
+.dt-cells:has(> .dt-extra) { grid-template-areas: 'pos pos name name name name name' 'age technical physical mental tactical goalkeeping .' 'extra extra extra extra extra extra extra'; }
+.dt-extra { grid-area: extra; display: grid; column-gap: 8px; align-items: baseline; min-width: 0; font-size: var(--text-label); }
+/* the list's figures on tracks the head shares, numbers right-aligned under right-aligned labels */
+.dt-cols-club-value .dt-extra { grid-template-columns: minmax(0, 1fr) 5rem; }
+/* the end's track holds its label, "Contract ends" with the sort's arrow, and its date and season on one line */
+.dt-cols-until-wage .dt-extra { grid-template-columns: 11.5rem 6.5rem; justify-content: start; }
+.dt-extra > [data-col='value'], .dt-extra > [data-col='until'], .dt-extra > [data-col='wage'],
+.dt-extra > :has([data-col='value']), .dt-extra > :has([data-col='until']), .dt-extra > :has([data-col='wage']) { justify-self: end; text-align: right; }
+.dt-extra-item { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+/* the line's first figure (a club's name) yields its width: it takes what the figures after it leave, at least 8ch before a mark
+   goes to a line of its own; the head names the fields once, on its own line in this type. A club's name too long for it wraps
+   between its words onto a second line, never cut */
+.dt-extra-fit { min-width: 0; }
+.dt-head .dt-extra { padding: 2px 0 4px; }
+.dt-head .dt-extra-sorted { color: var(--color-accent); }
+/* a list's figure in the last cell of the numbers' line (the lineup's condition, its bar shortened to fit the 52 px the cell has at
+   360 px), its label over it among the number labels, in their type, so each label stands on the line of its figure */
+.dt-cell { grid-area: cell; display: flex; justify-content: flex-end; align-items: baseline; min-width: 0; white-space: nowrap; }
+.dt-cell .condition { align-items: baseline; }
+.dt-cell .condition { gap: 4px; }
+.dt-cell .condition-track { width: 20px; }
+.dt-head .dt-cell { align-self: start; justify-content: flex-end; color: var(--color-muted); letter-spacing: 0.02em; }
+.dt-cells:has(> .dt-cell) { grid-template-areas: 'pos pos name name name name name' 'age technical physical mental tactical goalkeeping cell'; }
+.dt-cells:has(> .dt-cell):has(> .dt-extra) {
+  grid-template-areas: 'pos pos name name name name name' 'age technical physical mental tactical goalkeeping cell' 'extra extra extra extra extra extra extra';
+}
+/* another club's name on Tables opens its squad: the name as it was, underlined in the line's colour */
+.club-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 3px; }
+/* a name whose tap target is its whole row (`.table-row` is its containing block), the row's height and text as they were */
+.row-link::after { content: ''; position: absolute; inset: 0; }
+.dt-name .shirt { color: var(--color-ochre); min-width: 2ch; flex: none; }
+/* a part that wraps (a mark, the clone's name) starts under the name, not under the shirt number: the number takes two digits of
+   the data type (1.2 × its size) and the gap, and stands in the name cell's indent */
+.dt-cells { --dt-shirt: calc(var(--text-data) * 1.2); }
+.dt-name:has(.shirt) { padding-left: calc(var(--dt-shirt) + 8px); }
+.dt-name:has(.shirt) .shirt { width: var(--dt-shirt); margin-left: calc(-1 * var(--dt-shirt) - 8px); }
+.dt-sort { min-height: var(--touch-min); background: none; border: 0; padding: 0; color: var(--color-muted); cursor: pointer; font: inherit; }
+.dt-sort.t-label { font-size: var(--text-label); font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
+.dt-sort[aria-pressed='true'] { color: var(--color-accent); }
+/* the head's two lines keep their 44 px targets; POS and NAME sit at the foot of the first and the number labels at the top of
+   the second, so the labels read as one block over the rows */
+.dt-head .dt-cells { row-gap: 0; }
+.dt-head .dt-sort { display: flex; justify-content: flex-end; align-items: flex-start; }
+.dt-head .dt-sort-left { justify-content: flex-start; align-items: flex-end; }
+/* a list whose rows lead the name with the shirt number heads it "No." on the number's track, centred over it, and the name's label
+   stands past it by the indent the name has in the rows; the label takes the name label's line and alignment at every width */
+.dt-head .dt-head-shirt { justify-self: start; align-self: stretch; justify-content: center; width: var(--dt-shirt); }
+.dt-head .dt-after-shirt { margin-left: calc(var(--dt-shirt) + 8px); }
+/* on the phone the second line (the age and the five ratings) is 28 px high with its labels at the top, and the rows follow the
+   head without the list's gap, so the labels sit over the first row as one row sits over the next. The number labels' targets are
+   2rem × 28 px, above WCAG 2.5.8's 24 px. */
+.dt-head .dt-sort:not(.dt-sort-left) { min-height: 28px; }
+/* Search's Price key keeps Name's 44 px touch height and sits at the foot of the head's first line on the phone; on the one-line
+   head the dt-x2 rule below centres it with the other labels. */
+.dt-head .dt-sort.dt-sort-price { grid-area: price; justify-content: flex-end; align-items: flex-end; min-height: var(--touch-min); }
+/* on the phone Price takes the last three cells of the first line, clear of Name, and the rows' cells are unchanged. */
+.dt-head.dt-head-price .dt-cells,
+.dt-head.dt-head-price .dt-cells:has(> .dt-extra) {
+  grid-template-areas: 'pos pos name name price price price' 'age technical physical mental tactical goalkeeping .' 'extra extra extra extra extra extra extra';
+}
+.dt-head { margin-bottom: -8px; }
+/* a list's labels stand once, in its head, and the head stays at the top of the screen while its list scrolls under it */
+.dt-head { position: sticky; top: 0; z-index: 2; background: var(--color-bg); }
+.dt-top { position: sticky; top: 0; z-index: 2; background: var(--color-bg); }
+.dt-top .dt-head { position: static; margin-bottom: 0; }
+.dt-top { margin-bottom: -8px; }
+/* the sorted column marked in the rows as in the head, except a dimmed goalkeeping value and a taken candidate */
+.rows[data-sort='name'] > .dt-row:not(.dt-taken) .dt-dna,
+.rows[data-sort='position'] > .dt-row:not(.dt-taken) [data-col='position'],
+.rows[data-sort='age'] > .dt-row:not(.dt-taken) [data-col='age'],
+.rows[data-sort='technical'] > .dt-row:not(.dt-taken) [data-col='technical'] > .t-data,
+.rows[data-sort='physical'] > .dt-row:not(.dt-taken) [data-col='physical'] > .t-data,
+.rows[data-sort='mental'] > .dt-row:not(.dt-taken) [data-col='mental'] > .t-data,
+.rows[data-sort='tactical'] > .dt-row:not(.dt-taken) [data-col='tactical'] > .t-data,
+.rows[data-sort='goalkeeping'] > .dt-row:not(.dt-taken) [data-col='goalkeeping'] > .t-data:not(.text-muted) { color: var(--color-accent); }
+.draft-place { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--color-line); min-height: 32px; align-items: center; }
+.draft-place-open { color: var(--color-muted); }
+.draft-place-lit { color: var(--color-own); }
+.role-band { background: var(--color-raised); padding: 4px 8px; display: flex; justify-content: space-between; }
+.ticker-clock { display: flex; align-items: baseline; gap: 8px; min-height: 24px; }
+.ticker-row { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--color-line); }
+/* the club and the clone each on one line; a row where one of them does not fit its column (useWholeNames) gives each the width of
+   both columns, the club over the clone, each wrapping between its words, never cut */
+.ticker-club, .ticker-name { overflow: hidden; white-space: nowrap; }
+/* the name's key is higher than the row: the cell cuts the name's width alone */
+.ticker-name { overflow: clip visible; }
+/* the last pick's key grows upwards alone, so the list still ends at the pick just played; between two names the nearer wins (keyAt) */
+.ticker-row:last-child .name-key { padding-block: round(up, var(--touch-min) - 1em, 1px) 0; }
+.ticker-row[data-long] > .ticker-club, .ticker-row[data-long] > .ticker-name { grid-column: 2 / -1; white-space: normal; overflow: visible; }
+.ticker-clock { flex-wrap: wrap; }
+.ticker-new { color: var(--color-accent); }
+.ticker-own { color: var(--color-own); font-weight: 600; }
+/* the round switch and the round's picks in a panel of fixed height that scrolls inside; a candidate the ticker has played stays a
+   moment, grey, with the club that took him */
+.ticker-rounds { display: flex; align-items: center; gap: 8px; }
+.ticker-arrow { flex: none; width: var(--touch-min); height: var(--touch-min); display: inline-flex; align-items: center; justify-content: center; background: var(--color-raised); color: var(--color-text); border: 0; padding: 0; cursor: pointer; }
+.ticker-arrow:disabled { background: var(--color-surface); color: var(--color-line); cursor: default; }
+.ticker-round { flex: 1; text-align: center; white-space: nowrap; }
+.ticker-current { flex: none; }
+/* the ticker stands in a page that scrolls, so at its top or its end a swipe on it moves the page */
+.ticker-list { height: 7.5rem; overflow-y: auto; }
+.dt-taken { background: var(--color-shade); color: var(--color-muted); }
+.dt-taken .text-muted, .dt-taken .t-data { color: var(--color-muted); }
+/* a taken row's "→ club" stands where its Pick key was, in the width Pick and its margins take, on up to three lines. A club's name
+   that needs more, or holds a word wider than that (useWholeNames), goes on a line of its own under the row, whole */
+.dt-taken-to {
+  flex: none; width: 80px; padding: 0 4px; font-size: var(--text-label); font-weight: 600; line-height: 1.2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.dt-row[data-long] { flex-wrap: wrap; }
+.dt-row[data-long] > .dt-taken-to { flex: 1 0 100%; width: auto; display: block; overflow: visible; padding: 0 8px 6px; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .draft-board { display: grid; grid-template-columns: 220px minmax(0, 1fr) 320px; grid-template-areas: 'squad main side'; gap: 24px; align-items: start; }
+  .draft-squad { grid-area: squad; }
+  .draft-main { grid-area: main; }
+  .draft-side { grid-area: side; }
+  .draft-intro { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .draft-intro-squad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+  .places-col-2 > .places-cols[data-testid='places-head'] { display: grid; }
+  .ticker-list { height: 26rem; }
+}
+/* a row takes one line only when the list itself is wide enough for a name of 12rem beside the fixed cells (4rem, 2.6rem, five of
+   3rem), the gaps and Pick; narrower, whatever the screen, the phone's two lines stand (name over numbers). */
+.dt-list { container: dt-list / inline-size; }
+/* a list under 20rem (a phone with its text enlarged, where 390 px reads as about 312) narrows the number cells to 1.75rem, still
+   wider than "5.0", and Pick's margins, so the six cells and Pick fit side by side; a 360 px phone keeps the 2rem cells (six cells
+   of 2rem, their gaps, the row's padding and Pick need 19.5rem) */
+@container dt-list (max-width: 20rem) {
+  .dt-cells { grid-template-columns: repeat(6, 1.75rem) minmax(0, 1fr); }
+  /* the last cell is too narrow for the condition: it leads the line under the row, and its label heads that line */
+  .dt-cells:has(> .dt-cell), .dt-cells:has(> .dt-cell):has(> .dt-extra) {
+    grid-template-areas: 'pos pos name name name name name' 'age technical physical mental tactical goalkeeping .' 'cell cell extra extra extra extra extra';
+  }
+  .dt-cell { justify-content: flex-start; }
+  .dt-pick { margin: 0 2px; width: 68px; }
+  .dt-pick-gap, .dt-taken-to { width: 72px; }
+}
+/* on a narrow list the Market's head leaves out its club and value line, the credits glyph naming the value in each row; POS and
+   NAME stay over the rows' first line and the six figures' labels over the second (UI-306) */
+@container dt-list (width < 46rem) {
+  .dt-head-bare .dt-extra { display: none; }
+}
+/* Search's club takes up to 19rem on the one-line rows, so a long club name keeps to one line */
+@container dt-list (min-width: 46rem) {
+  .market-main .dt-x2 .dt-cells, .market-main .dt-x2 .dt-cells:has(> .dt-extra) {
+    grid-template-columns: minmax(8rem, 1fr) 3rem repeat(6, 2rem) minmax(13.75rem, 19rem);
+  }
+}
+/* one line a row and one for the head once the list is as wide as every column needs (the name at 8rem, the position at 3rem, the
+   age and the five categories at 2rem, the list's own columns, the gaps, the padding and the row's key): 33rem for the draft's
+   candidates and Pick, 36rem with one column of the list's own (the lineup's condition, another club's value), 46rem with two
+   (Search's club and value and Offer, the contracts' end and wage). --dt-one-line names that width for the e2e check. */
+.dt-x0 { --dt-one-line: 528px; }
+.dt-x1 { --dt-one-line: 576px; }
+.dt-x2 { --dt-one-line: 736px; }
+@container dt-list (min-width: 33rem) {
+  .dt-x0 .dt-cells { grid-template-columns: minmax(8rem, 1fr) 3rem repeat(6, 2rem); grid-template-areas: 'name pos age technical physical mental tactical goalkeeping'; }
+}
+@container dt-list (min-width: 36rem) {
+  .dt-x1 .dt-cells, .dt-x1 .dt-cells:has(> .dt-cell), .dt-x1 .dt-cells:has(> .dt-cell):has(> .dt-extra) {
+    grid-template-columns: minmax(8rem, 1fr) 3rem repeat(6, 2rem) 4.5rem; grid-template-areas: 'name pos age technical physical mental tactical goalkeeping cell';
+  }
+  .dt-x1 .dt-head .dt-cell { align-self: center; }
+}
+@container dt-list (min-width: 46rem) {
+  .dt-x2 .dt-cells, .dt-x2 .dt-cells:has(> .dt-extra) {
+    grid-template-columns: minmax(8rem, 1fr) 3rem repeat(6, 2rem) 13.75rem; grid-template-areas: 'name pos age technical physical mental tactical goalkeeping extra';
+  }
+  /* on the one-line head Price takes the Value label's place over the value column and the Value label is not drawn */
+  .dt-head.dt-head-price .dt-cells,
+  .dt-head.dt-head-price .dt-cells:has(> .dt-extra) {
+    grid-template-areas: 'name pos age technical physical mental tactical goalkeeping extra';
+  }
+  .dt-head.dt-head-price .dt-sort-price { grid-area: extra; justify-self: end; position: relative; z-index: 1; }
+  .dt-head.dt-head-price .dt-extra { pointer-events: none; }
+  .dt-head.dt-head-price .dt-extra-item:has([data-col='value']) { display: none; }
+  .dt-x2.dt-cols-until-wage .dt-cells, .dt-x2.dt-cols-until-wage .dt-cells:has(> .dt-extra) { grid-template-columns: minmax(8rem, 1fr) 3rem repeat(6, 2rem) 19.5rem; }
+  /* the list's own columns stand 12 px clear of the goalkeeping figures, in the head as in the rows */
+  .dt-x2 .dt-extra, .dt-x2 .dt-head .dt-extra { padding: 0 0 0 0.75rem; }
+  /* on the head's one line their labels take the type of the labels beside them; the phone keeps its line in the rows' type */
+  .dt-x2 .dt-head .dt-extra {
+    font-family: var(--font-sans); font-size: var(--text-label); font-weight: 600; font-stretch: 100%; text-transform: uppercase;
+    letter-spacing: 0.02em; font-variant-numeric: normal;
+  }
+}
+@container dt-list (min-width: 33rem) {
+  .dt-x0 .dt-cells, .dt-x0 .dt-name { align-items: baseline; }
+  .dt-x0 .dt-name { flex-wrap: wrap; }
+  .dt-x0 .dt-name-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; max-width: 100%; }
+  .dt-x0 .dt-dna { min-width: 0; }
+  .dt-x0 .dt-head .dt-sort, .dt-x0 .dt-head .dt-sort-left { align-items: center; min-height: var(--touch-min); }
+  .dt-x0 .dt-head, .dt-x0.dt-list .dt-top { margin-bottom: 0; }
+}
+@container dt-list (min-width: 36rem) {
+  .dt-x1 .dt-cells, .dt-x1 .dt-name { align-items: baseline; }
+  .dt-x1 .dt-name { flex-wrap: wrap; }
+  .dt-x1 .dt-name-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; max-width: 100%; }
+  .dt-x1 .dt-head .dt-sort, .dt-x1 .dt-head .dt-sort-left { align-items: center; min-height: var(--touch-min); }
+  .dt-x1 .dt-head, .dt-x1.dt-list .dt-top { margin-bottom: 0; }
+}
+@container dt-list (min-width: 46rem) {
+  .dt-x2 .dt-cells, .dt-x2 .dt-name { align-items: baseline; }
+  .dt-x2 .dt-name { flex-wrap: wrap; }
+  .dt-x2 .dt-name-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; max-width: 100%; }
+  .dt-x2 .dt-head .dt-sort, .dt-x2 .dt-head .dt-sort-left { align-items: center; min-height: var(--touch-min); }
+  .dt-x2 .dt-head, .dt-x2.dt-list .dt-top { margin-bottom: 0; }
+}
+/* the contract view's numbers line: age, value, wage and the contract's last season in place of the ratings, the goalkeeping and
+   the condition; two lines on the phone, one line on a list wide enough for the figures, the name taking what the figures leave as
+   on the ratings' line */
+.dt-cells.dt-contract {
+  column-gap: 2px;
+  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr) 7.75rem;
+  grid-template-areas: 'pos pos name name' 'age value wage until';
+}
+/* on the phone the line's figures take 14 px, the end in a narrower type, so `30 June 7873 · season 10` at its longest (123 px)
+   holds one line of 7.75rem and value and wage share the rest, 57 px each at 360 px, room for `₵99.9M` (55 px) */
+@container dt-list (width < 36rem) {
+  .dt-cells.dt-contract .dt-until { white-space: nowrap; font-size: 14px; font-stretch: 75%; }
+  .dt-cells.dt-contract .money, .dt-cells.dt-contract [data-testid='row-age'] { font-size: 14px; }
+}
+/* the until cell wraps only between its date and its season, each kept whole */
+.dt-until { min-width: 0; text-align: right; }
+.dt-until-part { white-space: nowrap; }
+@container dt-list (min-width: 36rem) {
+  .dt-cells.dt-contract {
+    column-gap: 4px;
+    grid-template-columns: minmax(8rem, 1fr) 3rem 2rem 4.5rem 4.5rem 7rem;
+    grid-template-areas: 'name pos age value wage until';
+  }
+}
+/* wide enough for the longest end, `30 June 7873 · season 10`, on one line. Value and wage take 4.5rem, room for `₵99.9M` (59 px),
+   so the name keeps its level on its line (204 px at 1200 px, 172 with 5.5rem) */
+@container dt-list (min-width: 42rem) {
+  .dt-cells.dt-contract {
+    grid-template-columns: minmax(8rem, 1fr) 3rem 2rem 4.5rem 4.5rem 10.5rem;
+  }
+}
+
+/* the reveal (DEC-37, P8): flat polygons in solid colours on a solid plate, no gradient, shadow or glow */
+.reveal { position: fixed; inset: 0; z-index: 50; background: var(--color-bg); color: var(--color-text); overflow: hidden; cursor: pointer; }
+.reveal-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.reveal-ink-accent { fill: var(--color-accent); }
+.reveal-ink-own { fill: var(--color-own); }
+.reveal-ink-ochre { fill: var(--color-ochre); }
+.reveal-ink-rust { fill: var(--color-rust); }
+.reveal-band { transform-box: fill-box; transform-origin: center; animation: reveal-band 400ms steps(4, end) both; }
+.reveal-shards polygon { transform-box: fill-box; transform-origin: center; animation: reveal-shard 600ms steps(6, end) both; animation-delay: calc(var(--k, 0) * 90ms); }
+.reveal-rays { transform-box: view-box; transform-origin: 195px 422px; animation: reveal-rays 3200ms linear both; }
+.reveal-text { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; padding: 0 16px; color: var(--color-on-accent);
+  animation: reveal-text 300ms steps(3, end) 300ms both; }
+/* the name wraps between its words; a word wider than the card takes a smaller size, down to the label's (DraftReveal) */
+.reveal-text .t-title { overflow-wrap: normal; }
+.reveal-3 .reveal-text .t-title { font-size: var(--text-title-wide); }
+.reveal-skip { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; color: var(--color-muted); }
+@keyframes reveal-band { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes reveal-shard { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes reveal-rays { from { transform: rotate(0) scale(0.2); } 20% { transform: rotate(10deg) scale(1); } to { transform: rotate(40deg) scale(1); } }
+@keyframes reveal-text { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition: none !important; }
+  .spinner { animation: none; }
+}

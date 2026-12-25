@@ -1,0 +1,28 @@
+name: Translation
+description: A wrong or awkward text, or a new language
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: The text as it is, and the page where you read it
+      description: For a new language, write "new language".
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: The text you suggest
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I speak this language as a native.
+        - label: I can open the pull request myself.

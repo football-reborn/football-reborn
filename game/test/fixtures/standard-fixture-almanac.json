@@ -1,0 +1,794 @@
+{
+  "formatVersion": "1.0",
+  "fingerprint": "sha256:96676d5d223adca7ba3928bda9d83e0b677ebc5c5045c5d9e9c0fccab06dca53",
+  "manifest": {
+    "formatVersion": "1.0",
+    "kind": "almanac",
+    "name": "Fixture Almanac",
+    "description": "A small fictional almanac: every person and club in it is invented.",
+    "year": 2026,
+    "license": "CC0-1.0",
+    "authors": ["Open Football Almanac"],
+    "language": "en",
+    "buildExtensions": {
+      "fixture-tool": ["confidence", "kitSource"]
+    }
+  },
+  "people": {
+    "ansel-morrowby-1931": {
+      "name": { "known": "Ansel Morrowby" },
+      "born": "1931-01-20",
+      "died": "1999-09-09",
+      "nationality": "SCO",
+      "appearance": { "hairStyle": "crop", "hairColour": "black", "beardStyle": "moustache" },
+      "player": {
+        "role": "forward",
+        "mainPosition": "CFW",
+        "otherPositions": [
+          { "position": "LFW", "level": 3 }
+        ],
+        "foot": "left",
+        "stature": 213,
+        "primeYear": 1958,
+        "mainClub": "greywater-town",
+        "attributes": {
+          "technical": {
+            "ballControl": 224,
+            "dribbling": 210,
+            "finishing": 195,
+            "longShots": 216,
+            "shortPassing": 211,
+            "longPassing": 211,
+            "crossing": 221,
+            "heading": 229,
+            "tackling": 215,
+            "sliding": 218
+          },
+          "physical": {
+            "pace": 200,
+            "acceleration": 178,
+            "agility": 202,
+            "balance": 185,
+            "strength": 200,
+            "stamina": 203,
+            "elevation": 202,
+            "reactions": 200,
+            "flexibility": 187,
+            "robustness": 166
+          },
+          "mental": {
+            "composure": 193,
+            "workRate": 168,
+            "leadership": 189,
+            "flair": 166,
+            "determination": 203,
+            "aggression": 165,
+            "bravery": 199,
+            "stability": 199,
+            "concentration": 167,
+            "thinkingSpeed": 183
+          },
+          "tactical": {
+            "positioning": 169,
+            "marking": 186,
+            "offTheBall": 167,
+            "anticipation": 179,
+            "vision": 173,
+            "decisions": 182,
+            "communication": 196,
+            "gameReading": 196,
+            "tacticalDiscipline": 202,
+            "gameManagement": 180
+          },
+          "goalkeeping": {
+            "reflexes": 128,
+            "shotStopping": 117,
+            "handling": 115,
+            "parrying": 100,
+            "aerialCommand": 118,
+            "oneOnOnes": 116,
+            "gkPositioning": 99,
+            "distribution": 106,
+            "sweeping": 95,
+            "penaltySaving": 102
+          },
+          "intangibles": {
+            "naturalFitness": 178,
+            "professionalism": 177,
+            "versatility": 186,
+            "adaptability": 204,
+            "injuryResistance": 186,
+            "sportsmanship": 188,
+            "roleLearning": 201,
+            "consistency": 202,
+            "ambition": 202,
+            "bigGameTemperament": 187
+          }
+        },
+        "career": [
+          { "season": "1950/51", "club": "greywater-town", "apps": 30, "goals": 22 },
+          { "season": "1966", "clubName": "Lakeside Stars", "apps": 14, "goals": 6 },
+          { "season": "1968/69", "club": "greywater-town", "apps": 3, "goals": 1, "comeback": true }
+        ],
+        "awards": [
+          { "name": "Top scorer of the Highland League", "season": "1957/58" }
+        ]
+      }
+    },
+    "dario-selvanotte-1979": {
+      "name": { "known": "Dario Selvanotte" },
+      "born": "1979",
+      "nationality": "POR",
+      "player": {
+        "role": "midfielder",
+        "mainPosition": "CMF",
+        "otherPositions": [
+          { "position": "CAM", "level": 4 },
+          { "position": "CDM", "level": 2 }
+        ],
+        "foot": "left",
+        "stature": 175,
+        "primeYear": 2006,
+        "mainClub": "sporting-valdenza-1921",
+        "categories": {
+          "technical": 190,
+          "physical": 140,
+          "mental": 170,
+          "tactical": 185,
+          "goalkeeping": 20,
+          "intangibles": 160
+        },
+        "attributes": {
+          "technical": {
+            "ballControl": 174,
+            "dribbling": 179,
+            "finishing": 173,
+            "longShots": 201,
+            "shortPassing": 201,
+            "longPassing": 193,
+            "crossing": 171,
+            "heading": 186,
+            "tackling": 203,
+            "sliding": 188
+          },
+          "physical": {
+            "pace": 152,
+            "acceleration": 154,
+            "agility": 151,
+            "balance": 169,
+            "strength": 168,
+            "stamina": 157,
+            "elevation": 171,
+            "reactions": 150,
+            "flexibility": 179,
+            "robustness": 149
+          },
+          "mental": {
+            "composure": 185,
+            "workRate": 151,
+            "leadership": 155,
+            "flair": 149,
+            "determination": 173,
+            "aggression": 162,
+            "bravery": 172,
+            "stability": 146,
+            "concentration": 147,
+            "thinkingSpeed": 145
+          },
+          "tactical": {
+            "positioning": 175,
+            "marking": 190,
+            "offTheBall": 172,
+            "anticipation": 209,
+            "vision": 183,
+            "decisions": 176,
+            "communication": 179,
+            "gameReading": 183,
+            "tacticalDiscipline": 189,
+            "gameManagement": 191
+          },
+          "goalkeeping": {
+            "reflexes": 114,
+            "shotStopping": 103,
+            "handling": 99,
+            "parrying": 81,
+            "aerialCommand": 86,
+            "oneOnOnes": 107,
+            "gkPositioning": 105,
+            "distribution": 95,
+            "sweeping": 78,
+            "penaltySaving": 104
+          },
+          "intangibles": {
+            "naturalFitness": 175,
+            "professionalism": 147,
+            "versatility": 150,
+            "adaptability": 158,
+            "injuryResistance": 154,
+            "sportsmanship": 155,
+            "roleLearning": 170,
+            "consistency": 167,
+            "ambition": 179,
+            "bigGameTemperament": 167
+          }
+        },
+        "careerSummary": "Captain of Sporting Valdenza through their best decade.",
+        "career": [
+          { "season": "2003/04", "club": "sporting-valdenza-1921", "apps": 33, "goals": 9 }
+        ],
+        "honours": [
+          { "team": "sporting-valdenza-1921", "competition": "Atlantic League", "season": "2003/04" },
+          { "team": "POR", "competition": "Atlantic Nations Trophy", "season": "2004" }
+        ]
+      },
+      "coach": {
+        "stature": 99,
+        "formation": "4-3-3",
+        "spells": [
+          { "team": "sporting-valdenza-1921", "from": 2018, "caretaker": true }
+        ]
+      }
+    },
+    "ivo-pellacane-1970": {
+      "name": { "known": "Ivo Pellacane", "given": "Ivo", "family": "Pellacane" },
+      "born": "1970-03-14",
+      "nationality": "ENG",
+      "appearance": {
+        "height": 191,
+        "build": "strong",
+        "hairStyle": "crop",
+        "hairColour": "dark-brown",
+        "beardStyle": "stubble",
+        "beardColour": "dark-brown",
+        "skinTone": "light"
+      },
+      "player": {
+        "role": "goalkeeper",
+        "mainPosition": "GK",
+        "foot": "right",
+        "stature": 156,
+        "primeYear": 1998,
+        "mainClub": "brackwater-rovers-1889",
+        "attributes": {
+          "technical": {
+            "ballControl": 74,
+            "dribbling": 62,
+            "finishing": 72,
+            "longShots": 89,
+            "shortPassing": 77,
+            "longPassing": 71,
+            "crossing": 85,
+            "heading": 87,
+            "tackling": 53,
+            "sliding": 90
+          },
+          "physical": {
+            "pace": 128,
+            "acceleration": 128,
+            "agility": 160,
+            "balance": 122,
+            "strength": 135,
+            "stamina": 121,
+            "elevation": 123,
+            "reactions": 147,
+            "flexibility": 157,
+            "robustness": 152
+          },
+          "mental": {
+            "composure": 150,
+            "workRate": 123,
+            "leadership": 145,
+            "flair": 140,
+            "determination": 128,
+            "aggression": 156,
+            "bravery": 123,
+            "stability": 152,
+            "concentration": 126,
+            "thinkingSpeed": 121
+          },
+          "tactical": {
+            "positioning": 149,
+            "marking": 150,
+            "offTheBall": 155,
+            "anticipation": 153,
+            "vision": 153,
+            "decisions": 150,
+            "communication": 121,
+            "gameReading": 134,
+            "tacticalDiscipline": 126,
+            "gameManagement": 146
+          },
+          "goalkeeping": {
+            "reflexes": 160,
+            "shotStopping": 157,
+            "handling": 177,
+            "parrying": 158,
+            "aerialCommand": 180,
+            "oneOnOnes": 167,
+            "gkPositioning": 153,
+            "distribution": 163,
+            "sweeping": 168,
+            "penaltySaving": 162
+          },
+          "intangibles": {
+            "naturalFitness": 132,
+            "professionalism": 154,
+            "versatility": 144,
+            "adaptability": 134,
+            "injuryResistance": 149,
+            "sportsmanship": 143,
+            "roleLearning": 136,
+            "consistency": 143,
+            "ambition": 129,
+            "bigGameTemperament": 123
+          }
+        },
+        "playingStyle": "A tall goalkeeper who commands his area and starts attacks with long throws.",
+        "career": [
+          { "season": "1989/90", "clubName": "Harbour Athletic", "apps": 12, "conceded": 18, "loan": true },
+          { "season": "1990/91", "club": "brackwater-rovers-1889", "apps": 40, "conceded": 41 },
+          { "season": "1998/99", "club": "brackwater-rovers-1889", "apps": 46, "conceded": 29 }
+        ],
+        "nationalTeam": [
+          { "team": "ENG", "from": 1994, "to": 2002, "caps": 31, "conceded": 25 }
+        ],
+        "honours": [
+          { "team": "brackwater-rovers-1889", "competition": "Northern League", "season": "1998/99" },
+          { "team": "ENG", "competition": "Continental Cup", "season": "1998" }
+        ],
+        "awards": [
+          { "name": "Goalkeeper of the Year", "season": "1998/99" }
+        ]
+      },
+      "sources": [
+        { "type": "other", "reference": "Fixture register, entry 1", "note": "invented for the tests" }
+      ]
+    },
+    "ivo-pellacane-1970-2": {
+      "name": { "known": "Ivo Pellacane", "nickname": "the Younger Ivo" },
+      "born": "1970-11",
+      "nationality": "ITA",
+      "player": {
+        "role": "defender",
+        "mainPosition": "CDF",
+        "otherPositions": [
+          { "position": "RDF", "level": 3 },
+          { "position": "LIB", "level": 2 }
+        ],
+        "foot": "both",
+        "stature": 99,
+        "primeYear": 1997,
+        "mainClub": "fc-northolm-1904",
+        "attributes": {
+          "technical": {
+            "ballControl": 104,
+            "dribbling": 101,
+            "finishing": 98,
+            "longShots": 92,
+            "shortPassing": 98,
+            "longPassing": 83,
+            "crossing": 111,
+            "heading": 88,
+            "tackling": 85,
+            "sliding": 114
+          },
+          "physical": {
+            "pace": 104,
+            "acceleration": 105,
+            "agility": 117,
+            "balance": 90,
+            "strength": 99,
+            "stamina": 96,
+            "elevation": 105,
+            "reactions": 107,
+            "flexibility": 89,
+            "robustness": 88
+          },
+          "mental": {
+            "composure": 105,
+            "workRate": 80,
+            "leadership": 91,
+            "flair": 111,
+            "determination": 111,
+            "aggression": 97,
+            "bravery": 95,
+            "stability": 100,
+            "concentration": 90,
+            "thinkingSpeed": 92
+          },
+          "tactical": {
+            "positioning": 139,
+            "marking": 116,
+            "offTheBall": 129,
+            "anticipation": 107,
+            "vision": 140,
+            "decisions": 132,
+            "communication": 123,
+            "gameReading": 112,
+            "tacticalDiscipline": 138,
+            "gameManagement": 117
+          },
+          "goalkeeping": {
+            "reflexes": 19,
+            "shotStopping": 28,
+            "handling": 41,
+            "parrying": 25,
+            "aerialCommand": 10,
+            "oneOnOnes": 27,
+            "gkPositioning": 14,
+            "distribution": 50,
+            "sweeping": 21,
+            "penaltySaving": 33
+          },
+          "intangibles": {
+            "naturalFitness": 104,
+            "professionalism": 116,
+            "versatility": 109,
+            "adaptability": 119,
+            "injuryResistance": 90,
+            "sportsmanship": 89,
+            "roleLearning": 100,
+            "consistency": 96,
+            "ambition": 111,
+            "bigGameTemperament": 100
+          }
+        },
+        "career": [
+          { "season": "1995/96", "club": "fc-northolm-1904", "apps": 30, "goals": 1 }
+        ]
+      }
+    },
+    "kofi-ambrell-1992": {
+      "name": { "known": "Kofi Ambrell", "native": "Kofi Ambrɛl" },
+      "born": "1992-02-29",
+      "nationality": "GHA",
+      "player": {
+        "role": "forward",
+        "mainPosition": "RFW",
+        "foot": "right",
+        "stature": 118,
+        "primeYear": 2019,
+        "mainClub": "fc-northolm-1904",
+        "attributes": {
+          "technical": {
+            "ballControl": 130,
+            "dribbling": 104,
+            "finishing": 106,
+            "longShots": 119,
+            "shortPassing": 137,
+            "longPassing": 126,
+            "crossing": 101,
+            "heading": 108,
+            "tackling": 130,
+            "sliding": 131
+          },
+          "physical": {
+            "pace": 154,
+            "acceleration": 157,
+            "agility": 141,
+            "balance": 127,
+            "strength": 134,
+            "stamina": 152,
+            "elevation": 153,
+            "reactions": 143,
+            "flexibility": 150,
+            "robustness": 134
+          },
+          "mental": {
+            "composure": 112,
+            "workRate": 101,
+            "leadership": 135,
+            "flair": 138,
+            "determination": 104,
+            "aggression": 116,
+            "bravery": 113,
+            "stability": 131,
+            "concentration": 135,
+            "thinkingSpeed": 105
+          },
+          "tactical": {
+            "positioning": 108,
+            "marking": 104,
+            "offTheBall": 127,
+            "anticipation": 113,
+            "vision": 120,
+            "decisions": 139,
+            "communication": 110,
+            "gameReading": 127,
+            "tacticalDiscipline": 139,
+            "gameManagement": 139
+          },
+          "goalkeeping": {
+            "reflexes": 56,
+            "shotStopping": 57,
+            "handling": 53,
+            "parrying": 63,
+            "aerialCommand": 56,
+            "oneOnOnes": 52,
+            "gkPositioning": 62,
+            "distribution": 51,
+            "sweeping": 34,
+            "penaltySaving": 41
+          },
+          "intangibles": {
+            "naturalFitness": 140,
+            "professionalism": 134,
+            "versatility": 140,
+            "adaptability": 126,
+            "injuryResistance": 106,
+            "sportsmanship": 127,
+            "roleLearning": 111,
+            "consistency": 140,
+            "ambition": 125,
+            "bigGameTemperament": 108
+          }
+        }
+      }
+    },
+    "lazlo-tervenko-1948": {
+      "name": { "known": "Lazlo Tervenko" },
+      "born": "1948",
+      "died": "2011",
+      "nationality": "HUN",
+      "coach": {
+        "stature": 175,
+        "formation": "4-2-4",
+        "otherFormations": ["4-4-2", "3-3-1-3"],
+        "characteristics": {
+          "tempo": 4,
+          "width": 5,
+          "pressing": 3,
+          "lineHeight": 4,
+          "passingStyle": 2,
+          "discipline": 1,
+          "reading": 2,
+          "developing": -1,
+          "motivating": 2
+        },
+        "spells": [
+          { "team": "fc-northolm-1904", "from": 1980, "to": 1986 },
+          { "team": "HUN", "from": 1987, "to": 1990 },
+          { "teamName": "Danube Wanderers", "from": 1991, "to": 1993 },
+          { "team": "brackwater-rovers-1889", "from": 1998, "to": 2002 }
+        ],
+        "honours": [
+          { "team": "brackwater-rovers-1889", "competition": "Federation Cup", "season": "2001/02" }
+        ]
+      },
+      "sources": [
+        { "type": "other", "reference": "Fixture register, entry 7" }
+      ]
+    },
+    "mirela-vantoor-1975": {
+      "name": { "known": "Mirela Vantoor" },
+      "born": "1975-06",
+      "nationality": "NED",
+      "referee": {}
+    },
+    "tobiah-quillane-1985": {
+      "name": { "known": "Tobiah Quillane", "given": "Tobiah", "family": "Quillane", "full": "Tobiah Arthur Quillane" },
+      "born": "1985-07-02",
+      "nationality": "ENG",
+      "otherNationalities": ["SCO"],
+      "appearance": {
+        "height": 178,
+        "build": "athletic",
+        "hairStyle": "curls",
+        "hairColour": "red",
+        "beardStyle": "none",
+        "skinTone": "very-light",
+        "features": "Freckles"
+      },
+      "player": {
+        "role": "defender",
+        "mainPosition": "RDF",
+        "otherPositions": [
+          { "position": "RMF", "level": 3 },
+          { "position": "RDM", "level": 2 }
+        ],
+        "foot": "right",
+        "stature": 137,
+        "primeYear": 2012,
+        "mainClub": "brackwater-rovers-1889",
+        "categories": { "technical": 118 },
+        "attributes": {
+          "technical": {
+            "ballControl": 143,
+            "dribbling": 136,
+            "finishing": 125,
+            "longShots": 142,
+            "shortPassing": 121,
+            "longPassing": 128,
+            "crossing": 141,
+            "heading": 123,
+            "tackling": 119,
+            "sliding": 135
+          },
+          "physical": {
+            "pace": 166,
+            "acceleration": 165,
+            "agility": 137,
+            "balance": 140,
+            "strength": 144,
+            "stamina": 132,
+            "elevation": 135,
+            "reactions": 156,
+            "flexibility": 163,
+            "robustness": 139
+          },
+          "mental": {
+            "composure": 127,
+            "workRate": 116,
+            "leadership": 112,
+            "flair": 129,
+            "determination": 131,
+            "aggression": 142,
+            "bravery": 141,
+            "stability": 115,
+            "concentration": 132,
+            "thinkingSpeed": 110
+          },
+          "tactical": {
+            "positioning": 138,
+            "marking": 118,
+            "offTheBall": 117,
+            "anticipation": 133,
+            "vision": 109,
+            "decisions": 139,
+            "communication": 119,
+            "gameReading": 116,
+            "tacticalDiscipline": 129,
+            "gameManagement": 124
+          },
+          "goalkeeping": {
+            "reflexes": 57,
+            "shotStopping": 72,
+            "handling": 53,
+            "parrying": 74,
+            "aerialCommand": 38,
+            "oneOnOnes": 58,
+            "gkPositioning": 61,
+            "distribution": 42,
+            "sweeping": 59,
+            "penaltySaving": 66
+          },
+          "intangibles": {
+            "naturalFitness": 128,
+            "professionalism": 107,
+            "versatility": 141,
+            "adaptability": 124,
+            "injuryResistance": 122,
+            "sportsmanship": 138,
+            "roleLearning": 135,
+            "consistency": 111,
+            "ambition": 141,
+            "bigGameTemperament": 118
+          }
+        },
+        "career": [
+          { "season": "2004/05", "club": "greywater-town", "apps": 20, "goals": 1 },
+          { "season": "2005/06", "club": "brackwater-rovers-1889", "apps": 38, "goals": 2 },
+          { "season": "2025/26", "club": "brackwater-rovers-1889", "apps": 9 }
+        ],
+        "nationalTeam": [
+          { "teamName": "Northern Islands XI", "from": 2006, "to": 2006, "caps": 1 },
+          { "team": "SCO", "squad": "U21", "from": 2005, "to": 2006, "caps": 6 }
+        ]
+      },
+      "sources": [
+        { "type": "wikidata", "reference": "Q900000000001" }
+      ]
+    }
+  },
+  "clubs": {
+    "brackwater-rovers-1889": {
+      "name": "Brackwater Rovers",
+      "fullName": "Brackwater Rovers Football Club",
+      "shortName": "BRR",
+      "country": "ENG",
+      "founded": "1889",
+      "formerNames": [
+        { "name": "Brackwater Swifts", "from": 1889, "to": 1902 }
+      ],
+      "colours": { "primary": "#2e3d7a", "secondary": "#efe6d4" },
+      "crest": { "partition": "per-pale", "charge": "navis" },
+      "kits": [
+        {
+          "from": 1889,
+          "to": 1960,
+          "home": { "shirt": "#efe6d4", "shorts": "#1b1712", "socks": "#1b1712" }
+        },
+        {
+          "from": 1960,
+          "home": {
+            "shirt": "#2e3d7a",
+            "pattern": "hoops",
+            "patternColour": "#efe6d4",
+            "shorts": "#efe6d4",
+            "socks": "#2e3d7a"
+          },
+          "away": {
+            "shirt": "#ecc42a",
+            "shorts": "#2e3d7a",
+            "socks": "#ecc42a",
+            "description": "Gold, worn on cup days"
+          }
+        }
+      ],
+      "trophies": [
+        { "competition": "Northern League", "season": "1998/99" },
+        { "competition": "Federation Cup", "season": "2001/02" }
+      ],
+      "sources": [
+        { "type": "other", "reference": "Brackwater Rovers centenary book, page 14" }
+      ]
+    },
+    "fc-northolm-1904": {
+      "name": "FC Northolm",
+      "shortName": "FCN",
+      "country": "GER",
+      "founded": "1904-08",
+      "colours": { "primary": "#dc3a2c" },
+      "kits": [
+        {
+          "home": { "shirt": "#dc3a2c", "shorts": "#efe6d4", "socks": "#dc3a2c" }
+        }
+      ]
+    },
+    "greywater-town": {
+      "name": "Greywater Town",
+      "country": "SCO",
+      "colours": { "primary": "#a59c8c", "secondary": "#1b1712" }
+    },
+    "sporting-valdenza-1921": {
+      "name": "Sporting Valdenza",
+      "country": "POR",
+      "founded": "1921-05-14",
+      "colours": { "primary": "#50b04a", "secondary": "#efe6d4" },
+      "crest": { "partition": "per-bend", "charge": "leo" },
+      "kits": [
+        {
+          "home": {
+            "shirt": "#50b04a",
+            "pattern": "stripes",
+            "patternColour": "#efe6d4",
+            "trim": "#ecc42a",
+            "shorts": "#1b1712",
+            "socks": "#50b04a"
+          }
+        }
+      ],
+      "trophies": [
+        { "competition": "Atlantic League", "season": "2003/04" }
+      ],
+      "sources": [
+        { "type": "wikidata", "reference": "Q900000000101" }
+      ]
+    }
+  },
+  "nations": {
+    "ENG": {
+      "trophies": [
+        { "competition": "Continental Cup", "season": "1998" }
+      ]
+    },
+    "POR": {
+      "trophies": [
+        { "competition": "Atlantic Nations Trophy", "season": "2004" }
+      ],
+      "sources": [
+        { "type": "other", "reference": "Fixture nations register" }
+      ]
+    }
+  },
+  "extensions": {
+    "fixture-tool": {
+      "people": {
+        "confidence": { "ivo-pellacane-1970": "high" }
+      },
+      "clubs": {
+        "kitSource": { "brackwater-rovers-1889": "club archive" }
+      }
+    }
+  }
+}

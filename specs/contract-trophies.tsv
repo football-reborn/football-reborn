@@ -1,0 +1,5 @@
+id	when	expect	file	dec
+PCK-050	fixture with schemaVersion=10; trophies=null; counts.trophies=null	rejected: schema-version	packages/contract/src/validate.ts	DEC-59
+PCK-051	fixture with trophies.0.nation="ITA"	rejected: trophy	packages/contract/src/validate.ts	DEC-59
+PCK-052	fixture with trophies.0.players=[1,3]	rejected: dangling-ref	packages/contract/src/validate.ts	DEC-59
+PCK-053	fixture with trophies.1={"id":2,"competition":"Serie A","season":"1994/95","club":1}; counts.trophies=2	rejected: trophy	packages/contract/src/validate.ts	DEC-59

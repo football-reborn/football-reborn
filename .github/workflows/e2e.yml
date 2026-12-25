@@ -1,0 +1,187 @@
+# The game's Playwright suite on GitHub's runners, split into shards that run in parallel, then one job that merges
+# their reports into reports/e2e/playwright.json and is the one check a pull request must pass. Conformance covers the areas whose scope matches the changed paths
+# against main, or every area when the engine changes or the whole suite runs. It runs in two parts: every area but
+# game-ui beside the shards, and the game-ui areas, which read the merged report, in the report job.
+# Pull requests that change only Markdown files, docs/ or .github/ISSUE_TEMPLATE/ skip the suite.
+# A manual run with a list of files runs only those files and skips conformance.
+name: e2e
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Playwright files to run, space-separated (boot.spec.ts or game/e2e/boot.spec.ts); empty for the whole suite and conformance
+        default: ''
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+env:
+  # Playwright keeps one worker a shard: one test already keeps three processors busy (the browser, the game's worker,
+  # the server), and some tests measure times.
+  SHARDS: 8
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.split.outputs.matrix }}
+      count: ${{ steps.split.outputs.count }}
+      files: ${{ steps.split.outputs.files }}
+      skip: ${{ steps.skip.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.13.1
+          package-manager-cache: false
+      - id: skip
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          skip=false
+          if [ "$EVENT" = pull_request ] && changed=$(git diff --name-only "origin/$BASE_REF...HEAD"); then
+            skip=true
+            while IFS= read -r f; do
+              [ -n "$f" ] || continue
+              case "$f" in
+                *.md|docs/*|.github/ISSUE_TEMPLATE/*) ;;
+                *) skip=false ;;
+              esac
+            done <<< "$changed"
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+      - id: split
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+          node scripts/ci/e2e-shards.ts "$SHARDS" scripts/ci/e2e-durations.json $FILES >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    if: ${{ needs.plan.outputs.skip != 'true' }}
+    name: shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+      - name: Playwright
+        id: playwright
+        env:
+          GAME_E2E_PORT: 2111
+          FILES: ${{ matrix.files }}
+        run: bash scripts/e2e-game.sh $FILES
+      - name: Shard report
+        if: ${{ !cancelled() }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p shard
+          if [ -f reports/e2e/playwright.json ]; then cp reports/e2e/playwright.json "shard/shard-$SHARD.json"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shard/shard-${{ matrix.shard }}.json
+          overwrite: true
+          retention-days: 3
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        continue-on-error: true
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: game/test-results/**/error-context.md
+          retention-days: 3
+          if-no-files-found: ignore
+
+  conformance:
+    needs: plan
+    if: ${{ needs.plan.outputs.files == '' && needs.plan.outputs.skip != 'true' }}
+    name: conformance, every area but game-ui
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Conformance, every area but game-ui
+        run: bash scripts/ci/conformance-run.sh --skip-areas 'game-ui*'
+
+  report:
+    needs: [plan, shard, conformance]
+    if: ${{ !cancelled() }}
+    name: e2e result
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        if: ${{ needs.plan.outputs.skip != 'true' }}
+      - name: Only documentation changed
+        if: ${{ needs.plan.outputs.skip == 'true' }}
+        run: |
+          echo "Only Markdown files, docs/ or .github/ISSUE_TEMPLATE/ changed: the suite did not run."
+          echo "Only Markdown files, docs/ or .github/ISSUE_TEMPLATE/ changed: the suite did not run." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.plan.outputs.skip != 'true' }}
+        with:
+          pattern: shard-*
+          path: shard
+          merge-multiple: true
+      - name: Merged report
+        if: ${{ needs.plan.outputs.skip != 'true' }}
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: node scripts/ci/e2e-merge.ts --shards "$COUNT" shard reports/e2e/playwright.json e2e-durations.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && needs.plan.outputs.skip != 'true' }}
+        continue-on-error: true
+        with:
+          name: e2e-report
+          path: |
+            reports/e2e/playwright.json
+            e2e-durations.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Conformance, the game-ui areas
+        if: ${{ !cancelled() && needs.plan.outputs.skip != 'true' && needs.plan.outputs.files == '' }}
+        run: bash scripts/ci/conformance-run.sh --areas 'game-ui*'
+      - name: Every job passed
+        if: ${{ !cancelled() && needs.plan.outputs.skip != 'true' }}
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHARD: ${{ needs.shard.result }}
+          CONFORMANCE: ${{ needs.conformance.result }}
+          FILES: ${{ needs.plan.outputs.files }}
+        run: |
+          echo "plan: $PLAN; shard: $SHARD; conformance: $CONFORMANCE"
+          if [ "$PLAN" != success ] || [ "$SHARD" != success ]; then exit 1; fi
+          if [ -z "$FILES" ]; then
+            [ "$CONFORMANCE" = success ] || exit 1
+          else
+            case "$CONFORMANCE" in skipped|success) ;; *) exit 1 ;; esac
+          fi

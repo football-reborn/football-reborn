@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Calix Oceani">
+  <title>Calix Oceani</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#2c5e55" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#bba98f" fill-rule="evenodd" d="M24.16 18.56 L75.84 18.56 L75.84 35.28 L66.72 48.96 L55.32 54.28 L55.32 65.68 L66.72 68.72 L71.28 79.36 L28.72 79.36 L33.28 68.72 L44.68 65.68 L44.68 54.28 L33.28 48.96 L24.16 35.28 Z"/>
+  <path data-part="mark" fill="#140f0c" fill-rule="evenodd" d="M39 28.26 L44.5 24.76 L50 28.26 L55.5 24.76 L61 28.26 L61 31.76 L55.5 28.26 L50 31.76 L44.5 28.26 L39 31.76 Z M39 37.76 L44.5 34.26 L50 37.76 L55.5 34.26 L61 37.76 L61 41.26 L55.5 37.76 L50 41.26 L44.5 37.76 L39 41.26 Z"/>
+</svg>

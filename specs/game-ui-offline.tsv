@@ -1,0 +1,7 @@
+id	when	expect	file	dec
+UI-903	the online build opened once at its address and its release kept, then the server stopped and GitHub's routes abort	the game opens with no connection, Start shows, and a New Career on the official bank reaches Home	game/e2e/offline.spec.ts	
+UI-904	the career of UI-903 with no connection	page 140 lists the official bank and the offline line; a legend's page never opened before shows his career; Play matchday opens the match page and its frame reports ready	game/e2e/offline.spec.ts	
+UI-905	a career begun online on a community bank, then the server stopped and GitHub's routes abort	the career resumes with no connection on its kept bank	game/e2e/offline.spec.ts	
+UI-906	release X kept and a page of X open, then release Y published on a server that keeps each address of sw.js as first asked, as Cloudflare's edge does	the open page still gets X's match page and licences; the next opening shows Y's commit in Start's version line; once Y is kept and the server stopped, an opening shows Y	game/e2e/offline.spec.ts	
+UI-907	the suite's own build (GAME_URL), which does not go online	after 5 seconds no service worker is registered and /sw.js answers the page; manifest.webmanifest is valid JSON with name, start_url, display standalone and icons that load as images of their stated sizes	game/e2e/offline.spec.ts	
+UI-908	release X kept and a release Y whose one file arrives altered published	Y is not kept; with the server stopped the earlier release still opens and plays	game/e2e/offline.spec.ts	

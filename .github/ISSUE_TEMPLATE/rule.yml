@@ -1,0 +1,30 @@
+name: Change to the game
+description: A rule, a value, a mechanic or a screen you would change or add
+labels: [game]
+body:
+  - type: textarea
+    id: today
+    attributes:
+      label: How it is today
+      description: Name the rule of docs/world-model.md (WM-n) if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What you would change
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What a player would do or see that they cannot today.
+    validations:
+      required: true
+  - type: checkboxes
+    id: code
+    attributes:
+      label: Code
+      options:
+        - label: I would like to write it myself.

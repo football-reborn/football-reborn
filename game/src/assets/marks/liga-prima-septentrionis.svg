@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Liga Prima Septentrionis">
+  <title>Liga Prima Septentrionis</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#6a2228" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#e8264a" fill-rule="evenodd" d="M50 18.08 L56.48 37.52 L75.92 44 L56.48 50.48 L50 69.92 L43.52 50.48 L24.08 44 L43.52 37.52 Z M34 80 L70 80 L66 88 L30 88 Z"/>
+</svg>

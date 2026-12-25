@@ -1,0 +1,7 @@
+id	when	expect	file	dec
+PCK-116	readOpenAlmanac of the built fixture of 22 clubs	content pack accepted; runtime pack header accepted; 20 clubs in the league	packages/contract/src/open-almanac.ts	DEC-112
+PCK-117	readOpenAlmanac of the built fixture cut to 5 clubs	rejected: league	packages/contract/src/open-almanac.ts	DEC-112
+PCK-118	readOpenAlmanac of the built fixture of format 2.0 | 0.9	throws: this reader reads 1.x	packages/contract/src/open-almanac.ts	DEC-112
+PCK-119	readOpenAlmanac of the built fixture with its game values in extensions.footballReborn	clone name Cinis Maris, short name CMA, DNA code BVW; load report empty	packages/contract/src/open-almanac.ts	DEC-112
+PCK-120	readOpenAlmanac of the built fixture's 21 clubs with no clone name	each a Latin place and epithet and a short name, unique, the same with the clubs in reverse order	packages/contract/src/open-almanac.ts	DEC-112
+PCK-121	readOpenAlmanac of the built fixture with a repeated and a malformed clone name, short name and DNA code	each set aside for an invented value; load report lists 6: repeated | malformed	packages/contract/src/open-almanac.ts	DEC-112

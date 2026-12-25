@@ -1,0 +1,4 @@
+id	when	expect	file	dec
+PCK-047	fixture with clubs.0.founded=1899; clubs.0.foundedSource="https://www.wikidata.org/wiki/Q1000"	accepted	packages/contract/src/validate.ts	
+PCK-048	fixture with clubs.0.founded=1799	rejected: founded	packages/contract/src/validate.ts	
+PCK-049	fixture with clubs.0.founded=2027	rejected: founded	packages/contract/src/validate.ts	

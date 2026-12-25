@@ -1,0 +1,83 @@
+/* The teletext terminal and the spinner. */
+/* §4 the terminal: a plate in tt-frame with a sliced corner and a rust strip; the glass with a 1 px ring round 40 columns.
+   The cell is sized from the plate's own width (a container), not from 100vw, which counts a desktop scrollbar. The glass takes
+   its 1 px ring and 4 px of padding a side; a cell is 0.6 of the font size, and Chromium on Linux rounds a glyph's advance to
+   whole pixels, so the advance is chosen as whole pixels first (rounded down) and the font size is that advance over 0.6, at
+   most 16 px: 40 columns then fit whether the advances are rounded or not. */
+.terminal {
+  container-type: inline-size;
+  background: var(--color-tt-frame); padding: 10px 10px 16px; box-sizing: border-box;
+  clip-path: polygon(0 0, calc(100% - var(--slice)) 0, 100% var(--slice), 100% 100%, 0 100%);
+  border-bottom: 3px solid var(--color-rust);
+}
+.glass {
+  --cell: min(calc((100cqi - 10px) / 24.4), 16px);
+  background: var(--color-glass); border: 1px solid var(--color-tt-ring); padding: 4px;
+  font-family: var(--font-mono); font-weight: 500; font-size: var(--cell); line-height: 1.3; color: var(--color-text);
+  font-variant-ligatures: none; font-stretch: 100%;
+}
+@supports (width: round(down, 10px, 1px)) {
+  .glass { --cell: min(calc(round(down, (100cqi - 10px) / 40, 1px) / 0.6), 16px); }
+}
+/* a panel that fills the height its screen gives; its rows scroll inside it, the keys stay on its last row, and the scrollbar is
+   hidden so the 40 columns keep their width. A news panel grows with its rows instead, so its.tt-scroll takes no scroll of its own
+   and the page scrolls */
+.terminal-fill { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.terminal-fill > .glass { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.tt-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.tt-scroll::-webkit-scrollbar { display: none; }
+/* a news panel (Home's 100, Transfers' 120, the issue's 141) grows with its rows, holds every row with no scroll of its own and
+   lets the page scroll; the grid's min-height reserves the whole page's height from the first row */
+.home-news .tt-scroll { overflow-y: visible; }
+/* a swipe over the news panel moves the page; html and body keep refusing the pull-to-refresh */
+.home-news .tt-scroll { overscroll-behavior-y: auto; }
+.tt-grid { width: 40ch; max-width: 100%; margin: 0 auto; overflow: hidden; }
+.tt-row-line { white-space: pre; }
+/* a character the mono font does not hold (the stars ★ ⯪ ☆) is drawn by another font, whose glyph may be wider than a column; it
+   takes a box one column wide with its glyph centred on it, so a row of 40 characters keeps its 40 columns */
+.tt-glyph { display: inline-flex; justify-content: center; width: 1ch; }
+/* a row laid out on a page being written, drawn once the writing reaches it */
+.tt-wait { visibility: hidden; }
+.tt-bar { background: var(--color-tt-bar); color: var(--color-tt-bar-text); }
+.tt-title { line-height: 2.6; font-weight: 600; }
+/* a title's letters are of double height, as wide as the others */
+.tt-title > span { display: inline-block; transform: scaleY(2); }
+.tt-accent { color: var(--color-accent); }
+.tt-own { color: var(--color-own); }
+.tt-green { color: var(--color-success); }
+.tt-ochre { color: var(--color-ochre); }
+.tt-muted { color: var(--color-muted); }
+/* a teletext name is a key to its card, underlined as the game's names are, with no padding and no change of size */
+.tt-name { cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 2px; }
+.tt-name[data-focus] { background: var(--color-own); color: var(--color-glass); }
+/* a competition label on the page, the kind's fill behind its words */
+.tt-comp { display: inline-block; vertical-align: top; color: var(--color-on-accent); font-weight: 600; }
+.tt-comp-league { background: var(--color-comp-league); }
+.tt-comp-national { background: var(--color-comp-national); }
+.tt-comp-international { background: var(--color-comp-international); }
+.tt-comp-friendly { background: var(--color-raised); color: var(--color-text); }
+/* steps(1, start): shown from the animation's first instant; with `end`, rounding left a row delayed past a second at 0.999 of its 1 ms, hidden for good */
+.tt-in { animation: tt-in 1ms steps(1, start) both; animation-delay: calc(var(--i, 0) * 65ms); }
+@keyframes tt-in { from { visibility: hidden; } to { visibility: visible; } }
+.tt-keys { display: grid; grid-template-columns: repeat(4, 1fr); min-height: var(--touch-min); }
+.tt-key {
+  min-height: var(--touch-min); background: none; border: 0; font: inherit; text-align: left; padding: 0 calc(var(--cell) * 0.6); cursor: pointer;
+  text-transform: uppercase; white-space: nowrap;
+}
+/* a key over two quarters (Redraw <bloc>) keeps its words on one row */
+.tt-key-wide { padding-right: 0; }
+.tt-key-red { color: var(--color-danger); }
+.tt-key-green { color: var(--color-success); }
+.tt-key-yellow { color: var(--color-accent); }
+.tt-key-cyan { color: var(--color-own); }
+.tt-key:hover, .tt-key:focus-visible { color: var(--color-glass); }
+.tt-key-red:hover, .tt-key-red:focus-visible { background: var(--color-danger); }
+.tt-key-green:hover, .tt-key-green:focus-visible { background: var(--color-success); }
+.tt-key-yellow:hover, .tt-key-yellow:focus-visible { background: var(--color-accent); }
+.tt-key-cyan:hover, .tt-key-cyan:focus-visible { background: var(--color-own); }
+
+/* the spinner: two slanted bars in sodium, in hard steps */
+.spinner { display: inline-block; width: 24px; height: 24px; background: var(--color-accent); clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%); animation: spin 800ms steps(8, end) infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.progress { height: 6px; background: var(--color-raised); }
+.progress > div { height: 100%; background: var(--color-accent-shade); }

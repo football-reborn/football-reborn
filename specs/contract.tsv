@@ -1,0 +1,40 @@
+id	when	expect	file	dec
+PCK-001	fixture	accepted	packages/contract/src/validate.ts	
+PCK-003	fixture with schemaVersion=13	rejected: schema-version	packages/contract/src/validate.ts	
+PCK-004	fixture with schemaVersion=16	rejected: schema-version	packages/contract/src/validate.ts	
+PCK-005	fixture with fictionalClubs.0.competition=null	rejected: league	packages/contract/src/validate.ts	DEC-27
+PCK-006	fixture with competitions.1={"id":2,"name":"Cup","country":"ITA","tier":1,"format":"knockout"}; counts.competitions=2	rejected: league	packages/contract/src/validate.ts	DEC-27
+PCK-007	fixture with counts.players=3	rejected: counts	packages/contract/src/validate.ts	
+PCK-008	fixture with fictionalClubs.20.competition=99	rejected: dangling-ref	packages/contract/src/validate.ts	
+PCK-009	fixture with people.0.nationality=7	rejected: dangling-ref	packages/contract/src/validate.ts	
+PCK-010	fixture with players.0.otherPositions=[{"id":"a","slot":"RFW","proficiency":"5"}]	rejected: proficiency	packages/contract/src/validate.ts	DEC-6
+PCK-011	runtime pack of fixture	player keys=id,person,role,primeYear,club,mainPosition,otherPositions,footedness,statureScore,<ratings>,playingStyle,career,palmares,noHonours; person keys=id,knownAs,dnaCode,firstName,lastName,nationality,birthYear,heightCm; person with a look keys=id,knownAs,dnaCode,firstName,lastName,nationality,birthYear,heightCm,look; coach-only person keys=id,knownAs,dnaCode,firstName,lastName,nationality,birthYear; coach keys=id,person,stars,develop,motivate,career,careerYear,style,discipline,reading,spells; coach of a trophy keys=id,person,stars,develop,motivate,career,careerYear,style,discipline,reading,spells,honours; absent=avg,locked,confidence,sources,appearance,nickname	packages/contract/src/runtime.ts	DEC-1
+PCK-012	contract rating schema	technical=ballControl,dribbling,finishing,longShots,shortPassing,longPassing,crossing,heading,tackling,sliding; physical=pace,acceleration,agility,balance,strength,stamina,elevation,reactions,flexibility,robustness; mental=composure,workRate,leadership,flair,determination,aggression,bravery,stability,concentration,thinkingSpeed; tactical=positioning,marking,offTheBall,anticipation,vision,decisions,communication,gameReading,tacticalDiscipline,gameManagement; goalkeeping=reflexes,shotStopping,handling,parrying,aerialCommand,oneOnOnes,gkPositioning,distribution,sweeping,penaltySaving; intangibles=naturalFitness,professionalism,versatility,adaptability,injuryResistance,sportsmanship,roleLearning,consistency,ambition,bigGameTemperament	packages/contract/src/schema.ts	
+PCK-013	runtime pack of fixture	club keys=id,name,longName,shortName,country; competition keys=id,name,country,tier,format; fictional club keys=id,name,shortName,latinCity,country,primaryColour,secondaryColour,crestPartition,crestCharge,originals,heritage,competition	packages/contract/src/runtime.ts	DEC-1
+PCK-014	runtime pack of fixture with players.0.otherPositions=[{"id":"a","slot":"RFW","proficiency":"3"}]; players.0.palmares=[{"id":"b","competition":"Serie A","count":2}]	players.0.otherPositions=[{"slot":"RFW","proficiency":3}]; players.0.palmares=[{"competition":"Serie A","count":2}]	packages/contract/src/runtime.ts	DEC-6
+PCK-015	runtime pack of fixture	runtimeVersion=7; sourceSchemaVersion=15; sourceGeneratedAt=generatedAt; counts=array lengths	packages/contract/src/runtime.ts	
+PCK-016	writeRuntimePack on the fixture written to a file	written; competitions=1; league clubs=20; players=content pack players	packages/contract/src/write.ts	DEC-1
+PCK-017	toStars of 7,23,42,61,80,99,118,137,156,175,194,213,232,250; then of 0 and 255	half-stars=0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7; 0=0.5; 255=7	packages/contract/src/stars.ts	
+PCK-018	starMidpoint of 0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7	values=7,23,42,61,80,99,118,137,156,175,194,213,232,250	packages/contract/src/stars.ts	
+PCK-019	every half-step s from 0.5 to 7	toStars(starMidpoint(s)) = s	packages/contract/src/stars.ts	
+PCK-020	fixture with fictionalClubs.0.originals=[1,9999]	rejected: dangling-ref	packages/contract/src/validate.ts	DEC-20
+PCK-021	fixture with fictionalClubs.1.originals=[1,2]	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-022	fixture with fictionalClubs.1.name="Fictum 1"	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-023	fixture with fictionalClubs.1.shortName="F01"	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-024	fixture with fictionalClubs.0.primaryColour="magenta"	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-025	fixture with fictionalClubs.0.crestCharge="dragon"	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-026	fixture with fictionalClubs.0.crestPartition="wavy"	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-027	fixture with clubs.0.competition=1	rejected: league	packages/contract/src/validate.ts	DEC-20
+PCK-028	fixture with counts.fictionalClubs=3	rejected: counts	packages/contract/src/validate.ts	
+PCK-029	runtime pack of fixture with fictionalClubs.0.originals=[1,21]; fictionalClubs.20.originals=[]	fictionalClubs.0.heritage=2; fictionalClubs.1.heritage=0	packages/contract/src/runtime.ts	DEC-20
+PCK-030	contract look lists	colours=white,black,grey,red,maroon,orange,yellow,green,sky,blue,navy,purple,pink,brown; partitions=plain,per-pale,per-fess,per-bend,per-bend-sinister,per-saltire,per-chevron,quarterly,chief,bordure; charges=aquila,falco,corvus,noctua,cygnus,gallus,leo,lupa,ursus,taurus,equus,cervus,aper,draco,serpens,delphinus,piscis,apis,stella,luna,sol,fulmen,flamma,corona,gladius,hasta,ancora,clavis,rota,navis,turris,porta,pons,mons,fons,arbor,quercus,lilium,rosa,spica	packages/contract/src/schema.ts	DEC-55
+PCK-031	fixture with fictionalClubs.0.originals=[]; fictionalClubs.1.originals=[1,2]	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-032	fixture with fictionalClubs.0.originals=null; fictionalClubs.1.originals=[1,2]	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-033	fixture with fictionalClubs.0.latinCity=""	rejected: missing-field	packages/contract/src/validate.ts	DEC-20
+PCK-034	fixture with people.0.dnaCode=""	rejected: missing-field	packages/contract/src/validate.ts	DEC-25
+PCK-035	fixture with people.1.dnaCode="LGA"	rejected: dna-code	packages/contract/src/validate.ts	DEC-25
+PCK-036	fixture with people.0.dnaCode="LG1"	rejected: dna-code	packages/contract/src/validate.ts	DEC-25
+PCK-037	fixture with people.0.dnaCode="LGAA"	rejected: dna-code	packages/contract/src/validate.ts	DEC-25
+PCK-038	fixture with clubs.21={"id":22,"name":"Club 22","longName":"Club 22 Football Club","shortName":"C22","country":"ITA","sources":[{"type":"wikidata","reference":"Q1100"}]}; counts.clubs=22	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-039	fixture with fictionalClubs.1.id=101	rejected: fictional-club	packages/contract/src/validate.ts	DEC-20
+PCK-040	fixture with people.1.sources=[{"type":"wikidata","reference":"Q1"}]	rejected: duplicate-qid	packages/contract/src/validate.ts	

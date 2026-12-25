@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Calix Victorum">
+  <title>Calix Victorum</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#55453a" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#ffae2e" fill-rule="evenodd" d="M26.2 11.2 L73.8 11.2 L73.8 26.6 L65.4 39.2 L54.9 44.1 L54.9 54.6 L65.4 57.4 L69.6 67.2 L30.4 67.2 L34.6 57.4 L45.1 54.6 L45.1 44.1 L34.6 39.2 L26.2 26.6 Z"/>
+  <path data-part="mark" fill="#1a1006" fill-rule="evenodd" d="M50 13.02 L53.46 22.26 L63.31 22.69 L55.59 28.84 L58.23 38.35 L50 32.9 L41.77 38.35 L44.41 28.84 L36.69 22.69 L46.54 22.26 Z"/>
+  <path data-part="mark" fill="#f2711c" fill-rule="evenodd" d="M24 80 L35 80 L33 88 L22 88 Z"/>
+  <path data-part="mark" fill="#14c8b4" fill-rule="evenodd" d="M38.5 80 L49.5 80 L47.5 88 L36.5 88 Z"/>
+  <path data-part="mark" fill="#e8264a" fill-rule="evenodd" d="M53 80 L64 80 L62 88 L51 88 Z"/>
+  <path data-part="mark" fill="#e8c81e" fill-rule="evenodd" d="M67.5 80 L78.5 80 L76.5 88 L65.5 88 Z"/>
+</svg>

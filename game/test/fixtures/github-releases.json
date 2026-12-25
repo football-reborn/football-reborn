@@ -1,0 +1,119 @@
+{
+  "recorded": "The shape of GitHub's answers to GET /repos/{repo}/releases/latest (200, and 404 for a repository with no published release) as GitHub gave them on 2026-12-09, every value replaced by an invented almanac's; the manifests are each almanac's manifest.json at its release's tag on raw.githubusercontent.com.",
+  "latest": {
+    "pitchside-archive/amateur-league-almanac": {
+      "url": "https://api.github.com/repos/pitchside-archive/amateur-league-almanac/releases/700001",
+      "assets_url": "https://api.github.com/repos/pitchside-archive/amateur-league-almanac/releases/700001/assets",
+      "upload_url": "https://uploads.github.com/repos/pitchside-archive/amateur-league-almanac/releases/700001/assets{?name,label}",
+      "html_url": "https://github.com/pitchside-archive/amateur-league-almanac/releases/tag/v2.1",
+      "id": 700001,
+      "author": {
+        "login": "pitchside-archive",
+        "id": 701001,
+        "node_id": "U_invented700001",
+        "type": "User",
+        "site_admin": false
+      },
+      "node_id": "RE_invented700001",
+      "tag_name": "v2.1",
+      "target_commitish": "main",
+      "name": "Amateur League 2.1",
+      "draft": false,
+      "immutable": false,
+      "prerelease": false,
+      "created_at": "2026-11-30T18:00:00Z",
+      "updated_at": "2026-11-30T18:00:00Z",
+      "published_at": "2026-11-30T18:00:00Z",
+      "assets": [],
+      "tarball_url": "https://api.github.com/repos/pitchside-archive/amateur-league-almanac/tarball/v2.1",
+      "zipball_url": "https://api.github.com/repos/pitchside-archive/amateur-league-almanac/zipball/v2.1",
+      "body": "Two more seasons of the county league."
+    },
+    "doodle-fc/cartoon-cup-almanac": {
+      "url": "https://api.github.com/repos/doodle-fc/cartoon-cup-almanac/releases/700002",
+      "assets_url": "https://api.github.com/repos/doodle-fc/cartoon-cup-almanac/releases/700002/assets",
+      "upload_url": "https://uploads.github.com/repos/doodle-fc/cartoon-cup-almanac/releases/700002/assets{?name,label}",
+      "html_url": "https://github.com/doodle-fc/cartoon-cup-almanac/releases/tag/v0.3",
+      "id": 700002,
+      "author": {
+        "login": "doodle-fc",
+        "id": 701002,
+        "node_id": "U_invented700002",
+        "type": "User",
+        "site_admin": false
+      },
+      "node_id": "RE_invented700002",
+      "tag_name": "v0.3",
+      "target_commitish": "main",
+      "name": "",
+      "draft": false,
+      "immutable": false,
+      "prerelease": false,
+      "created_at": "2026-12-01T09:30:00Z",
+      "updated_at": "2026-12-01T09:30:00Z",
+      "published_at": "2026-12-01T09:30:00Z",
+      "assets": [],
+      "tarball_url": "https://api.github.com/repos/doodle-fc/cartoon-cup-almanac/tarball/v0.3",
+      "zipball_url": "https://api.github.com/repos/doodle-fc/cartoon-cup-almanac/zipball/v0.3",
+      "body": ""
+    },
+    "quiet-keeper/broken-almanac": {
+      "url": "https://api.github.com/repos/quiet-keeper/broken-almanac/releases/700003",
+      "assets_url": "https://api.github.com/repos/quiet-keeper/broken-almanac/releases/700003/assets",
+      "upload_url": "https://uploads.github.com/repos/quiet-keeper/broken-almanac/releases/700003/assets{?name,label}",
+      "html_url": "https://github.com/quiet-keeper/broken-almanac/releases/tag/v1.0",
+      "id": 700003,
+      "author": {
+        "login": "quiet-keeper",
+        "id": 701003,
+        "node_id": "U_invented700003",
+        "type": "User",
+        "site_admin": false
+      },
+      "node_id": "RE_invented700003",
+      "tag_name": "v1.0",
+      "target_commitish": "main",
+      "name": "First draft",
+      "draft": false,
+      "immutable": false,
+      "prerelease": false,
+      "created_at": "2026-12-02T12:00:00Z",
+      "updated_at": "2026-12-02T12:00:00Z",
+      "published_at": "2026-12-02T12:00:00Z",
+      "assets": [],
+      "tarball_url": "https://api.github.com/repos/quiet-keeper/broken-almanac/tarball/v1.0",
+      "zipball_url": "https://api.github.com/repos/quiet-keeper/broken-almanac/zipball/v1.0",
+      "body": "The first build."
+    }
+  },
+  "notFound": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest/releases/releases#get-the-latest-release",
+    "status": "404"
+  },
+  "manifests": {
+    "pitchside-archive/amateur-league-almanac@v2.1": {
+      "formatVersion": "1.0",
+      "kind": "almanac",
+      "name": "Amateur League",
+      "description": "Forty village clubs of an invented county and the people who played for them from 1950 to today: every match day kept by the clubs' own fans, with the grounds, the kits and the cup runs of each season, and a player of every village who reached the county side.",
+      "year": 2026,
+      "license": "CC0-1.0",
+      "authors": [
+        "Invented Author"
+      ],
+      "language": "en"
+    },
+    "doodle-fc/cartoon-cup-almanac@v0.3": {
+      "formatVersion": "1.0",
+      "kind": "almanac",
+      "name": "Cartoon Cup",
+      "year": 2026,
+      "license": "CC0-1.0",
+      "authors": [
+        "Invented Author"
+      ],
+      "language": "en"
+    }
+  }
+}

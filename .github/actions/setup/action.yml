@@ -1,0 +1,69 @@
+# What every job of the test workflows needs before it runs a test: Node 24, the workspace dependencies,
+# Playwright's Chromium shell, a git identity for the tests that commit in scratch repositories, the almanac
+# repositories the tests read (scripts/ci/almanacs.sh) and the game's data from the official almanac, each cached
+# between runs.
+name: setup
+description: Node, dependencies, almanacs and the game's data for the tests
+inputs:
+  playwright:
+    description: Install Playwright's Chromium shell and its system libraries
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24.13.1
+        package-manager-cache: false
+
+    - name: Git identity for the tests that commit in scratch repositories
+      shell: bash
+      run: |
+        git config --global user.name "football-reborn CI"
+        git config --global user.email "ci@football-reborn.invalid"
+
+    - id: modules
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          game/node_modules
+          packages/*/node_modules
+        key: modules-${{ runner.os }}-node24.13.1-${{ hashFiles('package-lock.json') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+
+    - id: browsers
+      if: inputs.playwright == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    - if: inputs.playwright == 'true'
+      shell: bash
+      working-directory: game
+      env:
+        CACHE_HIT: ${{ steps.browsers.outputs.cache-hit }}
+      run: |
+        if [ "$CACHE_HIT" = true ]; then npx playwright install-deps chromium
+        else npx playwright install --with-deps --only-shell chromium; fi
+
+    - id: game-data
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          build/official-almanac.json
+          build/official-almanac.stamp
+          build/runtime-pack.json
+          build/runtime-pack.json.gz
+          build/almanac
+        key: game-data-${{ hashFiles('game/official-almanac.json', 'scripts/official-almanac.ts', 'packages/contract/src/**') }}
+    - name: The almanacs' repositories
+      shell: bash
+      env:
+        SKIP_OFFICIAL: ${{ steps.game-data.outputs.cache-hit == 'true' && '1' || '' }}
+      run: bash scripts/ci/almanacs.sh
+    - name: The game's data from the official almanac
+      shell: bash
+      run: node --disable-warning=ExperimentalWarning scripts/official-almanac.ts

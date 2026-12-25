@@ -1,0 +1,74 @@
+/* The Market: the name field, the counters, the filters and the rail beside the list. */
+/* Market › Search's name field (page 150's search field) leads the pane, beside the role chips where the width holds both, above
+   them on a phone */
+.market-lead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.market-name { flex: 1 1 0; max-width: 22rem; min-width: 0; }
+/* each counter on one row, its label at the left and its figure at the right: one column on the phone and in the MatePad's rail,
+   two from 700 px */
+.market-counters { grid-template-columns: minmax(0, 1fr); column-gap: 32px; }
+.market-counters > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+.market-counters dd { margin: 0 0 0 auto; text-align: right; }
+/* the Why key keeps its 44 px tap area and folds it into negative margins, so the closed line's lines stay a line apart */
+[data-testid="market-closed"] .btn-text { min-height: 0; padding-block: 12px; margin-block: -12px; }
+@media (min-width: 700px) { .market-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the Market's filters open in a sheet: the toggle and its summary stand in the lead row as its items, the Name field, the Filters
+   key and the chips in that order */
+.filter-fold-sheet { display: contents; }
+.market-lead .chips { order: 1; }
+.market-lead .filter-fold-summary { order: 2; flex: 1 0 100%; }
+.filter-fold-sheet .filter-fold-toggle { flex: none; }
+/* the credits glyph leads each bound and its unit follows it */
+.money-field { display: flex; align-items: center; gap: 4px; }
+.money-field > .field { flex: 1; min-width: 0; }
+/* the sheet's keys at its foot, Reset then the count of clones it shows */
+.filter-sheet-foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; }
+/* below the desktop width a filter panel folds behind its bar (the Filters button with its count, the summary, Reset); from 1000 px
+   the bar is hidden and the panel shows */
+.filter-fold-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.filter-fold-toggle { flex: none; }
+.filter-fold-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.filter-fold-panel > * { align-self: stretch; }
+.filter-fold-panel > .btn { align-self: flex-start; }
+.filter-count { display: inline-block; min-width: 1.4em; padding: 0 4px; background: var(--color-accent); color: var(--color-on-accent); text-align: center; }
+.filter-fold-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); }
+.filter-fold[data-open='false'] > .filter-fold-panel { display: none; }
+.filter-fold[data-open='true'] > .filter-fold-panel { margin-top: 12px; }
+@media (min-width: 1000px) {
+  .filter-fold-bar { display: none; }
+  .filter-fold[data-open] > .filter-fold-panel { display: flex; margin-top: 0; }
+}
+/* at the MatePad in landscape the summary, the tabs and the tools stand in a rail beside the list */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .market-board { display: grid; grid-template-columns: 18.75rem minmax(0, 1fr); gap: 24px; align-items: start; }
+  /* the rail stays in view while the list scrolls; one taller than the screen scrolls on its own. Sticky, it holds its own
+     stacking context, so it stands above the list's sticky head (z-index 2) for the filter sheet it holds to cover the list */
+  .market-rail { position: sticky; top: 0; z-index: 3; max-height: calc(100dvh - 58px); overflow-y: auto; overscroll-behavior: contain; }
+  .market-tabs { grid-template-columns: minmax(0, 1fr); }
+  .market-counters { grid-template-columns: minmax(0, 1fr); }
+  .market-main .market-table-wrap { margin-top: 0; }
+  /* ten rows on the first screen: the page's top margin, the count line's padding and the gap under the head kept small */
+  main:has(> .market-board) { padding-top: 8px; }
+  .market-main .dt-list { row-gap: 0; }
+  .market-main .dt-top > p { padding-block: 0; }
+}
+.chip { --slant: 6px; min-width: var(--touch-min); padding: 0 10px; }
+.chip[aria-pressed='true'] { color: var(--color-on-accent); }
+.chip[aria-pressed='true'] .text-muted { color: inherit; }
+.chip-preferred { background: var(--color-accent); }   /* the 1 px edge of the preferred formation, in accent */
+.chip[aria-pressed='true']::before { background: var(--color-accent); }
+/* the youth draft's role keys name the role in full on a wide screen; under 700 px they name it by its code (GK, DEF, MID, FWD) and
+   share the row's width in five keys, so the five and their counts hold one line on a 360 px phone */
+.role-keys .role-short { display: none; }
+@media (max-width: 699.98px) {
+  /* the first key is sized by its content, so "Tutti 47" fits its edges; the other four share the rest of the row */
+  .role-keys { display: grid; grid-template-columns: minmax(max-content, 1fr) repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .role-keys .chip { min-width: 0; padding: 0 6px; gap: 4px; }
+  .role-keys .role-long { display: none; }
+  .role-keys .role-short { display: inline; }
+}
+/* a switch is the toggle chip, On in accent while on, Off on its plate */
+.chip[aria-checked='true'] { color: var(--color-on-accent); }
+.chip[aria-checked='true']::before { background: var(--color-accent); }
+.squad-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 16px; }
+.squad-row .shirt { display: inline-block; min-width: 2.2ch; color: var(--color-ochre); }
+.cats { display: flex; flex-wrap: wrap; gap: 4px 10px; }

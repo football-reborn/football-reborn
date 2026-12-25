@@ -1,0 +1,11 @@
+id	when	expect	file	dec
+PCK-066	fixture with people.0.sources=[{"type":"wikidata","reference":"Q1"},{"type":"wikipedia","reference":"https://en.wikipedia.org/wiki/Legend_1"},{"type":"transfermarkt","reference":"https://www.transfermarkt.com/legend-1/profil/spieler/1","note":"Market values"},{"type":"other","reference":"World Soccer, May 1994","note":"Interview"}]	accepted	packages/contract/src/validate.ts	
+PCK-067	fixture with people.1.sources=[]; clubs.0.sources=null	accepted	packages/contract/src/validate.ts	
+PCK-068	fixture with people.0.sources=[{"type":"imdb","reference":"nm0000001"}]	rejected: source	packages/contract/src/validate.ts	
+PCK-069	fixture with people.0.sources=[{"type":"wikidata","reference":"Q01"}]	rejected: source	packages/contract/src/validate.ts	
+PCK-070	fixture with clubs.0.sources=[{"type":"wikipedia","reference":"https://www.example.org/wiki/Club_1"}]	rejected: source	packages/contract/src/validate.ts	
+PCK-071	fixture with clubs.0.sources=[{"type":"transfermarkt","reference":"https://www.transfermarkt.example.org/club-1"}]	rejected: source	packages/contract/src/validate.ts	
+PCK-072	fixture with people.1.sources=[{"type":"wikidata","reference":"Q2"},{"type":"wikidata","reference":"Q5"}]	rejected: source	packages/contract/src/validate.ts	
+PCK-073	fixture with clubs.1.sources=[{"type":"wikidata","reference":"Q1000"}]	rejected: duplicate-qid	packages/contract/src/validate.ts	
+PCK-074	fixture with people.1.sources=[{"type":"wikidata","reference":"Q1000"}]	accepted	packages/contract/src/validate.ts	
+PCK-075	fixture with people.0.provenance={"wikidataQid":"Q1"}	rejected: source	packages/contract/src/validate.ts	

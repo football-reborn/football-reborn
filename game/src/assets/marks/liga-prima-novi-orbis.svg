@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Liga Prima Novi Orbis">
+  <title>Liga Prima Novi Orbis</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#7a6420" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#e8c81e" fill-rule="evenodd" d="M73.95 53.92 L59.92 67.95 L40.08 67.95 L26.05 53.92 L26.05 34.08 L40.08 20.05 L59.92 20.05 L73.95 34.08 Z M66.96 51.03 L57.03 60.96 L53.24 60.96 L53.24 47.24 L66.96 47.24 Z M46.76 60.96 L42.97 60.96 L33.04 51.03 L33.04 47.24 L46.76 47.24 Z M53.24 40.76 L53.24 27.04 L57.03 27.04 L66.96 36.97 L66.96 40.76 Z M33.04 40.76 L33.04 36.97 L42.97 27.04 L46.76 27.04 L46.76 40.76 Z M34 80 L70 80 L66 88 L30 88 Z"/>
+</svg>

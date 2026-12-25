@@ -1,0 +1,55 @@
+name: Bug
+description: Something in the game does not work as it should
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the foot of the game's first page, for example "Version 0.8.0 · Build a1b2c3d".
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you play
+      options:
+        - Browser
+        - Android app
+        - My own build
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: For example "Pixel 8, Chrome 150".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps from the last moment the game was fine.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: save
+    attributes:
+      label: Exported career
+      description: On the first page, Export writes the career to a .frsave file. Put it in a .zip and drag it here. Attach it only if the career was started on Made-Up Legends, the game's own bank.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: The attached career, if there is one, was started on Made-Up Legends.
+          required: true
+        - label: This is not a security problem.
+          required: true

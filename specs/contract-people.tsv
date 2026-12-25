@@ -1,0 +1,8 @@
+id	when	expect	file	dec
+PCK-041	fixture with players.0.person=99	rejected: dangling-person	packages/contract/src/validate.ts	
+PCK-042	fixture with players.1.person=1	rejected: shared-person	packages/contract/src/validate.ts	
+PCK-043	fixture with people.2={"id":3,"knownAs":"Coach 3","dnaCode":"LGA","firstName":"First","lastName":"Coach","nationality":"ITA","birthYear":1950,"appearance":{"heightCm":175},"sources":[{"type":"wikidata","reference":"Q3"}]}; counts.people=3	rejected: dna-code	packages/contract/src/validate.ts	DEC-25
+PCK-044	fixture with people.2={"id":3,"knownAs":"Coach 3","dnaCode":"LGC","firstName":"First","lastName":"Coach","nationality":"ITA","birthYear":1950,"appearance":{"heightCm":175},"sources":[{"type":"wikidata","reference":"Q1"}]}; counts.people=3	rejected: duplicate-qid	packages/contract/src/validate.ts	
+PCK-045	fixture with people.0.appearance.heightCm=null	rejected: missing-field	packages/contract/src/validate.ts	
+PCK-046	fixture with people.2={"id":3,"knownAs":"Coach 3","dnaCode":"LGC","firstName":"First","lastName":"Coach","nationality":"ITA","birthYear":1950,"appearance":{"heightCm":175},"sources":[{"type":"wikidata","reference":"Q3"}]}; counts.people=3	accepted	packages/contract/src/validate.ts	
+PCK-105	the legend page of fixture people knownAs|firstName|lastName|fullName: Ada De Marco|Ada|De Marco|Ada de Marco; Ada De Marco|Ada|De Marco|Ada Maria De Marco; Ada De Marco|Ada|De Marco|-; De Marco|Ada|De Marco|-	full name shown: -, Ada Maria De Marco, -, Ada De Marco	game/src/screens/legend-name.ts	

@@ -1,0 +1,58 @@
+/* The competition label that opens its competition, the summary panel, the moments of the season and the shirt sponsors. */
+/* a competition label that opens its competition: the label alone, with the touch target round it */
+.comp-label-key { display: inline-flex; align-items: center; min-height: var(--touch-min); padding: 0; background: none; border: 0; cursor: pointer; font: inherit; }
+.comp-label-key:focus-visible { outline: 2px solid var(--color-own); outline-offset: 2px; }
+/* on Home's summary panel the cup's label stands on its name's first baseline, its glyph centred, so the row's label lines up with
+   the name when the label wraps on the phone */
+.home-facts .comp-label { align-items: baseline; }
+.home-facts .comp-glyph { align-self: center; }
+/* on Home's summary panel the keys start at the same left edge as the values, their right padding, min-height and min-width kept so
+   each keeps its 44 px tap area */
+.home-facts .btn-text,
+.home-facts .name-link { padding-left: 0; }
+/* on Home's summary panel a key keeps its 44 px tap area, its margins folding the extra height into one line so the value's next
+   line sits under it */
+.home-facts .btn-text,
+.home-facts .name-link { min-height: var(--touch-min); margin-block: calc((1lh - var(--touch-min)) / 2); }
+/* on the phone a long label wraps onto two lines instead of widening the label column */
+@media (max-width: 599px) { .home-facts dt { max-width: 7rem; } }
+
+/* a moment of the season over the whole screen (MomentCard): flat polygons in solid colours (P8), a slanted band in the colour of
+   what was won, shards round it and the tone's sign; a fall is sombre, in the raised fill and greys, and comes in slower. The
+   stepped entries end at their last frame under reduced motion (the rule above). */
+.moment { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  background: var(--color-bg); color: var(--color-text); overflow: hidden; }
+.moment-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.moment-sign { position: relative; flex: none; width: 96px; height: 99px; }
+.moment-sign polygon { fill: var(--moment-sign); transform-box: fill-box; transform-origin: center; animation: moment-sign 500ms steps(5, end) both;
+  animation-delay: calc(var(--k, 0) * 120ms + 300ms); }
+.moment-band { position: relative; box-sizing: border-box; width: 100%; max-width: 760px; padding: 44px 24px; display: flex; flex-direction: column; gap: 8px;
+  text-align: center; background: var(--moment-band); color: var(--color-on-accent); clip-path: polygon(0 14%, 100% 0, 100% 86%, 0 100%);
+  animation: moment-band 400ms steps(4, end) both; }
+.moment-band .t-title { overflow-wrap: normal; text-wrap: balance; }
+.moment-shards polygon { transform-box: fill-box; transform-origin: center; animation: reveal-shard 600ms steps(6, end) both; animation-delay: calc(var(--k, 0) * 90ms + 200ms); }
+.moment-ink-a { fill: var(--moment-a); }
+.moment-ink-b { fill: var(--moment-b); }
+.moment-close { position: absolute; inset: 0; z-index: 1; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 24px; border: 0;
+  background: transparent; color: var(--color-muted); font: inherit; cursor: pointer; }
+.moment-close:focus-visible { outline: 2px solid var(--color-own); outline-offset: -6px; }
+.moment-title { --moment-band: var(--color-accent); --moment-sign: var(--color-accent); --moment-a: var(--color-own); --moment-b: var(--color-ochre); }
+.moment-promoted { --moment-band: var(--color-success); --moment-sign: var(--color-success); --moment-a: var(--color-accent); --moment-b: var(--color-own); }
+.moment-qualified { --moment-band: var(--color-comp-international); --moment-sign: var(--color-comp-international); --moment-a: var(--color-own); --moment-b: var(--color-accent); }
+.moment-cup-national { --moment-band: var(--color-comp-national); --moment-sign: var(--color-comp-national); --moment-a: var(--color-own); --moment-b: var(--color-ochre); }
+.moment-cup-international { --moment-band: var(--color-comp-international); --moment-sign: var(--color-comp-international); --moment-a: var(--color-accent); --moment-b: var(--color-own); }
+/* the sombre fall: the raised fill, grey chevrons going down, a slow fade in steps */
+.moment-relegated { --moment-band: var(--color-raised); --moment-sign: var(--color-line); }
+.moment-relegated .moment-band { color: var(--color-text); animation: moment-fade 1200ms steps(6, end) both; }
+.moment-relegated .moment-line { color: var(--color-muted); }
+.moment-relegated .moment-sign polygon { animation-name: moment-sink; animation-duration: 900ms; animation-delay: calc(var(--k, 0) * 240ms + 600ms); }
+@keyframes moment-band { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes moment-sign { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes moment-sink { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes moment-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* runtime-design §12.10: a shirt sponsor, its logo on its own plate (4:1) or its name in text */
+.sponsor-mark { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.sponsor-mark a { display: inline-flex; max-width: 100%; min-width: 0; }
+.sponsor-logo { display: block; height: 28px; width: auto; max-width: 100%; aspect-ratio: 4 / 1; object-fit: contain; }
+.sponsor-name { font-weight: 600; overflow-wrap: anywhere; }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Football Reborn">
+  <title>Football Reborn</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#55453a" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#f2e8d8" fill-rule="evenodd" d="M24.81 26 L47.56 26 L47.56 37.38 L26.44 37.38 L26.44 46.31 L44.31 46.31 L44.31 57.69 L26.44 57.69 L26.44 78 L15.06 78 L15.06 35.75 Z"/>
+  <path data-part="mark" fill="#ffae2e" fill-rule="evenodd" d="M52.44 78 L52.44 26 L75.19 26 L84.94 35.75 L84.94 50.38 L76.81 58.5 L84.94 66.63 L84.94 78 L73.56 78 L73.56 68.25 L65.44 58.5 L63.81 58.5 L63.81 78 Z M63.81 37.38 L73.56 37.38 L73.56 47.13 L63.81 47.13 Z"/>
+</svg>

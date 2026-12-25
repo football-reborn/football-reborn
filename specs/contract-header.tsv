@@ -1,0 +1,4 @@
+id	when	expect	file	dec
+PCK-086	runtime pack of fixture	header accepted	packages/contract/src/header.ts	
+PCK-087	runtime pack of fixture with runtimeVersion=5 | counts.players=3 | fictionalClubs.19.competition=null | players.1.sliding=null	rejected: schema-version | counts | league | missing-field	packages/contract/src/header.ts	
+PCK-088	writeRuntimePack on fixture	runtime-pack.json.gz beside runtime-pack.json; gunzip equals the JSON	packages/contract/src/write.ts	

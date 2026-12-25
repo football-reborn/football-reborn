@@ -1,0 +1,160 @@
+/* Keys, links in a text, panels, the screen head, the tabs, rows and the lists of pages 145 to 300. */
+/* §4 buttons: parallelograms slanted 9 px, a 1 px edge in line round a plate in raised; the primary in accent */
+.btn {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--touch-min); min-width: var(--touch-min); padding: 0 calc(var(--slant) + 10px); border: 0; cursor: pointer;
+  background: var(--color-line); color: var(--color-text); font: inherit; font-size: 14px; font-weight: 600; font-stretch: 87.5%;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+.btn::before {
+  content: ''; position: absolute; inset: 1px; z-index: -1; background: var(--color-raised);
+  clip-path: polygon(calc(var(--slant) - 0.5px) 0, 100% 0, calc(100% - var(--slant) + 0.5px) 100%, 0 100%);
+}
+.btn-primary { background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }
+.btn-primary::before { background: var(--color-accent); }
+/* a primary key keeps its accent plate when focused, its focus a 3 px rim in own round the plate (P8) */
+.btn-primary:focus-visible { background: var(--color-own); }
+.btn-primary:focus-visible::before { inset: 3px; background: var(--color-accent); }
+.btn:disabled { cursor: default; color: var(--color-muted); }
+.btn-primary:disabled { background: var(--color-line); color: var(--color-muted); }
+.btn-primary:disabled::before { background: var(--color-raised); }
+.btn-back { --slant: 6px; }
+/* the language key is the flag alone, with no plate, as on the website: a 44 × 44 px touch area whose flag, not its touch area,
+   ends on the text's right edge; the flag's 1 px outline is the muted border colour */
+.lang-key { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--touch-min); height: var(--touch-min);
+  margin: 0 -10px 0 auto; padding: 0; border: 0; background: none; cursor: pointer; }
+.lang-key:focus-visible { background: var(--color-raised); }
+.lang-row { justify-content: space-between; }
+.flag { color: var(--color-line); flex: none; display: block; }
+/* an icon keeps its width when its key is squeezed, and Home's three head keys leave it room on the phone */
+.icon { flex: none; }
+@media (max-width: 399.98px) {
+  .screen-head > .flex { gap: 8px; }
+  .screen-head .btn-back { padding: 0 calc(var(--slant) + 4px); }
+}
+/* the match report's four tab keys, each as wide as its label, so Commentary stays whole in the phone's 328 px */
+.report-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+/* a match whose record is not kept has the Summary and Ratings tabs alone */
+.report-tabs-two { grid-template-columns: repeat(2, auto); }
+/* at 900 px the report's summary stands in the left column and its chosen tab in the right, with three keys there */
+.report-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+.report-tabs-three { grid-template-columns: repeat(3, auto); }
+.report-tabs .btn { padding: 0 8px; font-size: 12.5px; letter-spacing: 0.03em; }
+.btn-text { background: none; border: 0; color: var(--color-accent); font: inherit; min-height: var(--touch-min); cursor: pointer; padding: 0 8px; }
+.btn-text::before { content: none; }
+/* a clone's name in a decision opens his card; 44 px each way, underlined to read as a link */
+.name-link { display: inline-flex; align-items: center; min-width: var(--touch-min); padding: 0 4px; vertical-align: middle;
+  text-decoration: underline; text-underline-offset: 3px; }
+/* Ended talk lines keep their text's line height: the clone name reads inline, not as a 44 px key. The earlier rows and Home's
+   ended talks too. */
+[data-testid="negotiation-ended"] .name-link, [data-testid="negotiation-ended-earlier"] .name-link, .ended-talk .name-link { display: inline; min-height: 0; min-width: 0; padding: 0; vertical-align: baseline; }
+/* an ended talk on Home: the whole row opens his card (`row-link`); the same space over and under its text whether it takes one
+   line or two, so the rows' gaps are equal, and 44 px high on one line. */
+.ended-more { padding-left: 0; }
+.ended-talk { position: relative; line-height: 20px; padding-block: calc((var(--touch-min) - 20px) / 2); }
+/* a clone's name on a screen whose rows keep their height: inline, so a name still breaks at its space; the padding of an inline
+   box makes the tap area 44 px high and moves nothing. */
+.name-key { display: inline; color: inherit; font: inherit; cursor: pointer;
+  padding-block: calc((var(--touch-min) - 1em) / 2);
+  /* a padding of half a pixel (15 px text) paints the name up to 1 px below the line's other words: rounded up to whole pixels */
+  padding-block: round(up, (var(--touch-min) - 1em) / 2, 1px);
+  text-decoration: underline; text-decoration-color: var(--color-line); text-underline-offset: 3px; }
+/* a name of a few letters gets a 44 px wide tap area from its pseudo-element; no horizontal padding, which useWholeNames would read
+   as a name past its cell. */
+.name-key[data-short] { position: relative; }
+.name-key[data-short]::after { content: ''; position: absolute; inset: 0 -12px; }
+.name-key:focus-visible { color: var(--color-own); text-decoration-color: currentColor; }
+
+/* §4 panels: square, the top-right corner sliced 14 px; the panel that needs you carries a 4 px accent strip */
+.panel { background: var(--color-surface); padding: 10px 12px 12px 16px; clip-path: polygon(0 0, calc(100% - var(--slice)) 0, 100% var(--slice), 100% 100%, 0 100%); }
+.panel-need { position: relative; padding-left: 20px; }
+.panel-need::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-accent); }
+/* a told line: the same panel, its strip in rust (style guide §4) */
+.panel-told { position: relative; padding-left: 20px; }
+.panel-told::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-rust); }
+
+/* §4 the screen head over flat bands, each thinner than the one above: shade, surface 6 px, lit 5 px, rust 4 px, ochre 2 px,
+   drawn as solid boxes (P8) */
+.screen-head { position: relative; min-height: 60px; box-sizing: border-box; padding: 8px 16px 22px; background: var(--color-shade); }
+.screen-head::before, .screen-head::after { content: ''; position: absolute; left: 0; right: 0; box-sizing: border-box; }
+.screen-head::before { bottom: 6px; height: 11px; background: var(--color-lit); border-top: 6px solid var(--color-surface); }
+.screen-head::after { bottom: 0; height: 6px; background: var(--color-rust); border-bottom: 2px solid var(--color-ochre); }
+/* the line of what an answer did stays on screen over the decisions it scrolls past */
+.decision-done { position: sticky; top: 8px; z-index: 5; }
+.foot-bar { background: var(--color-shade); border-top: 2px solid var(--color-rust); }
+
+/* §4 tabs: six equal columns, the icon over the label; the current one in accent with a parallelogram along its top */
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); }
+.tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 56px; min-width: var(--touch-min); background: none; border: 0; color: var(--color-muted); font: inherit; cursor: pointer;
+}
+.tab[aria-current='page'] { color: var(--color-accent); }
+.tab[aria-current='page']::before {
+  content: ''; position: absolute; top: 0; left: 24%; right: 24%; height: 4px; background: var(--color-accent);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+.tab:disabled { cursor: default; color: var(--color-line); }
+/* on a narrow phone the six labels take the type's narrower cut, so the longest, Continue, stays inside its key */
+@media (max-width: 399.98px) { .tab .t-label { font-stretch: 87.5%; letter-spacing: 0.04em; } }
+/* the sixth tab moves the game forward, a plate in accent like the primary button */
+.tab-go { background: var(--color-accent); color: var(--color-on-accent); }
+.tab-go:disabled { background: var(--color-raised); color: var(--color-muted); }
+.tab-go:focus-visible { background: var(--color-own); color: var(--color-on-accent); }
+
+/* §4 rows: a 1 px line under each */
+.rows > li, .rows > button { border-bottom: 1px solid var(--color-line); }
+.row-btn {
+  display: flex; width: 100%; align-items: center; gap: 12px; min-height: var(--touch-min); padding: 6px 16px; box-sizing: border-box;
+  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; position: relative;
+}
+.row-btn[aria-pressed='true'] { background: var(--color-raised); }
+.row-btn[aria-pressed='true']::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-own); }
+
+/* page 300's club rows: the crest, the name, then Heritage, Popularity and Seats right-aligned under their heads */
+/* each number column is as wide as its head, so Heritage, Popularity and Seats never run into each other */
+.club-cols { display: grid; grid-template-columns: 20px minmax(0, 1fr) 3.4rem 4.2rem 4.2rem; align-items: center; column-gap: 4px; }
+.club-cols > :nth-child(n + 3) { text-align: right; }
+/* Popularity and Seats keep 12 px between their cells (the grid's 4 px and 8 px more) */
+.club-cols > :nth-child(5) { margin-left: 8px; }
+.club-head { padding: 0 12px 4px; font-size: 10px; letter-spacing: 0.04em; }
+.row-btn.club-cols { padding: 6px 12px; }
+.club-name { min-width: 0; }
+/* a name wraps between words only (never cut); a row whose name holds a word wider than the cell (useWholeNames) gives the name the
+   row's width on its first line and puts the heritage, popularity and seats under their heads on a second */
+.club-word { white-space: nowrap; }
+.club-cols[data-long] > .club-name { grid-column: 2 / -1; grid-row: 1; }
+.club-cols[data-long] > :nth-child(3) { grid-column: 3; grid-row: 2; }
+.club-cols[data-long] > :nth-child(4) { grid-column: 4; grid-row: 2; }
+.club-cols[data-long] > :nth-child(5) { grid-column: 5; grid-row: 2; }
+/* page 150: the longest formation (1-3-3-1-2) on one line at 360 px */
+.coach-formation { min-width: 9ch; text-align: right; white-space: nowrap; }
+/* page 150's rows carry the four values under sortable heads, the name on its own line above */
+.coach-cols { display: grid; grid-template-columns: auto minmax(76px, 1fr) repeat(4, 2.6rem); column-gap: 6px; align-items: center; }
+.row-btn.coach-row {
+  display: grid; grid-template-columns: auto minmax(76px, 1fr) repeat(4, 2.6rem); grid-template-rows: auto auto;
+  column-gap: 6px; row-gap: 2px; align-items: center; padding: 6px 12px;
+}
+.coach-row > .coach-name { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.coach-row > :not(.coach-name) { grid-row: 2; }
+.coach-row .coach-formation { text-align: left; }
+.coach-val, .coach-sort:not(.coach-sort-name) { text-align: right; }
+.coach-heads { padding: 0 12px; }
+.coach-heads > .coach-sort-name { grid-column: 1 / 3; text-align: left; }
+.coach-sort { background: none; border: 0; padding: 0; min-height: var(--touch-min); cursor: pointer; }
+.coach-heads > .coach-sort { font-size: 10px; letter-spacing: 0.04em; font-stretch: 87.5%; white-space: nowrap; }
+/* the legend's style on the coach card, five flat steps with his marked (P8: solid fills, no effect) */
+.style-steps { display: inline-flex; align-items: center; gap: 4px; }
+.style-step { width: 14px; height: 10px; background: var(--color-raised); }
+.style-step-on { background: var(--color-own); }
+.style-end { margin-left: 6px; font-size: 10px; letter-spacing: 0.02em; }
+/* page 150's search field: the magnifying glass inside the field's left edge */
+.search-field { position: relative; display: block; }
+.search-field > .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.search-field > .field { padding-left: 40px; }
+
+.field {
+  min-height: var(--touch-min); box-sizing: border-box; width: 100%; padding: 0 12px; border: 1px solid var(--color-line);
+  background: var(--color-bg); color: var(--color-text); font: inherit; border-radius: 0;
+}

@@ -1,0 +1,69 @@
+/* The sheet of a stopped match. */
+/* the stop sheet keeps one height from Stop's tap to its filling, so what fills it takes space already there; its body scrolls and
+   its keys stand in a bar under the body, always in view */
+.sheet.stop-sheet { height: 85dvh; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.stop-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 16px 0; }
+.stop-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--color-surface); }
+/* the stop sheet's score row, its bar's rule, the phone's full-height sheet, whole names on its pitch and its two tabs */
+.stop-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 12px; margin: 0 0 4px; }
+.stop-score > [data-testid="stop-club-home"], .stop-score > [data-testid="stop-club-away"] { font-weight: 600; overflow-wrap: normal; }
+.stop-score > [data-testid="stop-club-away"] { text-align: right; }
+.stop-score > .stop-goals { font-size: var(--text-heading, 22px); font-weight: 500; white-space: nowrap; text-align: center; }
+/* the scorers and the cards under the score, each side under its club; a clone's own marks beside his name on the rows */
+.stop-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12px; margin: 0 0 4px; }
+.stop-facts > :last-child { text-align: right; }
+.stop-facts svg { display: inline-block; vertical-align: -2px; }
+.stop-facts .t-data { font-size: inherit; }
+.stop-facts [data-testid="stop-scorer"]::before {
+  content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23f2e8d8'/%3E%3Cpath d='M12 7l5 3.6-1.9 5.8H8.9L7 10.6z' fill='%230e0b09'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.stop-marks { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; vertical-align: -2px; white-space: nowrap; }
+.stop-row [data-testid="form"] { white-space: nowrap; }
+.stop-trend { margin-left: 2px; }
+/* the bar keeps its plate and names its top edge with a rule */
+.stop-bar { border-top: 1px solid var(--color-line); }
+/* on the phone the stop sheet covers the screen from its top, so nothing of the page's header shows above it */
+@media (max-width: 699px) {
+  .sheet.stop-sheet { height: 100dvh; max-height: 100dvh; border-top: 0; }
+  .stop-body { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+}
+/* on the sheet's pitch a name wraps between its words and is never cut, wider than the slot when it needs to be; the shirt keeps
+   the height it has with a one-line name, so a second line runs below the slot's box instead of shrinking the shirt */
+.stop-pitch .pitch-name { white-space: normal; overflow: visible; text-overflow: clip; width: max-content; max-width: 130%; line-height: 11px; }
+.stop-pitch .pitch-slot { overflow: visible; }
+.stop-pitch .pitch-kit { flex: none; height: calc(100% - 15px); }
+/* the stop sheet's two tabs */
+.stop-tabs { margin: 4px 0 12px; }
+.stop-row { gap: 8px; padding: 4px 16px; }
+/* the sheet's columns, named once in a head over the rows that stays in view as the sheet scrolls */
+/* the condition's column holds its 28 px bar, the gap and a three-digit number, so nothing runs over the rating */
+.stop-row, .stop-head { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) 2.4rem 4.25rem 2.6rem; column-gap: 8px; align-items: center; }
+.stop-head { position: sticky; top: -16px; z-index: 1; background: var(--color-surface); margin: 0 -16px; padding: 4px 16px; }
+.stop-head > :nth-child(n + 3), .stop-row > :nth-child(n + 3) { justify-self: end; }
+.stop-slot { width: 2.4em; flex: none; }
+/* the name wraps between its words; a row whose name holds a word wider than its column (useWholeNames) gives the name the row's
+   width on its first line and puts the rating, condition and form under their heads on a second */
+.stop-name { min-width: 0; }
+.stop-row[data-long] > .stop-name { grid-column: 2 / -1; grid-row: 1; }
+.stop-row[data-long] > :nth-child(3) { grid-column: 3; grid-row: 2; }
+.stop-row[data-long] > :nth-child(4) { grid-column: 4; grid-row: 2; }
+.stop-row[data-long] > :nth-child(5) { grid-column: 5; grid-row: 2; }
+.stop-row .condition-track { width: 28px; }
+/* each row holds its card key at its right edge, and the head leaves the key's width, so the columns stay under their heads */
+.stop-li { display: flex; align-items: stretch; }
+.stop-li > .stop-row { flex: 1 1 auto; min-width: 0; padding-right: 0; }
+.stop-head { padding-right: var(--touch-min); }
+/* the Changes sheet on the tablet's landscape width. The upright pitch stands in a column of its own at the sheet's right, as tall
+   as the sheet leaves above its bar, so every place shows, the keeper's included, while the list scrolls beside it (UI-425). The
+   column is placed on the sheet, outside the body's scroll. Its width is the pitch's at that height: the sheet (85dvh) less its top
+   16 px, the bar 68 px with 8 px of air, the key under the pitch and its gap 52 px, at 68: 105; the pitch takes what the key leaves */
+@media (min-width: 1000px) and (orientation: landscape) {
+  .sheet.stop-sheet { --stop-pitch: calc((85dvh - 16px - 76px - 52px) * 68 / 105); position: relative; max-width: calc(36rem + var(--stop-pitch) + 72px); }
+  .stop-body { padding-right: calc(var(--stop-pitch) + 40px); }
+  .stop-pitch { position: absolute; top: 16px; right: 16px; bottom: 76px; width: var(--stop-pitch); margin: 0; }
+  .stop-pitch .pitch { flex: 1 1 0; min-height: 0; width: auto; max-width: 100%; }
+  /* while Tactics is chosen the pitch column is empty, so the body takes its width and the sliders stop at 40 rem */
+  .stop-sheet[data-tab="tactics"] .stop-body { padding-right: 16px; }
+  .stop-sheet[data-tab="tactics"] [data-testid="stop-sliders"] { max-width: 40rem; }
+}

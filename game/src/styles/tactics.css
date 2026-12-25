@@ -1,0 +1,197 @@
+/* The pitch, the lineup, the sliders and the figure. */
+/* Tactics: a real pitch of 68 × 105 in solid polygons (P8) that keeps its shape whatever the formation; each slot is a shirt at its
+   place on it (--x across, --y along, in units), in a box of 12 × 12.5 units (pitch-geometry.ts) */
+.pitch {
+  position: relative; box-sizing: border-box; aspect-ratio: 68 / 105; width: min(100%, calc((100dvh - 160px) * 68 / 105)); margin: 0 auto;
+  container-type: inline-size; background: var(--color-pitch);
+}
+.pitch-ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Tactics' shape at half its length on the phone; the tablet's landscape width keeps the whole pitch. Each slot's box is pressed
+   with the pitch (12.5 of its 105 units), so no two boxes overlap and the goalkeeper's stays inside it (UI-188); the position under
+   the shirt takes a smaller type and the box a thinner edge, to leave the shirt its height */
+.pitch.pitch-half { aspect-ratio: 68 / 52.5; width: 100%; }
+.pitch-half .pitch-slot { gap: 0; padding: 1px; }
+.pitch-half .pitch-slot-shape .pitch-name { font-size: 10px; line-height: 11px; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .pitch.pitch-half { aspect-ratio: 68 / 105; width: min(100%, calc((100dvh - 160px) * 68 / 105)); }
+  /* the left column is as tall as the room between the head and the tab bar (head 74 px, main's top padding 16 px, tab bar 58 px, 8
+     px of air), the formation's keys take what they need and the whole pitch takes the rest, its proportions kept */
+  .tactics-shape { height: calc(100dvh - 74px - 16px - 58px - 8px); min-height: 0; }
+  .tactics-shape .pitch.pitch-half { flex: 1 1 0; min-height: 0; width: auto; max-width: 100%; }
+  .pitch-half .pitch-slot { gap: 1px; padding: 2px 1px; }
+  .pitch-half .pitch-slot-shape .pitch-name { font-size: 11px; line-height: 14px; }
+}
+.pitch-grass { fill: var(--color-pitch); }
+.pitch-band { fill: var(--color-pitch-a); }
+.pitch-mark { fill: var(--color-pitch-line); }
+.pitch-slot {
+  position: absolute; left: calc(var(--x) / 68 * 100%); top: calc(var(--y) / 105 * 100%); width: calc(12 / 68 * 100%); height: calc(12.5 / 105 * 100%);
+  transform: translate(-50%, -50%); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 1px;
+  background: none; color: var(--color-text); border: 0; font: inherit; text-align: center; cursor: pointer;
+}
+.pitch-kit { position: relative; flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
+.pitch-kit .role-shirt, .pitch-kit-shirt { height: 100%; aspect-ratio: 1; width: auto; }
+.pitch-kit-neutral { fill: var(--color-muted); }
+.pitch-shirt {
+  position: absolute; left: 0; right: 0; top: 30%; font-size: 11px; line-height: 1; color: var(--color-on-accent); pointer-events: none;
+}
+.pitch-captain {
+  position: absolute; right: 2px; top: 0; padding: 0 3px; font-size: 9px; font-weight: 700; line-height: 13px;
+  background: var(--color-accent); color: var(--color-on-accent);
+}
+.pitch-injury { position: absolute; left: 2px; top: 0; width: 11px; height: 11px; }
+.pitch-name {
+  flex: none; max-width: 100%; padding: 0 3px; box-sizing: border-box; font-size: 11px; font-weight: 600; line-height: 14px;
+  background: var(--color-bg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pitch-slot-shape .pitch-name { padding: 0 2px; font-size: 11px; letter-spacing: 0.02em; color: var(--color-muted); }
+.pitch-slot .condition { flex: none; gap: 2px; font-size: 9px; }
+.pitch-slot .condition-track { width: 18px; height: 5px; }
+.pitch-slot .condition .t-data { font-size: 9px; }
+.pitch-slot-problem .pitch-name { color: var(--color-danger); }
+.pitch-slot-shown { cursor: default; }
+/* a slot selected for a swap */
+.pitch-slot[aria-pressed='true'] { background: var(--color-raised); }
+.pitch-slot[aria-pressed='true'] .pitch-name { background: var(--color-own); color: var(--color-on-accent); }
+/* a clone's name has its ground on the words and not on the box, 1 px a side and one line tall on each line, so a wrapped name
+   shows no empty ground beside its shorter line; the words are positioned, above the next line's ground */
+.pitch .pitch-slot .pitch-name-clone { padding: 0; background: none; }
+.pitch-name-ink { --ink: var(--color-bg); padding: 0 1px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 1lh no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pitch-name-ink > span { position: relative; }
+.pitch-slot[aria-pressed='true'] .pitch-name-ink { --ink: var(--color-own); }
+.pitch-slot:focus-visible { outline: 2px solid var(--color-own); outline-offset: -2px; }
+.pitch-ground-across { display: none; }
+@container (max-width: 300px) {
+  .pitch-slot .condition { display: none; }
+  .pitch-name { font-size: 10px; line-height: 12px; padding: 0 2px; }
+  /* the tablet's side column, where the condition is hidden too: the shirt keeps its one-line height */
+  .lineup-pitch:not(.stop-pitch) .pitch-kit { flex: none; height: calc(100% - 13px); }
+}
+/* Squad's lineup: the list and the pitch side by side on the tablet's landscape width, the pitch on top and across the screen, goal
+   on the left, below it */
+.lineup-grid { display: flex; flex-direction: column; gap: 16px; }
+.lineup-pitch { order: -1; display: flex; flex-direction: column; gap: 8px; }
+.lineup-list { display: flex; flex-direction: column; gap: 8px; }
+.pick-head { margin: 8px 0 2px; padding: 0 0 2px; border-bottom: 2px solid var(--color-line); letter-spacing: 0.04em; }
+/* the starters' title starts at the swap note, 8 px under it, with their head under the title (UI-302) */
+.lineup-list > p + section > .pick-head { margin-top: 0; }
+/* a row of the lineup is the draft's table row (PlayerTable), its card key at the end where Pick stands in the draft */
+.pick-row { display: flex; align-items: stretch; }
+.pick-select { flex: 1; min-width: 0; }
+.dt-extra .condition-track { width: 36px; }
+.dt-card-gap { flex: none; width: var(--touch-min); }
+/* the lineup's sections are blocks with no gap: its heads sit on the rows with none to take back */
+.lineup-list .dt-head { margin-bottom: 0; }
+/* on the phone the lineup's head starts at the swap note: Pos and Name at the top of a 28 px line, as the number labels sit at the
+   top of theirs (WCAG 2.5.8's minimum is 24 px), where the 44 px keys left an empty band of 33 px above the labels */
+@container dt-list (width < 42rem) {
+  .lineup-list .dt-head .dt-sort-left { min-height: 28px; align-items: flex-start; }
+}
+/* a head of labels alone (the lineup's starters, whose order is their own) takes no touch target's height */
+.dt-head span.dt-sort.t-label { min-height: 0; }
+.pick-card { flex: none; width: var(--touch-min); min-height: var(--touch-min); display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; color: var(--color-accent); cursor: pointer; }
+.pick-card:focus-visible { background: var(--color-raised); }
+.list-places { display: flex; flex-direction: column; gap: 4px; }
+/* Auto-pick is one key under the pitch, at its left edge; its sheet stacks Best and Rotation, each key its name over its whole
+   line, the line in the body's case and weight */
+.auto-open { align-self: flex-start; }
+/* Auto-pick at the left and the Ratings/Contract switch at the right of one row under the pitch */
+/* where the pitch's column is too narrow for the three keys (the MatePad's side column), the switch goes under Auto-pick, at the right */
+.auto-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.auto-row .auto-open { align-self: center; white-space: nowrap; flex-shrink: 0; }
+.view-switch { margin-left: auto; white-space: nowrap; }
+.auto-options { display: flex; flex-direction: column; gap: 8px; }
+.auto-option { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-top: 8px; padding-bottom: 8px; text-align: left; height: auto; }
+.auto-option-line { text-transform: none; letter-spacing: normal; font-weight: 400; font-stretch: normal; font-size: 13px; color: var(--color-muted); }
+/* WM-257: a part left to the manager, its sentence beside its switch, the key 44 px each way and as wide as its longer word; in
+   Auto-pick's sheet under a 1 px line below Best and Rotation, on Set pieces under the heading, on Tactics above the sliders. The
+   told line stands at the head of what the manager chooses: on Squad above the pitch on the phone and above the list beside the
+   pitch on the tablet's landscape width */
+.delegate-switch { display: flex; align-items: center; gap: 12px; min-height: var(--touch-min); }
+.delegate-switch-label { flex: 1; min-width: 0; }
+.delegate-key { flex: none; min-width: 64px; }
+.auto-delegate { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--color-line); }
+.lineup-grid > .delegate-line { order: -2; }
+.delegate-block { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  /* the pitch's column as wide as the pitch in view, the list the rest and at least its one-line width (36rem); the pitch as tall
+     as the room the first screen leaves: the head 74 px, main's top padding 16 px, the Auto-pick key under the pitch and its gap 52
+     px, the tab bar 58 px and 8 px of air, so the goalkeeper's slot and the key stand above the tab bar at 1200×673; the manager's
+     line over the pitch and its gap, 52 px more */
+  .lineup-grid-headed { --pitch-head: 52px; }
+  .lineup-grid { --lineup-pitch: calc((100dvh - 74px - 16px - var(--pitch-head, 0px) - 52px - 58px - 8px) * 68 / 105); display: grid; grid-template-columns: minmax(min(36rem, 100%), 1fr) minmax(0, var(--lineup-pitch)); gap: 24px; align-items: start; }
+  .lineup-grid .lineup-pitch { order: 0; position: sticky; top: 8px; grid-column: 2; grid-row: 1 / span 2; }
+  /* the told line over the list, the pitch beside both */
+  .lineup-grid > .delegate-line, .lineup-grid > .lineup-list { grid-column: 1; }
+  /* the whole pitch in view on the tablet. Squad's grid only, since the Changes sheet's pitch has no --lineup-pitch and shrank to
+     nothing at 1200×673 */
+  .lineup-grid .lineup-pitch .pitch { width: min(100%, var(--lineup-pitch)); }
+}
+@media not all and (min-width: 1000px) and (orientation: landscape) {
+  /* the same pitch across the screen, the own goal on the left, full bleed so a slot keeps 44 px at 390 px */
+  .pitch-turn { aspect-ratio: 105 / 68; width: calc(100% + 32px); margin: 0 -16px; container-type: normal; }
+  .pitch-turn .pitch-ground-up { display: none; }
+  .pitch-turn .pitch-ground-across { display: block; }
+  .pitch-turn .pitch-slot {
+    left: calc((105 - var(--y)) / 105 * 100%); top: calc(var(--x) / 68 * 100%); width: calc(12.5 / 105 * 100%); height: calc(12 / 68 * 100%); padding: 1px 0;
+  }
+  .pitch-turn .pitch-slot .condition { display: none; }
+  .pitch-turn .pitch-name { font-size: 10px; line-height: 12px; padding: 0 2px; }
+  .pitch-turn .pitch-shirt { font-size: 9px; }
+  .pitch-turn .pitch-captain { font-size: 8px; line-height: 11px; padding: 0 2px; right: 0; }
+  /* the shirt's height with one line of name; the goalkeeper's slot stands at the screen's left edge, so his name, when wider than
+     the slot, starts at the slot's left edge in place of overflowing it on both sides */
+  .lineup-pitch:not(.stop-pitch) .pitch-kit { flex: none; height: calc(100% - 13px); }
+  .lineup-pitch:not(.stop-pitch) .pitch-turn .pitch-slot[data-slot='GK'] .pitch-name { align-self: safe center; }
+}
+/* on Squad's pitch a name is never cut: it wraps between its words (WholeWords keeps each word whole), up to a third wider than its
+   slot, wider only for one word longer than that; the shirt keeps the height it has with a name of one line, so a second line runs
+   below the slot's box */
+.lineup-pitch:not(.stop-pitch) .pitch-slot { overflow: visible; }
+.lineup-pitch:not(.stop-pitch) .pitch-name { white-space: normal; overflow: visible; text-overflow: clip; width: max-content; max-width: 130%; min-width: min-content; }
+/* the shirt key under Squad's pitch on one wrapping line; Squad and Tactics side by side on the tablet's landscape width */
+.shirt-key-line { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.two-cols { display: flex; flex-direction: column; gap: 24px; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .two-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+}
+/* Tactics' switch first on the phone; on the tablet's landscape width above the sliders, the shape beside both */
+.tactics-cols > .delegate-block { order: -1; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .tactics-cols { grid-template-areas: 'shape delegate' 'shape sliders'; grid-template-rows: auto 1fr; row-gap: 16px; }
+  .tactics-cols > .tactics-shape { grid-area: shape; }
+  .tactics-cols > .delegate-block { grid-area: delegate; }
+  .tactics-cols > .tactics-sliders { grid-area: sliders; }
+  /* the manager's formation groups side by side and 12 px between the section's rows, so the pitch keeps its height */
+  .tactics-formations { row-gap: 12px; }
+  .formation-groups { flex-direction: row; flex-wrap: wrap; column-gap: 24px; row-gap: 12px; }
+}
+.slider { display: grid; grid-template-columns: repeat(5, minmax(var(--touch-min), 1fr)); gap: 6px; }
+.slider-end { font-size: 10px; letter-spacing: 0.02em; }
+.slider-step { padding: 0; }
+.slider-effect { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* the card's figure (style guide §5): every tone a solid fill (P8), the kit from the club's colours */
+.figure { --skin: #c4bbd0; --skin-shade: #968ca8; }
+.fig-back-floor { fill: var(--color-floor); }
+.fig-back-beam-2 { fill: #261f14; }   /* beam at 10% over bg, mixed */
+.fig-back-beam-1 { fill: #493c24; }   /* beam at 16% over the wider beam, mixed */
+.fig-back-lamp, .fig-edge { fill: var(--color-edge); }
+.fig-skin, .fig-head { fill: var(--skin); }
+.fig-skin-shade { fill: var(--skin-shade); }
+.fig-skin-far { fill: #817b89; }      /* the skin × 0.66 */
+.fig-leg-far { fill: #5d5768; }       /* the shade × 0.62 */
+.fig-hair { fill: #2c2a40; }          /* the clones' crop (DEC-62) */
+.fig-shirt, .fig-sleeve { fill: var(--kit-shirt); }
+.fig-sleeve-far { fill: color-mix(in srgb, var(--kit-shirt), black 38%); }
+.fig-kit-shade { fill: color-mix(in srgb, var(--kit-shirt) 55%, #4a2008); }
+.fig-shorts, .fig-socks { fill: var(--kit-shorts); }
+.fig-hem { fill: color-mix(in srgb, var(--kit-shorts), black 45%); }
+.fig-socks-far { fill: color-mix(in srgb, var(--kit-shorts), black 38%); }
+.fig-glove { fill: var(--color-text); }
+.fig-glove-far { fill: #bdb8c8; }
+.fig-boot { fill: #0e0c18; }
+.fig-boot-far { fill: #07060c; }
+.fig-ball { fill: var(--color-ball); }
+.fig-ball-line, .fig-ball-mark { fill: var(--color-bg); }

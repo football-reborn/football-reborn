@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/marks/icon.svg" />
+    <title>Engine bench</title>
+    <style>
+      /* docs/style-guide.md §2's tokens; flat surfaces only (P8) */
+      :root { --bg: #0e0b09; --surface: #1d1712; --raised: #33281e; --line: #55453a; --text: #f2e8d8; --muted: #bba98f;
+        --accent: #ffae2e; --on-accent: #1a1006; --success: #9bd65e; --danger: #ff4b3a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
+      main { max-width: 960px; margin: 0 auto; padding: 16px; }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      p { margin: 4px 0; color: var(--muted); }
+      #status { color: var(--accent); margin: 12px 0; }
+      .table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); margin: 12px 0; }
+      table { border-collapse: collapse; width: 100%; font-size: 12px; }
+      caption { caption-side: bottom; text-align: left; padding: 6px; color: var(--muted); }
+      th, td { padding: 6px 3px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+      th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 96px; }
+      th { white-space: normal; vertical-align: bottom; }
+      th { color: var(--muted); font-weight: 600; }
+      #invalid { background: var(--danger); color: var(--on-accent); padding: 10px; font-weight: 600; }
+      td.no { color: var(--danger); } td.yes { color: var(--success); }
+      button { min-height: 44px; padding: 0 20px; background: var(--accent); color: var(--on-accent); border: 0; font: 600 15px system-ui, sans-serif;
+        clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+      button:focus-visible { outline: none; background: var(--text); }
+      button[disabled] { background: var(--raised); color: var(--muted); }
+      textarea { width: 100%; min-height: 240px; background: var(--surface); color: var(--text); border: 1px solid var(--line);
+        font: 12px/1.4 ui-monospace, monospace; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Engine bench</h1>
+      <p id="what"></p>
+      <p id="status">Starting the worker</p>
+      <p id="invalid" role="alert" hidden></p>
+      <p><button id="restart" type="button" hidden>Restart the run</button></p>
+      <div class="table" id="table" hidden></div>
+      <p id="facts"></p>
+      <p><button id="copy" type="button" disabled>Copy report</button> <span id="copied"></span></p>
+      <textarea id="report" readonly hidden aria-label="Report as text"></textarea>
+    </main>
+    <script type="module" src="/src/bench/bench.ts"></script>
+  </body>
+</html>

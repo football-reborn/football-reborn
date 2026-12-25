@@ -1,0 +1,36 @@
+// Executes specs/boards.tsv against packages/engine: the boards of the clubs, their objectives and
+// confidence, sackings, season reviews, reputations and bench rounds.
+import { test } from 'node:test'
+
+import * as rows from './board-rows.ts'
+
+test('BRD-001: every club has a board with WM-280 objectives and WM-17 strength', { timeout: 300_000 }, rows.brd001)
+test('BRD-002: the 20-club fixture boards have league objectives and no cup objective', { timeout: 300_000 }, rows.brd002)
+test('BRD-003: expectedPoints matches WM-27 odds and moves with the strength gap', rows.brd003)
+test('BRD-004: board rule boundaries follow WM-280, WM-282, WM-283 and WM-285', rows.brd004)
+test('BRD-005: matchdays update every managed board by WM-281 and leave an empty bench unchanged', { timeout: 300_000 }, rows.brd005)
+test('BRD-006: a manager is protected for nine league matches and sacked by WM-282 after the tenth', { timeout: 300_000 }, rows.brd006)
+test('BRD-007: no club sacks after the last matchday and every sacking falls after matchdays 10 to 37', { timeout: 300_000 }, rows.brd007)
+test('BRD-008: a sacking event, record and board state follow WM-282', { timeout: 300_000 }, rows.brd008)
+test('BRD-009: the user is sacked after a league matchday and the career goes on', { timeout: 300_000 }, rows.brd009)
+test('BRD-010: season review changes and sackings follow WM-283 for every reviewed club', { timeout: 300_000 }, rows.brd010)
+test('BRD-011: season 2 boards take new objectives and base from the review confidence', { timeout: 300_000 }, rows.brd011)
+test('BRD-012: every coach clone and the user manager start with reputation from legend stars', { timeout: 300_000 }, rows.brd012)
+test('BRD-013: reputations at the review follow WM-284', { timeout: 300_000 }, rows.brd013)
+test('BRD-014: a club with an empty bench asks its nearest free coach by WM-285', { timeout: 300_000 }, rows.brd014)
+test('BRD-015: an empty bench offers the user a job and accepting or declining follows the bench rule', { timeout: 300_000 }, rows.brd015)
+test('BRD-016: the rollover bench round asks coach clones only and every AI club has a manager', { timeout: 300_000 }, rows.brd016)
+test('BRD-017: job offers are drawn from WM-114 candidates beside a bench offer, unless a drawn offer is open', { timeout: 300_000 }, rows.brd017)
+test('BRD-018: the newspaper lists sackings and board-worried on the right matchdays', { timeout: 300_000 }, rows.brd018)
+test('BRD-019: two careers on one seed driven by the same commands stay identical', { timeout: 300_000 }, rows.brd019)
+test('BRD-020: the world long table ends with WM-287\'s board bands over the pooled season facts', rows.brd020)
+test('BRD-022: the career view carries the user\'s board with its objectives, confidence, terms and worry', { timeout: 300_000 }, rows.brd022)
+test('BRD-031: the board view reads worried from the confidence now, and the worried news stays once a season', { timeout: 300_000 }, rows.brd031)
+test('BRD-023: while the user has no club the career view carries his sacking and each offer says whether it is an empty bench', { timeout: 300_000 }, rows.brd023)
+test('BRD-024: at the season\'s end the career view carries the board\'s review, and the manager views carry the reputation in stars', { timeout: 300_000 }, rows.brd024)
+test('BRD-025: the club a sacked user leaves holds no lineup or takers and fields its auto-lineup next matchday', { timeout: 300_000 }, rows.brd025)
+test('BRD-026: a sacking after the user\'s cup day leaves his cup match as the cup day result\'s own', { timeout: 300_000 }, rows.brd026)
+test('BRD-027: at a window opening the user holds WM-135\'s 3 drawn offers beside any bench offer made before it', { timeout: 300_000 }, rows.brd027)
+test('BRD-028: a fixture career whose board keeps the user is not sacked over 3 seasons, where the same seed without it is', { timeout: 300_000 }, rows.brd028)
+test('BRD-029: with the board keeping the user, neither the in-season check nor the review sacks him, and every other board rule runs', { timeout: 300_000 }, rows.brd029)
+test('BRD-030: the game never references the board-keeps-user option and a save never carries it', rows.brd030)

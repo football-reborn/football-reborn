@@ -1,0 +1,4 @@
+id	when	expect	file	dec
+PCK-095	fixture with referees.0.person=99	rejected: dangling-referee-person	packages/contract/src/validate.ts	DEC-85
+PCK-096	fixture with referees=[{"id":1,"person":2,"pages":20},{"id":2,"person":2,"pages":16}]; counts.referees=2	rejected: shared-referee-person	packages/contract/src/validate.ts	DEC-85
+PCK-097	runtime pack of fixture	runtimeVersion=7; counts.referees=1; referees=[{"id":1,"person":2}]	packages/contract/src/runtime.ts	DEC-85

@@ -1,0 +1,125 @@
+/* The tokens (@theme), the page, the type steps and the content column. */
+@theme {
+  /* §2 interface tokens */
+  --color-bg: #0e0b09;
+  --color-surface: #1d1712;
+  --color-lit: #2b2119;
+  --color-shade: #140f0c;
+  --color-raised: #33281e;
+  --color-line: #55453a;
+  --color-text: #f2e8d8;
+  --color-muted: #bba98f;
+  --color-accent: #ffae2e;
+  --color-accent-shade: #c27616;
+  --color-on-accent: #1a1006;
+  --color-own: #2fe8f2;
+  --color-rust: #a4581e;
+  --color-ochre: #c87a28;
+  --color-success: #9bd65e;
+  --color-warning: #ff8a3d;
+  --color-danger: #ff4b3a;
+  /* the competition label's kinds */
+  --color-comp-league: #bba98f;
+  --color-comp-national: #ffae2e;
+  --color-comp-international: #7fbcdc;
+  /* §4 the role shirts: level 2 yellow, 3 yellow-green, 4 full green */
+  --color-shirt-1: #ff4b3a;
+  --color-shirt-2: #ecc42a;
+  --color-shirt-3: #a3c43a;
+  --color-shirt-4: #3fae46;
+  /* §2 the terminal */
+  --color-glass: #080605;
+  --color-tt-frame: #2b2119;
+  --color-tt-ring: #5a3a1c;
+  --color-tt-bar: #c87a28;
+  --color-tt-bar-text: #1a1006;
+  /* §2 fixed colours, pitch and figures */
+  --color-card-yellow: #f4cd1f;
+  --color-card-red: #e5383f;
+  --color-ball: #f7f5ee;
+  --color-surround: #120d09;
+  --color-pitch: #263019;
+  --color-pitch-a: #2b361c;
+  --color-pitch-b: #303c20;
+  --color-pitch-line: rgba(255, 236, 205, 0.55);
+  --color-floor: #1c140d;
+  --color-beam: #ffd27a;
+  --color-edge: #ffd27a;
+  /* §2 the 14 club colours */
+  --color-club-white: #efe6d4;
+  --color-club-grey: #a59c8c;
+  --color-club-black: #1b1712;
+  --color-club-navy: #2e3d7a;
+  --color-club-blue: #3a72c8;
+  --color-club-sky: #7fbcdc;
+  --color-club-purple: #8054c0;
+  --color-club-red: #dc3a2c;
+  --color-club-maroon: #88282e;
+  --color-club-orange: #ec7820;
+  --color-club-yellow: #ecc42a;
+  --color-club-green: #50b04a;
+  --color-club-pink: #ec729c;
+  --color-club-brown: #8e5a2e;
+  /* §3 typefaces and the type scale */
+  --font-sans: 'FR Stars', 'Saira', 'Arial Narrow', Arial, sans-serif;
+  --font-mono: 'FR Stars', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --text-label: 12px;
+  --text-data: 14px;
+  --text-body: 15px;
+  --text-heading: 22px;
+  --text-title: 40px;
+  --text-title-wide: 52px;
+  /* a 4 px spacing scale */
+  --spacing: 4px;
+}
+
+:root {
+  --touch-min: 44px;
+  --slant: 9px;
+  --slice: 14px;
+  color-scheme: dark;
+}
+
+html, body { margin: 0; background: var(--color-bg); color: var(--color-text); }
+/* Android's pull-to-refresh never fires on the page. A scroller that is a page of its own (a fit screen's body, a sheet, the card's
+   pop-up body) contains its overscroll; a list inside a scrolling page (the news panel; the draft's ticker) hands the vertical
+   swipe on to the page at its end; a table that scrolls sideways contains only its own axis */
+html, body { overscroll-behavior-y: none; }
+body {
+  font-family: var(--font-sans); font-size: var(--text-body); font-weight: 500; font-stretch: 87.5%; line-height: 1.4;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+#root { min-height: 100dvh; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* P8: focus is a change of flat colour or a solid polygon in own, never an outline or a glow */
+*:focus-visible { outline: none; }
+.btn:focus-visible::before { background: var(--color-own); }
+.btn:focus-visible { color: var(--color-on-accent); }
+.btn-text:focus-visible, .tab:focus-visible { color: var(--color-own); background: var(--color-raised); }
+.field:focus-visible { border-color: var(--color-own); }
+.row-btn:focus-visible { background: var(--color-raised); }
+.row-btn:focus-visible::before, .tab:focus-visible::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-own);
+}
+.tab:focus-visible::after { top: auto; left: 24%; right: 24%; width: auto; height: 4px; }
+
+/* §3 type steps */
+.t-label { font-size: var(--text-label); font-weight: 600; font-stretch: 100%; text-transform: uppercase; letter-spacing: 0.08em; }
+.t-data { font-family: var(--font-mono); font-size: var(--text-data); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* a one-line key or instruction beside a table or a pitch: the label's size in sentence case, narrow, so it holds one line on a phone */
+.t-note { font-size: var(--text-label); font-weight: 500; font-stretch: 87.5%; line-height: 1.4; }
+.t-heading { font-size: var(--text-heading); font-weight: 700; font-stretch: 62.5%; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.1; }
+.t-title { font-size: var(--text-title); font-weight: 800; font-stretch: 62.5%; text-transform: uppercase; line-height: 1; }
+@media (min-width: 700px) { .t-title { font-size: var(--text-title-wide); } }
+
+/* §12.5 the content column */
+.column { max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.column-wide { max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+/* from 700 px across (the MatePad in portrait) a list's column widens, so a list with columns to show is no strip */
+@media (min-width: 700px) { .column-wide { max-width: 1000px; } }
+.column-full { max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+@media (min-width: 700px) { .column-full { max-width: 1000px; } }
+@media (min-width: 1000px) and (orientation: landscape) { .column-full { max-width: 1400px; } }
+/* the match screens' column, 480 px on the phone and 1000 px from 900 px wide, where their two columns stand */
+.column-split { max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+@media (min-width: 900px) { .column-split { max-width: 1000px; } }

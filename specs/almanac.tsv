@@ -1,0 +1,26 @@
+id	when	expect	file	dec
+ALM-010	block with a game rating on a season row	rejected: almanac	packages/contract/src/almanac.ts	DEC-29
+ALM-011	block with a number on a period row	rejected: almanac	packages/contract/src/almanac.ts	DEC-29
+ALM-012	build/almanac, the official bank's	accepted; legends=all of the pack; clubs.json gives every legend the pack clubs it played for by WM-144, read from its block, with the index's source date	packages/contract/src/almanac.ts	DEC-29
+ALM-013	any legend of the official bank, through build/almanac/index.json	found in the block the index names	packages/contract/src/almanac.ts	DEC-29
+ALM-015	season {"season":"1995/96","clubName":"Lucento","source":"editor"}	accepted	packages/contract/src/almanac.ts	DEC-35
+ALM-016	season {"season":"1995/96","clubName":"Lucento","apps":31,"source":"editor"}	accepted	packages/contract/src/almanac.ts	DEC-35
+ALM-017	national year {"year":1996,"apps":2,"source":"editor"} and award {"name":"Serie A","season":"1995/96","source":"editor"}	accepted	packages/contract/src/almanac.ts	DEC-35
+ALM-018	season {"season":"1995/96","clubName":"Lucento","apps":31,"rating":90,"source":"editor"}	rejected: almanac	packages/contract/src/almanac.ts	DEC-35
+ALM-022	award {"name":"UEFA Champions League / European Cup","season":"2000/01","team":"Isarburg","source":"sonar"}	accepted	packages/contract/src/almanac.ts	DEC-39
+ALM-024	a row at ITA labelled 2010 with months that close the season	2009/10	packages/contract/src/seasons.ts	DEC-40
+ALM-025	a row at ITA labelled 2010 with months that open the season	2010/11	packages/contract/src/seasons.ts	DEC-40
+ALM-026	a row at RUS labelled 2011 with months that close the season	2011/12	packages/contract/src/seasons.ts	DEC-40
+ALM-027	a row at BRA labelled 2010 with months that close the season	2010	packages/contract/src/seasons.ts	DEC-40
+ALM-028	a row at URU labelled 2000 with months that close the season	2000	packages/contract/src/seasons.ts	DEC-40
+ALM-029	a row at ARG labelled 2016 with months that close the season	2016	packages/contract/src/seasons.ts	DEC-40
+ALM-030	UEFA Super Cup 1995	1995/96	packages/contract/src/seasons.ts	DEC-40
+ALM-031	Supercopa de España 2021	2020/21	packages/contract/src/seasons.ts	DEC-40
+ALM-032	Trophée des Champions 2010	2010/11	packages/contract/src/seasons.ts	DEC-43
+ALM-033	Russian Super Cup 2008	2008	packages/contract/src/seasons.ts	DEC-43
+ALM-034	Russian Super Cup 2011	2011/12	packages/contract/src/seasons.ts	DEC-43
+ALM-035	Supercopa de Chile 2013	2013/14	packages/contract/src/seasons.ts	DEC-43
+ALM-036	CAF Super Cup 1995	1995	packages/contract/src/seasons.ts	DEC-43
+ALM-037	rows at ITA 2009/10 and 2010 closing it, both 11 apps and 0 goals	2009/10 11 0	packages/contract/src/seasons.ts	DEC-43
+ALM-038	season {"season":"2018","clubName":"Bergenau","apps":1,"source":"table","comeback":true}	accepted	packages/contract/src/almanac.ts	DEC-35
+ALM-039	season {"season":"2018","clubName":"Bergenau","apps":1,"source":"table","comeback":false}	rejected: almanac	packages/contract/src/almanac.ts	DEC-35

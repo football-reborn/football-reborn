@@ -1,0 +1,7 @@
+id	when	expect	file	dec
+PCK-061	fixture with people.0.appearance.hairStyle="mohawk"	rejected: look	packages/contract/src/validate.ts	
+PCK-062	fixture with people.0.appearance.lookSource=null; people.0.appearance.lookPhotoDate=null	rejected: look	packages/contract/src/validate.ts	
+PCK-063	fixture with people.0.appearance.beardStyle="none"; people.0.appearance.beardColour="red"	rejected: look	packages/contract/src/validate.ts	
+PCK-064	fixture with people.1.appearance.hair="Dark, short"	rejected: look	packages/contract/src/validate.ts	
+PCK-065	fixture with people.1.appearance.hairStyle="bald"; people.1.appearance.beardStyle="full"; people.1.appearance.beardColour="grey"; people.1.appearance.lookSource="editor"	accepted	packages/contract/src/validate.ts	
+PCK-114	fixture with people.0.appearance.lookSource a Wikipedia revision (https://en.wikipedia.org/w/index.php?title=<page>&oldid=<n>), first with no photo date, then with people.0.appearance.lookPhotoDate="1990"	accepted with no photo date; rejected: look with one	packages/contract/src/validate.ts	

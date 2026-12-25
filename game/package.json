@@ -1,0 +1,29 @@
+{
+  "name": "@football-reborn/game",
+  "version": "0.8.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@capacitor-community/keep-awake": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3",
+    "@football-reborn/contract": "0.1.0",
+    "@football-reborn/engine": "0.1.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "zustand": "5.0.8"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "4.1.17",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.1",
+    "tailwindcss": "4.1.17",
+    "vite": "7.3.8"
+  }
+}

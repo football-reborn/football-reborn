@@ -1,0 +1,158 @@
+/* The role shirt, the radar, the deals on Home and in the sheets, and the player card. */
+/* the role shirt, the credits glyph, the radar, the card's tabs, pitch and table */
+.role-shirt { display: inline-flex; flex: none; vertical-align: middle; }
+.role-shirt-1 { fill: var(--color-shirt-1); }
+.role-shirt-2 { fill: var(--color-shirt-2); }
+.role-shirt-3 { fill: var(--color-shirt-3); }
+.role-shirt-4 { fill: var(--color-shirt-4); }
+.money { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+/* a sign stands against the glyph, "−₵5.0M", with no space */
+.money-sign { margin-right: -2px; }
+/* in a key the amount keeps its small k and stands on the label's baseline */
+.btn .money { text-transform: none; letter-spacing: 0; line-height: 1; position: relative; top: -2px; }
+.credits { flex: none; align-self: center; fill: currentColor; }
+.radar { display: block; width: 100%; max-width: 380px; margin: 0 auto; }
+.radar-ring-a { fill: var(--color-raised); }
+.radar-ring-b { fill: var(--color-lit); }
+.radar-value { fill: var(--color-accent); }
+.radar-label { fill: var(--color-text); font-size: 13px; }
+.radar-cat { fill: var(--color-muted); font-weight: 600; font-stretch: 100%; letter-spacing: 0.06em; }
+.radar-num { font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
+.radar-dim .radar-num { fill: var(--color-muted); }
+/* the five categories, then the seasons and the contract; on a narrow card the two take the second row, half each */
+.card-details { container-type: inline-size; }
+.card-tabs { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.card-tab { grid-column: span 2; }
+.card-tab-wide { grid-column: span 5; }
+@container (min-width: 460px) {
+  .card-tabs { grid-template-columns: repeat(5, 1fr) repeat(2, 1.6fr); }
+  .card-tab, .card-tab-wide { grid-column: auto; }
+}
+.card-tab { min-height: var(--touch-min); background: var(--color-bg); color: var(--color-muted); border: 0; cursor: pointer; position: relative; }
+.card-tab[aria-selected='true'] { background: var(--color-raised); color: var(--color-accent); }
+.card-tab[aria-selected='true']::before { content: ''; position: absolute; left: 20%; right: 20%; top: 0; height: 3px; background: var(--color-accent); }
+.card-tab:focus-visible { color: var(--color-own); }
+.attr-list { display: grid; grid-template-columns: 1fr; }
+.attr-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--color-line); }
+@media (min-width: 560px) { .attr-list { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+.card-positions { display: flex; gap: 16px; align-items: flex-start; }
+.card-pitch { width: 150px; flex: none; height: auto; }
+.shirt-key { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+/* overflow-x auto makes the box a scroller on both axes, so containing both held a vertical swipe on the table even with no room;
+   it contains only the sideways axis, and a vertical swipe on it moves the page */
+.stats-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.stats-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stats-table th, .stats-table td { padding: 5px 4px; text-align: right; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+.stats-table th:first-child, .stats-table .stats-club { text-align: left; }
+.stats-table thead th { font-family: var(--font-sans); font-weight: 600; }
+.stats-table tbody th { font-weight: 500; }
+.stats-club { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-sans); }
+.stats-now { color: var(--color-accent); }
+/* a season's moves under its row, the row and its moves one block; the line wraps, so it never widens the table */
+.stats-table tr.stats-moved > *, .stats-table tr.stats-move:not(.stats-move-last) > * { border-bottom: 0; }
+.stats-table tr.stats-move > * { padding-top: 0; white-space: normal; text-align: left; color: var(--color-muted); font-family: var(--font-sans); font-size: 12px; }
+/* the line adds nothing to the columns' widths: it takes the width the season rows give its cell */
+.stats-move-line { width: 0; min-width: 100%; }
+.stats-table tfoot th, .stats-table tfoot td { border-bottom: 0; font-weight: 600; }
+.contract-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: baseline; }
+/* a deal on Home's decisions and at the head of the negotiation sheets. The categories wrap as label and value pairs; the money is
+   a grid of label-over-value cells, two to a row at every width; nothing scrolls sideways. The keys sit on one row when they fit;
+   else Accept, last and growing, wraps to a row of its own at full width. Two decisions one after the other are parted by a rule. */
+.deal { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.deal-cats { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+/* each category's code stands above its figure, so the five codes read as one head line over the five figures */
+.deal-cat { display: inline-flex; flex-direction: column; align-items: flex-start; white-space: nowrap; }
+.deal-cat .t-label { font-stretch: 87.5%; letter-spacing: 0.02em; }
+.deal-money { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-top: 4px; }
+.deal-money > div { min-width: 0; }
+.deal-money dt { font-stretch: 87.5%; letter-spacing: 0.04em; line-height: 1.25; }
+.deal-money dd { line-height: 1.3; }
+.deal-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.deal-keys > .btn-primary { flex: 1 0 auto; }
+/* on a phone the third key, Accept, takes a row of its own at the keys' full width, as on a card of several bids */
+@media (max-width: 599px) { .deal-keys > .btn:nth-child(3):last-child { flex: 1 0 auto; } }
+.decision-list > li + li { border-top: 1px solid var(--color-line); padding-top: 12px; }
+/* the club's market notice parts its lines by a rule, as the decisions block does */
+.moves-list > li + li { border-top: 1px solid var(--color-line); padding-top: 12px; }
+/* a bid on a card of several bids for one of the user's clones: the club and its bid, then its Decline, Negotiate and Accept. The
+   keys stand beside the club when the row is wide enough (the MatePad) and wrap under it on a phone, where Accept, last, takes a
+   row of its own at full width; bids are parted by a rule. */
+.bid-list > li + li, .fill-lines > li + li { border-top: 1px solid var(--color-line); }   /* fill-lines: two changes to the eleven,
+                                                                                             whose lines wrap on the phone */
+.bid-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; padding: 10px 0; }
+.bid-club { flex: 1 1 12rem; min-width: 0; }
+.bid-keys { flex: 0 1 auto; }
+.bid-keys > .btn:last-child { flex: 1 0 auto; }
+.card-art { position: relative; background: var(--color-bg); }
+/* the card as a popup over the screen it came from, over the sheets' black layer at every width, the plate edged in rust. One
+   column on a phone, two on the tablet's landscape width. */
+.card-backdrop { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.6); }
+.card-pop {
+  width: 100%; max-width: 520px; height: calc(100dvh - 40px); display: flex; flex-direction: column; box-sizing: border-box;
+  background: var(--color-bg); border-top: 2px solid var(--color-rust);
+}
+.card-pop-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--color-shade); border-bottom: 2px solid var(--color-ochre); }
+.card-pop-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 24px; }
+.card-pop-body:last-child { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+/* the card's action bar, Renew contract on the right. It never scrolls with the body and stands clear of the phone's system bar; a
+   reason in place of the offer reads on its left. Notes on top, the keys' grid under them */
+.card-pop-foot { flex: none; display: flex; flex-direction: column; gap: 8px; min-height: var(--touch-min); padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--color-shade); border-top: 2px solid var(--color-ochre); }
+/* the card's facts, one a line, the label in a column of its own and the figure or the box after it */
+.card-facts { display: flex; flex-direction: column; margin-top: 4px; }
+.card-facts:empty { display: none; }
+.card-fact { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 28px; }
+.card-fact > .t-label { white-space: nowrap; }
+/* the box itself is a 44 px square, as UI-016 asks of every input, transparent over the 24 px mark it draws */
+.card-box-hit { position: relative; display: flex; align-items: center; width: var(--touch-min); height: var(--touch-min); }
+.card-box { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.card-box:disabled { cursor: default; }
+.card-box-mark { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--color-muted); border-radius: 3px; background: var(--color-surface); pointer-events: none; }
+.card-box:checked + .card-box-mark { border-color: var(--color-accent); background: var(--color-accent); }
+.card-box:checked + .card-box-mark::after { content: ''; width: 6px; height: 12px; border: solid var(--color-on-accent); border-width: 0 3px 3px 0; transform: translateY(-2px) rotate(45deg); }
+.card-box:disabled + .card-box-mark { opacity: 0.45; }
+.card-box:focus-visible + .card-box-mark { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.card-fact-reason { margin: 0 0 6px; }
+/* WM-310: the card's Transfer status, its For sale and For loan boxes on one line, the Asking price line and the asking-price form
+   under it */
+.card-transfer { display: flex; flex-direction: column; padding-top: 4px; }
+/* the loan and the wage's shares as two facts, apart when the first one wraps */
+.card-loan { display: flex; flex-direction: column; gap: 6px; }
+.card-transfer-boxes { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
+.card-box-row { display: inline-flex; align-items: center; gap: 8px; min-height: var(--touch-min); cursor: pointer; }
+.card-asking-figure { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+/* the label stands on the price's baseline, so where the figure column is too narrow for the price and its key side by side (the
+   MatePad's card) the key goes under the price and the label stays level with the price */
+.card-asking-line { align-items: baseline; }
+.card-price-form { margin: 4px 0 8px; }
+/* the foot's keys in an even grid of two columns on the phone, each refusal under its key; a key alone stands right */
+.card-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.card-keys > .card-key:only-child { grid-column: 2; }
+.card-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.card-key > .btn { width: 100%; padding-inline: calc(var(--slant) + 4px); line-height: 1.15; text-align: center; }
+.card-cols { display: flex; flex-direction: column; gap: 16px; }
+.card-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card-head { display: flex; flex-direction: column; gap: 12px; }
+/* from 900 px wide the card stands centred over the sheets' black layer and ends above the tab bar (its 56 px keys and the bar's 2
+   px rule), so no tab's label lies under it */
+@media (min-width: 900px) {
+  .card-backdrop { --tabs-h: 58px; align-items: center; padding-bottom: var(--tabs-h); box-sizing: border-box; }
+  .card-pop { height: auto; max-height: calc(100dvh - var(--tabs-h) - 32px); border: 2px solid var(--color-rust); }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .card-backdrop { align-items: center; }
+  .card-pop { max-width: 1240px; width: calc(100vw - 64px); height: auto; max-height: calc(100dvh - var(--tabs-h) - 32px); border: 2px solid var(--color-rust); }
+  .card-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+  .card-head { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; }
+  .card-pitch { width: 170px; }
+  .card-keys { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 15rem); justify-content: end; }
+  .card-keys > .card-key:only-child { grid-column: auto; }
+  .card-head .card-art .figure { aspect-ratio: auto; }
+}
+/* the figure at half its height on the phone and the portrait tablet, centred in its band; the landscape card's 180 px column keeps
+   it whole, level with the name */
+.card-art .figure { display: block; width: 100%; height: auto; aspect-ratio: 300 / 120; }
+.card-art .card-code { position: absolute; left: 12px; top: 8px; }
+.card-art .card-role { position: absolute; right: 12px; top: 10px; }
+.card-art .card-number { position: absolute; right: 12px; bottom: 4px; display: flex; align-items: baseline; gap: 4px; color: var(--color-ochre); }
+.card-art .card-shirt { font-size: 34px; font-weight: 800; font-stretch: 62.5%; line-height: 1; }
+.card-art .card-shirt-no { font-size: var(--text-label); font-weight: 600; letter-spacing: 0.04em; }

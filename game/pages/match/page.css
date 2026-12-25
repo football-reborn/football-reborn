@@ -1,0 +1,362 @@
+/* the game's Saira and IBM Plex Mono, put in by assemble.mjs from game/src/styles/fonts/ */
+/*__FONTS__*/
+/* the game's tokens (game/src/styles/index.css), so the match screen and the game share one palette; the pitch, the kits and the
+   figures keep their own colours */
+:root{
+  --bg:#0e0b09;--surface:#1d1712;--lit:#2b2119;--raised:#33281e;--line:#55453a;--text:#f2e8d8;--muted:#bba98f;
+  --accent:#ffae2e;--accent-shade:#c27616;--on-accent:#1a1006;--own:#2fe8f2;--success:#9bd65e;--warning:#ff8a3d;--danger:#ff4b3a;
+  --glass:#080605;--surround:#120d09;--shade:#140f0c;--rust:#a4581e;--ochre:#c87a28;--slant:9px;
+  --font:'Saira','Arial Narrow',Arial,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;--fr-type-label:12px;--fr-type-body:15px;--fr-type-head:22px;--fr-type-title:34px;--fr-cut-button:7px;--fr-cut-panel:10px;--fr-cut:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font:500 var(--fr-type-body)/1.4 var(--font);font-stretch:87.5%;-webkit-text-size-adjust:100%;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:820px;margin:0 auto;padding:0 16px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.row1{display:flex;gap:8px;align-items:center;padding:6px 0 4px}
+/* the game's competition label (hosted): the kind's flat fill and glyph, the competition and its round */
+.compl{display:inline-flex;align-items:center;gap:6px;margin-right:auto;padding:2px 10px 2px 8px;font-size:var(--fr-type-label);font-weight:700;line-height:1.5;letter-spacing:.04em;text-transform:uppercase;color:var(--on-accent);clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compl[hidden]{display:none}.compl svg{flex:0 0 auto}.compl .r::before{content:'· ';opacity:.8}
+.compl[data-kind=league]{background:#bba98f}.compl[data-kind=national]{background:#ffae2e}.compl[data-kind=international]{background:#7fbcdc}.compl[data-kind=friendly]{background:var(--raised,#2a2f36);color:var(--text)}
+.tabs{display:flex;gap:4px;flex:1 1 auto;min-width:0}
+/* the game's buttons (game/src/styles/index.css §4): parallelograms slanted 9 px, a 1 px edge in line round a plate in raised, the
+   primary's plate in accent; a chip slanted 6 px, its plate in accent when chosen. The sample matches' tabs are chips */
+.btn,.tabs button{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:44px;
+  padding:0 calc(var(--slant) + 10px);border:0;cursor:pointer;background:var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:600;
+  font-stretch:87.5%;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;
+  clip-path:polygon(var(--slant) 0,100% 0,calc(100% - var(--slant)) 100%,0 100%)}
+.btn::before,.tabs button::before{content:'';position:absolute;inset:1px;z-index:-1;background:var(--raised);
+  clip-path:polygon(calc(var(--slant) - .5px) 0,100% 0,calc(100% - var(--slant) + .5px) 100%,0 100%)}
+.btn-primary{background:var(--accent);color:var(--on-accent);font-weight:700}.btn-primary::before{background:var(--accent)}
+.chip,.tabs button{--slant:6px;padding:0 10px}
+.chip.on,.chip[aria-pressed="true"],.tabs button.on{color:var(--on-accent)}
+.chip.on::before,.chip[aria-pressed="true"]::before,.tabs button.on::before{background:var(--accent)}
+.tabs button{flex:1 1 0;min-width:0;font-size:var(--fr-type-label);padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+.tabs button.long{white-space:normal;line-height:1.12;text-overflow:clip}
+.seg{display:flex;gap:2px;flex:0 0 auto}
+/* the full-screen key on the pitch's bottom-right corner, in and out of full screen; above the bottom band in full screen, a 44 px target,
+   the replay key at the opposite corner */
+#full{position:absolute;right:10px;bottom:calc(var(--padb,0px) + 10px);z-index:2;padding:0;width:52px;height:44px}#full svg{display:block;width:18px;height:18px}
+/* the zones key is a small neutral key on the pitch's corner, 8 px left of the full-screen key and on the same bottom */
+#zone{position:absolute;right:70px;bottom:calc(var(--padb,0px) + 10px);z-index:2;height:44px;min-height:44px;padding:0 14px;font-size:var(--fr-type-label)}
+.board{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 0 4px}
+.team{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;font-size:var(--fr-type-body);letter-spacing:-.01em}
+.team span{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15;min-width:0;overflow-wrap:normal} /* fitClub() keeps the name on whole words */
+.team.a{justify-content:flex-end;text-align:right}
+/* when a club's name does not fit beside the score whole, on its lines, at the label's size, the two clubs stand one under the
+   other, each with its kit first, the score and the minute on their right (fitClubs); a club's name is never cut */
+.board.long{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+.board.long .team.h{grid-column:1;grid-row:1}
+.board.long .team.a{grid-column:1;grid-row:2;flex-direction:row-reverse;justify-content:flex-end;text-align:left}
+.board.long .mid{grid-column:2;grid-row:1/span 2}
+.kit{flex:0 0 auto;width:16px;height:20px;display:block;clip-path:polygon(15% 0,85% 0,100% 22%,82% 30%,82% 100%,18% 100%,18% 30%,0 22%)}
+.mid{text-align:center;line-height:1.1}
+.score{font-size:var(--fr-type-title);font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score.pulse{animation:pulse 1.4s ease-out}
+@keyframes pulse{0%{color:var(--accent);transform:scale(1.25)}100%{color:var(--text);transform:scale(1)}}
+.clock{font-size:var(--fr-type-body);font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;min-width:4.5em}
+.prog{position:relative;height:4px;background:var(--surface);margin:0 0 4px}
+.prog i{position:absolute;left:0;top:0;bottom:0;right:0;background:var(--accent-shade);transform-origin:0 50%;transform:scaleX(0);will-change:transform}
+.prog b{position:absolute;top:-2px;width:3px;height:8px;background:var(--accent)}
+.say{position:relative;margin:6px 0 6px;padding:8px 12px 8px 14px;background:var(--surface);
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-panel)) 0,100% var(--fr-cut-panel),100% 100%,var(--fr-cut-panel) 100%,0 calc(100% - var(--fr-cut-panel)));
+  display:flex;gap:10px;align-items:flex-start;overflow:hidden}
+.say::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--line)}
+.say.goal::before{background:var(--accent)}.say.stop::before{background:var(--danger)}.say.post::before{background:var(--own)}
+.say .sm{flex:0 0 auto;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;padding-top:.08em}
+.say p{margin:0;font-weight:500;line-height:1.3}
+/* the box above the pitch has two tabs, the commentary and the match statistics */
+.saytabs{display:flex;gap:2px;margin:6px 0 0}
+/* the game's tabs: the chosen one in accent with a parallelogram strip along its top */
+.saytabs button{position:relative;min-height:0;height:32px;padding:0 12px;background:none;border:0;color:var(--muted);
+  font-size:var(--fr-type-label);font-weight:600;font-stretch:100%;letter-spacing:.08em;text-transform:uppercase}
+.saytabs button.on{color:var(--accent)}
+.saytabs button.on::before{content:'';position:absolute;top:0;left:8px;right:8px;height:4px;background:var(--accent);clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.saytabs+.say,.saytabs~.stats{margin-top:0}
+.say[hidden],.stats[hidden]{display:none}
+/* the statistics stand in a page that scrolls (in the right column at landscape), so where they fit, and at their top or their
+   end, a swipe on them moves the page */
+.stats{position:relative;margin:0 0 6px;padding:2px 12px 4px 14px;background:var(--surface);overflow-y:auto;
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-panel)) 0,100% var(--fr-cut-panel),100% 100%,var(--fr-cut-panel) 100%,0 calc(100% - var(--fr-cut-panel)))}
+.stats ol{list-style:none;margin:0;padding:0;display:grid;column-gap:22px}
+.stats li{display:grid;grid-template-columns:minmax(2.4em,max-content) minmax(0,1fr) minmax(2.4em,max-content);column-gap:8px;align-items:center;
+  min-height:23px;border-bottom:1px solid var(--lit);font-variant-numeric:tabular-nums;line-height:1.2}
+.stats .v{font-weight:700;white-space:nowrap}.stats .v.a{text-align:right}
+.stats .v b{font-weight:700}.stats .v small{font-size:var(--fr-type-label);font-weight:500;color:var(--muted);margin:0 .35em}
+.stats .l{text-align:center;color:var(--muted);font-size:var(--fr-type-label);white-space:normal;overflow-wrap:normal;text-overflow:clip} /* a statistic's label wraps between its words rather than being cut */
+/* on a phone the other statistics stay hidden until the All statistics key is tapped */
+.stats:not(.two):not(.all) li[data-more]{display:none}
+/* in two columns every statistic shows, so the All statistics key is hidden */
+.stats.two #statMore{display:none}
+/* the All statistics key stands centred under the rows */
+#statMore{display:flex;margin:8px auto 0}
+.stats .bar{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:3px;height:5px;margin:0 0 5px}
+.stats .bar.split{display:flex}
+.stats .bar span{position:relative;background:var(--raised)}
+.stats .bar i{position:absolute;top:0;bottom:0;display:block}
+.stats .bar span:first-child i{right:0}.stats .bar span:last-child i{left:0}
+.stats .bar.split i{position:static;height:100%}
+@media (min-width:700px){.stats li{min-height:26px}}
+.nm{white-space:nowrap}
+.pitchwrap{display:flex;justify-content:center;position:relative}
+/* with Statistics on, outside full screen, the statistics take the pitch's place */
+body.stats-on:not(.full) .pitchwrap{display:none}
+.replay{position:absolute;left:10px;top:calc(var(--padt,0px) + 10px);display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--danger);background:var(--bg);
+  clip-path:polygon(0 0,calc(100% - var(--fr-cut-button)) 0,100% var(--fr-cut-button),100% 100%,var(--fr-cut-button) 100%,0 calc(100% - var(--fr-cut-button)));font-size:var(--fr-type-label);letter-spacing:.06em}
+.replay[hidden]{display:none}
+.tabs[hidden]{display:none}
+.replay b{color:var(--danger);animation:rblink 1.1s infinite}
+.replay span{color:var(--text);font-weight:600;padding-left:8px;border-left:1px solid var(--line)}
+@keyframes rblink{0%,55%{opacity:1}60%,100%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.replay b{animation:none}}
+canvas{display:block;touch-action:manipulation;width:100%}
+.xi{margin:0 0 8px;background:var(--surface)}
+.xi .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 8px 8px}
+.xi .col{min-width:0}
+.xi .xh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 2px 4px;border-bottom:1px solid var(--line);font-size:var(--fr-type-label)}
+.xi .xh span{color:var(--muted);margin-left:auto;font-size:var(--fr-type-label);flex:none}
+/* a line-up's head gives its club's name whole, wrapping only between its words; the formation goes under it when it does not
+   fit beside. A name of either side with a word wider than its column puts the two line-ups one under the other (fitXI) */
+.xi .xh b{flex:1 1 0;min-width:min-content}
+.xi .cols.one{grid-template-columns:minmax(0,1fr)}
+.xi ol{list-style:none;margin:0;padding:0}
+.xi li{display:grid;grid-template-columns:2.5em minmax(0,1fr) 3.6ch;align-items:center;height:24px;font-size:var(--fr-type-label);border-bottom:1px solid var(--lit)}
+.xi .ro{font-size:var(--fr-type-label);font-weight:600;color:var(--muted);letter-spacing:.02em}
+.xi .nm{min-width:0}
+.xi .rt{width:3.6ch;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;height:20px;line-height:20px}
+.xi .rt.up{animation:rup 1.8s ease-out}.xi .rt.down{animation:rdown 1.8s ease-out}
+@keyframes rup{0%,25%{background:#1d5a3a;color:#86f2b6}100%{background:transparent;color:var(--text)}}
+@keyframes rdown{0%,25%{background:#5e2030;color:#ffa3ab}100%{background:transparent;color:var(--text)}}
+.xi li.gone{color:var(--muted)}.xi li.gone .rt{font-weight:500}
+.xi li.empty .nm{color:var(--muted)}
+.xi .offh{font-size:var(--fr-type-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 2px 2px}
+@media (min-width:700px){.xi li{height:26px;font-size:var(--fr-type-body)}.xi .ro{font-size:var(--fr-type-label)}.xi .cols{gap:16px;padding:0 12px 10px}}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 6px}
+.duel div{min-width:0;line-height:1.2;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:7px;align-items:center}
+.duel .r{max-width:9em}
+@media (max-width:699px){.duel .r{display:none}}
+.duel .k{align-self:center;font-size:var(--fr-type-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+  border-left:4px solid var(--line);padding-left:6px;min-width:5.3em}
+/* a clone's name stands whole beside its key; when the widest name of the line-ups does not fit in a half, the two lines go one
+   under the other (fitDuel), and a name wider than the whole line breaks between its words */
+.duel b{font-weight:600;overflow-wrap:normal}
+.duel.one{grid-template-columns:minmax(0,1fr);gap:4px}
+.duel .r{font-size:var(--fr-type-label);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;gap:4px;align-items:stretch;margin:0 0 6px}
+.ctl .btn{flex:.9 1 0;min-width:0;padding:0 4px}
+.ctl .btn-primary{flex:1.1 1 0;font-size:var(--fr-type-body)}
+/* Play is a neutral key at the size it had as primary */
+.ctl .play{flex:1.1 1 0;font-size:var(--fr-type-body)}
+/* Changes is the band's primary key, taking 1.3 shares, its word at the other keys' size so it stays inside its sides in full screen */
+.ctl #stop{flex:1.3 1 0;font-size:14px}
+/* a hidden Changes key takes no room in the band (not hosted) */
+.ctl #stop[hidden]{display:none}
+.ctl .seg{flex:3.4 1 0}.ctl .seg .btn{flex:1 1 0}
+/* out of full screen the keys' band sticks to the bottom of the viewport, so the controls stay on screen while the page scrolls */
+body:not(.full) .ctl{position:sticky;bottom:0;z-index:4;background:var(--bg);padding:4px 0 calc(4px + env(safe-area-inset-bottom));margin:0}
+/* on a phone the keys' band takes two rows: the minute keys, Play and the speeds on the first, Skip to… and Changes each half the band on the second */
+@media (max-width:699px){
+  body:not(.full) .ctl{flex-wrap:wrap;gap:3px}
+  body:not(.full) .ctl #prev{flex-basis:19%}
+  body:not(.full) .ctl #play{flex-basis:13%}
+  body:not(.full) .ctl #next{flex-basis:19%}
+  body:not(.full) .ctl .seg{flex-basis:45%}
+  body:not(.full) .ctl #end,body:not(.full) .ctl #stop{flex:1 1 calc(50% - 1.5px)}
+  /* the two-row band keeps the commentary, the statistics and the duel closer, so the band still ends inside the first screen */
+  body:not(.full) .say,body:not(.full) .stats{margin-bottom:3px}
+  body:not(.full) .duel{margin:3px 0}
+}
+.meta{margin:4px 0 8px;font-size:var(--fr-type-label);color:var(--muted)}
+.list{list-style:none;margin:0 0 40px;padding:0;background:var(--surface)}
+.list li{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;line-height:1.35}
+.list li .m{flex:0 0 3.3em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.clock .add{display:inline-block;margin-left:.2em;padding:0 .3em;background:var(--glass);border:1px solid var(--line);color:var(--success);font-size:.85em;line-height:1.3}
+.list li.goal{background:var(--lit)}.list li.goal .t{color:var(--accent);font-weight:600}
+.list li.stop{background:#2e1410}.list li.stop .t{color:var(--danger);font-weight:600}
+.list li.sub .t::after{content:"  ⇄";color:var(--own)}
+.list li.post{background:var(--raised);color:var(--own);font-weight:600}
+.list li.cur{box-shadow:inset 4px 0 0 var(--accent);background:var(--raised)}
+@media (min-width:700px){
+  .team{font-size:var(--fr-type-head)}
+  .tabs button,.seg button{font-size:var(--fr-type-body);min-height:42px}
+}
+/* landscape tablet or desktop: the pitch on the left, the line-ups and the told lines in a column on the right that scrolls by itself */
+@media (min-width:1000px) and (orientation:landscape){
+  .wrap{max-width:1560px}
+  main.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,32%);gap:16px;align-items:start}
+  .side{position:sticky;top:calc(var(--toph,130px) + 10px);max-height:calc(100vh - var(--toph,130px) - 20px);overflow-y:auto;overscroll-behavior:contain}
+  .side .list{margin-bottom:0}
+}
+@media (min-width:700px){:root{--fr-type-title:44px}}
+/* sound and names in one small panel at the top right of every screen, 24 px high at every width; the same block on the intro */
+.panel{position:fixed;z-index:30;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:4px;height:24px}
+.panel .seg{display:flex;gap:2px}
+/* the panel's keys are the game's chips, 24 px high */
+.panel .btn,.mini{min-height:0;min-width:0;height:24px;margin:0;padding:0 10px;font-size:var(--fr-type-label);line-height:1}
+.mini{display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.panel .snd{width:34px;padding:0}
+.panel .snd svg{display:block;width:14px;height:14px}
+.panel .snd[aria-pressed="true"] .off,.panel .snd[aria-pressed="false"] .on{display:none}
+/* the names key is the game's NameSwitch (game/src/components/NameSwitch.tsx): a back key slanted 6 px, its plate in raised in either
+   mode, the switch glyph in the text's colour (Icon.tsx) and the name of the mode shown; the label keeps the longer word's width, so the
+   head does not move at a flip */
+.btn-back{--slant:6px}
+.panel #names{gap:6px}
+.panel #names svg{display:block;flex:0 0 auto;width:14px;height:14px}
+.panel #names .nsw{display:inline-flex;flex-direction:column}.panel #names .nsw::after{content:attr(data-w);height:0;overflow:hidden;visibility:hidden}
+/* DEC-62: the row that tells the switch's story, once, under the panel, in the intro's teletext; the same block there. A name
+   inside a line keeps its text's style while it changes */
+.told{position:fixed;z-index:40;top:calc(38px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));border:1px solid var(--own);background:var(--glass);cursor:pointer;transition:opacity .35s ease-in} /* the told row fades out when it leaves */
+.told.gone{opacity:0;pointer-events:none} /* the told row's faded-out state */
+.told .tt{--cw:min(15px,calc((100vw - 34px) / 40));width:calc(var(--cw) * 40);padding:calc(var(--cw) * .5) 0;background:var(--glass);color:var(--text);
+  font-family:var(--font);font-weight:500;font-size:calc(var(--cw) * 1.5);line-height:calc(var(--cw) * 1.9)}
+.told .tt-r{display:block;height:calc(var(--cw) * 1.9);white-space:nowrap;overflow:hidden}
+.told .tt-r>span{display:inline-block;width:var(--cw);text-align:center;white-space:pre;vertical-align:top}
+.told .c-o{color:var(--own)}
+[data-alt]{font-style:normal}
+/* the header keeps the panel's width free on its right */
+.row1{padding-right:calc(var(--panel-w,150px) + env(safe-area-inset-right))}
+/* on a phone held upright the competition's label takes the first line beside the panel, so its name and round are read whole */
+@media (max-width:699px) and (min-height:500px){
+  /* the header's first row keeps the panel's width free on its right and is at least as tall as the panel */
+  body:not(.full) .row1{flex-wrap:nowrap;padding-right:calc(var(--panel-w,150px) + env(safe-area-inset-right));min-height:40px}
+  /* the competition's label is one run of text that wraps between its words onto a second line instead of being cut; the
+     round ("· Matchday 1") goes to the next line whole when it does not fit after the name, and wraps between its own words only
+     when it is wider than the label */
+  body:not(.full) .compl{order:1;display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+  body:not(.full) .compl svg{display:inline-block;vertical-align:-1px;margin-right:6px}
+  body:not(.full) .compl .r{display:inline-block;margin-left:.35em}
+  body:not(.full) .compl .r::before{content:'·\00a0'}
+}
+/* the game's components and type (game/src/styles/index.css §3, §4) on every part of the page, so the match and the game read as
+   one */
+/* the screen head over the game's bands: shade, then surface 6 px, lit 5 px, rust 4 px and ochre 2 px */
+.top{background:var(--shade);border-bottom:0;padding-bottom:17px}
+.top::before,.top::after{content:'';position:absolute;left:0;right:0;pointer-events:none}
+.top::before{bottom:6px;height:11px;background:var(--lit);border-top:6px solid var(--surface)}
+.top::after{bottom:0;height:6px;background:var(--rust);border-bottom:2px solid var(--ochre)}
+/* the clubs in the game's heading type, the score in its title type */
+.team{font-size:20px;font-weight:700;font-stretch:62.5%;text-transform:uppercase;letter-spacing:.03em}
+.team span{line-height:1.05}
+.score{font-size:42px;font-weight:800;font-stretch:62.5%;line-height:1;letter-spacing:.01em}
+@media (min-width:700px){.team{font-size:var(--fr-type-head)}.score{font-size:52px}}
+/* the game's progress bar: 6 px, the track in raised, the minutes played in accent */
+.prog{height:6px;background:var(--raised);margin:2px 0 6px}
+.prog i{background:var(--accent)}
+.prog b{top:-2px;height:10px;background:var(--text)}
+/* the game's panels: square, the top-right corner sliced 14 px; a 4 px strip on the left for a goal, a stop or a break */
+.say,.stats,.xi .cols,.list{clip-path:polygon(0 0,calc(100% - var(--fr-cut)) 0,100% var(--fr-cut),100% 100%,0 100%)}
+.say{padding:10px 12px 12px 16px}
+.say::before{background:none}
+.say.goal,.say.stop,.say.post{padding-left:20px}
+.stats{padding:6px 12px 8px 16px}
+/* the game's labels: 12 px, semibold, upper case, spaced; its notes; its figures in IBM Plex Mono */
+.stats .l,.duel .k,.xi .ro,.xi .offh,.xi .xh span{font-size:var(--fr-type-label);font-weight:600;font-stretch:100%;text-transform:uppercase;letter-spacing:.08em}
+.meta{font-size:var(--fr-type-label);font-weight:500;line-height:1.4}
+.meta-key{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer} /* a referee's or a manager's card */
+.ck{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px} /* a clone's name opens his card */
+.ck:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.stats .v,.xi .rt,.list li .m{font-family:var(--mono);font-weight:500;font-stretch:100%;font-variant-numeric:tabular-nums}
+/* the game's rows: a 1 px line under each */
+.stats li,.xi li{border-bottom-color:var(--line)}
+/* the line-ups open under a plain heading, the game's section head */
+.xi{background:none}
+.xi .xih{margin:0;padding:4px 0 0;font-size:var(--fr-type-head);font-weight:700;font-stretch:62.5%;letter-spacing:.03em;line-height:1.1;text-transform:uppercase;color:var(--text)}
+.xi .cols{margin-top:8px;padding:10px 12px 12px 16px;background:var(--surface)}
+.xi li{grid-template-columns:2.5em minmax(0,1fr) auto}.xi .rt{width:auto;min-width:3ch;margin-left:6px}
+/* what each clone has done so far, after his name, each mark with its minute: a ball per goal, a boot per assist, the cards, an
+   injury cross, the change arrow. The name reads whole: it wraps only between its words, and when the marks do not fit beside it they go
+   under it, in the row */
+.xi li{height:auto;min-height:24px;padding:1px 0}
+.xi .who{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:1px;min-width:0}
+.xi .who .nm{flex:0 1 auto;min-width:min-content;max-width:100%}
+.xi .who.split .nm{flex-basis:100%}
+.xi .mk{display:inline-flex;align-items:center;gap:2px;flex:none;white-space:nowrap;font-family:var(--mono);font-size:11px;font-weight:500;
+  font-stretch:100%;line-height:16px;color:var(--muted)}
+.xi .mk svg{display:block;flex:none;width:9px;height:9px}
+.xi .mk[data-k="goal"]{color:var(--text)}
+@media (min-width:700px){.xi li{height:auto;min-height:26px}.xi .mk{font-size:12px}.xi .mk svg{width:10px;height:10px}}
+/* each line gives the clone's condition of the minute out of 100 (WM-159) beside his rating, under a header row naming the two
+   columns; below 75 (WM-80) in the style guide's warning colour. Each column is as wide as its head (fitCols), so the numbers stand under
+   it on every line */
+.xi li,.xi .xc{grid-template-columns:2.5em minmax(0,1fr) var(--cdw,4ch) var(--rtw,4ch)}
+.xi .xc{display:grid;align-items:end;padding:4px 0 2px;border-bottom:1px solid var(--line)}
+.xi .xc span{grid-row:1;white-space:nowrap;text-align:center;font-size:var(--fr-type-label);font-weight:600;font-stretch:100%;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.xi .xc .cdh{grid-column:3;padding:0 3px}.xi .xc .rth{grid-column:4;padding:0 0 0 6px}
+.xi .cd{font-family:var(--mono);font-weight:500;font-stretch:100%;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.xi .cd.lo{color:var(--warning)}
+.xi .rt{margin-left:6px;white-space:nowrap}
+/* each side's scorers under the score, in its own column, with each goal's minute; the list grows as the goals come */
+.scorers{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;padding:0 0 4px;font-size:var(--fr-type-label);line-height:1.35;color:var(--muted)}
+.scorers[hidden]{display:none}
+.scorers ol{list-style:none;margin:0;padding:0;min-width:0}
+.scorers ol+ol{text-align:right}
+.scorers li{overflow-wrap:normal}
+/* the name and the minute are each one box as tall as the row, so two scorers of one side never overlap (inline, the font's
+   box is taller than the 1.35 line and reached into the next row in full screen at the MatePad in portrait) */
+.scorers .snm{display:inline-block;color:var(--text);font-weight:600}
+.scorers b{display:inline-block;font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}
+@media (min-width:700px){.xi .cols{padding:10px 12px 12px 16px}}
+/* on a screen under 500 px high the head is one line (the score, the minute and Stop; Full screen on the pitch) that scrolls away with the page,
+   and the pitch comes right under it, then the keys, then the commentary */
+@media (max-height:499px){
+  body:not(.full) .top{position:relative;padding-bottom:2px}
+  body:not(.full) .top::before{display:none}
+  body:not(.full) .top::after{height:2px;border:0}
+  body:not(.full) .top .wrap{display:flex;align-items:center;gap:10px;padding-right:calc(var(--panel-w,150px) + 24px + env(safe-area-inset-right))}
+  body:not(.full) .row1{order:2;padding:4px 0;flex:0 0 auto}
+  body:not(.full) .board{flex:1 1 auto;min-width:0;padding:2px 0}
+  body:not(.full) .mid{display:flex;align-items:baseline;gap:8px}
+  body:not(.full) .score{font-size:30px}
+  body:not(.full) .clock{min-width:3em}
+  body:not(.full) .team{font-size:var(--fr-type-body)}
+  body:not(.full) .team span{-webkit-line-clamp:1}
+  body:not(.full) .prog{display:none}
+  body:not(.full) .scorers{display:none}
+  body:not(.full) .stage{display:flex;flex-direction:column}
+  body:not(.full) .pitchwrap{order:1;margin-top:4px}
+  body:not(.full) .ctl{order:2;margin-top:4px}
+  body:not(.full) .saytabs,body:not(.full) .say,body:not(.full) .stats{order:3}
+  body:not(.full) .duel{order:4}
+}
+/* the pitch full screen: the canvas over the whole screen, the score and the minute along its top edge, Play, the speeds and Stop
+   along its bottom edge, each a solid band; the key that leaves full screen on the pitch's bottom-right corner */
+body.full{overflow:hidden}
+body.full .pitchwrap{position:fixed;inset:0;z-index:1;background:var(--surround)}
+body.full .top{position:fixed;top:0;left:0;right:0;z-index:6;padding-bottom:2px}
+body.full .top::before{display:none}
+body.full .top::after{height:2px;border:0}
+body.full .top .wrap{max-width:none;padding:0 calc(var(--panel-w,150px) + 20px + env(safe-area-inset-right)) 0 12px}
+body.full .row1,body.full .prog,body.full .saytabs,body.full .say,body.full .stats,body.full .duel,body.full .side,body.full #prev,body.full #next,body.full #zone{display:none}
+body.full .board{padding:4px 0;min-height:36px}
+body.full .scorers{margin-right:calc(12px - var(--panel-w,150px) - 20px - env(safe-area-inset-right));padding-bottom:3px}
+body.full .mid{display:flex;align-items:baseline;gap:8px}
+body.full .score{font-size:28px}
+body.full .clock{min-width:3em}
+body.full .team{font-size:var(--fr-type-body)}
+body.full .team span{-webkit-line-clamp:1}
+body.full .board.long .team span{-webkit-line-clamp:2}
+body.full .ctl{position:fixed;left:0;right:0;bottom:0;z-index:6;margin:0;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:var(--shade);border-top:2px solid var(--rust)}
+body.full .ctl .btn{padding:0 2px}
+body.full .ctl #stop{flex:1.5 1 0}
+body.full .ctl .seg{flex:2.5 1 0} /* Skip to… needs more room, so the speeds give way and Changes keeps its word inside its sides */
+body.full .ctl #end{flex:1.7 1 0}
+/* End beside the speeds, and its sheet: the game's sheet (game/src/styles/index.css), a solid plate from the bottom on a phone and a
+   dialog from 700 px wide, no veil over the page (P8); the sheet is the confirm, nothing plays on until a choice is tapped */
+.ctl #end{flex:1 1 0}
+#end[hidden]{display:none}
+.endsheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.endsheet[hidden]{display:none}
+.endbox{width:100%;max-width:480px;background:var(--surface);border-top:2px solid var(--rust);padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.endbox h2{margin:0;font-size:var(--fr-type-head);font-weight:700;font-stretch:62.5%;text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+.endbox p{margin:0;color:var(--muted)}
+.endbox .btn{width:100%}.endbox .btn[hidden]{display:none}
+@media (min-width:700px){.endsheet{align-items:center}}
+/* a phone held upright in full screen: the sound and names keys keep the top line, and the board takes the whole width under them,
+   so the clubs' names keep their room beside the score */
+@media (max-width:699px) and (orientation:portrait){
+  body.full .top .wrap{padding:calc(30px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 12px}
+  body.full .scorers{margin-right:0}
+}
+@media (min-width:700px){body.full .ctl{justify-content:center}body.full .ctl .btn,body.full .ctl .seg,body.full .ctl #stop,body.full .ctl #end{flex:0 0 auto}body.full .ctl .btn{padding:0 18px}body.full .ctl .seg .btn{padding:0 14px}}

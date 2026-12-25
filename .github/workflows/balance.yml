@@ -1,0 +1,107 @@
+# The balance harness runs on GitHub's runners, by hand, one job a cell of seeds x sizes, in parallel:
+#   gh workflow run balance.yml --ref <branch> -f args='SEASONS=100'
+#   gh workflow run balance.yml --ref <branch> -f target=balance-long -f args='YEARS=25 RUNS=1 BANDS=all' -f sizes='2s 3s 4s' -f seeds='1 2 3 4'
+# A make target runs `make <target> <args> SEED=<seed>`, with `WORLD=1 SIZE=<size>` in a cell of a size (balance-long only).
+# Each cell keeps reports/balance/ and out/ as the artifact balance-<seed>-<size>, 7 days, and writes the log's end in
+# the run's summary. To measure a pull request, a maintainer pushes its commit to a branch and starts the run from that
+# branch, so that its code never shares main's caches. A newer run of the same target on the same branch cancels the older one.
+name: balance
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: The make target
+        type: choice
+        options: [balance, balance-long, balance-sliders, balance-tactics, balance-signal]
+        default: balance
+      args:
+        description: Make variables for every cell (SEASONS=100; WORLD=1; YEARS=25 RUNS=1 BANDS=all)
+        default: SEASONS=100
+      seeds:
+        description: Seeds, space-separated, one cell each
+        default: '1'
+      sizes:
+        description: World sizes for balance-long (2 2s 3 3s 4 4s), space-separated, one cell each; empty for none
+        default: ''
+concurrency:
+  group: balance-${{ github.ref_name }}-${{ inputs.target || 'balance' }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  MAX_CELLS: 24
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cells: ${{ steps.plan.outputs.cells }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.13.1
+          package-manager-cache: false
+      - id: plan
+        env:
+          TARGET: ${{ inputs.target || 'balance' }}
+          SEEDS: ${{ inputs.seeds || '1' }}
+          SIZES: ${{ inputs.sizes }}
+        run: |
+          case "$TARGET" in balance|balance-long|balance-sliders|balance-tactics|balance-signal) ;; *) echo "unknown target: $TARGET" >&2; exit 1 ;; esac
+          case "$TARGET" in balance-long) ;; *) [ -z "$SIZES" ] || { echo "sizes apply to balance-long only, not $TARGET" >&2; exit 1; } ;; esac
+          cells=$(node -e '
+            const [seeds, sizes, max] = [process.argv[1].split(/\s+/).filter(Boolean), process.argv[2].split(/\s+/).filter(Boolean), Number(process.argv[3])]
+            if (!seeds.length || !seeds.every((s) => /^\d+$/.test(s))) throw new Error(`seeds must be numbers: ${process.argv[1]}`)
+            if (!sizes.every((s) => /^[234]s?$/.test(s))) throw new Error(`sizes must be among 2 2s 3 3s 4 4s: ${process.argv[2]}`)
+            const cells = seeds.flatMap((seed) => (sizes.length ? sizes : [""]).map((size) => ({ seed, size })))
+            if (cells.length > max) throw new Error(`${cells.length} cells, at most ${max}`)
+            console.log(JSON.stringify(cells))
+          ' "$SEEDS" "$SIZES" "$MAX_CELLS")
+          echo "cells=$cells" >> "$GITHUB_OUTPUT"
+          echo "$TARGET: $cells"
+
+  run:
+    needs: plan
+    name: seed ${{ matrix.seed }}${{ matrix.size && format(' size {0}', matrix.size) || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.cells) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Run
+        env:
+          TARGET: ${{ inputs.target || 'balance' }}
+          ARGS: ${{ inputs.args || 'SEASONS=100' }}
+          SEED: ${{ matrix.seed }}
+          SIZE: ${{ matrix.size }}
+          OUT: ${{ github.workspace }}/out
+        run: |
+          mkdir -p "$OUT"
+          set -o pipefail
+          # shellcheck disable=SC2086
+          make "$TARGET" $ARGS SEED="$SEED" ${SIZE:+WORLD=1 SIZE=$SIZE} 2>&1 | tee "$OUT/log.txt"
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          OUT: ${{ github.workspace }}/out
+          SEED: ${{ matrix.seed }}
+          SIZE: ${{ matrix.size }}
+        run: |
+          { echo "### seed $SEED $SIZE"; echo '```'; tail -n 80 "$OUT/log.txt" 2>/dev/null || echo "no log: the run did not start"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: balance-${{ matrix.seed }}-${{ matrix.size || 'default' }}
+          path: |
+            reports/balance/
+            out/
+          retention-days: 7
+          if-no-files-found: ignore

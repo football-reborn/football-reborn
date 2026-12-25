@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="The newspaper">
+  <title>The newspaper</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#55453a" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#f2e8d8" fill-rule="evenodd" d="M20 14 L66 14 L80 28 L80 86 L20 86 Z"/>
+  <path data-part="mark" fill="#0e0b09" fill-rule="evenodd" d="M27 21 L62 21 L62 35 L27 35 Z"/>
+  <path data-part="mark" fill="#a4581e" fill-rule="evenodd" d="M27 42 L73 42 L73 51 L27 51 Z"/>
+  <path data-part="mark" fill="#55453a" fill-rule="evenodd" d="M27 57 L73 57 L73 62 L27 62 Z M27 67 L73 67 L73 72 L27 72 Z M27 77 L58 77 L58 82 L27 82 Z"/>
+</svg>

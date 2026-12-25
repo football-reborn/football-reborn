@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Match Commentary</title>
+<link rel="icon" href="data:,">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<!-- sound and names, as on every screen of the intro; the names key is the game's one key with the switch icon -->
+<div class="panel" id="panel">
+  <button class="snd btn chip" id="snd" data-testid="btn-sound" aria-pressed="false" aria-label="Sound off" title="Sound"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="btn btn-back" id="names" data-testid="btn-name-switch" aria-pressed="false" aria-label="Showing the clones’ names; switch to the legends’ names"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" data-icon="switch"><path d="M3 6L16 6L16 2L22 8L16 14L16 10L3 10Z M21 14L8 14L8 10L2 16L8 22L8 18L21 18Z" fill="currentColor" fill-rule="evenodd"/></svg><span class="nsw" id="namesT" data-w="Legends">Clones</span></button>
+</div>
+<header class="top"><div class="wrap">
+  <div class="row1">
+    <p class="compl" id="comp" data-testid="match-comp" hidden></p>
+    <nav class="tabs" id="tabs" aria-label="Matches"></nav>
+  </div>
+  <div class="board">
+    <div class="team h"><i class="kit" id="hc"></i><span id="hn"></span></div>
+    <div class="mid"><div class="score" id="sc">0 – 0</div><div class="clock" id="mi">1'</div></div>
+    <div class="team a"><span id="an"></span><i class="kit" id="ac"></i></div>
+  </div>
+  <div class="scorers" id="scorers" data-testid="match-scorers" hidden><ol id="sg0"></ol><ol id="sg1"></ol></div>
+  <div class="prog" id="prog"><i id="pb"></i></div>
+</div></header>
+<main class="wrap">
+  <div class="stage">
+  <div class="saytabs" id="sayTabs" role="tablist" aria-label="Above the pitch"><button role="tab" id="tabSay" class="on" aria-selected="true" aria-controls="sayBox" data-testid="tab-commentary">Commentary</button><button role="tab" id="tabStats" aria-selected="false" aria-controls="statBox" data-testid="tab-stats">Statistics</button></div>
+  <section class="say" id="sayBox" role="tabpanel" aria-live="polite"><span class="sm" id="sayMin">1'</span><p id="say"></p></section>
+  <section class="stats" id="statBox" role="tabpanel" aria-label="Match statistics" data-testid="panel-stats" hidden><ol id="statList"></ol><button class="btn" id="statMore" data-testid="btn-stats-all" aria-expanded="false" aria-controls="statList">All statistics</button></section>
+  <div class="pitchwrap" id="pw"><canvas id="cv" aria-label="Pitch"></canvas><button class="replay" id="replay" hidden aria-label="Replay: back to live"><b>⟲ REPLAY</b><span>LIVE ›</span></button><button class="btn" id="full" data-testid="btn-match-full" aria-pressed="false" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="in" d="M1 1h6v2H3v4H1zM11 1h6v6h-2V3h-4zM1 11h2v4h4v2H1zM15 11h2v6h-6v-2h4z" fill="currentColor"/></svg></button><button class="btn zone" id="zone" data-testid="btn-match-zones" aria-pressed="true">Hide zones</button></div>
+  <div class="duel" id="duel">
+    <div><span class="k" id="k1">Ball</span><b id="n1"></b><span class="r" id="r1"></span></div>
+    <div><span class="k" id="k2">Facing</span><b id="n2"></b><span class="r" id="r2"></span></div>
+  </div>
+  <div class="ctl">
+    <button id="prev" class="btn">−1 min</button>
+    <button id="play" class="play btn" aria-label="Play">▶</button>
+    <button id="next" class="btn">+1 min</button>
+    <div class="seg" id="speed" role="group" aria-label="Speed"><button class="btn chip" data-v="1">1×</button><button class="btn chip" data-v="2">2×</button><button class="btn chip" data-v="4">4×</button><button class="btn chip" data-v="8">8×</button></div>
+    <button id="end" class="btn" data-testid="btn-match-end" aria-haspopup="dialog" aria-expanded="false" aria-controls="endSheet">Skip to…</button>
+    <button class="btn btn-primary" id="stop" data-testid="btn-match-stop" aria-pressed="false" hidden>Changes</button>
+  </div>
+  </div>
+  <aside class="side" id="side">
+  <section class="xi" id="xi" aria-labelledby="xiHead"><h2 class="xih" id="xiHead">Line-ups and ratings</h2><div class="cols"><div class="col" id="xi0"></div><div class="col" id="xi1"></div></div></section>
+  <p class="meta" id="meta"></p>
+  <ol class="list" id="list"></ol>
+  </aside>
+</main>
+<!-- End's sheet, the confirm: the choices that apply at the minute shown, and Cancel -->
+<div class="endsheet" id="endSheet" hidden><section class="endbox" role="dialog" aria-modal="true" aria-labelledby="endHead" data-testid="end-sheet">
+  <h2 id="endHead">Play on at once</h2>
+  <p>The match is played on to the point you choose, with the result it has at any speed. Each goal, card and change goes into the commentary and the line-ups.</p>
+  <button class="btn btn-primary" data-to="half" data-testid="btn-end-half">To half-time</button>
+  <button class="btn" data-to="full" data-testid="btn-end-full">To full time</button>
+  <button class="btn" id="endCancel" data-testid="btn-end-cancel">Cancel</button>
+</section></div>
+<script type="application/json" id="aud">__AUDIO__</script>
+<script>
+/*__SCRIPT__*/
+</script>
+</body>
+</html>

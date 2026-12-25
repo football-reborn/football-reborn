@@ -1,0 +1,178 @@
+/* Tables, results, the pre-match and the match report. */
+/* the League tabs, the result screen and Season complete. Rows on the 1 px line; the user's row lit with the own strip, in bold and
+   marked You (style guide §4). */
+.table-row { position: relative; min-height: var(--touch-min); padding: 6px 16px; box-sizing: border-box; align-items: baseline; }
+/* a row that asks for `flex` is a flex box; Tailwind 4's `table-row` utility (display: table-row) comes after `.flex` in its layer
+   and would make the row a table row, its parts inline and its padding dropped */
+.table-row.flex { display: flex; }
+.table-head { padding: 0 16px 4px; font-size: 10px; letter-spacing: 0.04em; }
+.table-cols { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) repeat(4, 1.5rem) 2.1rem 2rem; column-gap: 4px; }
+/* the live panel's table adds a column of the places moved since the matchday before; on a phone it hides won, drawn and lost */
+.table-cols.table-live { grid-template-columns: 1.6rem minmax(0, 1fr) 2.2rem repeat(4, 1.5rem) 2.1rem 2rem; }
+/* the live table's rows are compact, they are not links */
+.table-row.table-live { min-height: 0; padding: 3px 16px; }
+/* below 1000 px the user's own tie stands above the table (live-own), so the results list leaves it out */
+@media (max-width: 999px) { .live-own-moved .own-row { display: none; } }
+@media (max-width: 599px) {
+  .table-cols.table-live { grid-template-columns: 1.6rem minmax(0, 1fr) 2.2rem 1.5rem 2.1rem 2rem; }
+  .table-live .live-wdl { display: none; }
+}
+.table-cols > :nth-child(n + 3) { text-align: right; }
+/* the position's number right-aligned under "#", as every number of a table stands under its label */
+.table-cols > :first-child { text-align: right; padding-right: 4px; }
+/* a club name on two lines keeps the row's figures on its first line */
+.table-cols .club-link { vertical-align: top; }
+.fixture-cols { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); column-gap: 8px; }
+/* the friendly entry: the two sides face to
+   face with their kit chips and notes; the Next games card's entries take the same layout, with no key */
+.friendly + .friendly { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-line); }
+.friendly-fixture { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 8px; font-weight: 600; }
+.friendly-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.friendly-side.away { justify-content: flex-end; text-align: right; }
+.friendly-name { line-height: 1.15; min-width: 0; }
+/* a name breaks only between its words; a side whose name holds a word wider than its half (useWholeNames) puts the two sides one
+   under the other, each with its kit chip first, and the score or "v" beside them on the right */
+.friendly-fixture[data-long] { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+.friendly-fixture[data-long] > .friendly-side { grid-column: 1; grid-row: 1; }
+.friendly-fixture[data-long] > .friendly-side.away { grid-row: 2; flex-direction: row-reverse; justify-content: flex-end; text-align: left; }
+.friendly-fixture[data-long] > .friendly-v { grid-column: 2; grid-row: 1 / span 2; }
+.friendly-name small { display: block; font-weight: 500; color: var(--color-muted); font-size: var(--text-label); }
+.friendly-v { color: var(--color-muted); font-weight: 500; }
+.friendly-score { color: var(--color-text); font-weight: 700; }
+.kit-chip { flex: 0 0 auto; width: 16px; height: 20px; }
+.scorer-cols { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem; column-gap: 8px; }
+.scorer-cols > :last-child { text-align: right; }
+/* the pre-match's lists: the position, then the name, which wraps and is never cut. It wraps only between its words; a name with a
+   word wider than its column (useWholeNames) is set in narrower letters. The two sides always stand side by side */
+.pm-cols { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: 6px; padding: 4px 0; align-items: baseline; }
+.pm-cols.table-head { padding: 0 0 4px; }
+.pm-name { min-width: 0; }
+/* the pre-match's manager line: "Manager:" on its line, the name's key under it; the key keeps its 44 px tap area, its margins
+   folding it into one line's height, so the name sits under the label as a second line of text would */
+.pm-manager { display: flex; flex-direction: column; align-items: flex-start; }
+.pm-manager .person-key { min-height: 0; padding-block: calc((var(--touch-min) - 1lh) / 2); margin-block: calc((1lh - var(--touch-min)) / 2); } /* a
+                                                                                                                                                   name
+                                                                                                                                                   on
+                                                                                                                                                   two
+                                                                                                                                                   lines
+                                                                                                                                                   grows
+                                                                                                                                                   downwards */
+.pm-sides [data-long] [data-name], .pm-sides [data-long] [data-name] * { font-stretch: 62.5%; letter-spacing: 0; }
+.pm-lineup-head { font-stretch: 87.5%; letter-spacing: 0.04em; }
+/* the pre-match foot's two rows: Squad and Tactics over Result only and Watch, the two of them equal halves */
+.pm-foot-minor, .pm-foot-major { display: flex; width: 100%; gap: 12px; }
+.pm-foot-minor .btn { font-size: 12.5px; padding: 0 14px; }
+.pm-foot-major > * { flex: 1 1 0; }
+.pm-foot-major .btn { justify-content: center; }
+/* the pre-match shirt: 144 px wide, no wider than its column, its height from its 120 × 104 viewBox, left-aligned */
+.pm-shirt { display: block; width: 144px; max-width: 100%; min-width: 0; position: relative; }
+.pm-shirt svg { display: block; width: 100%; height: auto; }
+/* the sponsor's link laid over the print, beside the shirt's image so the keyboard and a screen reader reach it */
+.pm-shirt-link { position: absolute; display: block; min-height: 24px; transform: translateY(-50%); }
+.pm-shirt-link:focus-visible { outline: 2px solid var(--color-own); outline-offset: 2px; }
+.rating-cols { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; column-gap: 8px; }
+/* a line's name, then its changes' and injury's marks with their minutes (as the match page's line-ups), then on a line of its own
+   the clone a substitute replaced; the substitutes under a thin divider, after the starting eleven */
+.rating-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; }
+.change-mark { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; color: var(--color-muted); }
+.change-mark svg { display: block; flex: none; align-self: center; }
+/* a change row's arrow, and the arrow with the clone's name beside it */
+.change-arrow { display: inline-flex; align-items: center; flex: none; }
+.change-side { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.ratings-divider { padding: 10px 16px 4px; border-top: 2px solid var(--color-line); }
+/* a summary's cards, changes and injuries: the minute, what happened, the club */
+.summary-cols { display: grid; grid-template-columns: 3.2rem minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 8px; }
+.minute-row { grid-template-columns: 3.2rem minmax(min-content, 1fr) fit-content(45%); }
+/* the club cell's kit chip beside the name, the chip on the first line, the name wrapping inside its column */
+.summary-club { display: flex; align-items: flex-start; justify-content: flex-end; gap: 4px; }
+.summary-club .kit-chip { width: 12px; height: 14px; margin-top: 1px; }
+.summary-club > span { min-width: 0; }
+/* the summary's sides face to face with the score between them, each side's scorers under it; when a name holds a word wider than
+   its side (useWholeNames), the home side and its scorers stand over the away side and its scorers, the score on the right */
+.summary-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 12px; }
+.summary-head[data-long] { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+.summary-head[data-long] > * { grid-column: 1; text-align: left; }
+.summary-head[data-long] > :nth-child(1) { grid-row: 1; }
+.summary-head[data-long] > :nth-child(2) { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+.summary-head[data-long] > :nth-child(3) { grid-row: 3; }
+.summary-head[data-long] > :nth-child(4) { grid-row: 2; }
+.summary-head[data-long] > :nth-child(5) { display: none; }
+.summary-head[data-long] > :nth-child(6) { grid-row: 4; }
+/* the match report's statistics (the home side's value, the statistic, the away side's) and its commentary (the minute, the line) */
+.stat-cols { display: grid; grid-template-columns: minmax(4.2rem, 1fr) minmax(0, 2fr) minmax(4.2rem, 1fr); column-gap: 8px; align-items: baseline; }
+/* when a club's name holds a word wider than its column (useWholeNames), the head puts the home club's name on a first line across
+   its column and the statistic's, and the away club's on a second line across the statistic's column and its own */
+.stat-cols.table-head[data-long] > :first-child { grid-column: 1 / 3; grid-row: 1; }
+.stat-cols.table-head[data-long] > :nth-child(2) { display: none; }
+.stat-cols.table-head[data-long] > :last-child { grid-column: 2 / 4; grid-row: 2; }
+.commentary-cols { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); column-gap: 8px; }
+/* a result row holds its grid inside, so it stays a block with the row's padding; the `table-row` utility alone makes it display:
+   table-row, which drops the padding */
+.round-row { display: block; }
+/* from 900 px the round's results stand in two columns, the rows filling left to right, the user's first at the top left */
+@media (min-width: 900px) { .round-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; } }
+/* a result whose report opens is one key the row's width, a chevron at its right edge */
+.round-row-open { padding: 0; }
+.round-open {
+  display: block; width: 100%; min-height: var(--touch-min); padding: 6px 28px 6px 16px; box-sizing: border-box; position: relative;
+  background: none; border: 0; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+}
+.round-open::after { content: '›'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--color-muted); font-size: 1.25rem; line-height: 1; }
+.round-open:focus-visible { background: var(--color-raised); }
+.round-open:focus-visible::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-own); }
+/* a result whose club's name holds a word wider than its side (useWholeNames) puts the two sides one under the other, the score
+   beside them on the right; a name breaks only between its words */
+.fixture-cols[data-long] { grid-template-columns: minmax(0, 1fr) 3rem; }
+.fixture-cols[data-long] > :first-child { grid-column: 1; grid-row: 1; text-align: left; }
+.fixture-cols[data-long] > :nth-child(2) { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.fixture-cols[data-long] > :last-child { grid-column: 1; grid-row: 2; }
+/* the key to a friendly's report on a club's page, under the sides */
+.report-line { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+.own-row { background: var(--color-raised); font-weight: 600; }
+.own-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--color-own); }
+/* the places that count, their flat tint and 4 px strip, and the legend above the table */
+.zone-victorum, .zone-promotion { --zone: var(--color-success); }
+.zone-bellatorum { --zone: var(--color-club-yellow); }
+.zone-relegation, .zone-leaves { --zone: var(--color-danger); }
+.zone-row { background: color-mix(in srgb, var(--zone) 20%, var(--color-bg)); }
+.zone-row::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--zone); }
+.own-row.zone-row { background: color-mix(in srgb, var(--zone) 20%, var(--color-bg)); }
+.own-row.zone-row::after { left: 4px; }
+.table-legend { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--text-label); color: var(--color-muted); }
+.table-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.table-legend .zone-swatch { width: 12px; height: 12px; flex: none; background: var(--zone); }
+.own-text { color: var(--color-own); }
+.tag-own { background: var(--color-own); color: var(--color-on-accent); }
+/* the media shares table: below 600 px two columns, the shares under each club's name (SeasonComplete.tsx renders the cells of the
+   width it has); from 600 px four columns. */
+.season-shares-head, .season-club-shares { display: block; font-size: var(--text-label); color: var(--color-muted); font-weight: 400; }
+/* the line under the heads reads as the rows' lines do, in mixed case, across the table so it stays one line */
+.season-shares-head { text-transform: none; letter-spacing: 0.02em; }
+.rating { display: inline-block; min-width: 3ch; text-align: right; }
+.rating-high { color: var(--color-success); }
+.rating-low { color: var(--color-warning); }
+/* Tables. At the phone one selector in the heading opens a sheet of every league's divisions and every cup; at the tablet's
+   landscape width a rail of every division beside the tabs, the picked one lit as a pressed row. The user's league and division in
+   own. */
+.btn.btn-pick { font-size: 12px; line-height: 1.1; white-space: normal; text-align: center; padding: 4px calc(var(--slant) + 2px); }
+.btn-pick[data-own='true']:not(.btn-primary) { color: var(--color-own); }
+.comp-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--touch-min);
+  padding: 0 12px; border: 1px solid var(--color-line); background: var(--color-surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.comp-select svg { flex: none; }
+.comp-sheet-league { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 8px; align-items: center; margin-bottom: 8px; }
+.comp-sheet-league-name { grid-column: 1 / -1; font-size: var(--text-label); color: var(--color-muted); }
+.comp-key { min-height: var(--touch-min); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.comp-cups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 8px; }
+.comp-sheet-body section + section { margin-top: 16px; }
+.tables-rail { display: none; }
+.tables-main { min-width: 0; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .tables-board { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .tables-rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 8px; }
+  .tables-rail-league { display: flex; flex-direction: column; }
+  .tables-rail-division { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--touch-min); padding: 0 12px; border-bottom: 1px solid var(--color-line); }
+  .tables-main > h2:first-of-type { margin-top: 0; }
+}
+.starter-cols { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+
+.stop-sheet { max-width: 640px; }

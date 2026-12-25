@@ -1,0 +1,589 @@
+// Rows of WM-253; WM-89, WM-98, WM-109, WM-111, WM-113, WM-245: from the winter window to the season's last matchday a
+// club may agree a pre-contract with another club's clone in his last season; he moves to it at the rollover with no fee. Run by
+// pre-contract.test.ts and by specs/adapters/pre-contract.ts.
+import assert from 'node:assert/strict'
+
+import * as engine from '../src/index.ts'
+import type {
+  Clone, CloneCardView, ClubId, Command, EngineEvent, MarketNeed, Negotiation, NegotiationsView, NewspaperView, Session, SquadView, TransfersView, World,
+} from '../src/index.ts'
+import { copyOf, ok, refused, settle } from './helpers.ts'
+import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
+
+// one namespace, so that on code without pre-contracts each row fails on its own rather than the module failing to link
+const {
+  WM18, WM34, WM39, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
+  demand, inTalks, joinChance, marketDay, maxWage, newScan, openNegotiation, preContractPeriod, preContractPick, preContractTime,
+  preContractable, renewable, renewalPrompts, reservationWage, retireProbability, returnLoans, runQuery, saleCandidates, seasonTaste, negotiationDraws, slotValue,
+  stream, unsettled,
+} = engine
+const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
+const RICH = 5_000_000
+// the row's own seed g117; the board keeps the user (boardKeepsUser), so the sacking that moved it to g117-3 no longer ends the walk
+const SEED = 'g117'
+// PRC-009's own seed g117; the board keeps the user (boardKeepsUser) and its winter passes, so the re-pin to g117-4 no longer holds
+// PRC-009 plays seed g117-1; seed g117's winter has every AI club's candidate below a clone of his role it keeps
+const SEED_009 = 'g117-1'
+
+const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
+const eligible = (w: World, c: Clone) => ageOf(c, w.season) >= WM39.eligibleAge
+const squad = (w: World, k: ClubId | null) => Object.values(w.clones).filter((c) => c.clubId === k && eligible(w, c)).sort((a, b) => a.id - b.id)
+const ais = (w: World) => (Object.keys(w.clubs).map(Number) as ClubId[]).filter((k) => k !== w.userClubId).sort((a, b) => a - b)
+const rich = (w: World, ks: readonly ClubId[]) => { for (const k of ks) Object.assign(w.clubs[k].finance, { budgetK: RICH, expectedRevenueK: RICH }) }
+const view = <T>(s: Session, q: Record<string, unknown>): T => {
+  const v = runQuery(s, q as Parameters<typeof runQuery>[1])
+  assertViewShape(v)
+  return v as T
+}
+const NEED = (starterId: Clone['id']): MarketNeed => ({ kind: 'pre-contract', starterId })
+
+// ---------- careers ----------
+
+/** One move of the career: the next matchday played or the next window day, every other decision settled. */
+function step(s: Session, keep: ReadonlySet<number> = new Set()): EngineEvent[] {
+  settle(s, keep)
+  return ok(s, { type: s.world.phase.kind === 'matchday' ? 'play-matchday' : 'advance-window-day' })
+}
+const copy = (w: World): Session => copyOf(pack, w, { boardKeepsUser: true })
+const isAt = (w: World, at: World['phase']) => JSON.stringify(w.phase) === JSON.stringify(at)
+const worlds = new Map<string, World>()
+/** The career on `seed` at phase `at` of season 1, every reply walked away from on the way; a fresh copy each call. */
+function career(seed: string, at: World['phase']): Session {
+  const key = `${seed}:${JSON.stringify(at)}`
+  if (!worlds.has(key)) {
+    const s = createCareer(pack, { seed, userClubId: pack.league.clubIds[0], ...testUser(pack) })
+    assert.ok(!('error' in s))
+    ok(s, { type: 'auto-complete-draft' })
+    while (!isAt(s.world, at)) {
+      assert.equal(s.world.season, 1, `${JSON.stringify(at)} not reached in season 1`)
+      step(s)
+    }
+    worlds.set(key, s.world)
+  }
+  return copy(worlds.get(key)!)
+}
+const WINTER_1 = { kind: 'winter-window', day: 1 } as const
+const atWinter = () => career(SEED, WINTER_1)
+
+/** Clone `c` stays in the world through the end of season `season` (WM-36's retirement draw). */
+const staysOn = (w: World, c: Clone, season = w.season) => stream(w.seed, 'retire', season, c.id).next() >= retireProbability(ageOf(c, season + 1), c.role, c.longevityShift)
+/** The AI clubs' clones another club may approach now, settled, not retiring at the season's end; most valuable first. */
+function expiring(w: World): Clone[] {
+  return ais(w).flatMap((k) => squad(w, k))
+    .filter((c) => preContractable(w, c) && !unsettled(w, c) && staysOn(w, c))
+    .sort((a, b) => b.marketValueK - a.marketValueK || a.id - b.id)
+}
+const last = (w: World): Negotiation => w.market!.negotiations[w.market!.negotiations.length - 1]
+/** The clone's answer of `n` pinned to a yes at his ask: his score of the move 0 and his reservation wage 1, since both hold draws (WM-97). */
+function yes(n: Negotiation): void {
+  n.hidden.score = 0
+  delete n.refusal
+  n.hidden.reservationWageK = 1
+}
+/** The clone's answer of `n` pinned to a counter: a reservation wage no offer reaches. */
+function counters(n: Negotiation): void {
+  n.hidden.score = 0
+  delete n.refusal
+  n.hidden.reservationWageK = 1e9
+}
+
+/**
+ * The user's pre-contract of winter-window day 1 of season 1: an AI club's clone in his last season, offered twice his demand for
+ * his preferred length, his answer pinned to a yes; the window day advanced. Kept with what each step showed.
+ */
+interface Signed {
+  s: Session; x: Clone; seller: ClubId; user: ClubId; wageK: number; years: number; n: Negotiation
+  opened: { kind: string; sellerId: number | null; stage: string; turn: string; offer: number | null; years: number | null; score: number | undefined; card: CloneCardView['preContract'] }
+  after: { clubId: number | null; contract: Clone['contract']; news: World['news']; answers: World['answers'] }
+}
+let signed: Signed | null = null
+function signedDeal(): Signed {
+  if (signed) return signed
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  rich(w, [user])
+  const x = expiring(w)[0]
+  assert.ok(x, 'an AI club clone in his last season')
+  const seller = x.clubId!, dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+  const card = view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract
+  ok(s, { type: 'open-negotiation', cloneId: x.id, wageK, years, preContract: true })
+  const n = last(w)
+  const opened = { kind: n.kind, sellerId: n.sellerId, stage: n.stage, turn: n.turn, offer: n.terms!.offerWageK, years: n.terms!.offerYears, score: n.hidden.score, card }
+  yes(n)
+  step(s, new Set([n.id]))
+  signed = { s, x, seller, user, wageK, years, n, opened, after: { clubId: w.clones[x.id].clubId, contract: structuredClone(w.clones[x.id].contract), news: structuredClone(w.news), answers: structuredClone(w.answers) } }
+  return signed
+}
+/** The signed deal carried over the rollover into summer-window day 1 of season 2, the season's other pending transfers left out. */
+let rolled: { s: Session; feesOutK: number } | null = null
+function rolledDeal() {
+  if (rolled) return rolled
+  const d = signedDeal(), s = copy(d.s.world), w = s.world
+  w.pendingTransfers = w.pendingTransfers!.filter((p) => p.cloneId === d.x.id)
+  w.phase = { kind: 'matchday', next: WM34.matchdays } as World['phase']
+  delete w.market
+  step(s)
+  ok(s, { type: 'continue' })
+  while (w.phase.kind === 'season-end') ok(s, { type: 'auto-draft-youth' })
+  assert.deepEqual([w.phase, w.season], [{ kind: 'summer-window', day: 1 }, 2])
+  rolled = { s, feesOutK: w.clubs[d.user].finance.season.feesOutK }
+  return rolled
+}
+
+/**
+ * PRC-001 (WM-253, WM-245, WM-89): the user's pre-contract on winter-window day 1 is personal terms with the clone alone; his yes
+ * on day 2 is a pending transfer with no fee for the next summer window: he stays at his club; at the rollover he signs for the
+ * user on the agreed wage for the agreed length from season 2, and no fee moves.
+ */
+export function prc001(): void {
+  const d = signedDeal(), w = d.s.world
+  assert.deepEqual(d.opened.card, { demandWageK: demand(atWinter().world, atWinter().derived, d.x.id).wageK, demandYears: d.years }, 'the card offers the pre-contract at his demand')
+  assert.deepEqual([d.opened.kind, d.opened.sellerId, d.opened.stage, d.opened.turn, d.opened.offer, d.opened.years], ['pre-contract', null, 'terms', 'clone', d.wageK, d.years])
+  assert.equal(typeof d.opened.score, 'number', 'the clone scored the move as the talks opened')
+  assert.deepEqual([d.n.status, d.n.end], ['completed', null])
+  assert.deepEqual([d.after.clubId, d.after.contract!.untilSeason], [d.seller, 1], 'he stays at his club on his contract')
+  assert.deepEqual(w.pendingTransfers!.find((p) => p.cloneId === d.x.id), {
+    cloneId: d.x.id, buyerId: d.user, sellerId: d.seller, feeK: 0, wageK: d.wageK, years: d.years, agreedSeason: 1, agreedMatchday: WM91.winterAfterMatchday,
+    window: 'summer', season: 2, bidders: 1, preContract: true,
+  })
+  assert.equal(inTalks(w, d.x.id), true, 'a pre-contracted clone is in no other talks')
+  // the winter window opens no pending pre-contract: it waits for the rollover
+  const r = rolledDeal(), rw = r.s.world, x = rw.clones[d.x.id]
+  assert.equal(x.clubId, d.user)
+  assert.deepEqual(x.contract, { wageK: d.wageK, untilSeason: 2 + d.years - 1, academy: false })
+  assert.equal(x.joinedSeason, 2)
+  assert.equal(r.feesOutK, 0, 'no fee for the move')
+  assert.equal(rw.pendingTransfers, undefined)
+}
+
+/**
+ * PRC-002 (WM-98, WM-253, WM-111): before the clone signs another club's pre-contract his club renews him, also while those talks
+ * are open, and a renewal agreed first ends them `renewed`; a pre-contract agreed first ends his club's renewal `signed-elsewhere`;
+ * after he signs he is not renewed, bought, force-sold or released.
+ */
+export function prc002(): void {
+  const base = atWinter(), w0 = base.world, user = w0.userClubId!
+  const mine = squad(w0, user).filter((c) => c.contract && !c.contract.academy && !unsettled(w0, c) && staysOn(w0, c))
+    .sort((a, b) => a.marketValueK - b.marketValueK || a.id - b.id)
+  const u0 = mine[Math.floor(mine.length / 2)]
+  const k = ais(w0).find((j) => squad(w0, j).length < 30)!
+  /** A copy with the user's clone `u` in his last season and club `k`'s pre-contract with him open, its clone's answer `pin`. */
+  const setup = (pin: (n: Negotiation) => void) => {
+    const s = copy(w0), w = s.world, u = w.clones[u0.id]
+    rich(w, [user, k])
+    u.contract!.untilSeason = w.season
+    delete u.contract!.renewalWageK
+    openNegotiation(s, k, u.id, null, { limitK: null, need: NEED(u.id) }, undefined, 1, true)
+    const pre = last(w)
+    pin(pre)
+    assert.deepEqual([pre.kind, pre.buyerId, pre.sellerId], ['pre-contract', k, null])
+    assert.ok(renewable(w, user).some((c) => c.id === u.id), 'his renewal may open beside the pre-contract talks')
+    assert.ok(renewalPrompts(s, u.id).length === 1)
+    const dem = demand(w, s.derived, u.id)
+    ok(s, { type: 'open-negotiation', cloneId: u.id, wageK: 2 * dem.wageK, years: dem.years })
+    const ren = last(w)
+    assert.equal(ren.kind, 'renewal')
+    return { s, w, u, pre, ren, dem }
+  }
+
+  // the renewal agreed first ends the pre-contract talks
+  const a = setup(counters)
+  yes(a.ren)
+  step(a.s, new Set([a.pre.id, a.ren.id]))
+  assert.deepEqual([a.ren.status, a.pre.status, a.pre.end], ['completed', 'closed', 'renewed'])
+  assert.deepEqual([a.u.contract!.untilSeason, a.u.contract!.renewalWageK], [1 + a.dem.years, 2 * a.dem.wageK])
+  assert.equal((a.w.pendingTransfers ?? []).some((p) => p.cloneId === a.u.id), false)
+
+  // the pre-contract agreed first ends the renewal; after it nothing moves him but the rollover
+  const b = setup(yes)
+  counters(b.ren)
+  step(b.s, new Set([b.pre.id, b.ren.id]))
+  assert.deepEqual([b.pre.status, b.ren.status, b.ren.end], ['completed', 'closed', 'signed-elsewhere'])
+  const p = b.w.pendingTransfers!.find((t) => t.cloneId === b.u.id)!
+  assert.deepEqual([p.buyerId, p.sellerId, p.feeK, p.preContract, p.window, p.season], [k, user, 0, true, 'summer', 2])
+  assert.equal(b.u.contract!.untilSeason, 1)
+  assert.equal(renewable(b.w, user).some((c) => c.id === b.u.id), false)
+  assert.equal(renewalPrompts(b.s, b.u.id).length, 0)
+  refused(b.s, { type: 'open-negotiation', cloneId: b.u.id, wageK: 3 * b.dem.wageK, years: 2 }, 'clone-in-talks')
+  refused(b.s, { type: 'release-clone', cloneId: b.u.id }, 'release-not-allowed')
+  assert.equal(saleCandidates(b.s, user).some((c) => c.id === b.u.id), false, 'the Accord does not sell him')
+  b.u.listed = true
+  const day = marketDay(b.w, b.s.derived)
+  assert.equal(preContractable(b.w, b.u), false, 'no other club approaches him')
+  for (const j of ais(b.w)) assert.notEqual(preContractPick(b.w, b.s.derived, j, day, newScan(b.w), 0, (x) => preContractable(b.w, x), () => false)?.x.id, b.u.id)
+}
+
+/** The rest of season 1 from winter-window day 1, every reply walked away from, with each AI pre-contract as it opened. */
+interface Season { w: World; opened: { n: Negotiation; at: World['phase']; demandWageK: number }[] }
+let season: Season | null = null
+function restOfSeason(): Season {
+  if (season) return season
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  const opened: Season['opened'] = [], seen = new Set<number>()
+  while (w.season === 1 && w.phase.kind !== 'season-end') {
+    const at = structuredClone(w.phase)
+    step(s)
+    for (const n of w.market?.negotiations ?? []) {
+      if (n.kind !== 'pre-contract' || seen.has(n.id) || n.buyerId === user) continue
+      seen.add(n.id)
+      opened.push({ n: structuredClone(n), at, demandWageK: n.terms!.demandWageK })
+    }
+  }
+  season = { w, opened }
+  return season
+}
+
+/**
+ * PRC-003 (WM-253): the AI clubs make pre-contracts: on the winter window's days before the deadline day and on matchdays 20–37
+ * when the club's id + m is a multiple of 4, one at a time, for next season's lineup, at WM-110's first wage offer; each agreed
+ * one is a pre-contract item and a pending transfer with no fee for the next summer.
+ */
+export function prc003(): void {
+  const { w, opened } = restOfSeason()
+  assert.ok(opened.length > 0, 'the AI clubs opened pre-contracts')
+  for (const { n, at, demandWageK } of opened) {
+    if (at.kind === 'winter-window') assert.ok(n.openedDay === at.day && at.day < WM91.winter, `opened on day ${n.openedDay}`)
+    else {
+      assert.equal(at.kind, 'matchday')
+      const m = (at as { next: number }).next
+      assert.ok(m >= WM253.fromMatchday && m < WM34.matchdays && n.openedDay === m, `opened on matchday ${m}`)
+      assert.equal((n.buyerId + m) % WM253.matchdayEvery, 0, 'on the club\'s turn')
+    }
+    assert.equal(n.hidden.need?.kind, 'pre-contract')
+    assert.deepEqual([n.sellerId, n.stage], [null, 'terms'])
+    assert.equal(n.terms!.offerWageK, Math.max(WM99.wage.min, Math.floor(WM110.firstWage * demandWageK)), 'WM-110\'s first wage offer')
+    assert.equal(n.terms!.offerYears, n.terms!.demandYears)
+  }
+  const items = (w.news ?? []).filter((i) => i.kind === 'pre-contract' && i.season === 1)
+  assert.ok(items.some((i) => i.toClubId !== w.userClubId && i.fromClubId !== w.userClubId), 'an AI–AI pre-contract agreed')
+  for (const i of items) {
+    assert.ok(i.window === 'winter' || (i.window === 'season' && i.day > WM91.winterAfterMatchday), `${i.window} ${i.day}`)
+    assert.deepEqual([i.feeK, i.joins], [0, { window: 'summer', season: 2 }])
+    const p = (w.pendingTransfers ?? []).find((t) => t.cloneId === i.cloneId)
+    assert.ok(p && p.preContract && p.feeK === 0 && p.buyerId === i.toClubId && p.sellerId === i.fromClubId, `the pending pre-contract of ${i.cloneId}`)
+  }
+}
+
+/**
+ * PRC-004 (WM-253, WM-39, WM-245): no club approaches a clone on a youth agreement or under the eligible age, a clone with a
+ * pending transfer or in other talks, a clone not in his last season, the user's own clone, or a clone whose pre-contract with
+ * the club ended in this period; the user's command is refused with the reason and the AI pick never takes him.
+ */
+export function prc004(): void {
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  rich(w, [user, ...ais(w)])
+  const [x, y, z, v] = expiring(w)
+  const offer = (c: Clone): Command => ({ type: 'open-negotiation', cloneId: c.id, wageK: 100, years: 2, preContract: true })
+  // a youth agreement, and a clone under the eligible age
+  const young = Object.values(w.clones).find((c) => c.clubId !== null && c.clubId !== user && !eligible(w, c))!
+  refused(s, offer(young), 'academy')
+  const academy = structuredClone(x.contract!)
+  x.contract!.academy = true
+  refused(s, offer(x), 'academy')
+  assert.equal(preContractable(w, x), false)
+  x.contract = academy
+  // a pending transfer, and another club's purchase talks
+  ;(w.pendingTransfers ??= []).push({ cloneId: y.id, buyerId: ais(w).find((k) => k !== y.clubId)!, sellerId: y.clubId!, feeK: 10, wageK: 10, years: 1, agreedSeason: 1, agreedMatchday: 19, window: 'summer', season: 2, bidders: 1 })
+  refused(s, offer(y), 'clone-in-talks')
+  openNegotiation(s, ais(w).find((k) => k !== z.clubId)!, z.id, { feeK: z.marketValueK }, null)
+  refused(s, offer(z), 'clone-in-talks')
+  // a contract beyond the season, a renewal agreed, a free agent, the user's own clone
+  const later = squad(w, ais(w)[0]).find((c) => c.contract && !c.contract.academy && c.contract.untilSeason > w.season)!
+  refused(s, offer(later), 'not-expiring')
+  const free = Object.values(w.clones).find((c) => c.clubId === null && eligible(w, c))
+  if (free) refused(s, offer(free), 'not-expiring')
+  refused(s, offer(squad(w, user)[0]), 'own-clone')
+  // the user's talks, countered on the next day and walked away from: not again in this period (the first of v and the clones
+  // after him whose club does not renew him that day, since a renewal ends the talks)
+  const talked = (c: Clone): Session | null => {
+    const e = atWinter()
+    rich(e.world, [user])
+    ok(e, offer(c))
+    const id = last(e.world).id
+    counters(last(e.world))
+    step(e, new Set([id]))
+    const back = e.world.market!.negotiations.find((n) => n.id === id)!
+    if (back.status !== 'open') return assert.equal(back.end, 'renewed'), null
+    assert.equal(back.turn, 'buyer')
+    ok(e, { type: 'walk-away', negotiationId: id })
+    return e
+  }
+  let ev: Clone | undefined, e: Session | null = null
+  for (const c of expiring(w).slice(expiring(w).indexOf(v))) if ((e = talked(c))) { ev = c; break }
+  assert.ok(ev && e, 'a clone whose club does not renew him on day 2')
+  refused(e, offer(ev), 'pre-contract-ended')
+  assert.equal(view<CloneCardView>(e, { type: 'clone', cloneId: ev.id }).preContract, null)
+  // WM-99: the wage and the length, then below 0
+  const fresh = expiring(w).find((c) => preContractable(w, c) && c.id !== v.id)!
+  refused(s, { ...offer(fresh), wageK: 0 }, 'invalid-amount')
+  refused(s, { ...offer(fresh), years: 6 }, 'invalid-length')
+  w.clubs[user].finance.budgetK = -1
+  refused(s, offer(fresh), 'budget-negative')
+  // the AI pick: none of them
+  const day = marketDay(w, s.derived), banned = new Set([young.id, y.id, z.id])
+  x.contract!.academy = true
+  banned.add(x.id)
+  for (const k of ais(w)) {
+    const pick = preContractPick(w, s.derived, k, day, newScan(w), 0, (c) => preContractable(w, c), () => false)
+    assert.ok(!pick || !banned.has(pick.x.id), `club ${k} picked ${pick?.x.id}`)
+  }
+}
+
+/**
+ * PRC-005 (WM-253): outside the winter window and the matchdays from 20 no club approaches anyone: the user's command is refused
+ * `pre-contract-closed` (`window-closed` after the season's last matchday), the card offers none, and the AI clubs open none.
+ */
+export function prc005(): void {
+  const md = career(SEED, { kind: 'matchday', next: WM91.winterAfterMatchday }), w = md.world, user = w.userClubId!
+  rich(w, [user])
+  const x = expiring(w)[0]
+  const offer: Command = { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }
+  assert.equal(preContractPeriod(w), false)
+  refused(md, offer, 'pre-contract-closed')
+  assert.equal(view<CloneCardView>(md, { type: 'clone', cloneId: x.id }).preContract, null)
+  w.phase = { kind: 'summer-window', day: 5 }
+  refused(md, offer, 'pre-contract-closed')
+  assert.equal(view<CloneCardView>(md, { type: 'clone', cloneId: x.id }).preContract, null)
+  for (const [phase, inside] of [[{ kind: 'winter-window', day: 10 }, true], [{ kind: 'matchday', next: 20 }, true], [{ kind: 'matchday', next: 38 }, true], [{ kind: 'matchday', next: 1 }, false]] as const) {
+    w.phase = phase as World['phase']
+    assert.equal(preContractPeriod(w), inside, JSON.stringify(phase))
+  }
+  const win = atWinter()
+  assert.notEqual(view<CloneCardView>(win, { type: 'clone', cloneId: x.id }).preContract, null, 'the card offers it in the winter window')
+  // the AI clubs opened none before the winter window, and none on its deadline day
+  const all = restOfSeason().w.news ?? []
+  assert.equal(all.some((i) => i.kind === 'pre-contract' && (i.window === 'summer' || (i.window === 'season' && i.day <= WM91.winterAfterMatchday))), false)
+  assert.equal(restOfSeason().opened.some((o) => o.at.kind === 'winter-window' && o.at.day === WM91.winter), false)
+  const before = career(SEED, { kind: 'matchday', next: WM91.winterAfterMatchday }).world
+  assert.equal((before.news ?? []).some((i) => i.kind === 'pre-contract'), false)
+  // after the last matchday
+  const end = copy(restOfSeason().w)
+  assert.equal(end.world.phase.kind, 'season-end')
+  refused(end, offer, 'window-closed')
+}
+
+/**
+ * PRC-006 (WM-113, WM-253): the move is in the news: a pre-contract item as he signs (the window and day, his club, the buyer, no
+ * fee, the wage, the length and the summer he joins in), the user's answer, the newspaper's deals, the transfers view, and at the
+ * rollover a free-agent item from his club with no fee.
+ */
+export function prc006(): void {
+  const d = signedDeal()
+  const item = d.after.news!.find((i) => i.kind === 'pre-contract' && i.cloneId === d.x.id)
+  assert.deepEqual(item, {
+    season: 1, window: 'winter', day: 2, kind: 'pre-contract', cloneId: d.x.id, fromClubId: d.seller, toClubId: d.user, feeK: 0, wageK: d.wageK, years: d.years,
+    name: null, joins: { window: 'summer', season: 2 },
+  })
+  const answer = d.after.answers!.find((a) => a.negotiationId === d.n.id)
+  assert.deepEqual(answer, {
+    season: 1, page: 'winter-2', negotiationId: d.n.id, kind: 'pre-contract', cloneId: d.x.id, sellerId: d.seller, answer: 'completed', end: null, feeK: 0,
+    joins: { window: 'summer', season: 2 },
+  })
+  const s = d.s
+  const paper = view<NewspaperView>(s, { type: 'newspaper' })
+  assert.ok(paper.answers.some((a) => a.kind === 'pre-contract' && a.cloneId === d.x.id && a.answer === 'completed'))
+  const t1 = view<TransfersView>(s, { type: 'transfers', season: 1 })
+  assert.deepEqual(t1.items.filter((i) => i.cloneId === d.x.id && i.kind === 'pre-contract').map((i) => [i.kind, i.fromClubId, i.toClubId, i.feeK, i.joins]),
+    [['pre-contract', d.seller, d.user, 0, { window: 'summer', season: 2 }]])
+  // another club's pre-contract is among the newspaper's deals
+  const other = restOfSeason().w.news!.find((i) => i.kind === 'pre-contract' && i.toClubId !== d.user && i.fromClubId !== d.user)!
+  const s2 = copy(restOfSeason().w)
+  s2.world.phase = { kind: 'matchday', next: 38 }
+  s2.world.news = s2.world.news!.filter((i) => i.kind === 'pre-contract' && i.cloneId === other.cloneId)
+  assert.ok(view<NewspaperView>(s2, { type: 'newspaper' }).deals.some((x) => x.kind === 'pre-contract' && x.cloneId === other.cloneId))
+  // the rollover's move
+  const r = rolledDeal()
+  const moved = r.s.world.news!.filter((i) => i.season === 2 && i.cloneId === d.x.id)
+  assert.deepEqual(moved, [{ season: 2, window: 'rollover', day: 0, kind: 'free-agent', cloneId: d.x.id, fromClubId: d.seller, toClubId: d.user, feeK: 0, wageK: d.wageK, years: d.years, name: null }])
+  const t2 = view<TransfersView>(r.s, { type: 'transfers', season: 2 })
+  assert.ok(t2.items.some((i) => i.kind === 'free-agent' && i.cloneId === d.x.id && i.fromClubId === d.seller && i.toClubId === d.user && i.feeK === 0))
+}
+
+/**
+ * PRC-007 (WM-253, WM-97): the clone scores a pre-contract as WM-97's move plus the time term timeMax × (m − 19) / 19, 0 in the
+ * winter window and 0.5 × 11/19 on matchday 30; his reservation wage moves × clamp(1 − 0.1 × score, 0.85, 1.2); a club's chance
+ * that he joins adds the same term.
+ */
+export function prc007(): void {
+  for (const [phase, time] of [[WINTER_1, 0], [{ kind: 'matchday', next: 30 }, WM253.timeMax * 11 / 19], [{ kind: 'matchday', next: 38 }, WM253.timeMax]] as const) {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    w.phase = phase as World['phase']
+    near(preContractTime(w), time, JSON.stringify(phase))
+    rich(w, [user])
+    // the day the talks read, the session's memo with its managers (negotiation.ts's memoOf); without them the clubs' lineups differ
+    const x = expiring(w)[0], day = marketDay(w, s.derived, s.harness?.userAi === true, engine.managersOf(w, s.pack), s.exPlayers)
+    const draws = negotiationDraws(w, user, x.id)
+    const base = cloneScore(w, s.derived, day, user, x, seasonTaste(w, x.id), draws.t).score
+    openNegotiation(s, user, x.id, { wageK: 100, years: 2 }, null, undefined, 1, true)
+    const n = last(w), score = base + time
+    near(n.hidden.score!, score, 'the score')
+    const dem = demand(w, s.derived, x.id)
+    near(n.hidden.reservationWageK!, reservationWage(dem.wageK, draws.u) * Math.min(WM97.rwMax, Math.max(WM97.rwMin, 1 - WM97.rwPer * score)), 'the reservation wage')
+    assert.equal(n.refusal !== undefined, score < WM97.refuseBelow)
+    assert.ok(joinChance(w, s.derived, day, user, x, time) >= joinChance(w, s.derived, day, user, x), 'the chance rises with the term')
+  }
+}
+
+/**
+ * PRC-008 (WM-253, WM-245): the views: the card's pre-contract demand; another club's clone in a third club's pre-contract
+ * talks barred `signing` with no rival bid counted; the user's pre-contracted departure and arrival in the squad view with no fee
+ * and next summer's window; the completed talks' joins in the negotiations view.
+ */
+export function prc008(): void {
+  const d = signedDeal(), s = copy(d.s.world), w = s.world, user = d.user
+  const arrival = view<SquadView>(s, { type: 'squad', clubId: user }).arrivals.find((a) => a.row.cloneId === d.x.id)!
+  assert.deepEqual({ ...arrival, row: arrival.row.cloneId }, { row: d.x.id, clubId: d.seller, window: 'summer', season: 2, feeK: 0, wageK: d.wageK, years: d.years, nextSeason: false })
+  const dep = view<SquadView>(s, { type: 'squad', clubId: d.seller }).departures.find((p) => p.cloneId === d.x.id)!
+  assert.deepEqual(dep, { cloneId: d.x.id, clubId: user, window: 'summer', season: 2, feeK: 0, wageK: d.wageK, years: d.years, nextSeason: false })
+  assert.deepEqual(view<CloneCardView>(s, { type: 'clone', cloneId: d.x.id }).pending, { direction: 'in', window: 'summer', season: 2, clubId: d.seller, nextSeason: false })
+  const negs = view<NegotiationsView>(s, { type: 'negotiations' })
+  const ended = negs.ended.find((n) => n.negotiationId === d.n.id)!
+  assert.deepEqual([ended.kind, ended.status, ended.joins], ['pre-contract', 'completed', { window: 'summer', season: 2 }])
+  // a third club's pre-contract talks with another clone: a bar, no rival bid
+  const y = expiring(w).find((c) => c.id !== d.x.id && preContractable(w, c))!
+  const k = ais(w).find((j) => j !== y.clubId)!
+  openNegotiation(s, k, y.id, null, { limitK: null, need: NEED(y.id) }, undefined, 2, true)
+  assert.deepEqual(view<CloneCardView>(s, { type: 'clone', cloneId: y.id }).talks, { others: 0, agreed: false, bar: 'signing', nextSeason: false })
+  assert.equal(view<CloneCardView>(s, { type: 'clone', cloneId: y.id }).preContract, null)
+}
+
+// ---------- The AI's wage bill of a pre-contract (unit tests, no spec rows) ----------
+
+/** A negotiation of AI club `k` for clone `cloneId` as maxWage reads it: its kind, buyer, clone and need. */
+const talksOf = (kind: Negotiation['kind'], k: ClubId, cloneId: Clone['id'], need: MarketNeed | null): Negotiation => ({
+  id: 0, kind, buyerId: k, sellerId: null, cloneId, openedDay: 1, status: 'open', end: null, stage: 'terms', turn: 'clone', fee: null, terms: null,
+  hidden: { reservationK: null, reservationWageK: null, limitK: null, need },
+})
+
+/**
+ * WM-253, WM-108: a signed pre-contract's agreed wage starts with the next season. In the winter window it stays out of the
+ * buyer's bill for this season's purchases and renewals and counts in the next season's bill of its pre-contracts; a purchase's
+ * pending arrival counts in both, as before.
+ */
+export function preContractWageNextSeason(): void {
+  const s = atWinter(), w = s.world, d = s.derived
+  const ownOf = (j: ClubId) => squad(w, j).find((c) => c.contract && !c.contract.academy && c.contract.untilSeason === w.season)
+  const k = ais(w).find((j) => ownOf(j))!
+  rich(w, [k])
+  const others = expiring(w).filter((c) => c.clubId !== k)
+  const own = ownOf(k)!
+  assert.ok(others.length >= 3 && own, 'three expiring clones elsewhere and one of the club\'s')
+  const purchase = talksOf('purchase', k, others[0].id, NEED(others[0].id))
+  const renewal = talksOf('renewal', k, own.id, { kind: 'renewal' })
+  const pre = talksOf('pre-contract', k, others[1].id, NEED(others[1].id))
+  const rooms = () => { const day = marketDay(w, d); return [purchase, renewal, pre].map((n) => maxWage(w, n, day)) }
+  const before = rooms()
+  // a pre-contract signed with the third: 50 a matchday from the next season
+  ;(w.pendingTransfers ??= []).push({
+    cloneId: others[2].id, buyerId: k, sellerId: others[2].clubId!, feeK: 0, wageK: 50, years: 2, agreedSeason: 1, agreedMatchday: WM91.winterAfterMatchday,
+    window: 'summer', season: 2, bidders: 1, preContract: true,
+  })
+  const signedPre = rooms()
+  near(signedPre[0], before[0], 'a purchase\'s room this season')
+  near(signedPre[1], before[1], 'a renewal\'s room this season')
+  near(signedPre[2], before[2] - 50, 'a pre-contract\'s room next season')
+  // a purchase's pending arrival at 30 a matchday with a fee of 200: in every bill, its fee out of the free budget
+  const y = expiring(w).find((c) => c.clubId !== k && !others.slice(0, 3).includes(c))!
+  w.pendingTransfers!.push({ cloneId: y.id, buyerId: k, sellerId: y.clubId!, feeK: 200, wageK: 30, years: 2, agreedSeason: 1, agreedMatchday: 21, window: 'summer', season: 2, bidders: 1 })
+  const fee = WM108.fromBudget * 200 / WM34.matchdays
+  rooms().forEach((r, i) => near(r, signedPre[i] - 30 - fee, `${['purchase', 'renewal', 'pre-contract'][i]} with a pending purchase`))
+}
+
+/**
+ * WM-253, WM-111: an AI club's starter in open renewal talks with it stays in next season's lineup as its pre-contracts read it,
+ * and the wage he asks there counts in the next season's bill of their wage room. The club's other starters run beyond the
+ * season and its bench ends with it, so the expiring starter's slot is worth 0 next season while he is leaving.
+ */
+export function renewalTalksStay(): void {
+  const s = atWinter(), w = s.world
+  // WM-270: every loan ended, so that every starter of the club is its own and stays on with the contracts below
+  returnLoans(w)
+  const d = s.derived = buildDerived(w)
+  const k = ais(w).find((j) => marketDay(w, d).lineup(j) !== null)!
+  rich(w, [k])
+  const lineup = marketDay(w, d).lineup(k)!, slots = WM18.formations[lineup.formation], xi = new Set(lineup.starters)
+  const best = lineup.starters.map((id, i) => ({ id, v: slotValue(d, id, slots[i]) })).sort((a, b) => b.v - a.v || a.id - b.id)[0].id
+  for (const c of Object.values(w.clones)) {
+    if (c.clubId !== k || !c.contract || c.contract.academy) continue
+    delete c.contract.renewalWageK
+    c.contract.untilSeason = xi.has(c.id) && c.id !== best ? w.season + 2 : w.season
+  }
+  const starter = w.clones[best]
+  const pick = () => {
+    const scan = newScan(w)
+    return preContractPick(w, d, k, marketDay(w, d), scan, 0, (x) => preContractable(w, x, scan.bids.get(x.id) ?? []), () => false)
+  }
+  const pre = (x: Clone) => talksOf('pre-contract', k, x.id, NEED(best))
+  const leaving = pick()
+  assert.ok(leaving, 'a pre-contract picked while the best starter is leaving')
+  assert.equal((leaving.need as { starterId: number }).starterId, best, 'his slot is worth 0 next season')
+  const roomBefore = maxWage(w, pre(leaving.x), marketDay(w, d))
+  // the club opens his renewal at WM-110's first offer
+  openNegotiation(s, k, best, null, { limitK: null, need: { kind: 'renewal' } }, marketDay(w, d))
+  const n = last(w)
+  assert.deepEqual([n.kind, n.cloneId, n.status], ['renewal', best, 'open'])
+  assert.equal(starter.contract!.renewalWageK, undefined, 'no renewal agreed yet')
+  const staying = pick()
+  assert.ok(staying === null || (staying.need as { starterId: number }).starterId !== best, 'in renewal talks he stays')
+  near(maxWage(w, pre(leaving.x), marketDay(w, d)), roomBefore - n.terms!.askWageK, 'his ask in the next season\'s bill')
+}
+
+/**
+ * PRC-009 (WM-253): over a slot whose starter leaves at the season's end the AI's
+ * pre-contract replaces him; over a slot whose starter stays it strengthens, at most once a season for the club, and only with a
+ * candidate above every clone of his role who stays at the club next season or is coming to it.
+ */
+export function prc009(): void {
+  const s = career(SEED_009, WINTER_1), w = s.world
+  // WM-270: every loan ended, so that every clone at an AI club is its own and stays on with the contracts below
+  returnLoans(w)
+  const d = s.derived = buildDerived(w)
+  rich(w, ais(w))
+  const pick = (k: ClubId) => {
+    const scan = newScan(w)
+    return preContractPick(w, d, k, marketDay(w, d), scan, 0, (x) => preContractable(w, x, scan.bids.get(x.id) ?? []), () => false)
+  }
+  type PreNeed = { kind: 'pre-contract'; starterId: Clone['id']; strengthen?: true }
+  // every clone of every AI club staying on: a pick strengthens
+  for (const c of Object.values(w.clones)) if (c.clubId !== null && c.clubId !== w.userClubId && c.contract && !c.contract.academy) c.contract.untilSeason = Math.max(c.contract.untilSeason, w.season + 1)
+  const staysOn = (k: ClubId) => Object.values(w.clones).filter((c) => c.clubId === k && eligible(w, c))
+  let strong: { k: ClubId; x: Clone; need: PreNeed } | null = null
+  for (const k of ais(w)) {
+    const p = pick(k)
+    if (!p) continue
+    const need = p.need as PreNeed
+    assert.equal(need.strengthen, true, `club ${k}: every starter stays, so the pick strengthens`)
+    const slot = WM18.formations[marketDay(w, d).lineup(k)!.formation][marketDay(w, d).lineup(k)!.starters.indexOf(need.starterId)]
+    const v = slotValue(d, p.x.id, slot)
+    for (const c of staysOn(k)) if (c.role === p.x.role) assert.ok(slotValue(d, c.id, slot) < v, `club ${k}: ${p.x.id} above ${c.id} at ${slot}`)
+    strong ??= { k, x: p.x, need }
+  }
+  assert.ok(strong, 'some AI club strengthens')
+  const { k } = strong
+  // its strengthening pre-contract opened: no second one this season
+  openNegotiation(s, k, strong.x.id, null, { limitK: null, need: strong.need }, marketDay(w, d), undefined, true)
+  const n = last(w)
+  assert.deepEqual([n.kind, n.buyerId, n.status, (n.hidden.need as PreNeed).strengthen], ['pre-contract', k, 'open', true])
+  n.status = 'completed'
+  assert.equal(pick(k), null, 'one strengthening pre-contract a season')
+  // a starter of the club leaving at the season's end: the pick replaces him, the strengthening one notwithstanding. Every clone
+  // off the eleven leaves too, so no bench cover holds the slot above the two weakest (with familiarity in the lineups)
+  const xi = marketDay(w, d).lineup(k)!.starters
+  const off = staysOn(k).filter((c) => !xi.includes(c.id) && c.contract && !c.contract.academy).map((c) => [c, c.contract!.untilSeason] as const)
+  for (const [c] of off) c.contract!.untilSeason = w.season
+  let replaced = 0
+  for (const id of xi) {
+    const until = w.clones[id].contract!.untilSeason
+    w.clones[id].contract!.untilSeason = w.season
+    const replace = pick(k)
+    if (replace) {
+      replaced++
+      assert.deepEqual([(replace.need as PreNeed).starterId, (replace.need as PreNeed).strengthen], [id, undefined], `${id} leaving: the pick replaces him`)
+    }
+    w.clones[id].contract!.untilSeason = until
+  }
+  assert.ok(replaced > 0, 'a replacement picked for a leaving starter')
+  for (const [c, until] of off) c.contract!.untilSeason = until
+  // a strengthening pre-contract that ends unsigned leaves the club free to strengthen again
+  n.status = 'closed'
+  assert.equal((pick(k)?.need as PreNeed | undefined)?.strengthen, true, 'the closed one does not count')
+}

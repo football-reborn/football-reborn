@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Liga Prima Maris Nostri">
+  <title>Liga Prima Maris Nostri</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#7a3a16" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#f2711c" fill-rule="evenodd" d="M25.16 50.48 L27.05 40.97 L40.49 27.53 L59.51 27.53 L72.95 40.97 L74.84 50.48 Z M27.32 55.88 L75.92 55.88 L72.68 64.52 L24.08 64.52 Z M34 80 L70 80 L66 88 L30 88 Z"/>
+</svg>

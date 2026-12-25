@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Liga Secunda Oceani">
+  <title>Liga Secunda Oceani</title>
+  <path data-part="rim" fill="#0e0b09" fill-rule="evenodd" d="M0 0 L80 0 L100 20 L100 100 L0 100 Z"/>
+  <path data-part="rim" fill="#55453a" fill-rule="evenodd" d="M4.5 4.5 L78.14 4.5 L95.5 21.86 L95.5 95.5 L4.5 95.5 Z"/>
+  <path data-part="field" fill="#140f0c" fill-rule="evenodd" d="M8 8 L76.69 8 L92 23.31 L92 92 L8 92 Z"/>
+  <path data-part="mark" fill="#14c8b4" fill-rule="evenodd" d="M26.24 32.12 L38.12 24.56 L50 32.12 L61.88 24.56 L73.76 32.12 L73.76 39.68 L61.88 32.12 L50 39.68 L38.12 32.12 L26.24 39.68 Z M26.24 52.64 L38.12 45.08 L50 52.64 L61.88 45.08 L73.76 52.64 L73.76 60.2 L61.88 52.64 L50 60.2 L38.12 52.64 L26.24 60.2 Z M25 80 L47 80 L43 88 L21 88 Z M57 80 L79 80 L75 88 L53 88 Z"/>
+</svg>

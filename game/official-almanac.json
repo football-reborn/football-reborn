@@ -1,0 +1,21 @@
+{
+  "repo": "football-reborn/made-up-legends",
+  "commit": "b0cb624b1ec591d49a325791827ddd0c426fb073",
+  "fingerprint": "sha256:1966661b28fca0fab0f869d486bcbb741ad612aa579415347ad0ee4c2610b76b",
+  "name": "Made-Up Legends",
+  "version": "v1.0",
+  "description": "A realistic world we created, with parameters that recall real football from the 1920s to the 2020s.",
+  "earlier": [
+    "sha256:d0548b5c3b96d3ce4c4d561075af6ce877ff340d6ff0b5ff8d8e2e9cce590868",
+    "sha256:df9ec5e353801398fb276a810f0572f55e6971b62b4b83fa9cd4a05e5c863ae1",
+    "sha256:6bc881282737267eabb13e37a29edf2fc452839592b331e6413c42838d10e72b",
+    "sha256:d6905c4399d646e3f80bc656d950a423cbee8e00e4ea3194788ee4ef0077e417",
+    "sha256:d4cbc7c85f8ec72c70a399edd4337381efbec43ea4e7a00de54754e4aeaac709",
+    "sha256:d3f303010813141a260ec26b4d1063b8374d846f6db555704a69e87471284c0e",
+    "sha256:e034c27b1545de5500ba2887f6da19164706af54b7af394f7658ffcd7eec44dc",
+    "sha256:2a1e9cc9540b720343a77fff278c2cdcc8bc68288683ad796d71c6de6905e9c1",
+    "sha256:25fa637f0c7060967f63ba6cb932efd74e143a8378c9ec844d77f2f9ffc5f9cc",
+    "sha256:3818b6eaf4e13fd2e3253feb7019c135f46bc405254ca02737f40f6e57af0f3e",
+    "sha256:de4f01ac5949e0791ab30cf7f5bd113da199be5fea0c3af50a357a8197bbc008"
+  ]
+}
