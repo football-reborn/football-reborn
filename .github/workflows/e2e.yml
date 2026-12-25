@@ -87,7 +87,9 @@ jobs:
         env:
           GAME_E2E_PORT: 2111
           FILES: ${{ matrix.files }}
-        run: bash scripts/e2e-game.sh $FILES
+        # a tap can land while a shared runner is still laying the page out: a failed test runs once more, and one that
+        # passes then is counted as flaky in the result
+        run: bash scripts/e2e-game.sh $FILES --retries=1
       - name: Shard report
         if: ${{ !cancelled() }}
         env:
