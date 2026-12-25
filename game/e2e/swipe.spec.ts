@@ -160,6 +160,8 @@ for (const [size, device] of SIZES) {
       await page.getByTestId('tab-market-finances').tap()
       const table = page.getByTestId('finances-contracts-table')
       await expect(table).toBeVisible()
+      // the table stands before its rows arrive, and without them the page is too short to scroll
+      await expect(table.getByTestId('contract-row').first()).toBeVisible()
       expect(await pageMoves(cdp, table, windowScroller(page)), 'the page moved').toBeGreaterThan(50)
     })
 

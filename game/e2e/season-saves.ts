@@ -139,7 +139,10 @@ let played: Promise<SeasonSaves> | null = null
 /** The career's three saves, played once a run. */
 export const seasonSaves = (): Promise<SeasonSaves> => (played ??= play())
 
-/** Places the save's records in the device's store, as the game's worker writes them (card-moves.spec.ts places its own alike). */
+/**
+ * Places the save's records in the device's store, as the game's worker writes them (card-moves.spec.ts places its own alike). A
+ * counter only goes up: a save placed after a later one would else give the game's next save the later one's key, and overwrite it.
+ */
 export async function place(p: Page, c: Saved): Promise<void> {
   await p.evaluate((c) => new Promise<void>((resolve, reject) => {
     const req = indexedDB.open('football-reborn', 1)
@@ -150,7 +153,11 @@ export async function place(p: Page, c: Saved): Promise<void> {
       const bytes = Uint8Array.from(atob(c.snapshot.bytes), (ch) => ch.charCodeAt(0))
       tx.objectStore('snapshots').put({ ...c.snapshot, bytes }, c.snapshotKey)
       tx.objectStore('careers').put(c.pointer, c.careerId)
-      for (const [k, v] of c.counters) tx.objectStore('counters').put(v, k)
+      const counters = tx.objectStore('counters')
+      for (const [k, v] of c.counters) {
+        const held = counters.get(k)
+        held.onsuccess = () => { if (!(Number(held.result) >= Number(v))) counters.put(v, k) }
+      }
       tx.oncomplete = () => { db.close(); resolve() }
       tx.onerror = () => reject(tx.error)
     }
