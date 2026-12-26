@@ -458,3 +458,28 @@ test('an ordinary day of one opening, 60 minutes and three hides sends at most 4
     console.info = saved.info
   }
 })
+
+test('an intro ended before the choice is reported on Accept all, and stored nowhere before it', async () => {
+  const calls: Call[] = []
+  const m = memory()
+  const deps = depsOf(m.storage, fakeFetch(calls))
+  await countStep('intro', deps)
+  assert.equal(m.get(COUNT_KEY), null)
+  assert.equal(calls.length, 0)
+  await accept(deps)
+  assert.equal(calls.length, 1)
+  const body = JSON.parse(String(calls[0]!.init?.body)) as { days: DayCount[] }
+  assert.deepEqual(body.days.map((d) => d.steps), [['intro']])
+})
+
+test('an intro ended before Only technical is never reported, not even when the choice changes later', async () => {
+  const calls: Call[] = []
+  const m = memory()
+  const deps = depsOf(m.storage, fakeFetch(calls))
+  await countStep('intro', deps)
+  decline(deps)
+  assert.equal(calls.length, 0)
+  await accept(deps)
+  const body = JSON.parse(String(calls[0]!.init?.body)) as { days: DayCount[] }
+  assert.deepEqual(body.days.map((d) => d.steps ?? []), [[]])
+})

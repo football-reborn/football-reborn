@@ -647,6 +647,8 @@ const todayOf = (deps?: CountDeps): string => localDay(deps?.now ?? new Date())
 
 let inFlight: Promise<void> | null = null
 let epoch = 0
+/** the first step ended before the player's choice: held in memory alone, so nothing is stored before Accept all. */
+let introWaits = false
 
 /** Removes from `current` exactly the days and counts that `sent` carried, leaving anything counted meanwhile. */
 function subtractSent(current: CountState, sent: DayCount[]): CountState {
@@ -751,7 +753,10 @@ export function flush(deps?: CountDeps): Promise<void> {
 async function openWith(known: boolean, deps?: CountDeps): Promise<void> {
   if (!mayCount(deps)) return
   const state = readState(deps)
-  const next = opened(state, todayOf(deps), known)
+  const today = todayOf(deps)
+  const seen = opened(state, today, known)
+  const next = introWaits ? stepped(seen, today, 'intro') : seen
+  introWaits = false
   if (next !== state) writeState(next, deps)
   await flush(deps)
 }
@@ -791,7 +796,10 @@ export function countBank(kind: string, repo?: string | null, deps?: CountDeps):
 
 /** records one step, once per device, only after the device's first day was counted with these fields; it does not send. */
 export async function countStep(step: CountStep, deps?: CountDeps): Promise<void> {
-  if (!mayCount(deps)) return
+  if (!mayCount(deps)) {
+    if (step === 'intro' && countsBuild(deps) && consent(deps) === null) introWaits = true
+    return
+  }
   const state = readState(deps)
   const next = stepped(state, todayOf(deps), step)
   if (next !== state) writeState(next, deps)
@@ -913,6 +921,7 @@ export async function accept(deps?: CountDeps): Promise<void> {
 /** declines analytics: stores the choice and empties the count as the old switch did. Storage refusing keeps no choice. */
 export function decline(deps?: CountDeps): void {
   if (!setConsent('declined', deps)) return
+  introWaits = false
   epoch++
   writeState({ off: true, days: [] }, deps)
 }

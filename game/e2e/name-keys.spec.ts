@@ -108,6 +108,15 @@ async function textCentre(key: Locator): Promise<{ x: number; y: number }> {
   })
 }
 
+/** Closes the card and waits for the focus back on its key and for the frame that puts the screen under it at the spot it was: a
+ *  key scrolled to before that frame moves away from the point measured on it. */
+async function closeCard(page: Page, key: Locator): Promise<void> {
+  await page.getByTestId('btn-card-close').tap()
+  await expect(page.getByTestId('dialog-card')).toHaveCount(0)
+  await expect(key).toBeFocused()
+  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())) }))
+}
+
 /** Taps a key at the centre of its text (where another key's box may cover the point), opens its card, closes it and expects focus back on the key. */
 async function openAndClose(page: Page, key: Locator): Promise<void> {
   const clone = (await key.getAttribute('data-clone')) ?? ''
@@ -116,9 +125,7 @@ async function openAndClose(page: Page, key: Locator): Promise<void> {
   await page.touchscreen.tap(at.x, at.y)
   const card = page.getByTestId('dialog-card')
   await expect(card).toHaveAttribute('data-clone', clone)
-  await page.getByTestId('btn-card-close').tap()
-  await expect(card).toHaveCount(0)
-  await expect(key).toBeFocused()
+  await closeCard(page, key)
 }
 
 /** Opens and closes the first key inside the first item of `scope` that holds one, skipping the own-goal text when asked. */
@@ -279,8 +286,7 @@ test.describe('the clone names as keys to their cards', () => {
     await page.touchscreen.tap(at.x, at.y + 3)
     const card = page.getByTestId('dialog-card')
     await expect(card).toHaveAttribute('data-clone', secondId)
-    await page.getByTestId('btn-card-close').tap()
-    await expect(card).toHaveCount(0)
+    await closeCard(page, secondKey)
 
     const oppKey = keysIn(page.getByTestId('prematch-opponent').getByTestId('prematch-eleven').getByTestId('prematch-player').first())
     await expect(oppKey).toHaveCount(1)
