@@ -6,6 +6,7 @@
 import { create } from 'zustand'
 
 import { MAX_SAVE_BYTES, careerFileName, saveFile } from '../app/career-file.ts'
+import { countBank } from '../app/count.ts'
 import { request } from '../app/engine.ts'
 import { forgetCareer } from '../app/restart.ts'
 import { useNav } from '../app/screens.ts'
@@ -105,6 +106,7 @@ export const useCareers = create<Careers>((set, get) => ({
     forgetCareer()
     useEndedTalks.getState().open(careerId)   // the resumed career's kept ended talks
     const { start } = r.resumed
+    countBank(r.resumed.bank.kind, r.resumed.almanac?.repo ?? null)
     // New Career's views read again on the career's seed and its own DNA bank, now the one in force: the coach's formation on Home,
     // the drawn world in the draft
     useSession.setState({

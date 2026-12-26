@@ -15,6 +15,8 @@
 // match has ended here.
 import { create } from 'zustand'
 
+import { countStep } from '../app/count.ts'
+
 import { request } from '../app/engine.ts'
 import { NO_FACTS, addFacts, type MatchFacts } from '../components/match/facts.ts'
 import { minuteAfter, nextMinute, type MinuteAt } from '../components/match/clock.ts'
@@ -189,7 +191,11 @@ export const useMatch = create<MatchStore>((set, get) => {
     try {
       if (!(await useCareer.getState().command({ type: 'advance-match', toMinute: nextMinute(v) }))) return false
       const events = useCareer.getState().events
-      if (events.some((e) => e.type === 'match-ended')) { await afterEnd(v, events); return false }
+      if (events.some((e) => e.type === 'match-ended')) {
+        void countStep('watch')
+        await afterEnd(v, events)
+        return false
+      }
       const next = await read(v.next)
       take(next)
       return next.stop === null

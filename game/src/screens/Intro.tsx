@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 
 import { APP, ownPage } from '../worker/release.ts'
+import { countStep } from '../app/count.ts'
 import { useNav } from '../app/screens.ts'
 import { LANGS, type Lang } from '../i18n/lang.ts'
 import { t } from '../i18n/t.ts'
@@ -23,6 +24,7 @@ export function Intro() {
         return
       }
       if (e.data?.fr !== 'intro-done') return
+      void countStep('intro')
       useNav.getState().reset({ name: 'start' })
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="btn-new-career"]')?.focus({ preventScroll: true }))
     }

@@ -8,6 +8,7 @@
 // Pure helpers, so Node's tests run them.
 import { CONSENT_COOKIE, CONSENT_COOKIE_ATTRS, GAME_VERSION, NOTICE_KEY } from './publisher.ts'
 import { PLAY_ORIGIN, SETTINGS } from './settings.ts'
+import { getLang, type Lang } from '../i18n/lang.ts'
 import { APP, ONLINE } from '../worker/release.ts'
 
 export const COUNT_URL = SETTINGS.countUrl
@@ -19,6 +20,33 @@ const COUNT_TIMEOUT_MS = 5000
 const MAX_DAYS = 31
 const MAX_CAREERS = 50
 const MAX_SEASONS = 200
+const MAX_MINUTES = 1440
+const MAX_ERRORS = 50
+const MAX_HIDDEN_SENDS = 3
+const HIDDEN_MINUTES = 10
+const ACTIVE_MS = 2 * 60_000
+/** a match is watched without touching the screen, but one left open does not count for ever. */
+const MATCH_ACTIVE_MS = 15 * 60_000
+const MINUTE_MS = 60_000
+
+/** the community bank repositories whose kind has its own count row; every other repository counts as `other`. */
+export const BANK_REPOS = {
+  legends: 'bartolomeo-roberti/all-time-legends',
+  serieB: ['bartolomeo-roberti/italian-serie-b', 'bartolomeo-roberti/serie-b-almanac'],
+} as const
+
+export type CountStep = 'intro' | 'career' | 'draft' | 'match' | 'watch' | 'season'
+export type BackBand = 1 | 7 | 30
+export type DeviceKind = 'phone' | 'tablet' | 'computer'
+export type BankKind = 'none' | 'official' | 'legends' | 'serie-b' | 'other'
+export type CountLang = Lang
+export type BankSourceKind = 'official' | 'github' | 'local' | 'file'
+
+export interface CountUse {
+  lang: CountLang
+  device: DeviceKind
+  bank: BankKind
+}
 
 export interface DayCount {
   day: string
@@ -28,12 +56,27 @@ export interface DayCount {
   month: boolean
   careers: number
   seasons: number
+  steps?: CountStep[]
+  back?: BackBand[]
+  since?: number
+  minutes?: number
+  errors?: number
 }
 
 export interface CountState {
   off?: true
   last?: string
   days: DayCount[]
+  /** the device's first day, set only when opened finds the device new. */
+  first?: string
+  /** the steps already counted on this device. */
+  steps?: CountStep[]
+  /** the return bands already counted on this device. */
+  back?: BackBand[]
+  /** the kind of the last bank a career was opened on. */
+  bank?: BankKind
+  /** hidden-page sends made today, at most MAX_HIDDEN_SENDS. */
+  hidden?: { day: string; n: number }
 }
 
 export type CountKind = 'careers' | 'seasons'
@@ -44,6 +87,7 @@ export type Consent = 'accepted' | 'declined'
 export interface CountReport {
   app: CountApp
   version: string
+  use: CountUse
   days: DayCount[]
 }
 
@@ -66,10 +110,32 @@ export interface CountDeps {
   now?: Date
   /** the page's hostname, or the fake one a test names. */
   hostname?: string
+  /** the language in force; absent reads the game's language store. */
+  lang?: CountLang
   /** the cookie getter/setter of the website's domain; absent outside a browser. */
   cookie?: ConsentCookie
-  document?: { addEventListener?: (type: string, fn: () => void) => void; visibilityState?: string }
-  window?: { addEventListener?: (type: string, fn: () => void) => void }
+  document?: {
+    addEventListener?: (type: string, fn: (e?: unknown) => void) => void
+    visibilityState?: string
+    hidden?: boolean
+  }
+  window?: {
+    addEventListener?: (type: string, fn: (e?: unknown) => void) => void
+    innerWidth?: number
+    innerHeight?: number
+    screen?: { width?: number; height?: number }
+    matchMedia?: (query: string) => { matches: boolean }
+    setInterval?: (fn: () => void, ms: number) => number
+    clearInterval?: (id: number) => void
+  }
+  screen?: { width?: number; height?: number }
+  matchMedia?: (query: string) => { matches: boolean }
+  /** true while a match is running on the screen; absent is false. */
+  matchRunning?: () => boolean
+  setInterval?: (fn: () => void, ms: number) => number
+  clearInterval?: (id: number) => void
+  /** monotonic milliseconds for the activity timer; Date.now by default. */
+  clock?: () => number
 }
 
 /** a local calendar day, YYYY-MM-DD, never UTC. */
@@ -106,6 +172,15 @@ function trimDays(days: DayCount[], todayNum: number): DayCount[] {
   return kept.length > MAX_DAYS ? kept.slice(kept.length - MAX_DAYS) : kept
 }
 
+const STEPS: readonly CountStep[] = ['intro', 'career', 'draft', 'match', 'watch', 'season']
+const BACK_BANDS: readonly BackBand[] = [1, 7, 30]
+const BANKS: readonly BankKind[] = ['none', 'official', 'legends', 'serie-b', 'other']
+
+const emptyDay = (day: string): DayCount => ({ day, open: false, new: false, week: false, month: false, careers: 0, seasons: 0 })
+
+const bandOf = (since: number): BackBand | null =>
+  since >= 1 && since <= 6 ? 1 : since >= 7 && since <= 29 ? 7 : since >= 30 && since <= 90 ? 30 : null
+
 /** the state after the game opened on `today`. `known` is a device that had already closed the notice before counts. */
 export function opened(state: CountState, today: string, known: boolean): CountState {
   if (state.off) return state
@@ -121,16 +196,37 @@ export function opened(state: CountState, today: string, known: boolean): CountS
   const week = !hasLast || mondayOf(lastNum) !== mondayOf(t)
   const month = !hasLast || state.last!.slice(0, 7) !== today.slice(0, 7)
   const days = state.days.map((d) => ({ ...d }))
-  const entry = days.find((d) => d.day === today)
+  let entry = days.find((d) => d.day === today)
   if (entry) {
     entry.open = true
     entry.new = entry.new || isNew
     entry.week = entry.week || week
     entry.month = entry.month || month
   } else {
-    days.push({ day: today, open: true, new: isNew, week, month, careers: 0, seasons: 0 })
+    entry = { ...emptyDay(today), open: true, new: isNew, week, month }
+    days.push(entry)
   }
-  return { ...state, last: today, days: trimDays(days, t) }
+  let first = state.first
+  if (isNew && first === undefined) first = today
+  let back = state.back
+  if (first !== undefined) {
+    const firstNum = dayNumber(first)
+    if (firstNum !== null) {
+      const since = t - firstNum
+      const band = bandOf(since)
+      if (band !== null && !(back ?? []).includes(band)) {
+        back = [...(back ?? []), band]
+        const held = entry.back ? [...entry.back] : []
+        if (!held.includes(band)) held.push(band)
+        entry.back = held
+        entry.since = since
+      }
+    }
+  }
+  const next: CountState = { ...state, last: today, days: trimDays(days, t) }
+  if (first !== undefined) next.first = first
+  if (back !== undefined) next.back = back
+  return next
 }
 
 /** adds one career or season played on `today`, creating the day with open false when it has none; caps and 31 days. */
@@ -141,7 +237,7 @@ export function counted(state: CountState, today: string, kind: CountKind): Coun
   const days = state.days.map((d) => ({ ...d }))
   let entry = days.find((d) => d.day === today)
   if (!entry) {
-    entry = { day: today, open: false, new: false, week: false, month: false, careers: 0, seasons: 0 }
+    entry = emptyDay(today)
     days.push(entry)
   }
   if (kind === 'careers') entry.careers = Math.min(MAX_CAREERS, entry.careers + 1)
@@ -149,10 +245,95 @@ export function counted(state: CountState, today: string, kind: CountKind): Coun
   return { ...state, days: trimDays(days, t) }
 }
 
+/** adds a step once per device, only after the device's first day was counted with these fields. The steps before it are added too:
+ *  a player who accepts the count after the intro has seen it all the same. A season never adds `watch`, since its matches may all be
+ *  simulated. */
+export function stepped(state: CountState, today: string, step: CountStep): CountState {
+  if (state.off || state.first === undefined) return state
+  const t = dayNumber(today)
+  if (t === null) return state
+  const had = state.steps ?? []
+  const added = STEPS.slice(0, STEPS.indexOf(step) + 1).filter((s) => !had.includes(s) && (s !== 'watch' || step === 'watch'))
+  if (added.length === 0) return state
+  const days = state.days.map((d) => ({ ...d }))
+  let entry = days.find((d) => d.day === today)
+  if (!entry) {
+    entry = emptyDay(today)
+    days.push(entry)
+  }
+  entry.steps = [...(entry.steps ?? []), ...added]
+  return { ...state, steps: [...had, ...added], days: trimDays(days, t) }
+}
+
+/** adds whole minutes played today, capped at a day. */
+export function addedMinutes(state: CountState, today: string, minutes: number): CountState {
+  if (state.off || !Number.isInteger(minutes) || minutes <= 0) return state
+  const t = dayNumber(today)
+  if (t === null) return state
+  const days = state.days.map((d) => ({ ...d }))
+  let entry = days.find((d) => d.day === today)
+  if (!entry) {
+    entry = emptyDay(today)
+    days.push(entry)
+  }
+  const next = Math.min(MAX_MINUTES, (entry.minutes ?? 0) + minutes)
+  if (next === (entry.minutes ?? 0)) return state
+  entry.minutes = next
+  return { ...state, days: trimDays(days, t) }
+}
+
+/** adds one error today, capped at 50 a day. */
+export function addedError(state: CountState, today: string): CountState {
+  if (state.off) return state
+  const t = dayNumber(today)
+  if (t === null) return state
+  const days = state.days.map((d) => ({ ...d }))
+  let entry = days.find((d) => d.day === today)
+  if (!entry) {
+    entry = emptyDay(today)
+    days.push(entry)
+  }
+  const next = Math.min(MAX_ERRORS, (entry.errors ?? 0) + 1)
+  if (next === (entry.errors ?? 0)) return state
+  entry.errors = next
+  return { ...state, days: trimDays(days, t) }
+}
+
+/** the bank kind of a source; never names an `other` bank. */
+export function bankKindOf(kind: string, repo?: string | null): BankKind {
+  if (kind === 'official') return 'official'
+  if (kind === 'github' && typeof repo === 'string') {
+    const r = repo.toLowerCase()
+    if (r === BANK_REPOS.legends) return 'legends'
+    if ((BANK_REPOS.serieB as readonly string[]).includes(r)) return 'serie-b'
+  }
+  return 'other'
+}
+
+function copyDay(d: DayCount): DayCount {
+  const out: DayCount = { day: d.day, open: d.open, new: d.new, week: d.week, month: d.month, careers: d.careers, seasons: d.seasons }
+  if (d.steps && d.steps.length > 0) out.steps = [...d.steps]
+  if (d.back && d.back.length > 0) {
+    out.back = [...d.back]
+    if (d.since !== undefined) out.since = d.since
+  }
+  if (d.minutes && d.minutes > 0) out.minutes = Math.min(MAX_MINUTES, d.minutes)
+  if (d.errors && d.errors > 0) out.errors = Math.min(MAX_ERRORS, d.errors)
+  return out
+}
+
 /** the body sent to the count address, or null when it is off or has no days. */
-export function report(state: CountState, app: CountApp, version: string): CountReport | null {
+export function report(state: CountState, app: CountApp, version: string, use?: Partial<CountUse>): CountReport | null {
   if (state.off || state.days.length === 0) return null
-  return { app, version, days: state.days.map((d) => ({ ...d })) }
+  return {
+    app, version,
+    use: {
+      lang: use?.lang ?? getLang(),
+      device: use?.device ?? 'computer',
+      bank: use?.bank ?? state.bank ?? 'none',
+    },
+    days: state.days.map(copyDay),
+  }
 }
 
 const liveOrigin = (): string => {
@@ -318,7 +499,10 @@ export function reconcileConsent(deps?: CountDeps): boolean {
   }
   if (choice === 'declined') {
     epoch++
-    if (readState(deps).days.length > 0) writeState({ off: true, days: [] }, deps)
+    const state = readState(deps)
+    const waiting = state.days.length > 0 || state.last !== undefined || state.first !== undefined
+      || (state.steps?.length ?? 0) > 0 || (state.back?.length ?? 0) > 0 || state.bank !== undefined || state.hidden !== undefined
+    if (waiting) writeState({ off: true, days: [] }, deps)
   }
   return false
 }
@@ -345,13 +529,53 @@ const storageOf = (deps?: CountDeps): Pick<Storage, 'getItem' | 'setItem' | 'rem
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && dayNumber(v) !== null
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+const isIntBetween = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+const isStep = (v: unknown): v is CountStep => typeof v === 'string' && (STEPS as readonly string[]).includes(v)
+const isBand = (v: unknown): v is BackBand => v === 1 || v === 7 || v === 30
+const isBank = (v: unknown): v is BankKind => typeof v === 'string' && (BANKS as readonly string[]).includes(v)
+
+function uniqueList<T>(v: unknown, is: (x: unknown) => x is T): T[] | null {
+  if (!Array.isArray(v)) return null
+  const out: T[] = []
+  const seen = new Set<T>()
+  for (const x of v) {
+    if (!is(x) || seen.has(x)) return null
+    seen.add(x)
+    out.push(x)
+  }
+  return out
+}
 
 function normalizeDay(v: unknown): DayCount | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const o = v as Record<string, unknown>
   if (!isDay(o.day) || typeof o.open !== 'boolean' || typeof o.new !== 'boolean' || typeof o.week !== 'boolean'
     || typeof o.month !== 'boolean' || !isCount(o.careers) || !isCount(o.seasons)) return null
-  return { day: o.day, open: o.open, new: o.new, week: o.week, month: o.month, careers: o.careers, seasons: o.seasons }
+  const day: DayCount = { day: o.day, open: o.open, new: o.new, week: o.week, month: o.month, careers: o.careers, seasons: o.seasons }
+  if (o.steps !== undefined) {
+    const steps = uniqueList(o.steps, isStep)
+    if (!steps) return null
+    if (steps.length > 0) day.steps = steps
+  }
+  if (o.back !== undefined) {
+    const back = uniqueList(o.back, isBand)
+    if (!back) return null
+    if (back.length > 0) {
+      if (!isIntBetween(o.since, 1, 90)) return null
+      day.back = back
+      day.since = o.since
+    } else if (o.since !== undefined) return null
+  } else if (o.since !== undefined) return null
+  if (o.minutes !== undefined) {
+    if (!isIntBetween(o.minutes, 0, MAX_MINUTES)) return null
+    if (o.minutes > 0) day.minutes = o.minutes
+  }
+  if (o.errors !== undefined) {
+    if (!isIntBetween(o.errors, 0, MAX_ERRORS)) return null
+    if (o.errors > 0) day.errors = o.errors
+  }
+  return day
 }
 
 function normalizeState(v: unknown): CountState | null {
@@ -369,6 +593,30 @@ function normalizeState(v: unknown): CountState | null {
   const state: CountState = { days }
   if (o.off === true) state.off = true
   if (typeof o.last === 'string') state.last = o.last
+  if (o.first !== undefined) {
+    if (!isDay(o.first)) return null
+    state.first = o.first
+  }
+  if (o.steps !== undefined) {
+    const steps = uniqueList(o.steps, isStep)
+    if (!steps) return null
+    if (steps.length > 0) state.steps = steps
+  }
+  if (o.back !== undefined) {
+    const back = uniqueList(o.back, isBand)
+    if (!back) return null
+    if (back.length > 0) state.back = back
+  }
+  if (o.bank !== undefined) {
+    if (!isBank(o.bank)) return null
+    state.bank = o.bank
+  }
+  if (o.hidden !== undefined) {
+    if (!o.hidden || typeof o.hidden !== 'object' || Array.isArray(o.hidden)) return null
+    const h = o.hidden as Record<string, unknown>
+    if (!isDay(h.day) || !isIntBetween(h.n, 0, MAX_HIDDEN_SENDS)) return null
+    state.hidden = { day: h.day, n: h.n }
+  }
   return state
 }
 
@@ -406,26 +654,70 @@ function subtractSent(current: CountState, sent: DayCount[]): CountState {
   const days: DayCount[] = []
   for (const d of current.days) {
     const s = sentByDay.get(d.day)
-    if (!s) { days.push({ ...d }); continue }
+    if (!s) { days.push(copyDay(d)); continue }
     const careers = Math.max(0, d.careers - s.careers)
     const seasons = Math.max(0, d.seasons - s.seasons)
     const open = s.open ? false : d.open
     const isNew = s.new ? false : d.new
     const week = s.week ? false : d.week
     const month = s.month ? false : d.month
-    if (open || isNew || week || month || careers > 0 || seasons > 0) {
-      days.push({ day: d.day, open, new: isNew, week, month, careers, seasons })
+    const sentSteps = new Set(s.steps ?? [])
+    const steps = (d.steps ?? []).filter((x) => !sentSteps.has(x))
+    const sentBack = new Set(s.back ?? [])
+    const back = (d.back ?? []).filter((x) => !sentBack.has(x))
+    const minutes = Math.max(0, (d.minutes ?? 0) - (s.minutes ?? 0))
+    const errors = Math.max(0, (d.errors ?? 0) - (s.errors ?? 0))
+    if (open || isNew || week || month || careers > 0 || seasons > 0 || steps.length > 0 || back.length > 0 || minutes > 0 || errors > 0) {
+      const out: DayCount = { day: d.day, open, new: isNew, week, month, careers, seasons }
+      if (steps.length > 0) out.steps = steps
+      if (back.length > 0) {
+        out.back = back
+        if (d.since !== undefined) out.since = d.since
+      }
+      if (minutes > 0) out.minutes = minutes
+      if (errors > 0) out.errors = errors
+      days.push(out)
     }
   }
   return { ...current, days }
 }
 
+const winOf = (deps?: CountDeps): CountDeps['window'] | undefined =>
+  deps?.window ?? (globalThis as { window?: CountDeps['window'] }).window
+
+const docOf = (deps?: CountDeps): CountDeps['document'] | undefined =>
+  deps?.document ?? (globalThis as { document?: CountDeps['document'] }).document
+
+const langOf = (deps?: CountDeps): CountLang => deps?.lang ?? getLang()
+
+/** phone when the smaller screen side is under 600 CSS px, tablet under 1100 with a coarse pointer, else computer. */
+export function deviceOf(deps?: CountDeps): DeviceKind {
+  const win = winOf(deps)
+  const screen = deps?.screen ?? win?.screen ?? (globalThis as { screen?: { width?: number; height?: number } }).screen
+  const width = screen?.width ?? win?.innerWidth ?? 0
+  const height = screen?.height ?? win?.innerHeight ?? 0
+  const small = Math.min(width, height)
+  if (small > 0 && small < 600) return 'phone'
+  if (small > 0 && small < 1100) {
+    const mm = deps?.matchMedia ?? win?.matchMedia ?? (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia
+    let coarse = false
+    try { coarse = mm ? mm.call(win ?? globalThis, '(pointer: coarse)').matches === true : false } catch { /* no matchMedia */ }
+    if (coarse) return 'tablet'
+  }
+  return 'computer'
+}
+
+/** the top-level `use` of a report: the language in force, the device kind and the last bank kind. */
+export function useOf(state: CountState, deps?: CountDeps): CountUse {
+  return { lang: langOf(deps), device: deviceOf(deps), bank: state.bank ?? 'none' }
+}
+
 async function doFlush(deps?: CountDeps): Promise<void> {
   const state = readState(deps)
   const env = envOf(deps)
-  const body = report(state, env.app ? 'android' : 'web', GAME_VERSION)
+  const body = report(state, env.app ? 'android' : 'web', GAME_VERSION, useOf(state, deps))
   if (!body) return
-  const sent = state.days.map((d) => ({ ...d }))
+  const sent = state.days.map(copyDay)
   const at = epoch
   const init: RequestInit = {
     method: 'POST',
@@ -487,6 +779,119 @@ export async function countSeason(deps?: CountDeps): Promise<void> {
   return countKind('seasons', deps)
 }
 
+/** records the bank kind of the last career opened on the device. */
+export function countBank(kind: string, repo?: string | null, deps?: CountDeps): void {
+  if (!mayCount(deps)) return
+  const state = readState(deps)
+  if (state.off) return
+  const bank = bankKindOf(kind, repo)
+  if (state.bank === bank) return
+  writeState({ ...state, bank }, deps)
+}
+
+/** records one step, once per device, only after the device's first day was counted with these fields; it does not send. */
+export async function countStep(step: CountStep, deps?: CountDeps): Promise<void> {
+  if (!mayCount(deps)) return
+  const state = readState(deps)
+  const next = stepped(state, todayOf(deps), step)
+  if (next !== state) writeState(next, deps)
+}
+
+/** records one error today, as a number alone; it does not send. */
+export function countError(deps?: CountDeps): void {
+  if (!mayCount(deps)) return
+  const state = readState(deps)
+  const next = addedError(state, todayOf(deps))
+  if (next !== state) writeState(next, deps)
+}
+
+function recordMinute(deps?: CountDeps): void {
+  if (!mayCount(deps)) return
+  const state = readState(deps)
+  const next = addedMinutes(state, todayOf(deps), 1)
+  if (next !== state) writeState(next, deps)
+}
+
+const pendingMinutes = (state: CountState): number => state.days.reduce((n, d) => n + (d.minutes ?? 0), 0)
+const stepWaits = (state: CountState): boolean => state.days.some((d) => (d.steps?.length ?? 0) > 0)
+
+/** a hidden page sends what waits when at least 10 minutes or a step wait, at most 3 such sends a day. */
+function hiddenFlush(deps?: CountDeps): void {
+  if (!mayCount(deps) || inFlight) return
+  const state = readState(deps)
+  if (state.off) return
+  if (pendingMinutes(state) < HIDDEN_MINUTES && !stepWaits(state)) return
+  const today = todayOf(deps)
+  if (dayNumber(today) === null) return
+  const n = state.hidden?.day === today ? state.hidden.n : 0
+  if (n >= MAX_HIDDEN_SENDS) return
+  writeState({ ...state, hidden: { day: today, n: n + 1 } }, deps)
+  void flush(deps)
+}
+
+const RESIZE_OBSERVER_LOOP = /ResizeObserver loop/i
+
+function otherOrigin(filename: string, origin: string): boolean {
+  if (filename === '' || origin === '') return false
+  try {
+    return new URL(filename, origin).origin !== origin
+  } catch {
+    return false
+  }
+}
+
+function errorInfo(value: unknown): { message: string; filename: string } {
+  if (typeof value === 'string') return { message: value, filename: '' }
+  if (value && typeof value === 'object') {
+    const o = value as { message?: unknown; fileName?: unknown; filename?: unknown; stack?: unknown }
+    const message = typeof o.message === 'string' ? o.message : ''
+    let filename = typeof o.fileName === 'string' ? o.fileName : typeof o.filename === 'string' ? o.filename : ''
+    if (filename === '' && typeof o.stack === 'string') {
+      const m = /(https?:\/\/[^\s)]+)/.exec(o.stack)
+      if (m) filename = m[1]
+    }
+    return { message, filename }
+  }
+  return { message: value === undefined || value === null ? '' : String(value), filename: '' }
+}
+
+function ignoredError(message: string, filename: string, origin: string): boolean {
+  return RESIZE_OBSERVER_LOOP.test(message) || otherOrigin(filename, origin)
+}
+
+function errorEventCounts(event: unknown, origin: string): boolean {
+  const e = (event ?? {}) as { message?: unknown; filename?: unknown; error?: unknown }
+  const info = errorInfo(e.error)
+  const message = typeof e.message === 'string' && e.message !== '' ? e.message : info.message
+  const filename = typeof e.filename === 'string' && e.filename !== '' ? e.filename : info.filename
+  return !ignoredError(message, filename, origin)
+}
+
+function rejectionEventCounts(event: unknown, origin: string): boolean {
+  const e = (event ?? {}) as { reason?: unknown }
+  const info = errorInfo(e.reason)
+  return !ignoredError(info.message, info.filename, origin)
+}
+
+const originOf = (deps?: CountDeps): string => envOf(deps).origin || liveOrigin()
+
+type IntervalFn = (fn: () => void, ms: number) => number
+
+const intervalOf = (deps?: CountDeps): IntervalFn => {
+  if (deps?.setInterval) return deps.setInterval
+  const win = winOf(deps)
+  if (win?.setInterval) return win.setInterval.bind(win)
+  return (fn, ms) => {
+    const raw = globalThis.setInterval(fn, ms) as unknown
+    if (raw && typeof raw === 'object' && 'unref' in raw && typeof (raw as { unref?: unknown }).unref === 'function') {
+      (raw as { unref(): void }).unref()
+    }
+    return raw as number
+  }
+}
+
+const INPUT_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'input'] as const
+
 /**
  * accepts analytics: stores the choice, removes off, counts today's open at once and sends it. The device is known (not new) when
  * it had the old OK or had declined before; otherwise opened's last day decides. Storage refusing keeps no choice and counts
@@ -512,23 +917,45 @@ export function decline(deps?: CountDeps): void {
   writeState({ off: true, days: [] }, deps)
 }
 
-/** counts the open now, again when the page becomes visible, and flushes when the network comes back. The listeners are installed
- *  before a choice, and each check it when it fires; start and visibility reconcile an external choice first. */
+/**
+ * counts the open now, again when the page becomes visible, flushes when the network comes back, counts errors and whole minutes
+ * of active play, and sends on hiding when a step or 10 minutes wait. The listeners are installed before a choice, and each checks
+ * it when it fires; start and visibility reconcile an external choice first.
+ */
 export function startCounting(deps?: CountDeps): void {
   // read before startConsent removes it: a device with the old OK that accepted on www is known, not new
   const hadOldOk = readNotice(deps) === 'ok'
   startConsent(deps)
   if (!countsBuild(deps)) return
   const known = reconcileConsent(deps) || hadOldOk
+  const clock = deps?.clock ?? (() => Date.now())
+  let lastInput = 0
+  const hidden = (): boolean => {
+    const doc = docOf(deps)
+    return doc?.hidden === true || doc?.visibilityState === 'hidden'
+  }
   try {
-    const doc = deps?.document ?? (globalThis as { document?: CountDeps['document'] }).document
+    const doc = docOf(deps)
     doc?.addEventListener?.('visibilitychange', () => {
+      if (hidden()) { hiddenFlush(deps); return }
       if (doc.visibilityState !== 'visible') return
       const knownNow = reconcileConsent(deps)
       if (mayCount(deps)) void openWith(knownNow, deps)
     })
-    const win = deps?.window ?? (globalThis as { window?: CountDeps['window'] }).window
+    const win = winOf(deps)
     win?.addEventListener?.('online', () => { void flush(deps) })
+    win?.addEventListener?.('error', (e) => { if (errorEventCounts(e, originOf(deps))) countError(deps) })
+    win?.addEventListener?.('unhandledrejection', (e) => { if (rejectionEventCounts(e, originOf(deps))) countError(deps) })
+    for (const type of INPUT_EVENTS) win?.addEventListener?.(type, () => { lastInput = clock() })
   } catch { /* no DOM */ }
+  try {
+    intervalOf(deps)(() => {
+      try {
+        if (hidden() || !mayCount(deps)) return
+        const active = lastInput > 0 && clock() - lastInput <= (deps?.matchRunning?.() ? MATCH_ACTIVE_MS : ACTIVE_MS)
+        if (active) recordMinute(deps)
+      } catch { /* a timer tick never throws */ }
+    }, MINUTE_MS)
+  } catch { /* no timer */ }
   if (mayCount(deps)) void openWith(known, deps)
 }

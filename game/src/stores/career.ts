@@ -2,9 +2,9 @@
 // clubs for names, the user's squad and manager. A rejection is kept with its code for the control that sent it.
 import { create } from 'zustand'
 
-import { countCareer, countSeason } from '../app/count.ts'
+import { countBank, countCareer, countError, countSeason, countStep } from '../app/count.ts'
 import { request } from '../app/engine.ts'
-import { pacingOf } from '../app/pacing.ts'
+import { lastPlayed, pacingOf } from '../app/pacing.ts'
 import { EngineError } from '../worker/client.ts'
 import type {
   CareerView, ClubId, ClubListView, CommandBody, EventView, ManagerView, ProtocolError, ResultView, SimulateTarget, SquadView,
@@ -68,10 +68,15 @@ export const useCareer = create<Career>((set, get) => ({
       })
       set({ career: r.career, events: r.events, clubs: null, manager: null, squad: null, busy: false })
       useEndedTalks.getState().open(r.careerId ?? null)   // the new career's kept ended talks (none for a fresh id)
+      const session = useSession.getState()
+      countBank(session.almanacKind, session.almanac?.repo ?? null)
+      void countStep('career')
       void countCareer()
       return true
     } catch (e) {
-      set({ busy: false, error: errorOf(e) })
+      const error = errorOf(e)
+      if (error.code === 'engine-fault') countError()
+      set({ busy: false, error })
       return false
     }
   },
@@ -81,7 +86,12 @@ export const useCareer = create<Career>((set, get) => ({
       const r = await request<{ events: EventView[]; career: CareerView }>({ kind: 'command', body })
       const before = get().career
       await settle(then, before, r.career, r.events)
-      if (before && before.phase.name !== 'summary' && r.career.phase.name === 'summary') void countSeason()
+      if (before?.phase.name === 'draft' && r.career.phase.name !== 'draft') void countStep('draft')
+      if (before && lastPlayed(before, r.career)) void countStep('match')
+      if (before && before.phase.name !== 'summary' && r.career.phase.name === 'summary') {
+        void countStep('season')
+        void countSeason()
+      }
       set({ career: r.career, events: r.events, busy: false, ...newSeason(before, r.career) })
       // the last answer clears the stop's banner at once
       if (useLeague.getState().stop?.reason === 'decision' && pacingOf(r.career).waiting === 0) useLeague.getState().clearStop()
@@ -90,7 +100,9 @@ export const useCareer = create<Career>((set, get) => ({
       useEndedTalks.getState().play(r.events, before?.season ?? r.career.season)
       return true
     } catch (e) {
-      set({ busy: false, error: errorOf(e), failed: body })
+      const error = errorOf(e)
+      if (error.code === 'engine-fault') countError()
+      set({ busy: false, error, failed: body })
       return false
     }
   },
@@ -103,12 +115,18 @@ export const useCareer = create<Career>((set, get) => ({
       await settle(then, before, r.career, [])
       // the stop reaches Home after the summary has opened over it, so Home never shows the stop beside the career of before
       useLeague.getState().stopped(r.stop)
-      if (before && before.phase.name !== 'summary' && r.career.phase.name === 'summary') void countSeason()
+      if (before && lastPlayed(before, r.career)) void countStep('match')
+      if (before && before.phase.name !== 'summary' && r.career.phase.name === 'summary') {
+        void countStep('season')
+        void countSeason()
+      }
       set({ career: r.career, busy: false, ...newSeason(before, r.career) })
       return true
     } catch (e) {
       useLeague.getState().stopped('cancelled')
-      set({ busy: false, error: errorOf(e) })
+      const error = errorOf(e)
+      if (error.code === 'engine-fault') countError()
+      set({ busy: false, error })
       return false
     }
   },

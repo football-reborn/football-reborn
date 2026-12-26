@@ -52,12 +52,14 @@ function depsOf(storage: CountDeps['storage'], fetchFn: typeof fetch, extra: Par
 
 test('opened marks a new device new, week and month, and a device that closed the notice is not new', () => {
   assert.deepEqual(opened({ days: [] }, TODAY, false), {
+    first: TODAY,
     last: TODAY,
     days: [day(TODAY, { open: true, new: true, week: true, month: true })],
   })
   const known = opened({ days: [] }, TODAY, true)
   assert.deepEqual(known.days, [day(TODAY, { open: true, new: false, week: true, month: true })])
   assert.equal(known.last, TODAY)
+  assert.equal(known.first, undefined)
 })
 
 test('opened leaves the state unchanged for today, a clock moved back and off', () => {
@@ -115,11 +117,14 @@ test('counted adds a career or season to today, caps them and keeps 31 days', ()
   assert.equal(trimmed.days.at(-1)!.day, '2026-12-31')
 })
 
-test('report carries the app, version and days, or is null when off or empty', () => {
+test('report carries the app, version, use and days, or is null when off or empty', () => {
   assert.equal(report({ days: [] }, 'web', '0.7.0'), null)
   assert.equal(report({ off: true, days: [day(TODAY, { open: true })] }, 'web', '0.7.0'), null)
   assert.deepEqual(report({ days: [day(TODAY, { open: true })] }, 'android', '0.7.0'), {
-    app: 'android', version: '0.7.0', days: [day(TODAY, { open: true })],
+    app: 'android', version: '0.7.0', use: { lang: 'en', device: 'computer', bank: 'none' }, days: [day(TODAY, { open: true })],
+  })
+  assert.deepEqual(report({ bank: 'legends', days: [day(TODAY, { open: true })] }, 'web', '0.7.0', { lang: 'it', device: 'phone' }), {
+    app: 'web', version: '0.7.0', use: { lang: 'it', device: 'phone', bank: 'legends' }, days: [day(TODAY, { open: true })],
   })
 })
 
@@ -195,9 +200,10 @@ test('countOpen stores today and flushes with the exact request, then removes wh
   assert.equal(init!.keepalive, true)
   assert.ok(init!.signal instanceof AbortSignal)
   assert.deepEqual(JSON.parse(init!.body as string), {
-    app: 'web', version: GAME_VERSION, days: [day(today, { open: true, new: true, week: true, month: true })],
+    app: 'web', version: GAME_VERSION, use: { lang: 'en', device: 'computer', bank: 'none' },
+    days: [day(today, { open: true, new: true, week: true, month: true })],
   })
-  assert.deepEqual(m.state(), { last: today, days: [] })
+  assert.deepEqual(m.state(), { first: today, last: today, days: [] })
 })
 
 test('Accept counts and sends today, a new device as new', async () => {
@@ -209,7 +215,7 @@ test('Accept counts and sends today, a new device as new', async () => {
   assert.equal(m.get(NOTICE_KEY), 'accepted')
   assert.equal(calls.length, 1)
   assert.deepEqual(JSON.parse(calls[0]!.init!.body as string).days, [day(today, { open: true, new: true, week: true, month: true })])
-  assert.deepEqual(m.state(), { last: today, days: [] })
+  assert.deepEqual(m.state(), { first: today, last: today, days: [] })
 })
 
 test('Accept on a device that had the old OK is known, not new', async () => {
@@ -402,7 +408,7 @@ test('startCounting counts open now, again on visibility on a new day, and flush
   await flush(deps)
   assert.equal(calls.length, 2)
   assert.deepEqual(JSON.parse(calls[1]!.init!.body as string).days.map((d: DayCount) => d.day), ['2026-12-22', '2026-12-23'])
-  assert.deepEqual(m.state(), { last: '2026-12-23', days: [] })
+  assert.deepEqual(m.state(), { first: '2026-12-22', back: [1], last: '2026-12-23', days: [] })
 
   // the network comes back and sends what waits
   status = 500
@@ -413,7 +419,7 @@ test('startCounting counts open now, again on visibility on a new day, and flush
   listeners.get('win:online')!()
   await flush(deps)
   assert.equal(calls.length, 4)
-  assert.deepEqual(m.state(), { last: '2026-12-23', days: [] })
+  assert.deepEqual(m.state(), { first: '2026-12-22', back: [1], last: '2026-12-23', days: [] })
 })
 
 test('startCounting installs its listeners before a choice, and counting starts within the same session after Accept', async () => {
@@ -425,7 +431,10 @@ test('startCounting installs its listeners before a choice, and counting starts 
   const now = new Date(2026, 11, 23, 12, 0)
   const deps: CountDeps = { env: WEB, storage: m.storage, fetch: fakeFetch(calls), now, document: doc, window: win }
   startCounting(deps)
-  assert.deepEqual([...listeners.keys()].sort(), ['doc:visibilitychange', 'win:online'])
+  assert.deepEqual([...listeners.keys()].sort(), [
+    'doc:visibilitychange', 'win:error', 'win:input', 'win:keydown', 'win:online', 'win:pointerdown', 'win:pointermove',
+    'win:touchmove', 'win:touchstart', 'win:unhandledrejection', 'win:wheel',
+  ])
   listeners.get('doc:visibilitychange')!()
   listeners.get('win:online')!()
   assert.equal(calls.length, 0)
@@ -433,7 +442,7 @@ test('startCounting installs its listeners before a choice, and counting starts 
   await accept(deps)
   assert.equal(calls.length, 1)
   assert.equal(JSON.parse(calls[0]!.init!.body as string).days[0].day, '2026-12-23')
-  assert.deepEqual(m.state(), { last: '2026-12-23', days: [] })
+  assert.deepEqual(m.state(), { first: '2026-12-23', last: '2026-12-23', days: [] })
   listeners.get('doc:visibilitychange')!()
   await flush(deps)
   assert.equal(calls.length, 1)

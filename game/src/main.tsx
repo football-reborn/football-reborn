@@ -7,6 +7,7 @@ import { App } from './app/App.tsx'
 import { loadedTexts, pickLang } from './i18n/lang.ts'
 import { keptLang, useLang } from './stores/lang.ts'
 import { startCounting } from './app/count.ts'
+import { currentScreen, useNav } from './app/screens.ts'
 import { persistStorage, saveWhenHidden } from './app/device-save.ts'
 import { registerOffline } from './app/offline.ts'
 import { ONLINE } from './worker/release.ts'
@@ -48,4 +49,4 @@ else void useLang.getState().boot(lang).then(render)
 // the daily count of devices and the careers and seasons played; it sends nothing in a local build and never delays Start. The
 // listeners are installed before the choice and each checks consent; the analytics script loads only after Accept all
 if (ONLINE) void import('./app/analytics.ts').then((m) => m.startAnalytics())
-startCounting()
+startCounting({ matchRunning: () => currentScreen(useNav.getState()).name === 'match-chronicle' })
