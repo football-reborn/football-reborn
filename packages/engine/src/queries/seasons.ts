@@ -9,7 +9,7 @@ import type { CloneId, ClubId, DnaId } from '../ids.ts'
 import { youthTurn } from '../lifecycle.ts'
 import { archivedIssue, archiveView, newspaperView } from '../news.ts'
 import type { ViewOf } from '../queries.ts'
-import { scorers, standings } from '../standings.ts'
+import { scorers, standings, tieOf } from '../standings.ts'
 import { byName, nameById, rowView, type DraftView, type QueryRejectedView } from '../views.ts'
 import { ROLES } from '../world.ts'
 import { isInt, reject, type Answers, type Ask, type Asked } from './ask.ts'
@@ -21,6 +21,7 @@ function seasonSummaryQuery(q: Asked<'season-summary'>, { session, world, user, 
   const division = divisionArg(world, q.division)
   if (division === null) return reject('unknown-division')
   const record = recordSeason(session), table = positioned(standings(world, Infinity, division))
+  const userPosition = user === null ? null : table.find((r) => r.clubId === user)?.position ?? null
   // every clone tied on the most goals of the division (GQ-8), as the record keeps them for the user's
   const goals = scorers(world, division), best = goals[0]?.goals ?? 0
   // WM-104: the popularity the club entered the season with, from the season before's record, else as it entered the world
@@ -28,7 +29,8 @@ function seasonSummaryQuery(q: Asked<'season-summary'>, { session, world, user, 
   const stars = (p: number) => toStars(p)   // popularity is 0–255
   return {
     kind: 'season-summary', season: record.season, division, table, championId: table[0].clubId, userClubId: record.userClubId,
-    userPosition: user === null ? null : table.find((r) => r.clubId === user)?.position ?? null,
+    userPosition,
+    userTie: user !== null && userPosition !== null ? tieOf(world, user, Infinity, division) : null,
     topScorers: scorerRows(ctx, world, goals.filter((g) => best > 0 && g.goals === best)),
     cups: structuredClone(record.cups ?? []),
     clubs: table.map((r) => {

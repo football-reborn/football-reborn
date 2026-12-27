@@ -10,7 +10,7 @@ import { answer, harnessCareer } from '../../packages/engine/harness/metrics.ts'
 import {
   ATTRS, CATEGORY_OF, FORBIDDEN_KEYS, SLOTS, VIEW_KEYS, VISIBLE_CATEGORIES, WM15, WM18, WM39, WM41, WM91, WM92, WM136,
   applyCommand, assertViewShape, wageRoomK, buildDerived, buildPackIndex, categoryStars, createCareer, cupDateMatches, cupState, demand, draftTurn, eventView, eventViews, fixtureList, freeOfRole, managersOf, marketDay,
-  FORMATION_IDS, foldName, learnedLevel, pendingDecisions, validateLineup, proficiency, roundRole, runQuery, slotValue, squadProblems, standings, startPopularity, worldHash,
+  FORMATION_IDS, foldName, learnedLevel, pendingDecisions, validateLineup, proficiency, roundRole, runQuery, slotValue, squadProblems, standings, startPopularity, tieOf, worldHash,
   type Clone, type CloneId, type CloneName, type ClubId, type CoachRecord, type Command, type CupId, type EngineEvent, type Lineup, type PackIndex, type Phase, type Query, type SeasonRow,
   type SeasonStats, type Session, type Slot, type World,
 } from '../../packages/engine/src/index.ts'
@@ -1087,6 +1087,15 @@ export const rows: RowExecutors = {
     const sw = summary.snap.world
     const view = summary.ran.find((r) => (r.query as Obj).type === 'season-summary' && (r.query as Obj).division === undefined)!.result
     const table = standings(sw, Infinity, view.division as number).map((r) => r.clubId)
+    const userClubId = summary.snap.world.userClubId
+    const tie = userClubId === null ? null : tieOf(sw, userClubId, Infinity, view.division as number)
+    assert.deepEqual(view.userTie, tie, 'userTie is tieOf of the user\'s club on the final table')
+    if (tie !== null) {
+      const rows = view.table as Obj[]
+      const at = rows.findIndex((r) => r.clubId === userClubId), other = rows.findIndex((r) => r.clubId === tie.clubId)
+      assert.equal(Math.abs(at - other), 1, 'the named club is adjacent in the table')
+      assert.equal(rows[at].points, rows[other].points, 'the named club is level on points')
+    }
     const stars = (p: number) => toStars(p)   // popularity is 0–255
     assert.deepEqual((view.clubs as Obj[]).map((c) => c.clubId), table)
     for (const c of view.clubs as Obj[]) {

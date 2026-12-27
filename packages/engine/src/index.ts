@@ -67,7 +67,7 @@ export {
   objectivePlace, reviewBoards, reviewChance, reviewDelta, sack, sackChance, sackThreshold, setObjectives, startReputation, updateReputations,
 } from './board.ts'
 export { benchRound } from './bench.ts'
-export { goalsOver, orderTable, scorers, standings, type TableMatch } from './standings.ts'
+export { goalsOver, orderTable, scorers, standings, tieOf, type TableMatch, type TieBreak, type TieOf } from './standings.ts'
 export { NEWS_CAPS, lastPlayed, newspaperView, reviewIssue, archiveView, renewalPrompts } from './news.ts'
 export { fillMatchday, lineupFillViews } from './lineup-fills.ts'   // WM-24
 export { rumours, type Rumour } from './rumours.ts'

@@ -580,9 +580,11 @@ export interface NewspaperArchiveView { kind: 'newspaper-archive'; season: numbe
 /** one archived issue, read-only. */
 export interface NewspaperIssueView { kind: 'newspaper-issue'; issue: NewsIssueView }
 export interface TopScorerView { cloneId: number; name: CloneNameView | null; clubId: number | null; goals: number }
+/** the club the user's club is level on points with, and the criterion that separates the two (G368). */
+export interface SeasonTieView { clubId: number; by: 'head-to-head' | 'goal-difference' | 'goals-scored' | 'lots' }
 export interface SeasonSummaryView {
   kind: 'season-summary'; season: number; division: number; table: StandingRowView[]; championId: number; userClubId: number | null
-  userPosition: number | null; topScorers: TopScorerView[]; cups: { cup: CupId; winnerId: number }[]
+  userPosition: number | null; userTie: SeasonTieView | null; topScorers: TopScorerView[]; cups: { cup: CupId; winnerId: number }[]
   clubs: SeasonClubView[]   // each club of the division in table order, its merit and popularity shares (WM-100) and popularity at the season's start and after its WM-104 steps 
 }
 /** a club's season end: the merit share and, the popularity share of the season in k, and its popularity in stars (P7) at the season's start and after the season's WM-104 steps, its matches' and the trophies'. */
@@ -859,6 +861,7 @@ const SHAPES = {
   },
   'division-champion': { division: 'int', clubId: 'int' },
   'season-club': { clubId: 'int', meritK: 'int', popularityShareK: 'int', popularityFrom: 'stars', popularityTo: 'stars' },
+  'season-tie': { clubId: 'int', by: 'str' },
   retirement: { cloneId: 'int', name: '@clone-name?', dnaId: 'int', clubId: 'int?', age: 'int', returnsSeason: 'int', clubs: '[]int', seasons: 'int', goals: 'int' },
   'cup-round': { date: 'int', ties: '[]@cup-tie' },
   'cup-tie': { homeId: 'int', awayId: 'int', neutral: 'bool', result: '@cup-result?' },
@@ -969,7 +972,7 @@ const SHAPES = {
   contracts: { kind: 'str', rows: '[]@contract-row' },
   'season-summary': {
     kind: 'str', season: 'int', division: 'int', table: '[]@standing-row', championId: 'int', userClubId: 'int?', userPosition: 'int?',
-    topScorers: '[]@top-scorer', cups: '[]@cup-winner', clubs: '[]@season-club',
+    userTie: '@season-tie?', topScorers: '[]@top-scorer', cups: '[]@cup-winner', clubs: '[]@season-club',
   },
   retirements: { kind: 'str', season: 'int?', rows: '[]@retirement' },
   'youth-draft': { kind: 'str', round: 'int', pick: 'int', onTheClock: 'int?', prospects: '[]@clone-row' },

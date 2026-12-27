@@ -9,7 +9,7 @@ import {
   applyMatchLoad, recoverMatchday, recoveryRate,
   advanceMatch, matchTactics, autoLineup, available, buildDerived, chainMeans, demand, draftScore, emergencySign, freeAgents, halfRating, nextForm,
   openMatch, pickBench, playMatch, settleMatch, buildPackIndex, categoryStars, clubStrength, createWorld,   formationLineup, injure, injuryDuration, injuryProbability, matchdayLineups, nextMatchday, openSession,
-  familiarityOf, managersOf, withCoach, openingLineups, playMatchday, schedule, scorers, seasonPoint, seasonPositions, standings, startSeason, stream, teamPhases,
+  familiarityOf, managersOf, withCoach, openingLineups, playMatchday, schedule, scorers, seasonPoint, seasonPositions, standings, startSeason, stream, teamPhases, tieOf,
   validateLineup, worldHash, WM33, applyCommand, newSeasonState, nextStep, pendingDecisions,
   type Clone, type CloneId, type ClubId, type Derived, type EngineEvent, type Fixture, type Lineup, type MatchResult,
   type MatchContext, type Role, type Session, type World,
@@ -933,5 +933,59 @@ export const rows: RowExecutors = {
     }
     const ratio = mean('P') / outfield
     assert.ok(ratio >= 0.3 && ratio <= 0.6, `keeper to outfield ratio ${ratio.toFixed(3)}`)
+  },
+
+  'SEA-030'() {
+    const w = createWorld(synthetic, { seed: 'sea-030', userClubId: CLUBS[0] })
+    const fx = schedule(w.seasonState.divisions[0].positions)
+    const set = (home: ClubId, away: ClubId, hg: number, ag: number) => {
+      const f = fx.find((x) => x.homeId === home && x.awayId === away)!
+      w.seasonState.divisions[0].results[f.index] = blank(f.index, hg, ag)
+    }
+    w.seasonState.divisions[0].results = fx.map((f) => blank(f.index, 0, 0))
+    const rng = stream('sea-030', 'tiebreak', 1)
+    const draw = new Map([...CLUBS].sort((a, b) => a - b).map((k) => [k, rng.next()]))
+    const byDraw = (ks: ClubId[]) => [...ks].sort((a, b) => draw.get(b)! - draw.get(a)!)
+    const [A, B, C, D, E, F, G, H, I, J, K, L, M, N] = [...CLUBS].sort((a, b) => a - b)
+    // A, B, C on 40: A beats B and C twice and loses twice each to J, M and N; B and C draw each other and each beat I and K
+    set(A, B, 1, 0); set(B, A, 0, 1)
+    set(A, C, 1, 0); set(C, A, 0, 1)
+    set(J, A, 1, 0); set(A, J, 0, 1)
+    set(M, A, 1, 0); set(A, M, 0, 1)
+    set(N, A, 1, 0); set(A, N, 0, 1)
+    set(B, I, 1, 0); set(B, K, 1, 0)
+    set(C, I, 2, 0); set(C, K, 2, 0)
+    // D and E on 39: each wins and loses by a goal, E scoring more
+    set(D, I, 1, 0); set(J, D, 1, 0)
+    set(E, K, 2, 1); set(L, E, 1, 0)
+    // F and G on 37: each loses 0-1; H on 42 alone: H beats L twice
+    set(M, F, 1, 0); set(N, G, 1, 0)
+    set(H, L, 1, 0); set(L, H, 0, 1)
+    const table = standings(w), order = table.map((r) => r.clubId)
+    const at = (k: ClubId) => order.indexOf(k)
+    const points = (k: ClubId) => table[at(k)].points
+    assert.deepEqual([points(A), points(B), points(C)], [40, 40, 40])
+    assert.deepEqual([points(E), points(D)], [39, 39])
+    assert.deepEqual([points(F), points(G)], [37, 37])
+    assert.equal(points(H), 42)
+    assert.equal(table.filter((r) => r.points === 42).length, 1, 'H is alone on 42')
+    assert.equal(table.filter((r) => r.points === 40).length, 3, 'the 40-point tie is three clubs')
+    assert.equal(table.filter((r) => r.points === 39).length, 2, 'the 39-point tie is two clubs')
+    assert.equal(table.filter((r) => r.points === 37).length, 2, 'the 37-point tie is two clubs')
+    assert.ok(at(A) < at(C) && at(C) < at(B), 'A leads the 40-point tie by head-to-head, then C by goal difference')
+    assert.ok(at(E) < at(D), 'E over D by goals scored')
+    const [top, bottom] = byDraw([F, G])
+    assert.equal(Math.abs(at(F) - at(G)), 1, 'the 37-point pair is adjacent')
+    const first = Math.min(at(F), at(G))
+    assert.deepEqual(order.slice(first, first + 2), [top, bottom], 'the 37-point pair: seeded draw')
+    // tieOf names the adjacent club level on points and the first criterion that differs between the two
+    assert.deepEqual(tieOf(w, A), { clubId: C, by: 'head-to-head' }, 'top of the 40-point tie names the one below')
+    assert.deepEqual(tieOf(w, C), { clubId: A, by: 'head-to-head' }, 'middle names the one above')
+    assert.deepEqual(tieOf(w, B), { clubId: C, by: 'goal-difference' }, 'bottom names the one above')
+    assert.deepEqual(tieOf(w, E), { clubId: D, by: 'goals-scored' }, 'top of the 39-point pair names the one below')
+    assert.deepEqual(tieOf(w, D), { clubId: E, by: 'goals-scored' })
+    assert.deepEqual(tieOf(w, top), { clubId: bottom, by: 'lots' })
+    assert.deepEqual(tieOf(w, bottom), { clubId: top, by: 'lots' })
+    assert.equal(tieOf(w, H), null, 'alone on 42: no tie')
   },
 }

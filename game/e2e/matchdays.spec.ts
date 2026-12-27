@@ -805,8 +805,34 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     season1.champion = Number(await p2.getByTestId('season-champion').getAttribute('data-club'))
     const rows = await tableRows(p2)
     expect(season1.champion).toBe(rows[0].clubId)
-    season1.position = Number((await p2.getByTestId('season-position').innerText()).match(/finished (\d+)/)![1])
-    expect(rows.findIndex((r) => r.own) + 1).toBe(season1.position)
+    const ownIndex = rows.findIndex((r) => r.own)
+    const position = p2.getByTestId('season-position')
+    season1.position = Number((await position.innerText()).match(/finished (\d+)/)![1])
+    expect(ownIndex + 1).toBe(season1.position)
+    // G368: the sentence names the adjacent club level on points and the criterion, or says only the position; the note is for
+    // any other tie on points in the table shown
+    const above = ownIndex > 0 && rows[ownIndex - 1].points === rows[ownIndex].points ? rows[ownIndex - 1] : null
+    const below = ownIndex + 1 < rows.length && rows[ownIndex + 1].points === rows[ownIndex].points ? rows[ownIndex + 1] : null
+    const tie = above ?? below
+    if (tie) {
+      const tieBy = await position.getAttribute('data-tie')
+      expect(tieBy).not.toBeNull()
+      expect(['head-to-head', 'goal-difference', 'goals-scored', 'lots']).toContain(tieBy)
+      await expect(position).toHaveAttribute('data-tie-club', String(tie.clubId))
+      const tiedName = (await p2.getByTestId(`table-row-${tie.clubId}`).locator('.club-name > *').first().innerText()).trim()
+      expect((await position.innerText()).trim()).toBe(fill(en['season.position-tied'], {
+        position: season1.position, clubs: rows.length, club: tiedName,
+        reason: en[`season.tie.${tieBy}` as keyof typeof en],
+      }))
+    } else {
+      await expect(position).not.toHaveAttribute('data-tie')
+      expect((await position.innerText()).trim()).toBe(fill(en['season.position'], { position: season1.position, clubs: rows.length }))
+    }
+    const groups = new Map<number, number[]>()
+    for (const r of rows) groups.set(r.points, [...(groups.get(r.points) ?? []), r.clubId])
+    const otherTie = [...groups.values()].some((g) => g.length >= 2 && !(tie && g.length === 2 && g.includes(rows[ownIndex].clubId) && g.includes(tie.clubId)))
+    await expect(p2.getByTestId('season-ties-note')).toHaveCount(otherTie ? 1 : 0)
+    if (otherTie) await expect(p2.getByTestId('season-ties-note')).toHaveText(en['season.ties-note'])
     // every scorer listed has the same goals, the most (GQ-8)
     const goals = await p2.locator('[data-testid^="season-scorer-"]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-goals'))))
     expect(goals.length).toBeGreaterThan(0)
@@ -833,6 +859,10 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await expect(p2.getByTestId('season-summary')).toHaveAttribute('data-division', other)
     const theirs = await tableRows(p2)
     expect(theirs.some((r) => r.own)).toBe(false)
+    // G368: another division has no user tie, so the note shows when any two clubs are level on points
+    const otherTied = new Set(theirs.map((r) => r.points)).size < theirs.length
+    await expect(p2.getByTestId('season-ties-note')).toHaveCount(otherTied ? 1 : 0)
+    if (otherTied) await expect(p2.getByTestId('season-ties-note')).toHaveText(en['season.ties-note'])
     await expect(p2.getByTestId('season-finances')).toHaveCount(0)
     await p2.getByTestId('btn-season-home').tap()
     await expect(p2.getByTestId('screen-home')).toBeVisible()

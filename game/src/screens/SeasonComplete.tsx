@@ -23,6 +23,7 @@ import { divisionTier } from '../app/world-shape.ts'
 import { worldDivisions } from '../app/competitions.ts'
 import { BoardReviewPanel } from '../components/BoardReviewPanel.tsx'
 import { LeagueTable } from '../components/LeagueTable.tsx'
+import { otherTies } from '../components/season-ties.ts'
 
 /** The three places at each end that move at the rollover (WM-127, WM-128). */
 const MOVES = 3
@@ -109,7 +110,17 @@ export function SeasonComplete() {
         <div className="flex flex-col gap-4" data-testid="season-summary" data-division={summary.division}>
           <p className="m-0" data-testid="season-champion" data-club={summary.championId}>{t('season.champion', { club: clubName(summary.championId) })}</p>
           {summary.userPosition !== null && summary.division === own && (
-            <p className="m-0" data-testid="season-position">{t('season.position', { position: summary.userPosition, clubs: summary.table.length })}</p>
+            <p className="m-0" data-testid="season-position" data-tie={summary.userTie?.by} data-tie-club={summary.userTie?.clubId}>
+              {summary.userTie
+                ? t('season.position-tied', {
+                    position: summary.userPosition, clubs: summary.table.length,
+                    club: clubName(summary.userTie.clubId), reason: t(`season.tie.${summary.userTie.by}`),
+                  })
+                : t('season.position', { position: summary.userPosition, clubs: summary.table.length })}
+            </p>
+          )}
+          {otherTies(summary.table, summary.userTie, career.userClubId) && (
+            <p className="m-0 text-muted" data-testid="season-ties-note">{t('season.ties-note')}</p>
           )}
           <LeagueTable
             rows={summary.table}

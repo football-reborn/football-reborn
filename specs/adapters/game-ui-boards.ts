@@ -22,4 +22,5 @@ export const rows: RowExecutors = {
   'UI-1014': passedEach,
   'UI-2960': passedEach,   // game/e2e/home-g286.spec.ts
   'UI-2967': passedEach,   // no empty band under a key's line on Home's summary panel, game/e2e/boards.spec.ts
+  'UI-3445': passed,   // game/e2e/season-ties.spec.ts
 }
