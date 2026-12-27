@@ -238,7 +238,7 @@ export const rows: RowExecutors = {
   'VIS-036': () => { vis036(); acceptOnceCovered() },   // the answers to the user's own talks, and Accept's check
   'VIS-037': vis037,   // and its bench
   'VIS-038': vis038,   // a clone's suspension in the squad and lineup views
-  'VIS-039': vis039,   // the reveal's level on the completion of the user's purchase or signing
+  'VIS-039': vis039,   // the reveal's level on an immediate completion or a later arrival of the user's purchase or signing
   'VIS-043': vis043,   // a club's home and away kits
   'VIS-001'() {
     const kinds = new Set<string>()
@@ -271,8 +271,8 @@ export const rows: RowExecutors = {
       for (const [o, path] of objects(v)) {
         for (const key of Object.keys(o)) {
           if (!FORBIDDEN_KEYS.includes(key)) continue
-          // DEC-37: the reveal's level on the draft's pick and on the end of a negotiation (VIS-039 reads its values)
-          assert.ok(key === 'reveal' && (o.type === 'draft-picked' || o.type === 'negotiation-updated'), `${path}.${key}`)
+          // DEC-37, G367: the reveal's level on the draft's pick, an arrival's transfer-news and an immediate completion's negotiation update (VIS-039 reads its values)
+          assert.ok(key === 'reveal' && (o.type === 'draft-picked' || o.type === 'transfer-news' || o.type === 'negotiation-updated'), `${path}.${key}`)
         }
       }
     }
@@ -1163,7 +1163,10 @@ export const rows: RowExecutors = {
       for (const row of r.seasons) { const c = clubs.find((x) => x[0] === row.clubId); if (c) c[1]++; else clubs.push([row.clubId, 1]) }
       assert.deepEqual((v.clubs as Obj[]).map((c) => [c.clubId, c.seasons]), clubs)
       assert.deepEqual([v.record, v.dnaId, v.birthSeason, v.retiredSeason, v.user], [i, r.dnaId, r.birthSeason, r.retiredSeason, r.user])
-      assert.deepEqual(v.seasons, r.seasons)
+      assert.deepEqual(v.seasons, r.seasons.map((row) => ({
+        season: row.season, clubId: row.clubId, place: row.place ?? null, division: row.division ?? null,
+        trophies: r.trophies.filter((t) => t.season === row.season).map((t) => t.competition),
+      })))
       assert.deepEqual(v.trophies, r.trophies)
       assert.ok(!('stars' in v))
     })

@@ -160,7 +160,7 @@ const seasonRow: Check = (v, p, r) => {
   if (isObj(v) && v.starts === 0 && v.ratingTenths !== undefined) r.add('shape', p, 'an average on a season with no start')
 }
 const trophyRow = obj<TrophyRow>({ season: int, competition: int })
-const coachSeasonRow = obj<CoachSeasonRow>({ season: int, clubId: nullable(nat) })
+const coachSeasonRow = obj<CoachSeasonRow>({ season: int, clubId: nullable(nat), place: opt(pos), division: opt(nat) })
 const contract = obj<Contract>({ wageK: numIn(Number.MIN_VALUE), untilSeason: int, academy: bool, renewalWageK: opt(numIn(Number.MIN_VALUE)) })
 const development = obj<Development>({
   growthYears: num, declineDelay: nnum, e30: nnum, spared: obj<Development['spared']>({ technical: nnum, mental: nnum, tactical: nnum }),
@@ -261,10 +261,10 @@ const sackReason = tagged<SackReason, 'kind'>('kind', {
 })
 const boardObjectives = obj<BoardObjectives>({ season: nat, league: objectiveLevel, cup: nullable(cupObjective), strength: int })
 const boardTerms = obj<BoardTerms>({ results: int, place: int, fans: int, money: int })
-const boardReview = obj<BoardReview>({ season: nat, reached: levelReached, delta: int })
+const boardReview = obj<BoardReview>({ season: nat, reached: levelReached, delta: int, objective: opt(objectiveLevel), confidence: opt(byte) })
 const boardCheck = obj<Board>({
   objectives: boardObjectives, confidence: byte, base: byte, form: int, terms: boardTerms, matches: nat,
-  worried: opt(nat), review: opt(boardReview),
+  worried: opt(nat), review: opt(boardReview), finishes: opt(arr(pos, 3)),
   sacked: arr(obj<Board['sacked'][number]>({ coachId: nullable(nat), season: nat })),
   asked: arr(nat), askedUser: bool,
 })

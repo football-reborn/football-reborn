@@ -14,8 +14,8 @@ import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 const {
   WM18, WM34, WM39, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
   demand, inTalks, joinChance, marketDay, maxWage, newScan, openNegotiation, preContractPeriod, preContractPick, preContractTime,
-  preContractable, renewable, renewalPrompts, reservationWage, retireProbability, returnLoans, runQuery, saleCandidates, seasonTaste, negotiationDraws, slotValue,
-  stream, unsettled,
+  preContractable, preContractCrowd, renewable, renewalPrompts, reservationWage, retireProbability, returnLoans, runQuery, saleCandidates, seasonTaste, negotiationDraws, slotValue,
+  stream, talksAllow, renewalsDue, stepNegotiation, matchdayTalks, unsettled,
 } = engine
 const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
 const RICH = 5_000_000
@@ -86,6 +86,43 @@ function counters(n: Negotiation): void {
   delete n.refusal
   n.hidden.reservationWageK = 1e9
 }
+/** G363 isolation: bars every AI club not already in pre-contract talks with `cloneId` from opening one in this test world. */
+function barAiPreContracts(w: World, cloneId: Clone['id'], keep: readonly ClubId[] = []): void {
+  const market = (w.market ??= { negotiations: [], nextNegotiationId: 1 })
+  for (const k of ais(w)) {
+    if (keep.includes(k) || market.negotiations.some((n) => n.kind === 'pre-contract' && n.buyerId === k && n.cloneId === cloneId)) continue
+    market.negotiations.push({
+      id: market.nextNegotiationId++, kind: 'pre-contract', buyerId: k, sellerId: null, cloneId, openedDay: 1, status: 'closed', end: 'deadline',
+      stage: 'terms', turn: 'clone', fee: null, terms: null, hidden: { reservationK: null, reservationWageK: null, limitK: null, need: null },
+    })
+  }
+}
+/** G363: opens a pre-contract directly, with an explicit offer, and pins it to a chosen score and an acceptance. */
+function openPre(s: Session, buyer: ClubId, c: Clone, day: number, wageK: number, years: number): Negotiation {
+  openNegotiation(s, buyer, c.id, { wageK, years }, { limitK: null, need: NEED(c.id) }, undefined, day, true)
+  const n = last(s.world)
+  n.terms!.offerWageK = wageK
+  n.terms!.offerYears = years
+  return n
+}
+/** G363: pins a talk's score and reservation wage, so its answer and its choice among rivals are deterministic. */
+function pin(n: Negotiation, score: number, reservationWageK = 1): void {
+  n.hidden.score = score
+  delete n.refusal
+  n.hidden.reservationWageK = reservationWageK
+}
+const preTalks = (w: World, cloneId: Clone['id']): Negotiation[] =>
+  (w.market?.negotiations ?? []).filter((n) => n.kind === 'pre-contract' && n.cloneId === cloneId)
+/** An AI club's expiring clone whose club does not renew him on the winter window's first day. */
+function expiringNotRenewed(w: World, s: Session): Clone {
+  const day = marketDay(w, s.derived)
+  const due = (c: Clone) => renewalsDue(w, s.derived, c.clubId!, day, new Set()).some((x) => x.id === c.id)
+  return expiring(w).find((c) => c.joinedSeason !== w.season && !due(c)) ?? expiring(w).find((c) => !due(c))!
+}
+/** An AI club (not the clone's) with room in its squad for a pre-contract. */
+function aiWithRoom(w: World, c: Clone): ClubId {
+  return ais(w).find((k) => k !== c.clubId && squad(w, k).length < 30)!
+}
 
 /**
  * The user's pre-contract of winter-window day 1 of season 1: an AI club's clone in his last season, offered twice his demand for
@@ -101,7 +138,7 @@ function signedDeal(): Signed {
   if (signed) return signed
   const s = atWinter(), w = s.world, user = w.userClubId!
   rich(w, [user])
-  const x = expiring(w)[0]
+  const x = expiringNotRenewed(w, s)
   assert.ok(x, 'an AI club clone in his last season')
   const seller = x.clubId!, dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
   const card = view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract
@@ -109,6 +146,9 @@ function signedDeal(): Signed {
   const n = last(w)
   const opened = { kind: n.kind, sellerId: n.sellerId, stage: n.stage, turn: n.turn, offer: n.terms!.offerWageK, years: n.terms!.offerYears, score: n.hidden.score, card }
   yes(n)
+  barAiPreContracts(w, x.id)
+  step(s, new Set([n.id]))
+  assert.equal(n.status, 'open', 'a pre-contract waits two days before the clone answers')
   step(s, new Set([n.id]))
   signed = { s, x, seller, user, wageK, years, n, opened, after: { clubId: w.clones[x.id].clubId, contract: structuredClone(w.clones[x.id].contract), news: structuredClone(w.news), answers: structuredClone(w.answers) } }
   return signed
@@ -174,6 +214,7 @@ export function prc002(): void {
     delete u.contract!.renewalWageK
     openNegotiation(s, k, u.id, null, { limitK: null, need: NEED(u.id) }, undefined, 1, true)
     const pre = last(w)
+    barAiPreContracts(w, u.id)
     pin(pre)
     assert.deepEqual([pre.kind, pre.buyerId, pre.sellerId], ['pre-contract', k, null])
     assert.ok(renewable(w, user).some((c) => c.id === u.id), 'his renewal may open beside the pre-contract talks')
@@ -196,6 +237,10 @@ export function prc002(): void {
   // the pre-contract agreed first ends the renewal; after it nothing moves him but the rollover
   const b = setup(yes)
   counters(b.ren)
+  step(b.s, new Set([b.pre.id, b.ren.id]))
+  assert.equal(b.pre.status, 'open', 'the pre-contract waits two days')
+  assert.deepEqual([b.ren.status, b.ren.turn], ['open', 'buyer'])
+  ok(b.s, { type: 'counter', negotiationId: b.ren.id, wageK: 2 * b.dem.wageK + 1, years: b.dem.years })
   step(b.s, new Set([b.pre.id, b.ren.id]))
   assert.deepEqual([b.pre.status, b.ren.status, b.ren.end], ['completed', 'closed', 'signed-elsewhere'])
   const p = b.w.pendingTransfers!.find((t) => t.cloneId === b.u.id)!
@@ -300,8 +345,12 @@ export function prc004(): void {
     ok(e, offer(c))
     const id = last(e.world).id
     counters(last(e.world))
+    barAiPreContracts(e.world, c.id)
     step(e, new Set([id]))
-    const back = e.world.market!.negotiations.find((n) => n.id === id)!
+    let back = e.world.market!.negotiations.find((n) => n.id === id)!
+    if (back.status !== 'open') return assert.equal(back.end, 'renewed'), null
+    if (back.turn !== 'buyer') step(e, new Set([id]))
+    back = e.world.market!.negotiations.find((n) => n.id === id)!
     if (back.status !== 'open') return assert.equal(back.end, 'renewed'), null
     assert.equal(back.turn, 'buyer')
     ok(e, { type: 'walk-away', negotiationId: id })
@@ -370,12 +419,12 @@ export function prc006(): void {
   const d = signedDeal()
   const item = d.after.news!.find((i) => i.kind === 'pre-contract' && i.cloneId === d.x.id)
   assert.deepEqual(item, {
-    season: 1, window: 'winter', day: 2, kind: 'pre-contract', cloneId: d.x.id, fromClubId: d.seller, toClubId: d.user, feeK: 0, wageK: d.wageK, years: d.years,
+    season: 1, window: 'winter', day: 3, kind: 'pre-contract', cloneId: d.x.id, fromClubId: d.seller, toClubId: d.user, feeK: 0, wageK: d.wageK, years: d.years,
     name: null, joins: { window: 'summer', season: 2 },
   })
   const answer = d.after.answers!.find((a) => a.negotiationId === d.n.id)
   assert.deepEqual(answer, {
-    season: 1, page: 'winter-2', negotiationId: d.n.id, kind: 'pre-contract', cloneId: d.x.id, sellerId: d.seller, answer: 'completed', end: null, feeK: 0,
+    season: 1, page: 'winter-3', negotiationId: d.n.id, kind: 'pre-contract', cloneId: d.x.id, sellerId: d.seller, answer: 'completed', end: null, feeK: 0,
     joins: { window: 'summer', season: 2 },
   })
   const s = d.s
@@ -439,11 +488,294 @@ export function prc008(): void {
   const ended = negs.ended.find((n) => n.negotiationId === d.n.id)!
   assert.deepEqual([ended.kind, ended.status, ended.joins], ['pre-contract', 'completed', { window: 'summer', season: 2 }])
   // a third club's pre-contract talks with another clone: a bar, no rival bid
-  const y = expiring(w).find((c) => c.id !== d.x.id && preContractable(w, c))!
+  const y = expiring(w).find((c) => c.id !== d.x.id && c.joinedSeason !== w.season && preContractable(w, c))!
   const k = ais(w).find((j) => j !== y.clubId)!
   openNegotiation(s, k, y.id, null, { limitK: null, need: NEED(y.id) }, undefined, 2, true)
-  assert.deepEqual(view<CloneCardView>(s, { type: 'clone', cloneId: y.id }).talks, { others: 0, agreed: false, bar: 'signing', nextSeason: false })
-  assert.equal(view<CloneCardView>(s, { type: 'clone', cloneId: y.id }).preContract, null)
+  const card = view<CloneCardView>(s, { type: 'clone', cloneId: y.id })
+  assert.deepEqual(card.talks, { others: 1, agreed: false, bar: null, nextSeason: false })
+  const yDemand = demand(w, s.derived, y.id)
+  assert.deepEqual(card.preContract, { demandWageK: yDemand.wageK, demandYears: yDemand.years })
+}
+
+
+/**
+ * PRC-010 (WM-253, WM-92, WM-97, WM-113): several clubs hold pre-contract talks with one expiring clone; the clone answers
+ * them together on the third day, takes the highest agreed score and closes the others chose-other with their news item; the
+ * views name the rivals.
+ */
+export function prc010(): void {
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  const x = expiringNotRenewed(w, s)
+  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && squad(w, k).length < 30)
+  rich(w, [user, ai1, ai2])
+  for (const k of ais(w)) if (k !== ai1 && k !== ai2 && k !== x.clubId) w.clubs[k].finance.budgetK = -1
+  const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+  const a1 = openPre(s, ai1, x, 1, wageK, years), a2 = openPre(s, ai2, x, 1, wageK, years)
+  pin(a1, 1); pin(a2, 0)
+  barAiPreContracts(w, x.id)
+  ok(s, { type: 'open-negotiation', cloneId: x.id, wageK, years, preContract: true })
+  const mine = last(w)
+  pin(mine, 2)
+  const ids = new Set([a1.id, a2.id, mine.id])
+  step(s, ids)
+  assert.deepEqual([a1.status, a2.status, mine.status], ['open', 'open', 'open'])
+  assert.ok([a1, a2, mine].every((n) => n.turn === 'clone'))
+  assert.equal(w.phase.kind === 'winter-window' && w.phase.day, 2)
+  assert.equal((w.news ?? []).some((i) => i.kind === 'pre-contract' && i.cloneId === x.id), false, 'nobody signs on day 2')
+  const neg = view<NegotiationsView>(s, { type: 'negotiations' }).items.find((n) => n.negotiationId === mine.id)!
+  assert.deepEqual([neg.otherBids, neg.otherAgreed, neg.talking], [2, false, 3], 'the talks name the rivals')
+  const card = view<CloneCardView>(s, { type: 'clone', cloneId: x.id })
+  assert.deepEqual(card.talks, { others: 2, agreed: false, bar: null, nextSeason: false })
+  assert.equal(card.preContract, null, 'the user already holds a pre-contract talk with him')
+  step(s, ids)
+  assert.deepEqual([mine.status, a1.status, a1.end, a2.status, a2.end], ['completed', 'closed', 'chose-other', 'closed', 'chose-other'])
+  assert.equal(w.phase.kind === 'winter-window' && w.phase.day, 3)
+  const pending = w.pendingTransfers!.filter((p) => p.cloneId === x.id)
+  assert.deepEqual(pending.map((p) => [p.buyerId, p.sellerId, p.feeK, p.preContract, p.window, p.season, p.wageK, p.years]), [[user, x.clubId, 0, true, 'summer', 2, wageK, years]])
+  const chose = (w.news ?? []).filter((i) => i.kind === 'chose-other' && i.cloneId === x.id)
+  assert.deepEqual(chose, [
+    { season: 1, window: 'winter', day: 3, kind: 'chose-other', cloneId: x.id, fromClubId: ai1, toClubId: user, feeK: 0, wageK: 0, years: 0, name: null },
+    { season: 1, window: 'winter', day: 3, kind: 'chose-other', cloneId: x.id, fromClubId: ai2, toClubId: user, feeK: 0, wageK: 0, years: 0, name: null },
+  ])
+  const answer = w.answers!.find((a) => a.negotiationId === mine.id)!
+  assert.deepEqual(answer, {
+    season: 1, page: 'winter-3', negotiationId: mine.id, kind: 'pre-contract', cloneId: x.id, sellerId: x.clubId, answer: 'completed', end: null, feeK: 0,
+    joins: { window: 'summer', season: 2 },
+  })
+}
+
+/**
+ * PRC-011 (WM-253, WM-92): three AI clubs' pre-contract talks bar a fourth AI club and the same club's second talk; the user's
+ * club is held back by no other club and is not counted in the AI clubs' three; the AI pick does not take him.
+ */
+export function prc011(): void {
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  const x = expiringNotRenewed(w, s)
+  const [ai1, ai2, ai3, k4] = ais(w).filter((k) => k !== x.clubId)
+  rich(w, [user, ai1, ai2, ai3, k4])
+  for (const k of ais(w)) if (k !== ai1 && k !== ai2 && k !== ai3 && k !== k4 && k !== x.clubId) w.clubs[k].finance.budgetK = -1
+  const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+  const a = openPre(s, ai1, x, 1, wageK, years), b = openPre(s, ai2, x, 1, wageK, years), c = openPre(s, ai3, x, 1, wageK, years)
+  pin(a, 2); pin(b, 1); pin(c, 0)
+  barAiPreContracts(w, x.id)
+  assert.equal(preContractable(w, x), true, 'rivals leave the clone open to pre-contracts')
+  const open1 = preTalks(w, x.id)
+  assert.equal(talksAllow(open1, k4, 'pre-contract', false, () => true), false, 'three AI clubs bar a fourth')
+  assert.equal(talksAllow(open1, ai1, 'pre-contract', false, () => true), false, 'a club holds one pre-contract with him')
+  assert.equal(talksAllow(open1, user, 'pre-contract', true), true, 'the user is held back by no other club')
+  ok(s, { type: 'open-negotiation', cloneId: x.id, wageK, years, preContract: true })
+  const mine = last(w)
+  pin(mine, 0)
+  const all = preTalks(w, x.id)
+  assert.equal(talksAllow(all, k4, 'pre-contract', false, (k) => k !== user), false, 'the user is not counted in the AI cap')
+  assert.equal(talksAllow(all, user, 'pre-contract', true), false, 'the user holds one pre-contract with him')
+  refused(s, { type: 'open-negotiation', cloneId: x.id, wageK, years, preContract: true }, 'clone-in-talks')
+  const day = marketDay(w, s.derived), scan = newScan(w)
+  const pick = preContractPick(w, s.derived, k4, day, scan, preContractTime(w), (clone) => preContractable(w, clone, scan.bids.get(clone.id) ?? []), () => false)
+  assert.notEqual(pick?.x.id, x.id, 'the fourth AI club does not pick him')
+  const twoAiAndUser = all.filter((n) => n.buyerId === ai1 || n.buyerId === ai2 || n.buyerId === user)
+  assert.equal(talksAllow(twoAiAndUser, ai3, 'pre-contract', false, (k) => k !== user), true, 'the user does not count among the three AI clubs')
+}
+
+/**
+ * PRC-012 (WM-253, WM-97): the clone signs no sooner than two days after the first still-open pre-contract opened, or one
+ * matchday later; the wait restarts after a walk-away; the deadline day and the last matchday answer at once; a refusal may
+ * end the talks at once.
+ */
+export function prc012(): void {
+  // a rival opens on day 2 while the user's day-1 talk is still open: both answer on day 3
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), ai = aiWithRoom(w, x)
+    rich(w, [user]); w.clubs[ai].finance.budgetK = -1
+    for (const k of ais(w)) if (k !== ai && k !== x.clubId) w.clubs[k].finance.budgetK = -1
+    const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+    openNegotiation(s, user, x.id, { wageK, years }, null, undefined, 1, true)
+    const mine = last(w); pin(mine, 2)
+    barAiPreContracts(w, x.id, [ai])
+    step(s, new Set([mine.id]))
+    assert.deepEqual([mine.status, mine.turn, w.phase.kind === 'winter-window' && w.phase.day], ['open', 'clone', 2])
+    assert.equal((w.news ?? []).some((i) => i.kind === 'pre-contract' && i.cloneId === x.id), false)
+    w.clubs[ai].finance.budgetK = RICH
+    const rival = openPre(s, ai, x, 2, wageK, years); pin(rival, 1)
+    step(s, new Set([mine.id, rival.id]))
+    assert.deepEqual([mine.status, rival.status, rival.end, w.phase.kind === 'winter-window' && w.phase.day], ['completed', 'closed', 'chose-other', 3])
+  }
+  // a walk-away leaves no open talk: the first still-open one, opened on day 2, waits two days
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), ai = aiWithRoom(w, x)
+    rich(w, [user]); w.clubs[ai].finance.budgetK = -1
+    for (const k of ais(w)) if (k !== ai && k !== x.clubId) w.clubs[k].finance.budgetK = -1
+    const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+    openNegotiation(s, user, x.id, { wageK, years }, null, undefined, 1, true)
+    const mine = last(w); pin(mine, 0)
+    barAiPreContracts(w, x.id, [ai])
+    step(s, new Set([mine.id]))
+    ok(s, { type: 'walk-away', negotiationId: mine.id })
+    assert.deepEqual([mine.status, mine.end], ['closed', 'walked-away'])
+    w.clubs[ai].finance.budgetK = RICH
+    const rival = openPre(s, ai, x, 2, wageK, years); pin(rival, 1)
+    step(s, new Set([rival.id]))
+    assert.deepEqual([rival.status, w.phase.kind === 'winter-window' && w.phase.day], ['open', 3])
+    step(s, new Set([rival.id]))
+    assert.deepEqual([rival.status, w.phase.kind === 'winter-window' && w.phase.day], ['completed', 4])
+  }
+  // the winter window's deadline day answers at once
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), dem = demand(w, s.derived, x.id)
+    rich(w, [user])
+    w.phase = { kind: 'winter-window', day: WM91.winter }
+    openNegotiation(s, user, x.id, { wageK: 2 * dem.wageK, years: dem.years }, null, undefined, WM91.winter, true)
+    const n = last(w); pin(n, 1)
+    stepNegotiation(s, n, true, WM91.winter, marketDay(w, s.derived))
+    assert.deepEqual([n.status, w.phase.kind === 'winter-window' && w.phase.day], ['completed', WM91.winter])
+    assert.ok((w.news ?? []).some((i) => i.kind === 'pre-contract' && i.cloneId === x.id && i.day === WM91.winter))
+  }
+  // matchday m -> m+1, and the last matchday at once
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), dem = demand(w, s.derived, x.id)
+    rich(w, [user]); for (const k of ais(w)) w.clubs[k].finance.budgetK = -1
+    w.phase = { kind: 'matchday', next: 20 }
+    openNegotiation(s, user, x.id, { wageK: 2 * dem.wageK, years: dem.years }, null, undefined, 20, true)
+    const n = last(w); pin(n, 1)
+    matchdayTalks(s, 20, false)
+    assert.deepEqual([n.status, n.turn], ['open', 'clone'])
+    w.phase = { kind: 'matchday', next: 21 }
+    matchdayTalks(s, 21, false)
+    assert.equal(n.status, 'completed')
+    assert.equal(w.pendingTransfers!.find((p) => p.cloneId === x.id)!.agreedMatchday, 21)
+  }
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), dem = demand(w, s.derived, x.id)
+    rich(w, [user]); for (const k of ais(w)) w.clubs[k].finance.budgetK = -1
+    w.phase = { kind: 'matchday', next: WM34.matchdays }
+    openNegotiation(s, user, x.id, { wageK: 2 * dem.wageK, years: dem.years }, null, undefined, WM34.matchdays, true)
+    const n = last(w); pin(n, 1)
+    matchdayTalks(s, WM34.matchdays, true)
+    assert.equal(n.status, 'completed')
+    assert.equal(w.pendingTransfers!.find((p) => p.cloneId === x.id)!.agreedMatchday, WM34.matchdays)
+  }
+  // a refusal may end a pre-contract at once, before the two days pass
+  {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), dem = demand(w, s.derived, x.id)
+    rich(w, [user])
+    openNegotiation(s, user, x.id, { wageK: 2 * dem.wageK, years: dem.years }, null, undefined, 1, true)
+    const n = last(w); n.hidden.score = -2; n.refusal = 'stay'; n.hidden.reservationWageK = 1
+    stepNegotiation(s, n, false, 2, marketDay(w, s.derived))
+    assert.deepEqual([n.status, n.end], ['closed', 'refused'])
+    assert.equal((w.news ?? []).some((i) => i.kind === 'pre-contract' && i.cloneId === x.id), false)
+  }
+}
+
+/**
+ * PRC-013 (WM-253, WM-98): a renewal agreed first ends every open pre-contract with the clone renewed; a pre-contract agreed
+ * first ends his club's renewal signed-elsewhere and the other pre-contract talks chose-other.
+ */
+export function prc013(): void {
+  const setup = (pinPre: (a: Negotiation, b: Negotiation) => void, pinRenewal: (n: Negotiation) => void) => {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const mine = squad(w, user).filter((c) => c.contract && !c.contract.academy && !unsettled(w, c) && staysOn(w, c))
+      .sort((a, b) => a.marketValueK - b.marketValueK || a.id - b.id)
+    const u0 = mine[Math.floor(mine.length / 2)]
+    const [k1, k2] = ais(w).filter((k) => squad(w, k).length < 30)
+    rich(w, [user, k1, k2])
+    for (const k of ais(w)) if (k !== k1 && k !== k2) w.clubs[k].finance.budgetK = -1
+    const u = w.clones[u0.id]
+    u.contract!.untilSeason = w.season
+    delete u.contract!.renewalWageK
+    const dem = demand(w, s.derived, u.id)
+    const a = openPre(s, k1, u, 1, dem.wageK, dem.years), b = openPre(s, k2, u, 1, dem.wageK, dem.years)
+    pinPre(a, b)
+    barAiPreContracts(w, u.id)
+    ok(s, { type: 'open-negotiation', cloneId: u.id, wageK: 2 * dem.wageK, years: dem.years })
+    const ren = last(w)
+    assert.equal(ren.kind, 'renewal')
+    pinRenewal(ren)
+    return { s, w, u, k1, k2, a, b, ren, dem }
+  }
+  // the renewal agreed first ends both pre-contract talks
+  const a = setup((p, q) => { counters(p); counters(q) }, yes)
+  step(a.s, new Set([a.a.id, a.b.id, a.ren.id]))
+  assert.deepEqual([a.ren.status, a.a.status, a.a.end, a.b.status, a.b.end], ['completed', 'closed', 'renewed', 'closed', 'renewed'])
+  assert.equal((a.w.pendingTransfers ?? []).some((p) => p.cloneId === a.u.id), false)
+  assert.deepEqual([a.u.contract!.untilSeason, a.u.contract!.renewalWageK], [1 + a.dem.years, 2 * a.dem.wageK])
+  // the pre-contract agreed first ends the renewal and the other pre-contract
+  const b = setup((p, q) => { pin(p, 2); pin(q, 1) }, counters)
+  step(b.s, new Set([b.a.id, b.b.id, b.ren.id]))
+  assert.deepEqual([b.a.status, b.b.status, b.ren.status, b.ren.turn], ['open', 'open', 'open', 'buyer'])
+  ok(b.s, { type: 'counter', negotiationId: b.ren.id, wageK: 2 * b.dem.wageK + 1, years: b.dem.years })
+  step(b.s, new Set([b.a.id, b.b.id, b.ren.id]))
+  assert.deepEqual([b.a.status, b.b.status, b.b.end, b.ren.status, b.ren.end], ['completed', 'closed', 'chose-other', 'closed', 'signed-elsewhere'])
+  assert.equal(b.w.pendingTransfers!.find((p) => p.cloneId === b.u.id)!.buyerId, b.k1)
+}
+
+/**
+ * PRC-014 (WM-253, WM-97, WM-113): the user's pre-contract is waiting for his counter when the clone agrees with an AI club;
+ * he ends chose-other, with a chose-other item from the user's club to the club he chose and the user's answer ended.
+ */
+export function prc014(): void {
+  const s = atWinter(), w = s.world, user = w.userClubId!
+  const x = expiringNotRenewed(w, s)
+  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && squad(w, k).length < 30)
+  rich(w, [user, ai1, ai2])
+  for (const k of ais(w)) if (k !== ai1 && k !== ai2 && k !== x.clubId) w.clubs[k].finance.budgetK = -1
+  const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
+  const a1 = openPre(s, ai1, x, 1, wageK, years), a2 = openPre(s, ai2, x, 1, wageK, years)
+  pin(a1, 2); pin(a2, 1)
+  barAiPreContracts(w, x.id)
+  ok(s, { type: 'open-negotiation', cloneId: x.id, wageK, years, preContract: true })
+  const mine = last(w); counters(mine)
+  const ids = new Set([a1.id, a2.id, mine.id])
+  step(s, ids)
+  assert.deepEqual([a1.status, a2.status, mine.status], ['open', 'open', 'open'])
+  step(s, ids)
+  assert.deepEqual([a1.status, a2.status, a2.end, mine.status, mine.end, mine.turn], ['completed', 'closed', 'chose-other', 'closed', 'chose-other', 'buyer'])
+  assert.equal(w.pendingTransfers!.find((p) => p.cloneId === x.id)!.buyerId, ai1)
+  const chose = (w.news ?? []).filter((i) => i.kind === 'chose-other' && i.cloneId === x.id)
+  assert.ok(chose.some((i) => i.fromClubId === user && i.toClubId === ai1 && i.feeK === 0 && i.wageK === 0 && i.years === 0 && i.window === 'winter' && i.day === 3))
+  const answer = w.answers!.find((a) => a.negotiationId === mine.id)!
+  assert.deepEqual(answer, {
+    season: 1, page: 'winter-3', negotiationId: mine.id, kind: 'pre-contract', cloneId: x.id, sellerId: x.clubId, answer: 'ended', end: 'chose-other', feeK: 0,
+  })
+}
+
+/**
+ * PRC-015 (WM-253, WM-97): with 2 pre-contracts signed a club's score is whole; each one more takes 0.75 from it, so with 4 signed
+ * a clone who scores the user 1 and an AI club 0 chooses the AI club, and with 5 signed one at 1 and no rival refuses, for `place`.
+ */
+export function prc015(): void {
+  const signed = (w: World, k: ClubId, count: number, but: Clone['id']) => {
+    for (const c of expiring(w).filter((x) => x.clubId !== k && x.id !== but).slice(0, count)) {
+      (w.pendingTransfers ??= []).push({
+        cloneId: c.id, buyerId: k, sellerId: c.clubId!, feeK: 0, wageK: 1, years: 2, agreedSeason: w.season, agreedMatchday: WM91.winterAfterMatchday,
+        window: 'summer', season: w.season + 1, bidders: 1, preContract: true,
+      })
+    }
+  }
+  const run = (count: number, rival: boolean) => {
+    const s = atWinter(), w = s.world, user = w.userClubId!
+    const x = expiringNotRenewed(w, s), ai = aiWithRoom(w, x), dem = demand(w, s.derived, x.id)
+    rich(w, [user, ai])
+    signed(w, user, count, x.id)
+    near(preContractCrowd(w, user), 0.75 * Math.max(0, count - 2), `the crowd of ${count} signed`)
+    assert.equal(preContractCrowd(w, ai), 0)
+    const theirs = rival ? openPre(s, ai, x, 1, 2 * dem.wageK, dem.years) : null
+    if (theirs) pin(theirs, 0)
+    openNegotiation(s, user, x.id, { wageK: 2 * dem.wageK, years: dem.years }, null, undefined, 1, true)
+    const mine = last(w); pin(mine, 1)
+    stepNegotiation(s, mine, false, 3, marketDay(w, s.derived))
+    return [mine.status, mine.end, mine.refusal ?? null, theirs?.status ?? null]
+  }
+  assert.deepEqual(run(2, true), ['completed', null, null, 'closed'])
+  assert.deepEqual(run(3, true), ['completed', null, null, 'closed'])
+  assert.deepEqual(run(4, true), ['closed', 'chose-other', null, 'completed'])
+  assert.deepEqual(run(4, false), ['completed', null, null, null])
+  assert.deepEqual(run(5, false), ['closed', 'refused', 'place', null])
 }
 
 // ---------- The AI's wage bill of a pre-contract (unit tests, no spec rows) ----------

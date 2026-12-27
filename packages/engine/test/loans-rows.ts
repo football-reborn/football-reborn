@@ -8,6 +8,7 @@ import type {
   TransferNews, World, WorldError, WorldJson,
 } from '../src/index.ts'
 import { openReport } from '../src/manager-report.ts'
+import { idleOf } from '../src/ai/market-score.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 // one namespace, so that on code without loans each row fails on its own rather than the module failing to link
@@ -41,7 +42,7 @@ interface LoansApi {
   aiEndsLoan(world: World, k: ClubId, c: Clone, day: MarketDay): boolean
   WM271: { maxOffers: number }
   WM272: Record<string, number>
-  WM273: { refuseBelow: number }
+  WM273: { refuseBelow: number; levelW: number }
 }
 const {
   lendClone, wagePartK, loansOut, loansIn, ownerYes, loanScore, loanJoinChance, loanLevel, aiLoanList, onLoanList, openLoan, loanPick, loanDepthPick, loanReservePick, aiLoanFor, aiEndsLoan,
@@ -886,7 +887,7 @@ export function loan010(): void {
   })()
   assert.ok(noPlace, 'a young non-starter with no place at another club')
   assert.ok(startPlace, 'a young non-starter who would start at another club')
-  const chance = (pair: { c: Clone; B: ClubId }, diff: number, place: number) => {
+  const chance = (pair: { c: Clone; B: ClubId }, diff: number, place: number, listed: boolean) => {
     const cs = copy(w0), cw = cs.world
     const ownerId = pair.c.clubId!
     const high = diff >= 204 ? 230 : 200
@@ -896,16 +897,22 @@ export function loan010(): void {
     const cd = cs.derived, cday = marketDay(cw, cd), cc = cw.clones[pair.c.id]
     assert.equal(placeAt(cd, cday, ownerId, cc), 0, 'no place at his owner')
     assert.equal(placeAt(cd, cday, pair.B, cc), place, `place ${place} at the borrower`)
-    return loanJoinChance(cw, cd, cday, pair.B, cc, onLoanList(cw, cday, cc))
+    return loanJoinChance(cw, cd, cday, pair.B, cc, listed)
   }
-  // refusal 33% / 60% / 83% with no place
-  within(chance(noPlace!, 0, 0), 0.67, 0.01, 'no place, equal popularity (refusal 33%)')
-  within(chance(noPlace!, 51, 0), 0.40, 0.01, 'no place, 51 below (refusal 60%)')
-  within(chance(noPlace!, 102, 0), 0.17, 0.01, 'no place, 102 below (refusal 83%)')
-  // a starting place: almost never at an equal club, 10% at 102 below, 53% at 204 below
-  assert.ok(chance(startPlace!, 0, 2) > 0.98, 'a starting place at an equal club: almost never refuses')
-  within(chance(startPlace!, 102, 2), 0.90, 0.01, 'a starting place, 102 below (refusal 10%)')
-  within(chance(startPlace!, 204, 2), 0.47, 0.01, 'a starting place, 204 below (refusal 53%)')
+  // off the loan list: refusal 33% / 60% / 83% with no place, and with a starting place almost never / 10% / 53%
+  within(chance(noPlace!, 0, 0, false), 0.67, 0.01, 'no place, equal popularity (refusal 33%)')
+  within(chance(noPlace!, 51, 0, false), 0.40, 0.01, 'no place, 51 below (refusal 60%)')
+  within(chance(noPlace!, 102, 0, false), 0.17, 0.01, 'no place, 102 below (refusal 83%)')
+  assert.ok(chance(startPlace!, 0, 2, false) > 0.98, 'a starting place at an equal club: almost never refuses')
+  within(chance(startPlace!, 102, 2, false), 0.90, 0.01, 'a starting place, 102 below (refusal 10%)')
+  within(chance(startPlace!, 204, 2, false), 0.47, 0.01, 'a starting place, 204 below (refusal 53%)')
+  // on the loan list the negative level counts a quarter (WM-97): 33% / 40% / 47%, and almost never / 1% / 2%
+  within(chance(noPlace!, 0, 0, true), 0.67, 0.01, 'listed, no place, equal popularity (refusal 33%)')
+  within(chance(noPlace!, 51, 0, true), 0.60, 0.01, 'listed, no place, 51 below (refusal 40%)')
+  within(chance(noPlace!, 102, 0, true), 0.53, 0.01, 'listed, no place, 102 below (refusal 47%)')
+  assert.ok(chance(startPlace!, 0, 2, true) > 0.98, 'listed, a starting place at an equal club: almost never refuses')
+  within(chance(startPlace!, 102, 2, true), 0.99, 0.01, 'listed, a starting place, 102 below (refusal 1%)')
+  within(chance(startPlace!, 204, 2, true), 0.98, 0.01, 'listed, a starting place, 204 below (refusal 2%)')
 
   // the deadline: a loan the user opened and left open closes deadline when the deadline day ends, with an answer item
   const sD = copy(w0), dw = sD.world
@@ -3002,7 +3009,7 @@ export function loan033(): void {
 
   // every need-serving club stopped by the join chance: not-keen
   const sKeen = copy(w), wKeen = sKeen.world
-  wKeen.clubs[user].popularity = 255
+  wKeen.clubs[user].popularity = 2000   // beyond the scale: on the loan list the level counts a quarter (WM-97), so 255 stops no club
   for (const k of ais(w)) wKeen.clubs[k].popularity = 0
   const dayKeen = standingDay(sKeen)
   assert.equal(standingByHand(wKeen, sKeen.derived, dayKeen, wKeen.clones[id]).standing, 'not-keen')
@@ -3016,7 +3023,7 @@ export function loan033(): void {
   const joinFail = needClubs.find((k) => loanNeedByHand(w, s.derived, day, k, c!, newScan(w)) !== 'starter')
   assert.ok(joinFail !== undefined, 'a need-serving club whose need bar the join chance can fail')
   for (const k of needClubs) {
-    if (k === joinFail) wEither.clubs[k].popularity = 0
+    if (k === joinFail) wEither.clubs[k].popularity = -2000
     else { wEither.clubs[k].finance.budgetK = -1; wEither.clubs[k].finance.expectedRevenueK = 0 }
   }
   const dayEither = standingDay(sEither)
@@ -3365,4 +3372,55 @@ export function loan038(): void {
     const negs = runQuery(s, { type: 'negotiations' }) as unknown as { completed: { kind: string; cloneId: number }[] }
     assert.equal(negs.completed.some((d) => d.kind === 'loan-return' && d.cloneId === c.id), false, 'nor in completed')
   }
+}
+
+/**
+ * LOAN-042 (WM-97, WM-273): at winter-window day 1 a club clone with a place at his owner and a less popular borrower reads the
+ * loan's place and level by WM-97's idle rule in loanScore and loanJoinChance: with idle 0 (19 starts), idle 1 (0 starts) and
+ * on his club's loan list (19 starts), his place at his owner counts × (1 − idle), 0 listed, and a negative level × (1 − 0.75 ×
+ * idle); a listed clone reads idle 1 in loanScore's level while loanJoinChance reads his real idle.
+ */
+export function loan042(): void {
+  const base = career(SEED, { kind: 'summer-window', day: 2 }), user = base.world.userClubId!
+  rich(base.world, [user, ...ais(base.world)])
+  const s = copy(base.world), w = s.world
+  w.phase = { kind: 'winter-window', day: 1 }
+  const d = s.derived, day = marketDay(w, d)
+  let x: Clone | undefined, owner: ClubId | undefined, B: ClubId | undefined
+  for (const A of ais(w)) {
+    for (const c of Object.values(w.clones).filter((y) => y.clubId === A && eligible(w, y) && y.contract !== null && !y.contract.academy
+      && y.joinedSeason !== w.season && !y.loan && !inTalks(w, y.id)).sort((a, b) => a.id - b.id)) {
+      const k = ais(w).find((j) => j !== A && w.clubs[j].popularity < w.clubs[A].popularity)
+      if (k !== undefined && placeAt(d, day, A, c) > 0 && ambitionZ(c) > -1) {
+        w.clubs[k].popularity = Math.max(0, w.clubs[A].popularity - 50)
+        x = c; owner = A; B = k; break
+      }
+    }
+    if (x) break
+  }
+  assert.ok(x && owner !== undefined && B !== undefined, 'a club clone with a place at his owner and a less popular borrower')
+  const age = ageOf(x, w.season), ownerPlace = placeAt(d, day, owner, x), there = placeAt(d, day, B, x)
+  const z = ambitionZ(x), season = seasonTaste(w, x.id), talks = 0.25
+  const past = moveParts(w, d, day, B, x, z).past
+  const taste = WM97.tasteSeason * season + WM97.tasteTalks * talks
+  const amb = (v: number) => WM97.weight * Math.min(2, Math.max(0, 1 + v))
+  const raw = (v: number) => (amb(v) * WM273.levelW * (w.clubs[B!].popularity - w.clubs[owner!].popularity)) / WM97.levelPer
+  assert.ok(raw(z) < 0 && raw(0) < 0, 'a negative loan level at the less popular borrower')
+  const levelOf = (v: number, idle: number) => { const r = raw(v); return r < 0 ? r * (1 - WM97.idle.level * idle) : r }
+  const placeOf = (v: number, idle: number, listed: boolean) => amb(v) * placeW(age) * (there - (listed ? 0 : ownerPlace * (1 - idle)))
+  const scoreOf = (idle: number, listed: boolean) => placeOf(z, idle, listed) + levelOf(z, listed ? 1 : idle) + past + WM97.move + taste
+  const chanceOf = (idle: number, listed: boolean) => {
+    const sd = Math.sqrt(WM97.tasteSeason * WM97.tasteSeason + WM97.tasteTalks * WM97.tasteTalks)
+    return phi((placeOf(0, idle, listed) + levelOf(0, listed ? 1 : idle) + past + WM97.move - WM273.refuseBelow) / sd)
+  }
+  const check = (starts: number, listed: boolean, idle: number, what: string) => {
+    x!.seasonStats.starts = starts
+    near(idleOf(w, x!), idle, `${what}: idle`)
+    near(loanScore(w, d, day, B!, x!, season, talks, listed).score, scoreOf(idle, listed), `${what}: loanScore`)
+    near(loanJoinChance(w, d, day, B!, x!, listed), chanceOf(idle, listed), `${what}: loanJoinChance`)
+  }
+  // idle 0, idle 1, and listed with real idle 0 (the level reads idle 1 in the score and in the chance)
+  check(WM91.winterAfterMatchday, false, 0, 'idle 0')
+  check(0, false, 1, 'idle 1')
+  check(WM91.winterAfterMatchday, true, 0, 'listed')
 }

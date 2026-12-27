@@ -11,10 +11,10 @@ import {
   careerWorld, clubManager, clubStrength, createCareer, decodeWorld, divisionOf, divisionTier, drawOffers, encodeWorld, enterSummary,
   expectedPoints, fixtureList, freeCoaches, generateWorld, hasSecunda, harnessUserClub, leagueDivisions, leagueObjective, leagueOf, levelReached,
   managerReputation, managersOf, matchdayLineups, nextMatchday, objectivePlace, openSession, openingLineups, payMerit, paySponsorBonuses, pendingDecisions,
-  finalTables, recordSeason, reviewBoards, reviewChance, reviewDelta, rollover, runQuery, sack, sackChance, sackThreshold, seasonEndPopularity, standings,
+  finalTables, recordSeason, reviewBoards, reviewChance, reviewDelta, rollover, runQuery, sack, sackChance, sackThreshold, seasonEndPopularity, setObjectives, standings,
   startReputation, startSeason, startYouthDraft, stream, teamPhases, ticketForm, trophyPopularity, wageRoomK,
   worldHash, cupObjective, cupStage,
-  type BoardReview, type ClubId, type CoachId, type Command, type DnaId, type EngineEvent, type FixtureIndex, type MatchResult, type PackIndex, type Session, type World,
+  type BoardReview, type ClubId, type CoachId, type Command, type DnaId, type EngineEvent, type FixtureIndex, type MatchResult, type PackIndex, type SeasonRecord, type Session, type World,
 } from '../src/index.ts'
 import { addSeasonRows } from '../src/history.ts'
 import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from './generate-packs.ts'
@@ -85,8 +85,8 @@ const wm283Reached = (place: number, clubs: number): 0 | 1 | 2 | 3 | 4 =>
   place === 1 ? 0 : place <= 3 ? 1 : place <= clubs / 2 ? 2 : place <= clubs - 3 ? 3 : 4
 const wm282Threshold = (reputation: number, popularity: number): number => clamp(130 - round((reputation - popularity) / 4), 90, 160)
 const wm282Chance = (confidence: number, threshold: number): number => confidence < threshold ? 2.5 * ((threshold - confidence) / threshold) ** 2 : 0
-const wm283Delta = (miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2): number => {
-  let d = miss === 0 ? 20 : miss < 0 ? 20 + 15 * -miss : -25 * miss
+const wm283Delta = (miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: number): number => {
+  let d = miss === 0 ? 20 : miss < 0 ? 20 + 15 * -miss : objective === 0 && miss === 1 ? -8 : -25 * miss
   if (cup === 'met') d += 5
   else if (cup === 'missed') d -= 10
   return d - 10 * moneyMissed
@@ -96,6 +96,94 @@ const wm283Chance = (confidence: number, threshold: number, miss: number, relega
   return Math.min(0.95, Math.max(floor, confidence < threshold ? 0.9 * (threshold - confidence) / threshold : 0))
 }
 const wm285Chance = (reputation: number, popularity: number): number => clamp(0.95 - 0.01 * Math.max(0, reputation - popularity), 0.3, 0.95)
+
+/** WM-135: the drawn offers at a window opening, recomputed from the rule and the world's state. */
+function offersAt(world: World, opening: 0 | 1): { offerId: number; clubId: ClubId }[] {
+  const rep = world.userManager ? (world.userManager.reputation ?? 0) : 0
+  const played = Math.floor(world.seasonState.divisions[0].results.filter((r) => r !== null).length / (world.seasonState.divisions[0].positions.length / 2))
+  const tables = opening === 1 ? world.divisions.map((_, d) => standings(world, Infinity, d)) : []
+  const candidates = clubsOf(world).filter((k) => {
+    const b = boardOf(world, k)
+    if (b?.sacked.some((x) => x.coachId === null)) return false
+    if (clubManager(world, k) === null) return true
+    if (!b) return false
+    const review = b.review?.season === world.season - 1 ? b.review : undefined
+    if (review?.objective !== undefined && review.reached === review.objective) return false
+    const threshold = sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
+    if (opening === 1) {
+      if (played < 10) return false
+      const d = divisionOf(world, k)
+      const place = tables[d].findIndex((r) => r.clubId === k) + 1
+      if (place <= 3) return false
+      return b.confidence < threshold + WM286.worried || place > objectivePlace(b.objectives.league, world.divisions[d].clubIds.length)
+    }
+    if (!review) return false
+    const missed = review.objective !== undefined && review.reached > review.objective
+    const conf = review.confidence ?? b.confidence
+    return missed || conf < threshold
+  })
+  if (candidates.length === 0) {
+    const notSacked = clubsOf(world).filter((k) => !boardOf(world, k)?.sacked.some((x) => x.coachId === null))
+    let best: ClubId | null = null, bestGap = Infinity
+    for (const k of notSacked) {
+      const b = boardOf(world, k)
+      if (!b) continue
+      const review = b.review?.season === world.season - 1 ? b.review : undefined
+      const conf = opening === 0 && review?.confidence !== undefined ? review.confidence : b.confidence
+      const gap = conf - sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
+      if (gap < bestGap || (gap === bestGap && (best === null || k < best))) { best = k; bestGap = gap }
+    }
+    return best === null ? [] : [{ offerId: 3 * (2 * world.season + opening), clubId: best }]
+  }
+  const pool = [...candidates]
+    .sort((a, b) => Math.abs(world.clubs[a].popularity - rep) - Math.abs(world.clubs[b].popularity - rep) || a - b)
+    .slice(0, 12)
+    .sort((a, b) => a - b)
+  const rng = stream(world.seed, 'offers', world.season, opening)
+  return Array.from({ length: Math.min(3, pool.length) }, (_, k) => ({
+    offerId: 3 * (2 * world.season + opening) + k,
+    clubId: pool.splice(Math.floor(rng.next() * pool.length), 1)[0],
+  }))
+}
+
+/** WM-280: each club's division rank by WM-17 strength and the division's facts for the expected place. */
+interface ClubRank { d: number; rank: number; clubs: number; pMean: number; tier: number; primaClubs: number }
+function ranksOf(s: Session): Map<ClubId, ClubRank> {
+  const { world, derived } = s, managers = managersOf(world, s.pack)
+  const strength = new Map<ClubId, number>()
+  world.divisions.forEach((v, d) => {
+    const { lineups, means } = openingLineups(world, derived, v.clubIds, d, managers)
+    for (const k of v.clubIds) strength.set(k, clubStrength(teamPhases(world, derived, lineups[k]), means))
+  })
+  const out = new Map<ClubId, ClubRank>()
+  world.divisions.forEach((v, d) => {
+    const clubs = v.clubIds.length
+    const ranked = [...v.clubIds].sort((a, b) => strength.get(b)! - strength.get(a)! || a - b)
+    const pMean = v.clubIds.reduce((t, k) => t + world.clubs[k].popularity, 0) / clubs
+    const tier = divisionTier(world, d)
+    const primaClubs = tier === 1 ? world.divisions[leagueDivisions(world, leagueOf(world, v.clubIds[0]))[0]].clubIds.length : 0
+    ranked.forEach((k, i) => out.set(k, { d, rank: i + 1, clubs, pMean, tier, primaClubs }))
+  })
+  return out
+}
+/** WM-280: the league objective from a rank, popularity and finishes read for the present division. */
+function blendedObjective(r: ClubRank, popularity: number, finishes: number[]): 0 | 1 | 2 | 3 {
+  const read = r.tier === 1 ? finishes.map((p) => Math.max(1, p - r.primaClubs)) : finishes
+  const e = read.length ? 0.5 * (read.reduce((t, p) => t + p, 0) / read.length) + 0.5 * r.rank : r.rank
+  return wm280League(e, popularity, r.pMean, r.clubs)
+}
+/** A minimal SeasonRecord for WM-280's old-save fallback. */
+function historyRecord(season: number, order: readonly ClubId[], champions?: ClubId[]): SeasonRecord {
+  return {
+    season, table: order.map((clubId) => ({ clubId, points: 0, goalDifference: 0, goalsFor: 0 })), topScorers: [], userClubId: null,
+    ...(champions ? { champions } : {}), finances: [],
+  }
+}
+const fixtureCareer = (seed: string): Session => {
+  const s = createCareer(fixturePack, { seed, userClubId: fixturePack.league.clubIds[0], coach: testCoach(fixturePack) }) as Session
+  ok(s, { type: 'auto-complete-draft' })
+  return s
+}
 
 // ---------- shared fixtures ----------
 
@@ -341,14 +429,18 @@ export function brd004(): void {
     const want = C < T ? 2.5 * ((T - C) / T) ** 2 : 0
     assert.equal(sackChance(C, T), want, `sack chance C=${C} T=${T}`)
   }
-  // WM-283 confidence delta
-  for (const miss of [-2, -1, 0, 1, 2, 3]) {
-    for (const cup of [null, 'met', 'missed'] as const) {
-      for (const money of [0, 1, 2] as const) {
-        assert.equal(reviewDelta(miss, cup, money), wm283Delta(miss, cup, money), `delta miss=${miss} cup=${cup} money=${money}`)
+  // WM-283 confidence delta, including a miss of 1 against the title
+  for (const objective of [0, 1, 2, 3] as const) {
+    for (const miss of [-2, -1, 0, 1, 2, 3]) {
+      for (const cup of [null, 'met', 'missed'] as const) {
+        for (const money of [0, 1, 2] as const) {
+          assert.equal(reviewDelta(miss, cup, money, objective), wm283Delta(miss, cup, money, objective), `delta objective=${objective} miss=${miss} cup=${cup} money=${money}`)
+        }
       }
     }
   }
+  assert.equal(reviewDelta(1, null, 0, 0), -8, 'a miss of 1 against the title costs -8')
+  assert.equal(reviewDelta(1, null, 0, 1), -25, 'a miss of 1 against the top 3 costs -25')
   // WM-283 chance floors and cap
   for (const miss of [-2, -1, 0, 1, 2, 3, 4]) {
     for (const relegated of [false, true]) {
@@ -836,33 +928,25 @@ export function brd017(): void {
     world.userClubId = null
     world.noClub = { league, offers: [] }
     boardOf(world, old)!.sacked = [{ coachId: null, season: 1 }]
-    const rep = world.userManager!.reputation!
-    const candidates = clubsOf(world).filter((k) => k !== old && !boardOf(world, k)!.sacked.some((x) => x.coachId === null))
-    const pool = [...candidates].sort((a, b) =>
-      Math.abs(world.clubs[a].popularity - rep) - Math.abs(world.clubs[b].popularity - rep) || a - b).slice(0, 12)
-    const poolAsc = ascending(pool)
-    const rng = stream(world.seed, 'offers', world.season, opening)
-    const want: { offerId: number; clubId: ClubId }[] = []
-    for (let k = 0; k < Math.min(3, poolAsc.length); k++) {
-      const clubId = poolAsc.splice(Math.floor(rng.next() * poolAsc.length), 1)[0] as ClubId
-      want.push({ offerId: 3 * (2 * world.season + opening) + k, clubId })
-    }
+    const want = offersAt(world, opening)
+    assert.equal(want.length, 1, 'with no club in trouble, one offer goes to the club nearest its threshold')
     const events = drawOffers(world, opening, s.pack)
     assert.deepEqual(world.noClub!.offers, want, `offers at opening ${opening}`)
     assert.deepEqual(events.map((e) => e.type), want.map(() => 'job-offer'))
     assert.equal(world.noClub!.offers.some((o) => o.clubId === old), false, 'the club that sacked him is left out')
   }
-  // a bench offer open stays beside the 3 drawn offers; a drawn offer open stops the draw.
+  // a bench offer open stays beside the drawn offer; a drawn offer open stops the draw.
   const s = twoCareer()
   const { world } = s
   const old = world.userClubId!
   world.userClubId = null
   world.noClub = { league: leagueOf(world, old), offers: [{ offerId: 1_000_000, clubId: clubsOf(world).find((k) => k !== old)!, bench: true }] }
   const kept = structuredClone(world.noClub.offers)
+  const want = offersAt(world, 0)
   const events = drawOffers(world, 0, s.pack)
-  assert.deepEqual(events.map((e) => e.type === 'job-offer' ? e.offerId : null), [6, 7, 8], 'the 3 offers are drawn beside the bench offer')
+  assert.deepEqual(events.map((e) => e.type === 'job-offer' ? e.offerId : null), want.map((o) => o.offerId), 'the offer is drawn beside the bench offer')
   assert.deepEqual(world.noClub!.offers.slice(0, 1), kept, 'the bench offer stays open')
-  assert.equal(world.noClub!.offers.length, 4)
+  assert.equal(world.noClub!.offers.length, 2)
   const drawn = structuredClone(world.noClub!.offers)
   assert.deepEqual(drawOffers(world, 1, s.pack), [], 'no offer is drawn while a drawn offer is open')
   assert.deepEqual(world.noClub!.offers, drawn)
@@ -1030,7 +1114,7 @@ interface ExpectedReview {
   division: number
   matches: number
   managerBefore: ReturnType<typeof managerAt>
-  review?: { season: number; reached: number; delta: number }
+  review?: { season: number; reached: number; delta: number; objective: number; confidence: number }
 }
 
 interface Reviewed {
@@ -1145,7 +1229,7 @@ function reviewedSeason(): Reviewed {
     const budgetNeg = pre.world.clubs[k].finance.budgetK < 0
     const wageNeg = wageRoomK(pre.world, k) < 0
     const moneyMissed = (budgetNeg ? 1 : 0) + (wageNeg ? 1 : 0) as 0 | 1 | 2
-    const delta = wm283Delta(miss, cup, moneyMissed)
+    const delta = wm283Delta(miss, cup, moneyMissed, objective)
     const confidenceAfter = clamp(b.confidence + delta, 0, 255)
     const threshold = wm282Threshold(manager.reputation, pre.world.clubs[k].popularity)
     const relegated = hasSecunda(pre.world) && divisionTier(pre.world, d) === 0 && place > clubs - 3
@@ -1164,7 +1248,7 @@ function reviewedSeason(): Reviewed {
     }
     expected.set(k, {
       clubId: k, skipped: false, reached, delta, cup, confidenceAfter, sacked, coachId: manager.id, reasons, place, division: d,
-      matches: b.matches, managerBefore: manager, review: { season: pre.world.season, reached, delta },
+      matches: b.matches, managerBefore: manager, review: { season: pre.world.season, reached, delta, objective, confidence: confidenceAfter },
     })
   }
 
@@ -2054,4 +2138,182 @@ export function brd030(): void {
   assert.equal(s.boardKeepsUser, true, 'the session still carries the option after encoding the world')
 }
 
-export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031 }
+// ---------- BRD-032…BRD-037: WM-280 history, rise and the title-close review ----------
+
+export function brd032(): void {
+  // WM-280: the blend with 0, 1 and 3 finishes
+  const s = fixtureCareer('brd-032')
+  const sets: number[][] = [[], [1], [1, 20, 20]]
+  const seen = new Set<number>()
+  for (const finishes of sets) {
+    for (const k of clubsOf(s.world)) {
+      const b = boardOf(s.world, k)!
+      if (finishes.length === 0) delete b.finishes
+      else b.finishes = [...finishes]
+    }
+    setObjectives(s)
+    const ranks = ranksOf(s)
+    for (const k of clubsOf(s.world)) {
+      const want = blendedObjective(ranks.get(k)!, s.world.clubs[k].popularity, finishes)
+      assert.equal(boardOf(s.world, k)!.objectives.league, want, `club ${k} with ${finishes.length} finishes`)
+      seen.add(want)
+    }
+  }
+  assert.ok(seen.size > 1, 'the finishes change some objective')
+}
+
+export function brd033(): void {
+  // WM-280: a club that was 9th, 8th and then 1st is asked for the top 3, not the title
+  const s = fixtureCareer('brd-033')
+  const ranks = ranksOf(s)
+  const k = clubsOf(s.world).find((c) => ranks.get(c)!.rank === 1)!
+  const pMean = ranks.get(k)!.pMean
+  s.world.clubs[k].popularity = Math.min(255, Math.round(pMean + 20))
+  for (const c of clubsOf(s.world)) delete boardOf(s.world, c)!.finishes
+  boardOf(s.world, k)!.finishes = [1, 8, 9]
+  const r = ranksOf(s).get(k)!
+  assert.equal(blendedObjective(r, s.world.clubs[k].popularity, [1, 8, 9]), 1, 'the blend asks for the top 3')
+  setObjectives(s)
+  assert.equal(boardOf(s.world, k)!.objectives.league, 1, '9th, 8th and 1st asks for the top 3')
+  delete boardOf(s.world, k)!.finishes
+  setObjectives(s)
+  assert.equal(boardOf(s.world, k)!.objectives.league, 0, 'the same rank without finishes would ask for the title')
+}
+
+export function brd034(): void {
+  // WM-280: an objective rises one level a season at most in the same tier; lowering has no limit
+  const s = fixtureCareer('brd-034')
+  const ranks = ranksOf(s)
+  const k = clubsOf(s.world).find((c) => ranks.get(c)!.rank === 1)!
+  s.world.clubs[k].popularity = Math.min(255, Math.round(ranks.get(k)!.pMean + 10))
+  const r = ranksOf(s).get(k)!
+  assert.equal(blendedObjective(r, s.world.clubs[k].popularity, [1, 1, 1]), 0, 'the raw objective is the title')
+  s.world.season = 2
+  const b = boardOf(s.world, k)!
+  b.finishes = [1, 1, 1]
+  b.objectives = { ...b.objectives, season: 1, league: 3 }
+  setObjectives(s)
+  assert.equal(boardOf(s.world, k)!.objectives.league, 2, 'from staying up it rises only to the top half')
+
+  // lowering has no limit: from the title to staying up
+  const ranks2 = ranksOf(s)
+  const low = clubsOf(s.world).find((c) => blendedObjective(ranks2.get(c)!, s.world.clubs[c].popularity, [20, 20, 20]) === 3)!
+  assert.ok(low !== undefined, 'a club with three last places asks for staying up')
+  const lb = boardOf(s.world, low)!
+  lb.finishes = [20, 20, 20]
+  lb.objectives = { ...lb.objectives, season: 1, league: 0 }
+  setObjectives(s)
+  assert.equal(boardOf(s.world, low)!.objectives.league, 3, 'from the title it falls to staying up at once')
+}
+
+export function brd035(): void {
+  // WM-280: a club that changed tier has no rise limit
+  const s = fourCareer()
+  const { world } = s
+  world.season = 2
+  const ranks = ranksOf(s)
+  let k = clubsOf(world).find((c) => ranks.get(c)!.tier === 0 && blendedObjective(ranks.get(c)!, world.clubs[c].popularity, [1, 1, 1]) === 0)
+  if (k === undefined) {
+    k = clubsOf(world).find((c) => ranks.get(c)!.tier === 0)!
+    world.clubs[k].popularity = Math.min(255, Math.round(ranks.get(k)!.pMean + 10))
+  }
+  const r = ranksOf(s).get(k)!
+  assert.equal(blendedObjective(r, world.clubs[k].popularity, [1, 1, 1]), 0, 'the raw objective is the title')
+  const primaCount = world.divisions[leagueDivisions(world, leagueOf(world, k))[0]].clubIds.length
+  const prep = (previousRank: number): Session => {
+    const c = copySession(s)
+    const b = boardOf(c.world, k)!
+    b.finishes = [1, 1, 1]
+    b.objectives = { ...b.objectives, season: 1, league: 3 }
+    c.world.rank[k] = previousRank
+    setObjectives(c)
+    return c
+  }
+  assert.equal(boardOf(prep(primaCount).world, k)!.objectives.league, 0, 'a club that changed tier has no rise limit')
+  assert.equal(boardOf(prep(0).world, k)!.objectives.league, 2, 'the same tier rises only one level')
+}
+
+export function brd036(): void {
+  // WM-280: an old save without finishes reads the last three history tables for the club
+  const s = fixtureCareer('brd-036')
+  s.world.season = 4
+  const k = clubsOf(s.world)[5]
+  const orderWith = (place: number): ClubId[] => {
+    const others = clubsOf(s.world).filter((c) => c !== k)
+    return [...others.slice(0, place - 1), k, ...others.slice(place - 1)]
+  }
+  s.world.history.seasons.push(
+    historyRecord(1, orderWith(9)),
+    historyRecord(2, orderWith(8), [orderWith(8)[0]]),
+    historyRecord(3, orderWith(1), [k]),
+  )
+  for (const c of clubsOf(s.world)) delete boardOf(s.world, c)!.finishes
+  const ranks = ranksOf(s)
+  const want = blendedObjective(ranks.get(k)!, s.world.clubs[k].popularity, [1, 8, 9])
+  setObjectives(s)
+  assert.equal(boardOf(s.world, k)!.objectives.league, want, 'the history tables give the club its finishes latest first')
+  assert.equal(boardOf(s.world, k)!.finishes, undefined, 'setObjectives does not write finishes')
+
+  // WM-280: with champions, the table's division is the one whose champion is its first club; a Liga Secunda place adds the Liga Prima's clubs
+  const f = fourCareer()
+  const { world } = f
+  world.season = 2
+  const sec = clubsOf(world).find((c) => divisionTier(world, divisionOf(world, c)) === 1)!
+  const d = divisionOf(world, sec)
+  const primaDiv = leagueDivisions(world, leagueOf(world, sec))[0]
+  const primaClubs = world.divisions[primaDiv].clubIds.length
+  const secOrder = [...world.divisions[d].clubIds]
+  const place = 5
+  const rest = secOrder.filter((c) => c !== sec)
+  const secTable = [...rest.slice(0, place - 1), sec, ...rest.slice(place - 1)]
+  const champions = world.divisions.map((v, x) => (x === d ? secTable[0] : v.clubIds[0]))
+  for (const c of clubsOf(world)) delete boardOf(world, c)!.finishes
+  const sb = boardOf(world, sec)!
+  sb.objectives = { ...sb.objectives, season: 1, league: 0 }   // no rise clamp
+  world.history.seasons = [historyRecord(1, secTable, champions)]
+  const ranks2 = ranksOf(f)
+  const want2 = blendedObjective(ranks2.get(sec)!, world.clubs[sec].popularity, [primaClubs + place])
+  setObjectives(f)
+  assert.equal(boardOf(world, sec)!.objectives.league, want2, 'a Liga Secunda finish reads minus the Liga Prima clubs')
+}
+
+export function brd037(): void {
+  // WM-283: a miss of 1 against the title costs -8; other misses stay -25
+  assert.equal(reviewDelta(1, null, 0, 0), -8)
+  assert.equal(reviewDelta(1, 'met', 0, 0), -3)
+  assert.equal(reviewDelta(1, 'missed', 1, 0), -28)
+  assert.equal(reviewDelta(1, null, 0, 1), -25)
+  assert.equal(reviewDelta(1, null, 0, 2), -25)
+  assert.equal(reviewDelta(2, null, 0, 0), -50)
+
+  const s = fixtureCareer('brd-037')
+  const { world } = s
+  const k = clubsOf(world)[0]
+  const other = clubsOf(world)[1]
+  // order: k 2nd (reached 1), other 4th (reached 2)
+  const order = clubsOf(world).filter((c) => c !== k && c !== other)
+  order.splice(1, 0, k)
+  order.splice(3, 0, other)
+  for (const f of fixtureList(world, 0)) {
+    const hi = order.indexOf(f.homeId), ai = order.indexOf(f.awayId)
+    const homeWins = hi < ai
+    world.seasonState.divisions[0].results[f.index] = resultOf(f.index, homeWins ? 1 : 0, homeWins ? 0 : 1)
+  }
+  for (const [c, objective] of [[k, 0], [other, 1]] as const) {
+    const b = boardOf(world, c)!
+    b.objectives = { ...b.objectives, league: objective, cup: null }
+    b.confidence = 100
+    b.base = 100
+    world.clubs[c].finance.budgetK = 1_000_000_000
+    for (const clone of Object.values(world.clones)) if (clone.clubId === c && clone.contract) clone.contract.wageK = 1
+  }
+  assert.equal(standings(world, Infinity, 0)[1].clubId, k, 'k finishes 2nd')
+  assert.equal(standings(world, Infinity, 0)[3].clubId, other, 'other finishes 4th')
+  reviewBoards(s)
+  assert.equal(boardOf(world, k)!.review?.delta, -8, 'a title missed by one place costs -8')
+  assert.equal(boardOf(world, k)!.review?.confidence, 92)
+  assert.equal(boardOf(world, other)!.review?.delta, -25, 'a top-3 objective missed by one place costs -25')
+  assert.equal(boardOf(world, other)!.review?.confidence, 75)
+}
+
+export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031, brd032, brd033, brd034, brd035, brd036, brd037 }

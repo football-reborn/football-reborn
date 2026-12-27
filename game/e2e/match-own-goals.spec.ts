@@ -16,11 +16,9 @@ import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-/** The careers (seed:club index) whose first two matchdays hold own goals: the first two of the match scan's sample (scan-N, club N
- *  − 1) with an open-play one, scan-1 (club 0) and scan-6 (club 5), and the first with a header, scan-57 (club 56). None of the
- *  first 110 careers holds one from a corner. */
-const SEEDS = 'scan-1:0,scan-6:5,scan-57:56'
-const MATCHDAYS = 2
+/** The matches (seed:club index:matchday) of the match scan's sample (scan-N, club N − 1) that hold an own goal: in open play
+ *  (scan-27 and scan-13), with a header (scan-11), from a cross (scan-23) and from a corner (scan-28). */
+const SEEDS = 'scan-27:26:1,scan-13:12:2,scan-11:10:2,scan-23:22:4,scan-28:27:4'
 
 /** Select match `i`, jump to `at`: 0.1 s after the own goal's touch starts, or 0.6 s into its goal segment. */
 const JUMP_OWN_GOAL = String.raw`(i, at) => {
@@ -43,7 +41,7 @@ let dir = ''
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(20 * 60_000)
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'match-own-goals-'))
-  execFileSync('node', [path.join(ROOT, 'scripts/match-scan.ts'), 'pages', '--seeds', SEEDS, '--matchdays', String(MATCHDAYS), '--out', dir], { stdio: 'inherit' })
+  execFileSync('node', [path.join(ROOT, 'scripts/match-scan.ts'), 'pages', '--seeds', SEEDS, '--out', dir], { stdio: 'inherit' })
   const keys = JSON.parse(fs.readFileSync(path.join(dir, 'matches.json'), 'utf8')) as string[]
   const ctx = await newChosenContext(browser, { ...PHONE })
   const page = await ctx.newPage()

@@ -407,7 +407,9 @@ export const rows: RowExecutors = {
       const { s, events, before, club } = retiredCareer(pack, 'umg-008', retire, true)
       const rec = s.world.history.seasons[0]
       const won = [...rec.champions!.flatMap((k, d) => (k === club ? [d] : [])), ...(rec.cups ?? []).flatMap((c) => (c.winnerId === club ? [c.cup.kind === 'league' ? 8 + c.cup.league : 12 + c.cup.cup] : []))]
-      assert.deepEqual(before.seasons, [{ season: 1, clubId: club }])
+      const division = rec.champions!.indexOf(rec.table[0].clubId), place = rec.table.findIndex((r) => r.clubId === club) + 1
+      assert.ok(division >= 0 && place > 0, 'the user\'s club has a place in its division')
+      assert.deepEqual(before.seasons, [{ season: 1, clubId: club, place, division }])
       assert.deepEqual(before.trophies, won.map((competition) => ({ season: 1, competition })))
       const mine = (s.world.history.retiredCoaches ?? []).filter((r) => r.user)
       assert.equal(events.some((e) => e.type === 'user-manager-retired'), retire)

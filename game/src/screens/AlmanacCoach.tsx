@@ -1,14 +1,15 @@
-// A coach's record in the Almanac of the world (WM-238), a retired coach's or a manager at work's: his clubs with the seasons at
-// each, his totals, his trophies, then every season with the club he managed. A record of the user's own manager says so; a manager
-// at work's also names his club and totals his seasons so far. The retired record never changes once written; no star or attribute
-// (P3). From his card, Back reopens the card over the screen it was opened on.
+// A coach's record in the Almanac of the world (WM-238, G366), a retired coach's or a manager at work's: his clubs with the seasons at
+// each, his totals, then every season with the club he managed, its final league place and division, and the trophies he won that
+// season under it. A record of the user's own manager says so; a manager at work's also names his club and totals his seasons so far.
+// The retired record never changes once written; no star or attribute (P3). From his card, Back reopens the card over the screen it
+// was opened on.
 import { useEffect, useState } from 'react'
 
 import { request } from '../app/engine.ts'
 import { useNav } from '../app/screens.ts'
 import { CloneName } from '../components/CloneName.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
-import { t } from '../i18n/t.ts'
+import { t, formatOrdinal } from '../i18n/t.ts'
 import { useAlmanac } from '../stores/almanac.ts'
 import { useCareer } from '../stores/career.ts'
 import { useNames } from '../stores/names.ts'
@@ -16,7 +17,7 @@ import { usePeople } from '../stores/people.ts'
 import type { ClubId, ManagerRecordView, RetiredCoachView } from '../worker/protocol.ts'
 import { Panel, clubText } from './almanac-parts.tsx'
 import { seasonYears } from '../app/phase.ts'
-import { competitionText } from '../components/competition-names.ts'
+import { competitionText, divisionText } from '../components/competition-names.ts'
 
 export function AlmanacCoach({ record }: { record: number }) {
   const nav = useNav()
@@ -106,30 +107,29 @@ function RecordBody({ r, sub, work, totalsKey }: {
           })}
         </p>
       </Panel>
-      <Panel title={t('almanac.trophies')} id="coach-record-trophies">
-        {r.trophies.length === 0
-          ? <p className="m-0 text-muted">{t('almanac.no-trophies')}</p>
-          : (
-              <ul className="m-0 list-none p-0" data-count={r.trophies.length}>
-                {r.trophies.map((x, i) => <li key={i} className="wrap-anywhere" data-testid="coach-record-trophy">{seasonYears(x.season)} {competitionText(clubs, x.competition)}</li>)}
-              </ul>
-            )}
-      </Panel>
       <Panel title={t('almanac.seasons')} id="coach-record-seasons">
-        <div className="stats-scroll -mx-1">
-          <table className="stats-table">
-            <thead>
-              <tr><th scope="col">{t('almanac.head.season')}</th><th scope="col" className="stats-club">{t('almanac.head.club')}</th></tr>
-            </thead>
-            <tbody>
-              {r.seasons.map((s) => (
-                <tr key={s.season} data-testid="coach-record-season">
-                  <th scope="row">{seasonYears(s.season)}</th><td className="stats-club">{clubText(clubs, s.clubId, mode)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {[...r.seasons].reverse().map((s) => (
+            <li key={s.season} className="flex min-w-0 flex-col gap-0.5" data-testid="coach-record-season" data-season={s.season} data-place={s.place ?? ''} data-division={s.division ?? ''}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 wrap-anywhere">
+                  <span className="t-data">{seasonYears(s.season)}</span>{' '}
+                  <span>{clubText(clubs, s.clubId, mode)}</span>
+                </span>
+                {s.place !== null && <span className="t-data shrink-0" data-testid="coach-record-place">{formatOrdinal(s.place)}</span>}
+              </div>
+              {s.division !== null && <span className="t-label wrap-anywhere text-muted" data-testid="coach-record-division">{divisionText(s.division)}</span>}
+              {s.trophies.length > 0 && (
+                <span className="t-label wrap-anywhere text-accent" data-testid="coach-record-season-trophies">
+                  {t('almanac.trophies')}:{' '}
+                  {s.trophies.map((competition, i) => (
+                    <span key={`${competition}-${i}`} data-testid="coach-record-trophy">{i > 0 ? ' · ' : ''}{competitionText(clubs, competition)}</span>
+                  ))}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </Panel>
     </div>
   )

@@ -6,7 +6,7 @@ import {
   placeFree,
   WM39, WM41, WM97, WM109, aiOpen, aiOpenFor, ageOf, ambitionZ, askEstimate, assertViewShape, benchCover, benchGain, buildDerived, buildPackIndex, cloneScore,
   committedK, createCareer, enterSummary, inTalks, joinChance, lendClone, limitBase, marketDay, matchdayTalks, moveParts, newScan, openNegotiation, pendingDecisions,
-  pendingOf, releaseKeepsSquad, runQuery, saleKeepsSquad, schedule, setClub, talksAllow, wageBillK,
+  pendingOf, releaseKeepsSquad, runQuery, saleKeepsSquad, schedule, seasonTaste, setClub, talksAllow, wageBillK,
   type Clone, type CloneCardView, type CloneId, type ClubId, type EngineEvent, type MarketNeed, type MarketView, type MatchResult, type Negotiation, type NegotiationsView,
   type NewspaperView, type PendingTransfer, type Session, type SquadView, type TransferNews, type TransfersView, type World,
 } from '../src/index.ts'
@@ -813,7 +813,7 @@ export function nxt008(): void {
   // the user's loanee on matchday 25: his borrower tries him, the user is the seller and accepts, the deal is a pending transfer
   const su = copy(w0), wu = su.world, userU = wu.userClubId!
   /** On a copy with AI-club clone `c` signed by the user and lent to `k`: whether he is its bench loanee (benchLoanee), whether his estimated fee is within `k`'s WM-110 bid limit, and whether `k` tries him when only he may be tried. */
-  const lentTo = (k: ClubId, c: Clone): { k: ClubId; c: Clone; bench: boolean; within: boolean; tried: boolean } => {
+  const lentTo = (k: ClubId, c: Clone): { k: ClubId; c: Clone; bench: boolean; within: boolean; willing: boolean; tried: boolean } => {
     const t = copy(w0), w = t.world, cc = w.clones[c.id]
     setClub(w, cc, userU)
     lendClone(w, cc, k, 50)
@@ -821,7 +821,9 @@ export function nxt008(): void {
     const day = marketDay(w, t.derived)
     let tried = false
     aiOpen(w, t.derived, k, day, newScan(w), (y) => { tried ||= y.id === c.id; return false }, 25, { matchday: true, skip: (y) => y.id !== c.id })
-    return { k, c, bench: benchLoanee(w, t.derived, day, k, cc), within: askEstimate(w, t.derived, cc, day, k) <= limitBase(w, t.derived, day, k, cc, 0), tried }
+    // WM-97: with his season taste and the harness's talks taste 0, he must not refuse the buyer when the terms open
+    const willing = cloneScore(w, t.derived, day, k, cc, seasonTaste(w, cc.id), 0).score >= WM97.refuseBelow
+    return { k, c, bench: benchLoanee(w, t.derived, day, k, cc), within: askEstimate(w, t.derived, cc, day, k) <= limitBase(w, t.derived, day, k, cc, 0), willing, tried }
   }
   // the AI clubs in ascending popularity, each with the other AI clubs' clones it would take on its bench once they are the user's, up to the first pair within the bid limit and the first above it
   let deal: { k: ClubId; c: Clone; tried: boolean } | null = null, above = 0
@@ -832,7 +834,7 @@ export function nxt008(): void {
       if (deal && above > 0) break
       const t = lentTo(k, c)
       if (!t.bench) continue
-      if (t.within) { deal ??= t; continue }
+      if (t.within) { if (t.willing) deal ??= t; continue }
       above++
       assert.equal(t.tried, false, `club ${k} tries user clone ${c.id} above its bid limit`)
     }

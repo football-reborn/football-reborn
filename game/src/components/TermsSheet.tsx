@@ -112,8 +112,11 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   // a deal for a clone who moved this season moves him next summer
   const next = negotiation?.nextSeason === true
   // on the cup day the clone answers after the cup match
-  const waitingKey: Key = phase?.name === 'cup-day' ? 'terms.waiting-cup-day' : inSeason(phase) ? 'terms.waiting-matchday' : 'terms.waiting'
+  // WM-253: a pre-contract's first answer waits for the other clubs, except on the deadline day
   const pre = negotiation ? negotiation.kind === 'pre-contract' : preContract
+  const moment = answerMoment(phase)
+  const hears = pre && moment !== 'now'
+  const waitingKey: Key = hears ? 'terms.answer-pre-contract' : phase?.name === 'cup-day' ? 'terms.waiting-cup-day' : inSeason(phase) ? 'terms.waiting-matchday' : 'terms.waiting'
   const content = (
     <>
         <h2 id="terms-title" className="t-heading m-0 mb-3">{lineWithName((x) => {
@@ -174,7 +177,7 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
         {early && (
           <p className="t-label m-0 mb-2" id="terms-extends" data-testid="terms-extends" data-until={until ?? ''} data-min={minYears}>{t('terms.extends', { end: contractEnd(until ?? 0) })}</p>
         )}
-        <p className="m-0 mb-2 text-muted" data-testid="terms-answer">{t(`terms.answer-${answerMoment(phase)}`)}</p>
+        <p className="m-0 mb-2 text-muted" data-testid="terms-answer">{t(`terms.answer-${hears ? 'pre-contract' : moment}`)}</p>
         </>}
         {rejection && error && <p role="alert" className="m-0 mb-2 text-danger" data-testid={`terms-rejection-${error.reason}`}>{rejection}</p>}
         {squadFull && (

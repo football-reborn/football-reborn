@@ -2,7 +2,7 @@
 // item for the answered clone says what the move did; else the negotiation's update says the fee was agreed or the deal agreed;
 // else a walk-away says the offer was declined (a bid for the user's clone, fee stage) or the talks ended, and Decline all says the
 // offers were declined. No line for anything else.
-import { t } from '../i18n/t.ts'
+import { formatDayMonth, summerDayDate, t, winterDayDate } from '../i18n/t.ts'
 import type { CloneNameView, EventView, NegotiationView } from '../worker/protocol.ts'
 
 export type DecisionAnswer = 'walk-away' | 'accept' | 'decline-all'
@@ -10,7 +10,7 @@ export type DecisionAnswer = 'walk-away' | 'accept' | 'decline-all'
 type TransferEvent = Extract<EventView, { type: 'transfer-news' }>
 type UpdateEvent = Extract<EventView, { type: 'negotiation-updated' }>
 
-const DEAL_KINDS = new Set<TransferEvent['item']['kind']>(['purchase', 'free-agent', 'pre-agreement', 'renewal'])
+const DEAL_KINDS = new Set<TransferEvent['item']['kind']>(['purchase', 'free-agent', 'pre-agreement', 'pre-contract', 'renewal'])
 
 /**
  * The line for `answer` to negotiation `n` of the user's club `userClubId`, from the events of its command; `nameText` names a
@@ -34,7 +34,13 @@ export function decisionDone(
   if (move) {
     const item = move.item, name = who(item.name)
     if (item.kind === 'renewal') return t('decisions.done.renewed', { name })
-    if (item.kind === 'pre-agreement') return t('decisions.done.agreed', { name })
+    if (item.kind === 'pre-agreement' || item.kind === 'pre-contract') {
+      if (item.joins && userClubId !== null && item.toClubId === userClubId) {
+        const date = formatDayMonth(item.joins.window === 'winter' ? winterDayDate(item.joins.season, 1) : summerDayDate(item.joins.season, 1))
+        return t('decisions.done.joins', { name, date })
+      }
+      return t('decisions.done.agreed', { name })
+    }
     if (userClubId !== null && item.fromClubId === userClubId) return t('decisions.done.sold', { name, club: clubText(item.toClubId), fee: money(item.feeK) })
     if (item.kind === 'free-agent' && item.toClubId === userClubId) return t('decisions.done.signed-free', { name })
     if (item.kind === 'purchase' && item.toClubId === userClubId) return t('decisions.done.signed', { name, fee: money(item.feeK) })

@@ -4,6 +4,7 @@
 // packages/engine/test/arrival-listing-rows.ts and wage-line-rows.ts, shared with their engine tests.
 import { mkt040, mkt041, mkt042 } from '../../packages/engine/test/arrival-listing-rows.ts'
 import { mkt046 } from '../../packages/engine/test/wage-line-rows.ts'
+import { loan041 } from '../../packages/engine/test/loans-rows.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 
-export const rows: RowExecutors = { 'MKT-040': mkt040, 'MKT-041': mkt041, 'MKT-042': mkt042, 'MKT-046': mkt046 }
+export const rows: RowExecutors = { 'MKT-040': mkt040, 'MKT-041': mkt041, 'MKT-042': mkt042, 'MKT-046': mkt046, 'LOAN-041': loan041 }

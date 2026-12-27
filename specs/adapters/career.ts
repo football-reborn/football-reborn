@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 
 import {
   ATTR_INDEX, VISIBLE_CATEGORIES, bestCaptains, WM15, WM16, WM34, WM39, WM41, WM91, NEUTRAL_TACTICS, lineupCaptain,
-  applyCommand, autoLineup, boardOf, buildDerived, buildPackIndex, chooseDraftPick, createCareer, createWorld, divisionOf, draftScore,
-  draftTurn, managersOf, nextStep, openingLineups, pendingDecisions, pickBench, replay, schedule, seasonPoint, seasonPositions, standings, startReputation, stream, validateLineup, worldHash,
-  type Clone, type CloneId, type Command, type EngineEvent, type JobOffer, type Lineup, type Rejection, type Session, type Tactics, type World,
+  applyCommand, autoLineup, boardOf, buildDerived, buildPackIndex, chooseDraftPick, clubManager, createCareer, createWorld, divisionOf, draftScore,
+  draftTurn, managerReputation, managersOf, nextStep, objectivePlace, openingLineups, pendingDecisions, pickBench, replay, sackThreshold, schedule, seasonPoint, seasonPositions, standings, startReputation, stream, validateLineup, worldHash,
+  type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type JobOffer, type Lineup, type Rejection, type Session, type Tactics, type World,
 } from '../../packages/engine/src/index.ts'
 import { syntheticRuntimePack, testUser } from '../../packages/engine/test/synthetic-pack.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
@@ -17,7 +17,7 @@ import { car045, car046, car047 } from '../../packages/engine/test/formation-row
 import { sackingCareer } from './lifecycle.ts'
 import { declineBids } from './market.ts'
 import { dearCalm, plainSeller } from './negotiation.ts'
-import { WM194 } from '../../packages/engine/src/constants.ts'
+import { WM194, WM286 } from '../../packages/engine/src/constants.ts'
 import { fillLineup } from '../../packages/engine/src/lineup.ts'
 
 const synthetic = buildPackIndex(syntheticRuntimePack(), 'synthetic')
@@ -54,15 +54,59 @@ const academy = (s: Session) => own(s).filter((c) => ageIn(s, c) < WM39.eligible
 // The world's Liga Secunda clubs in ascending id: divisions 1 and 3 of the two-league world.
 const secunda = (s: Session) => [...s.world.divisions[1].clubIds, ...s.world.divisions[3].clubIds].sort((a, b) => a - b)
 // WM-135, WM-285 recomputed from the rule: at a window opening (0 summer, 1 winter) while the user has no club and
-// holds no offer, the pool is the 12 clubs of the world's divisions nearest the user's manager's reputation by
-// |popularity − reputation| (no manager: 0), ties to the lower club id, leaving out a club whose board's sacked list holds an
-// entry with coachId null, sorted by ascending id; offer k takes the club at place ⌊u × n⌋ of what is left of the pool, u from
-// stream(seed, 'offers', season, opening), its id 3 × (2 × season + opening) + k.
+// holds no offer, the candidates are the clubs in trouble: an empty bench, or in winter (10 or more league matchdays
+// played) a confidence under the sack threshold plus WM286.worried or a place below the objective's place, and in summer
+// a last review that missed its objective or whose confidence was below the threshold; never, unless its bench is empty,
+// a club in the top 3 of its table in winter nor one whose last review met or beat its objective in summer; a club whose board sacked the user is left
+// out. The pool is the 12 candidates nearest the user's manager's reputation by |popularity − reputation| (no manager:
+// 0), ties to the lower club id, sorted by ascending id; offer k takes the club at place ⌊u × n⌋ of what is left of the
+// pool, u from stream(seed, 'offers', season, opening), its id 3 × (2 × season + opening) + k. With no candidate, one
+// offer goes to the club (not one that sacked the user) whose confidence is furthest below or least above its threshold.
 function offersOf(s: Session, opening: 0 | 1): JobOffer[] {
   const w = s.world
   const rep = w.userManager ? (w.userManager.reputation ?? startReputation(s.pack, w.userManager.dnaId)) : 0
-  const candidates = w.divisions.flatMap((v) => v.clubIds)
-    .filter((k) => !boardOf(w, k)?.sacked.some((x) => x.coachId === null))
+  const played = Math.floor(w.seasonState.divisions[0].results.filter((r) => r !== null).length / (w.seasonState.divisions[0].positions.length / 2))
+  const tables = opening === 1 ? w.divisions.map((_, d) => standings(w, Infinity, d)) : []
+  const candidates = w.divisions.flatMap((v) => v.clubIds).filter((k) => {
+    const b = boardOf(w, k)
+    if (b?.sacked.some((x) => x.coachId === null)) return false
+    if (clubManager(w, k) === null) return true
+    if (!b) return false
+    const review = b.review?.season === w.season - 1 ? b.review : undefined
+    const threshold = sackThreshold(managerReputation(w, k) ?? 0, w.clubs[k].popularity)
+    if (opening === 1) {
+      if (played < 10) return false
+      const d = divisionOf(w, k)
+      const place = tables[d].findIndex((r) => r.clubId === k) + 1
+      if (place <= 3) return false
+      return b.confidence < threshold + WM286.worried || place > objectivePlace(b.objectives.league, w.divisions[d].clubIds.length)
+    }
+    if (!review) return false
+    if (review.objective !== undefined && review.reached <= review.objective) return false
+    const missed = review.objective !== undefined
+    const conf = review.confidence ?? b.confidence
+    return missed || conf < threshold
+  })
+  if (candidates.length === 0) {
+    const notSacked = w.divisions.flatMap((v) => v.clubIds).filter((k) => !boardOf(w, k)?.sacked.some((x) => x.coachId === null))
+    let best: ClubId | null = null, bestGap = Infinity
+    // a club in the top 3 (winter) or whose last review met its objective (summer) comes only when no other is left
+    const well = (k: ClubId): boolean => {
+      const review = boardOf(w, k)?.review
+      return opening === 1 ? tables[divisionOf(w, k)].slice(0, 3).some((r) => r.clubId === k)
+        : review?.season === w.season - 1 && review.objective !== undefined && review.reached <= review.objective
+    }
+    const calm = notSacked.filter((k) => !well(k))
+    for (const k of calm.length ? calm : notSacked) {
+      const b = boardOf(w, k)
+      if (!b) continue
+      const review = b.review?.season === w.season - 1 ? b.review : undefined
+      const conf = opening === 0 && review?.confidence !== undefined ? review.confidence : b.confidence
+      const gap = conf - sackThreshold(managerReputation(w, k) ?? 0, w.clubs[k].popularity)
+      if (gap < bestGap || (gap === bestGap && (best === null || k < best))) { best = k; bestGap = gap }
+    }
+    return best === null ? [] : [{ offerId: 3 * (2 * w.season + opening), clubId: best }]
+  }
   const pool = [...candidates]
     .sort((a, b) => Math.abs(w.clubs[a].popularity - rep) - Math.abs(w.clubs[b].popularity - rep) || a - b)
     .slice(0, 12)

@@ -15,7 +15,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, playMatchday, runStarted, savedPhase } from './flow.ts'
+import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, playMatchday, runStarted, savedPhase, takeJobOffer } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'g145-h'
@@ -246,6 +246,8 @@ test.describe('the user\'s manager retires and the next is chosen from Home', ()
     await expect(page.getByTestId('home-phase')).toContainText('Season 2')
     await expect(page.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 1 }))
     await answerDecisions(page)
+    // a season under its objective may end with the sack: the first club that calls is his, and the pick still waits
+    await takeJobOffer(page)
     await expect(pick(page)).toHaveCount(1)
     await expect(pick(page)).toContainText(fill(en['decision.choose-coach.retired'], { name: managerName }))
     await expect(pick(page).getByTestId('btn-choose-next-coach')).toHaveText(en['decisions.choose-coach'])
@@ -314,6 +316,8 @@ test.describe('the user\'s manager retires and the next is chosen from Home', ()
     await page.locator('[data-testid^="btn-resume-"]').first().tap()
     await expect(page.getByTestId('screen-home')).toBeVisible({ timeout: 60_000 })
     if (await page.getByTestId('btn-resumed-close').isVisible()) await page.getByTestId('btn-resumed-close').tap()
+    // the reload may come before the save of the offer just taken: the career then resumes with the offers open
+    await takeJobOffer(page)
     await expect(pick(page)).toContainText(fill(en['decision.choose-coach.retired'], { name: managerName }))
     await expect(managerRow(page)).toHaveText(`${managerName} · ${en['home.manager-retired']}`)
     await expect(page.getByTestId('btn-decisions-waiting')).toHaveText(en['home.waiting-coach'])

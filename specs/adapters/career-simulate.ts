@@ -18,6 +18,7 @@ import { car065 } from '../../game/test/cup-day-host-rows.ts'
 import { car054 } from '../../game/test/next-decision-rows.ts'
 import { car066 } from '../../game/test/live-run-rows.ts'
 import { car056, car057, car058, car059, car060, car061, car062 } from '../../packages/engine/test/autopilot-rows.ts'
+import { car073 } from '../../packages/engine/test/offer-rows.ts'
 import { car064 } from '../../packages/engine/test/cup-day-rows.ts'
 import { car051, car052, car055, runOn } from '../../packages/engine/test/next-match-rows.ts'
 import { car050 } from '../../packages/engine/test/simulate-rows.ts'
@@ -248,4 +249,5 @@ export const rows: RowExecutors = {
   'CAR-066': car066,
   'CAR-068': car068,
   'CAR-069': car069,
+  'CAR-073': car073,
 }

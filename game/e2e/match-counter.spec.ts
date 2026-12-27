@@ -14,9 +14,9 @@ import { PHONE } from './devices.ts'
 import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-/** The careers (seed:club index) whose first matchday the rows play. Scan-39's first matchday holds a one-on-one that
- *  rounds the keeper. */
-const SEEDS = 'scan-2:1,scan-5:4,scan-9:8,scan-14:13,scan-3:2,scan-10:9,scan-4:3,scan-39:38'
+/** The careers (seed:club index) whose first matchday the rows play, and scan-12's 4th match alone, which holds a one-on-one
+ *  that rounds the keeper. */
+const SEEDS = 'scan-2:1,scan-5:4,scan-9:8,scan-14:13,scan-3:2,scan-10:9,scan-4:3,scan-12:11:4'
 
 test.describe.configure({ mode: 'serial' })
 let dir = ''
@@ -64,8 +64,9 @@ const BREAKS = String.raw`() => {
       const def0 = def ? toFrame(1 - a.s, def).d : null;
       const lost = acts[acts.indexOf(a) - 1];
       // a runner who won the ball himself has it as the break starts: he receives it when the pass back to him ends
+      // (read from the frame before that end, as a shot struck first time takes the ball from him in the next)
       const is = (r) => !!r && r[0] === a.a[0] && r[1] === a.a[1], won = !!lost && lost.k === 'lost' && is(lost.b);
-      const back = won ? segs.find((sg) => is(sg.recv)) : null, from = won ? (back ? back.t1 : Infinity) : t0;
+      const back = won ? segs.find((sg) => is(sg.recv)) : null, from = won ? (back ? back.t1 - DT : Infinity) : t0;
       let receipt = -1, dR = null, dB = null, def1 = null;
       const limit = Math.min(T.total, lastT + 2);
       while (tau < limit - 1e-9) {

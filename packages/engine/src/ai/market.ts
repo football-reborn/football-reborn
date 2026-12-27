@@ -16,7 +16,7 @@ import type { CloneId, ClubId, DnaId } from '../ids.ts'
 import { available, bestLineup, formationLineups, openingLineups } from '../lineup.ts'
 import { loansOut, ownerOf } from '../loans.ts'
 import { exp, ln, pow } from '../math.ts'
-import { arrivalWagesK, committedK, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers, placesTaken } from '../pending.ts'
+import { arrivalWagesK, committedK, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers, placesTaken, preContractCrowd } from '../pending.ts'
 import { SLOT_INDEX } from '../positions.ts'
 import { offence, resistance, slotValue, slotValues, teamPhases } from '../strength.ts'
 import type { Clone, LeagueMeans, Lineup, MarketNeed, Negotiation, NegotiationKind, Role, Session, Slot, World } from '../types.ts'
@@ -387,18 +387,25 @@ export const feeRoomK = (world: World, clubId: ClubId): number => WM108.feeShare
 export type Answer = { agree: number } | { counter: number } | { close: 'rejected' | 'terms' | 'walked-away' }
 
 /**
- * WM-92: whether club `buyer` may open a negotiation of `kind` for a clone whose open negotiations are `open`: a
+ * WM-92, WM-253: whether club `buyer` may open a negotiation of `kind` for a clone whose open negotiations are `open`: a
  * signing and a renewal need none open; a purchase needs every open one to be another club's purchase, in its fee stage or in
- * personal terms after its fee was agreed, none a deal agreed and waiting for the seller's replacement (WM-99); an AI
- * club (`human` false) also needs fewer than WM-92's 3 open bids by AI clubs (`ai`), while the user's club is held back by no
- * other club's bid.
+ * personal terms after its fee was agreed, none a deal agreed and waiting for the seller's replacement (WM-99); a pre-contract
+ * opens beside the clone's own club's renewal and other clubs' pre-contract talks, none waiting for a place, and an AI club
+ * (`human` false) needs fewer than WM-92's 3 open pre-contracts by AI clubs (`ai`), while the user's club is held back by no
+ * other club; a renewal opens beside pre-contract talks none waiting; an AI club (`human` false) also needs fewer than WM-92's
+ * 3 open bids by AI clubs (`ai`), while the user's club is held back by no other club's bid.
  */
 export function talksAllow(
   open: readonly Negotiation[], buyer: ClubId, kind: NegotiationKind, human = false, ai: (k: ClubId) => boolean = () => true,
 ): boolean {
-  // WM-253: a pre-contract runs beside the clone's own club's renewal alone, and a renewal beside a pre-contract
-  if (kind === 'pre-contract') return open.every((n) => n.kind === 'renewal')
-  if (kind === 'renewal') return open.every((n) => n.kind === 'pre-contract')
+  if (kind === 'pre-contract') {
+    if (!open.every((n) => n.kind === 'renewal' || (n.kind === 'pre-contract' && n.buyerId !== buyer && !n.waiting))) return false
+    if (human) return true
+    let talks = 0
+    for (const n of open) if (n.kind === 'pre-contract' && ai(n.buyerId)) talks++
+    return talks < WM92.maxBids
+  }
+  if (kind === 'renewal') return open.every((n) => n.kind === 'pre-contract' && !n.waiting)
   if (kind !== 'purchase' && kind !== 'loan') return open.length === 0
   // WM-92: a purchase and a loan open beside other clubs' purchases and loans, each kind with its own cap of AI clubs
   if (!open.every((n) => (n.kind === 'purchase' || n.kind === 'loan') && n.buyerId !== buyer && !n.waiting)) return false
@@ -446,11 +453,12 @@ export function termsAnswer(n: Negotiation, deadline: boolean): Answer {
 
 /**
  * WM-97: before it answers, an unsettled clone refuses to renew; a clone refuses a buyer when his score of the move, set as
- * personal terms open (`hidden.score`), is below −1.
+ * personal terms open (`hidden.score`), is below −1; a pre-contract's falls with those the club has signed (WM-253).
  */
 export function refuses(world: World, n: Negotiation): boolean {
   if (n.kind === 'renewal') return unsettled(world, world.clones[n.cloneId])
-  return n.hidden.score !== undefined && n.hidden.score < WM97.refuseBelow
+  const crowd = n.kind === 'pre-contract' ? preContractCrowd(world, n.buyerId) : 0
+  return n.hidden.score !== undefined && n.hidden.score - crowd < WM97.refuseBelow
 }
 
 /**
@@ -626,6 +634,8 @@ export function preContractPick(
       const x = ranked.cs[j], gain = ranked.vs[j] - s.v
       if (gain < WM109.gainMin || (pick !== null && gain < pick.gain)) break
       if (x.clubId === null || x.clubId === k || !eligible(x) || ended(x)) continue
+      // WM-92, WM-253: an AI club opens none while 3 AI clubs' pre-contract talks for him are open, and none beside one waiting
+      if (!talksAllow(scan.bids.get(x.id) ?? [], k, 'pre-contract', false, day.isAi)) continue
       // a strengthening candidate starts above every clone of his role who stays at the club next season or is coming to it
       if (strengthen && held.some((id) => world.clones[id].role === x.role && slotValue(d, id, s.slot) >= ranked.vs[j])) continue
       const wage = day.demand(x.id).wageK

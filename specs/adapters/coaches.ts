@@ -11,7 +11,7 @@ import { answer, apply as applyHarness } from '../../packages/engine/harness/met
 import {
   coachStyle, knowledgeTerm, styleTerm, FORMATION_IDS, WM75, WM240, WM285, addClone, addCoach, ageOf, aiUpkeep, applyCommand, autoLineup, buildDerived, buildPackIndex, careerWorld, clubStrength, coachFormation, coachFormations, coachTerm,
   createCareer, enterSummary, fillBenches, formationLineup, formationLineups, lineupMeans, liveFactor, managerOf, managersOf, marketDay, matchdayLineups, nameCoach, nextStep, openMatch,
-  openingLineups, rollover, schedule, startYouthDraft, stream, teamPhases, worldHash, youthBonus,
+  openingLineups, rollover, schedule, standings, startYouthDraft, stream, teamPhases, worldHash, youthBonus,
   type Board, type CoachClone, type CoachId, type CoachRecord, type UserManager, type ClubId, type Command, type DnaId, type EngineEvent, type FormationId, type LeagueMeans, type Lineup, type ManagerTerms,
   type MatchContext, type MatchResult, type MatchState, type PackIndex, type Session, type World,
 } from '../../packages/engine/src/index.ts'
@@ -112,6 +112,7 @@ interface Turn {
   preSummary: CoachClone[]             // the coaches before entering the summary (WM-238)
   userBefore: UserManager | null       // the user's manager before the rollover, his summary row written
   won: Map<number, number[]>           // the clubs that won a competition this season, and those competitions
+  placed: Map<ClubId, { place: number; division: number }>   // G366: each club's final place and division in the season played
   recordsBefore: CoachRecord[]         // history.retiredCoaches before the rollover
   records: CoachRecord[]               // history.retiredCoaches after it
   before: CoachClone[]                 // the coaches before the rollover
@@ -166,6 +167,8 @@ export function rollovers(): { turns: Turn[]; world: World } {
     const userBefore = structuredClone(w.userManager)
     const recordsBefore = structuredClone(w.history.retiredCoaches ?? [])
     const won = wonIn(w)
+    const placed = new Map<ClubId, { place: number; division: number }>()
+    w.divisions.forEach((_, division) => standings(w, Infinity, division).forEach((row, i) => placed.set(row.clubId, { place: i + 1, division })))
     const nextBefore = w.nextCoachId!
     const adaptBefore = adaptationOf(w), famBefore = familiarityAt(w)
     const boardsBefore = structuredClone(w.boards ?? {}) as Record<ClubId, Board>
@@ -178,7 +181,7 @@ export function rollovers(): { turns: Turn[]; world: World } {
     const newcomers = new Set(after.filter((c) => c.id >= nextBefore).map((c) => c.dnaId))
     const blockedAtDraw = new Set<number>([...playerDna(w), ...userDna(w), ...after.filter((c) => !newcomers.has(c.dnaId)).map((c) => c.dnaId), ...cooling(w)])
     const turn: Turn = {
-      ended, preSummary, userBefore, won, recordsBefore, records: structuredClone(w.history.retiredCoaches ?? []), before, nextBefore, events, after, blockedAtDraw, coolingAfter: { ...w.bank.cooldownUntil }, user: w.userClubId, ai: aiClubs(w),
+      ended, preSummary, userBefore, won, placed, recordsBefore, records: structuredClone(w.history.retiredCoaches ?? []), before, nextBefore, events, after, blockedAtDraw, coolingAfter: { ...w.bank.cooldownUntil }, user: w.userClubId, ai: aiClubs(w),
       order: new Map(aiClubs(w).map((k) => [k, [tierOf(w, k), w.rank[k], leagueOf(w, k)]])),
       twoLiving: twoLiving(w), livingCooling: livingCooling(w), livingAfterYouth: new Set(), adaptBefore, adaptAfter, famBefore, famAfter, formationsAfter,
       boardsBefore, popularityAfter, reputationAfter,
@@ -736,7 +739,8 @@ export const rows: RowExecutors = {
         const was = pre.get(c.id)
         assert.ok(was, `coach ${c.id} lived before the summary of season ${t.ended}`)
         assert.deepEqual(c.seasons.slice(0, -1), was.seasons, `coach ${c.id}: earlier season rows unchanged`)
-        assert.deepEqual(c.seasons[c.seasons.length - 1], { season: t.ended, clubId: c.clubId }, `coach ${c.id}: the row of season ${t.ended}`)
+        const at = c.clubId === null ? undefined : t.placed.get(c.clubId)
+        assert.deepEqual(c.seasons[c.seasons.length - 1], { season: t.ended, clubId: c.clubId, ...(at ? { place: at.place, division: at.division } : {}) }, `coach ${c.id}: the row of season ${t.ended}`)
         const trophies = (c.clubId === null ? [] : t.won.get(c.clubId) ?? []).map((competition) => ({ season: t.ended, competition }))
         assert.deepEqual(c.trophies, [...was.trophies, ...trophies], `coach ${c.id}: trophies of season ${t.ended}`)
       }

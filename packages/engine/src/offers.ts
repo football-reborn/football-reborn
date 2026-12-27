@@ -1,33 +1,95 @@
 // The sacking's job offers and the career without a club (WM-134, WM-135; runtime-design §19.4). While the user has
-// no club, each summer and winter window opens with 3 offers from Liga Secunda clubs; the user accepts or declines each
-// before the window day advances (GQ-9), and an accepted offer makes its club the user's at once.
-import { arrive, boardOf, startReputation } from './board.ts'
-import { WM134, WM240 } from './constants.ts'
+// no club, each summer and winter window opens with up to 3 offers from the clubs in trouble; the user accepts or declines
+// each before the window day advances (GQ-9), and an accepted offer makes its club the user's at once.
+import { arrive, boardOf, clubManager, managerReputation, objectivePlace, sackThreshold, startReputation } from './board.ts'
+import { WM134, WM240, WM286 } from './constants.ts'
 import type { EngineEvent } from './events.ts'
+import { divisionOf } from './fixtures.ts'
 import type { ClubId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { stream } from './rng.ts'
-import type { Decision, JobOffer, LeagueId, SackReason, World } from './types.ts'
+import { standings } from './standings.ts'
+import type { Board, Decision, JobOffer, LeagueId, SackReason, World } from './types.ts'
 
 /** WM-135: whether the user holds one of WM-135's drawn offers, which stops the next draw; a bench offer (WM-285) does not. */
 export const holdsDrawnOffers = (world: World): boolean => (world.noClub?.offers ?? []).some((o) => o.bench !== true)
 /** WM-285: whether the user holds any offer; a window's first-day bench round asks him only while he holds none. */
 export const holdsOffer = (world: World): boolean => (world.noClub?.offers ?? []).length > 0
 
+/** WM-135: league matchdays played so far this season, from division 0's results (all divisions play each matchday). */
+function matchdaysPlayed(world: World): number {
+  const st = world.seasonState.divisions[0]
+  if (!st) return 0
+  const per = st.positions.length / 2
+  return per > 0 ? Math.floor(st.results.filter((r) => r !== null).length / per) : 0
+}
+
+/** WM-135: the board's confidence for the offer rule: after the last review in the summer window, now in the winter one. */
+function offerConfidence(world: World, b: Board, opening: 0 | 1): number {
+  const review = b.review?.season === world.season - 1 ? b.review : undefined
+  return opening === 0 && review?.confidence !== undefined ? review.confidence : b.confidence
+}
+
+/** WM-135: a club that is doing well: in winter in the top 3 of its table, in summer its last review met or beat its objective. */
+function doingWell(world: World, k: ClubId, opening: 0 | 1): boolean {
+  if (opening === 1) return standings(world, Infinity, divisionOf(world, k)).findIndex((r) => r.clubId === k) < 3
+  const review = boardOf(world, k)?.review
+  return review?.season === world.season - 1 && review.objective !== undefined && review.reached <= review.objective
+}
+
+/**
+ * WM-135: the clubs in trouble at a window opening. Empty bench: always. Winter, once 10 or more league matchdays are
+ * played: confidence under the sack threshold plus WM286.worried or place below the objective's place. Summer: last
+ * review missed the league objective or its confidence was below the threshold. Never, unless its bench is empty, a club
+ * doing well.
+ */
+function troubleClubs(world: World, opening: 0 | 1): ClubId[] {
+  const played = matchdaysPlayed(world)
+  const out: ClubId[] = []
+  for (const k of world.divisions.flatMap((v) => v.clubIds)) {
+    if (boardOf(world, k)?.sacked.some((x) => x.coachId === null)) continue
+    if (clubManager(world, k) === null) { out.push(k); continue }
+    const b = boardOf(world, k)
+    if (!b || (opening === 1 && played < 10) || doingWell(world, k, opening)) continue
+    const threshold = sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
+    if (opening === 1) {
+      const d = divisionOf(world, k)
+      const place = standings(world, Infinity, d).findIndex((r) => r.clubId === k) + 1
+      if (b.confidence < threshold + WM286.worried || place > objectivePlace(b.objectives.league, world.divisions[d].clubIds.length)) out.push(k)
+    } else if (b.review?.season === world.season - 1 && (b.review.objective !== undefined || offerConfidence(world, b, opening) < threshold)) out.push(k)
+  }
+  return out
+}
+
 /**
  * WM-134, WM-135, WM-285: at the opening of a window (`opening` 0 summer, 1 winter) while the user has no club and holds no
- * offer, up to 3 offers are drawn from stream(seed, 'offers', season, opening): the pool is the 12 clubs of the world's
- * divisions nearest the user's manager's reputation by |popularity − reputation|, ties to the lower club id, leaving out a
- * club whose board sacked the user; offer k takes the club at place ⌊u × n⌋ of the pool in ascending id, with the id
- * 3 × (2 × season + opening) + k. One job-offer event each. Nothing while the user has a club or holds a drawn offer; a bench
- * offer he holds (WM-285) stays open beside the drawn ones.
+ * offer, up to 3 offers are drawn from stream(seed, 'offers', season, opening): the pool is the 12 clubs in trouble nearest
+ * the user's manager's reputation by |popularity − reputation|, ties to the lower club id, leaving out a club whose board
+ * sacked the user; offer k takes the club at place ⌊u × n⌋ of the pool in ascending id, with the id
+ * 3 × (2 × season + opening) + k. With no club in trouble, one offer goes to the club (not one that sacked the user, nor one doing well
+ * while another is left) whose confidence is furthest below, or least above, its threshold, with the id 3 × (2 × season + opening). One job-offer event
+ * each. Nothing while the user has a club or holds a drawn offer; a bench offer he holds (WM-285) stays open beside them.
  */
 export function drawOffers(world: World, opening: 0 | 1, pack?: PackIndex): EngineEvent[] {
   const none = world.noClub
   if (!none || holdsDrawnOffers(world)) return []
   const rep = world.userManager ? (world.userManager.reputation ?? (pack ? startReputation(pack, world.userManager.dnaId) : 0)) : 0
-  const candidates = world.divisions.flatMap((v) => v.clubIds)
-    .filter((k) => !boardOf(world, k)?.sacked.some((x) => x.coachId === null))
+  const candidates = troubleClubs(world, opening)
+  if (candidates.length === 0) {
+    const notSacked = world.divisions.flatMap((v) => v.clubIds).filter((k) => !boardOf(world, k)?.sacked.some((x) => x.coachId === null))
+    const calm = notSacked.filter((k) => !doingWell(world, k, opening))
+    let best: ClubId | null = null, bestGap = Infinity
+    for (const k of calm.length ? calm : notSacked) {
+      const b = boardOf(world, k)
+      if (!b) continue
+      const gap = offerConfidence(world, b, opening) - sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
+      if (gap < bestGap || (gap === bestGap && (best === null || k < best))) { best = k; bestGap = gap }
+    }
+    if (best === null) return []
+    const offer: JobOffer = { offerId: WM134.offers * (2 * world.season + opening), clubId: best }
+    none.offers.push(offer)
+    return [{ type: 'job-offer', offerId: offer.offerId }]
+  }
   const pool = [...candidates]
     .sort((a, b) => Math.abs(world.clubs[a].popularity - rep) - Math.abs(world.clubs[b].popularity - rep) || a - b)
     .slice(0, 12)

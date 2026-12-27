@@ -449,6 +449,8 @@ for (const [name, device] of SIZES) {
       const picks = Number(match![1])
       expect(Number(await turn.getAttribute('data-picks')), 'data-picks matches the line').toBe(picks)
       expect(turnText, 'pick for one, picks for more').toBe(`Your turn in ${picks} ${picks === 1 ? 'pick' : 'picks'}`)
+      // the candidates may be drawn after the foot on a slow machine
+      await expect(page.getByTestId('draft-rows').locator('[data-testid="btn-pick"]:visible').first()).toBeVisible({ timeout: 30_000 })
       const dimmed = await page.getByTestId('draft-rows').locator('[data-testid="btn-pick"]').evaluateAll((els) => els
         .filter((e) => {
           const r = e.getBoundingClientRect()

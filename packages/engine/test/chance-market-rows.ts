@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict'
 
 import {
-  WM39, WM93, WM97, WM99, ageOf, ambitionZ, answerDraw, applyCommand, askingPrice, buildDerived, buildPackIndex, createCareer, endChance, feeAnswer, managersOf,
-  marketDay, pendingDecisions, wouldStart, yesChance,
+  WM34, WM39, WM91, WM93, WM97, WM99, ageOf, ambitionZ, answerDraw, applyCommand, askingPrice, buildDerived, buildPackIndex, cloneScore, createCareer, endChance, feeAnswer,
+  joinChance, managersOf, marketDay, moveParts, pendingDecisions, phi, placeAt, wouldStart, yesChance,
   type Clone, type ClubId, type Command, type EngineEvent, type MarketDay, type Negotiation, type Session, type World,
 } from '../src/index.ts'
+import { idleOf } from '../src/ai/market-score.ts'
 import { notKey } from './key-clones.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
@@ -211,4 +212,83 @@ export function neg039(): void {
     return ambitionZ(c) > WM97.ambZ && !wouldStart(o.derived, c, o.memo.lineup(o.n.buyerId))
   })
   assert.ok(skipped.length >= 1, `an AI bid the join chance alone skipped opens: ${skipped.length} of ${openings.length}`)
+}
+
+const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} against ${b}`)
+/**
+ * NEG-060 (WM-97): at winter-window day 1 the same club clone with 0 starts, 3 (half the bar) and 6 (the bar) of 19 has idle
+ * 1, 1 − (3 / 19) / 0.3 and 0; his place now counts × (1 − idle) and a negative level part × (1 − 0.75 × idle), while a positive
+ * level part is unchanged; a clone who joined this season, one on loan and season 1 before matchday 10 read idle 0; cloneScore
+ * and joinChance read the same parts.
+ */
+export function neg060(): void {
+  const s = summer('neg-060'), w = s.world, d = s.derived
+  w.phase = { kind: 'winter-window', day: 1 }
+  const day: MarketDay = marketDay(w, d), clubs = aiClubs(w)
+  const levelAt = (c: Clone, k: ClubId, starts: number) => {
+    const old = c.seasonStats.starts
+    c.seasonStats.starts = starts
+    try { return moveParts(w, d, day, k, c, 0).level } finally { c.seasonStats.starts = old }
+  }
+  let x: Clone | undefined, owner: ClubId | undefined, weak: ClubId | undefined, strong: ClubId | undefined
+  for (const A of clubs) {
+    for (const c of squad(w, A)) {
+      if (c.joinedSeason === w.season || c.loan || placeAt(d, day, A, c) === 0) continue
+      const weakK = clubs.find((k) => k !== A && levelAt(c, k, WM34.matchdays) < 0)
+      const strongK = clubs.find((k) => k !== A && levelAt(c, k, WM34.matchdays) > 0)
+      if (weakK !== undefined && strongK !== undefined) { x = c; owner = A; weak = weakK; strong = strongK; break }
+    }
+    if (x) break
+  }
+  assert.ok(x && owner !== undefined && weak !== undefined && strong !== undefined, 'a club clone with a weaker and a stronger club')
+  const age = ageOf(x, w.season)
+  const placeW = (a: number) => (a <= WM97.placeAge.young ? WM97.placeAge.youngW : a >= WM97.placeAge.old ? WM97.placeAge.oldW : 1)
+  const ownerPlace = placeAt(d, day, owner, x), there = placeAt(d, day, weak, x)
+  assert.ok(ownerPlace > 0, 'the clone has a place at his owner')
+  const rawLevel = levelAt(x, weak, WM34.matchdays), rawPositive = levelAt(x, strong, WM34.matchdays)
+  assert.ok(rawLevel < 0 && rawPositive > 0, 'a negative level at the weaker club and a positive one at the stronger')
+  const matchdays = WM91.winterAfterMatchday
+  const idleAt = (starts: number) => Math.min(1, Math.max(0, 1 - (starts / matchdays) / WM97.idle.share))
+  for (const starts of [0, 3, 6]) {
+    x.seasonStats.starts = starts
+    const idle = idleAt(starts)
+    near(idleOf(w, x), idle, `idleOf at ${starts} starts`)
+    const p = moveParts(w, d, day, weak, x, 0)
+    near(p.place, WM97.weight * placeW(age) * (there - ownerPlace * (1 - idle)), `the place part at ${starts} starts`)
+    near(p.level, rawLevel * (1 - WM97.idle.level * idle), `the negative level part at ${starts} starts`)
+    near(moveParts(w, d, day, strong, x, 0).level, rawPositive, `the positive level part at ${starts} starts`)
+  }
+  // nothing to read: joined this season, on loan, season 1 before matchday 10
+  x.seasonStats.starts = 0
+  assert.equal(idleOf(w, x), 1, 'idle 1 with 0 starts in the winter window')
+  const joined = structuredClone(x)
+  joined.joinedSeason = w.season
+  assert.equal(idleOf(w, joined), 0, 'a clone who joined this season reads idle 0')
+  const loaned = structuredClone(x)
+  loaned.loan = { ownerId: owner, share: 50, ownerMatches: 0 }
+  assert.equal(idleOf(w, loaned), 0, 'a clone on loan reads idle 0')
+  const early = structuredClone(w)
+  early.phase = { kind: 'matchday', next: 5 }
+  assert.equal(idleOf(early, early.clones[x.id]), 0, 'season 1 before matchday 10 reads idle 0')
+  // cloneScore and joinChance read the same parts
+  const season = 0.25, talks = -0.1, taste = WM97.tasteSeason * season + WM97.tasteTalks * talks
+  const parts = (z: number, starts: number) => {
+    const old = x.seasonStats.starts
+    x.seasonStats.starts = starts
+    try { return moveParts(w, d, day, weak, x, z) } finally { x.seasonStats.starts = old }
+  }
+  const own = parts(ambitionZ(x), 0), base = parts(0, 0)
+  const scored = cloneScore(w, d, day, weak, x, season, talks)
+  near(scored.score, own.place + own.level + own.wage + own.past + taste, 'cloneScore reads the idle parts')
+  let worst = Math.min(0, taste), reason: string = 'stay'
+  for (const [r, v] of [['place', own.place], ['level', own.level], ['wage', own.wage]] as const) if (v < worst) { worst = v; reason = r }
+  assert.equal(scored.reason, reason, 'cloneScore names the idle reason')
+  const sd = Math.sqrt(WM97.tasteSeason * WM97.tasteSeason + WM97.tasteTalks * WM97.tasteTalks + (WM97.ambSd * (base.place + base.level)) ** 2)
+  near(joinChance(w, d, day, weak, x), phi((base.place + base.level + base.wage + base.past - WM97.refuseBelow) / sd), 'joinChance reads the idle parts')
+  const calm = parts(ambitionZ(x), WM34.matchdays), calmBase = parts(0, WM34.matchdays)
+  x.seasonStats.starts = WM34.matchdays
+  const scoredCalm = cloneScore(w, d, day, weak, x, season, talks)
+  near(scored.score - scoredCalm.score, (own.place + own.level) - (calm.place + calm.level), 'cloneScore moves by the idle parts')
+  const sdCalm = Math.sqrt(WM97.tasteSeason * WM97.tasteSeason + WM97.tasteTalks * WM97.tasteTalks + (WM97.ambSd * (calmBase.place + calmBase.level)) ** 2)
+  near(joinChance(w, d, day, weak, x), phi((calmBase.place + calmBase.level + calmBase.wage + calmBase.past - WM97.refuseBelow) / sdCalm), 'joinChance reads the same idle parts')
 }

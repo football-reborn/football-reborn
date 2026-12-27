@@ -1,12 +1,13 @@
 // How a clone judges a move (WM-97): the parts of his score, the chance he joins and the wage he accepts.
 import { ageOf } from '../ageing.ts'
-import { WM18, WM97, WM109 } from '../constants.ts'
+import { WM18, WM34, WM91, WM97, WM109 } from '../constants.ts'
 import { ambitionZ } from '../contracts.ts'
 import type { Derived } from '../derived.ts'
-import { divisionOf, divisionTier } from '../fixtures.ts'
+import { divisionOf, divisionTier, matchdayOf } from '../fixtures.ts'
 import type { ClubId } from '../ids.ts'
 import { ownerOf } from '../loans.ts'
 import { exp, ln, sqrt } from '../math.ts'
+import { preContractCrowd } from '../pending.ts'
 import { slotValue } from '../strength.ts'
 import type { Clone, Negotiation, World } from '../types.ts'
 import { wouldStart, type MarketDay } from './market.ts'
@@ -70,11 +71,27 @@ const wageTerm = (c: Clone, wageK: number): number =>
 const placePart = (age: number, amb: number, there: number, now: number): number => amb * ageWeight(age, WM97.placeAge) * (there - now)
 
 /**
+ * WM-97: how idle clone `c` is, 0 to 1: clamp(1 − his starts share / `WM97.idle.share`, 0, 1), the share over the matchdays
+ * played this season once `WM97.idle.fromMatchday` are (19 in the winter window; a matchday as `unsettled` counts it), else the
+ * last season's over 38 when `world.season > 1`; 0 with nothing to read (season 1 before `fromMatchday`), for a free agent, for a
+ * clone on loan and for one who joined this season.
+ */
+export function idleOf(world: World, c: Clone): number {
+  if (c.clubId === null || c.loan !== undefined || c.joinedSeason === world.season) return 0
+  const p = world.phase
+  const now = p.kind === 'winter-window' ? WM91.winterAfterMatchday : matchdayOf(p) ?? 0
+  const { share, fromMatchday } = WM97.idle
+  const rate = now >= fromMatchday ? c.seasonStats.starts / now : world.season > 1 ? c.lastSeason.starts / WM34.matchdays : null
+  return rate === null ? 0 : Math.min(1, Math.max(0, 1 - rate / share))
+}
+
+/**
  * WM-273: the place and past parts of moveParts at z = 0 for a clone at a club, without the level and the wage, which a
- * loan's chance does not read.
+ * loan's chance does not read; his place at his owner counts × (1 − idle) when `ownerPlace` is not given (WM-97).
  */
 export function loanParts(world: World, d: Derived, day: MarketDay, k: ClubId, c: Clone, ownerPlace?: number): { place: number; past: number } {
-  const now = ownerPlace ?? placeAt(d, day, ownerOf(c)!, c)
+  const idle = idleOf(world, c)
+  const now = ownerPlace ?? placeAt(d, day, ownerOf(c)!, c) * (1 - idle)
   return { place: placePart(ageOf(c, world.season), WM97.weight, placeAt(d, day, k, c), now), past: day.played(k, c) ? WM97.past : 0 }
 }
 
@@ -91,16 +108,16 @@ export function moveParts(world: World, d: Derived, day: MarketDay, k: ClubId, c
   if (c.clubId === null) {
     return { place: amb * ageWeight(age, WM97.placeAge) * placeAt(d, day, k, c), level: 0, wage: WM97.free, past }
   }
-  const own = ownerOf(c)!
-  const now = ownerPlace ?? placeAt(d, day, own, c), there = placeAt(d, day, k, c)
+  const own = ownerOf(c)!, idle = idleOf(world, c)
+  const now = ownerPlace ?? placeAt(d, day, own, c) * (1 - idle), there = placeAt(d, day, k, c)
   const pop = (world.clubs[k].popularity - world.clubs[own].popularity) / WM97.levelPer
   const lk = day.level(k), lc = day.level(own)
   const str = lk !== null && lc !== null ? (lk - lc) / WM97.strengthPer : 0
   const div = WM97.division * (divisionTier(world, divisionOf(world, own)) - divisionTier(world, divisionOf(world, k)))
-  const wage = wageTerm(c, demandK)
+  const wage = wageTerm(c, demandK), level = amb * levelWeight(age) * (pop + str + div)
   return {
     place: placePart(age, amb, there, now),
-    level: amb * levelWeight(age) * (pop + str + div),
+    level: level < 0 ? level * (1 - WM97.idle.level * idle) : level,
     wage: ageWeight(age, WM97.wageAge) * wage + WM97.move,
     past,
   }
@@ -109,10 +126,12 @@ export function moveParts(world: World, d: Derived, day: MarketDay, k: ClubId, c
 /**
  * WM-97: the clone's score of the move in `n` with `wageK` agreed in place of his demand: S plus the age-weighted
  * change of the wage term from his demand to the agreed wage, so the wage a club agreed counts in his choice (WM-97).
+ * WM-253: a pre-contract's falls with those the club has signed.
  */
 export function agreedScore(world: World, n: Negotiation, wageK: number): number {
   const c = world.clones[n.cloneId], t = n.terms!
   return n.hidden.score! + ageWeight(ageOf(c, world.season), WM97.wageAge) * (wageTerm(c, wageK) - wageTerm(c, t.demandWageK))
+    - (n.kind === 'pre-contract' ? preContractCrowd(world, n.buyerId) : 0)
 }
 
 /** The standard normal distribution function (Abramowitz and Stegun 7.1.26 on erf). */

@@ -362,11 +362,12 @@ test.describe('loans on the e2e career', () => {
     await expect(outCount).toHaveText(`(${fill(en['market.loans-out'], { count: 1 })})`)
     await p.getByTestId('tab-market-negotiations').tap()
     await openEnded(p)
-    // several clubs may hold his loan talks at once; one completes and the others end `lent`
+    // several clubs may hold his loan talks at once; one completes and the others end `lent`, but those the user
+    // turned down on an earlier day, `rejected`
     const talks = p.locator(`[data-testid="negotiation-ended"][data-clone="${plan.listed}"][data-side="seller"]`)
     const ended = talks.and(p.locator('[data-end="completed"]'))
     await expect(ended).toHaveCount(1)
-    await expect(talks.and(p.locator(':not([data-end="completed"]):not([data-end="lent"])'))).toHaveCount(0)
+    await expect(talks.and(p.locator(':not([data-end="completed"]):not([data-end="lent"]):not([data-end="rejected"])'))).toHaveCount(0)
     await expect(ended.getByTestId('negotiation-end')).toHaveText(en['negotiations.end-sale.loan-completed'])
 
     await openOwnSquad(p)

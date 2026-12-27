@@ -39,7 +39,9 @@ export type EngineEvent =
   | { type: 'coach-appointed'; coachId: CoachId; clubId: ClubId }   // WM-224, WM-285: an empty bench took a free coach in a bench round
   | { type: 'user-manager-retired'; coachId: number; dnaId: DnaId; returnsSeason: Season }   // WM-233: the user's manager retired at the rollover
   | { type: 'user-manager-chosen'; coachId: number; dnaId: DnaId }   // WM-233: the user's next manager, the clone of pack coach coachId
-  | { type: 'transfer-news'; item: TransferNews }   // WM-113: every purchase, free-agent signing, renewal, release, expiry, upkeep signing and discard
+  // WM-113: every purchase, free-agent signing, renewal, release, expiry, upkeep signing and discard; G367: `arrival` marks the
+  // item of a later-joining deal when its clone reaches his buyer (a pre-agreement or pre-contract moving at the window or rollover)
+  | { type: 'transfer-news'; item: TransferNews; arrival?: true }
   | { type: 'negotiation-updated'; negotiationId: number; status: 'opened' | 'countered' | 'agreed-fee' | 'waiting' | 'completed' | 'closed' }   // ids only (§10); waiting
   | { type: 'attendance'; fixture: FixtureIndex; clubId: ClubId; attendance: number; capacity: number }   // WM-101: the user's club's home league match, its spectators and seats
   | { type: 'issue-published'; season: Season; number: number }   // the newspaper published its issue `number` of the season (§12.9)

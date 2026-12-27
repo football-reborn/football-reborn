@@ -1,6 +1,6 @@
 // Executes specs/loans.tsv against packages/engine (loans; WM-270, WM-276, WM-87). The rows live in
 // packages/engine/test/loans-rows.ts, shared with packages/engine/test/loans.test.ts.
-import { loan001, loan002, loan003, loan004, loan005, loan006, loan007, loan008, loan009, loan010, loan011, loan012, loan013, loan014, loan015, loan016, loan017, loan018, loan019, loan020, loan021, loan022, loan023, loan024, loan025, loan026, loan027, loan028, loan029, loan030, loan031, loan032, loan033, loan034, loan035, loan036, loan037, loan038, loan040, loan041 } from '../../packages/engine/test/loans-rows.ts'
+import { loan001, loan002, loan003, loan004, loan005, loan006, loan007, loan008, loan009, loan010, loan011, loan012, loan013, loan014, loan015, loan016, loan017, loan018, loan019, loan020, loan021, loan022, loan023, loan024, loan025, loan026, loan027, loan028, loan029, loan030, loan031, loan032, loan033, loan034, loan035, loan036, loan037, loan038, loan040, loan042 } from '../../packages/engine/test/loans-rows.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 
 export const rows: RowExecutors = {
@@ -43,5 +43,5 @@ export const rows: RowExecutors = {
   'LOAN-037': loan037,
   'LOAN-038': loan038,
   'LOAN-040': loan040,
-  'LOAN-041': loan041,
+  'LOAN-042': loan042,
 }

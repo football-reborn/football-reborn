@@ -327,10 +327,13 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
 /**
  * WM-97: rw = demand × U(rwLo, rwHi) × (1 + `lengthPct`% per season off the preferred length); the clone walks away from an
  * offer below `walkPct`% of the demand or after the buyer's `offers`th; a clone with z(ambition) above `ambZ` is unsettled with
- * starts below `playPct`% of the matchdays of this season and the last, and refuses to renew.
+ * starts below `playPct`% of the matchdays of this season and the last, and refuses to renew. `idle`: a clone's idle factor
+ * clamp(1 − his starts share / `share`, 0, 1), the share over the matchdays played once `fromMatchday` are (19 in the winter
+ * window), else the last season's over 38 when the season is later than 1, 0 for a free agent, a clone on loan or one who
+ * joined this season; his place now counts × (1 − idle) and a negative level part × (1 − `level` × idle).
  */
 export const WM97 = {
-  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, offers: 3, ambZ: 0.5, playPct: 30,
+  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, offers: 3, ambZ: 0.5, playPct: 30, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
   // the clone's score of a move, S = place + level + wage + move + past + taste; he refuses below `refuseBelow`, and his
   // reservation wage moves × clamp(1 − `rwPer` × S, `rwMin`, `rwMax`). Place: `weight` × clamp(1 + z(ambition), 0, 2) × its age
   // weight × (his place at the buyer − his place now), a starter 2, a slot's bench cover 1, otherwise 0; level: `weight` × clamp(1 +
@@ -1071,8 +1074,11 @@ export const WM249 = {
  * season's last matchday; the clone's score of the move adds `timeMax` × (m − 19) / 19, m the matchday about to be played (19 in
  * the winter window). An AI club opens on matchdays from `fromMatchday` when its id + m is a multiple of `matchdayEvery`, over
  * the `weakest` slots of next season's lineup, for a gain of WM-109's `gainMin` and a chance of joining of at least `joinBar`.
+ * A clone answers no sooner than `hearsDays` days after the first still-open pre-contract with him opened, one matchday later
+ * outside the windows, and at once on the winter window's deadline day or the season's last matchday. His score falls by
+ * `crowd.per` for each pre-contract the club has signed for next season beyond `crowd.free`.
  */
-export const WM253 = { fromMatchday: 20, timeMax: 0.5, joinBar: 0.35, weakest: 2, matchdayEvery: 4 } as const
+export const WM253 = { fromMatchday: 20, timeMax: 0.5, joinBar: 0.35, weakest: 2, matchdayEvery: 4, hearsDays: 2, crowd: { free: 2, per: 0.75 } } as const
 /**
  * WM-255: an AI club at kick-off chooses its formation with its opponent in view: each formation lineup's score adds
  * the cover term (gap × shape × temper), the matchup term on WM-232's two lean gains and `preferred` on the manager's
@@ -1121,11 +1127,12 @@ export const WM275 = {
  */
 export const WM277 = { perClub: { min: 1.5, max: 5.0 }, youngPct: { min: 20, max: 40 }, youngAge: 21 } as const
 /**
- * WM-280: board objectives. The league demand moves by `popularityPerPlace` popularity points a place; the objective is
- * the title below `title`, the top 3 below `top3`, the top half below half the clubs plus 0.5, else staying up. The league cup
- * objective is the semi-final below `cupSemi`, the quarter-final below `cupQuarter`, else none.
+ * WM-280: board objectives. The league demand moves by `popularityPerPlace` popularity points a place; the expected place
+ * blends today's rank with the mean of the last `seasons` finishes by weight `past`; the objective is the title below `title`,
+ * the top 3 below `top3`, the top half below half the clubs plus 0.5, else staying up, rising at most one level a season in
+ * the same tier. The league cup objective is the semi-final below `cupSemi`, the quarter-final below `cupQuarter`, else none.
  */
-export const WM280 = { popularityPerPlace: 25, title: 1.5, top3: 3.5, cupSemi: 2.5, cupQuarter: 6.5 } as const
+export const WM280 = { popularityPerPlace: 25, title: 1.5, top3: 3.5, cupSemi: 2.5, cupQuarter: 6.5, past: 0.5, seasons: 3 } as const
 /**
  * WM-281: board confidence. A kept manager starts at `carry` × last review's confidence + `carry` × `start`; form decays by
  * `formDecay` and keeps hundredths; results are `results` × form / 100; place weighs `placeBelow` a place below the objective and
@@ -1140,11 +1147,11 @@ export const WM281 = { start: 160, carry: 0.5, formDecay: 0.8, results: 12, plac
 export const WM282 = { protect: 10, threshold: 130, patience: 4, low: 90, high: 160, peak: 2.5 } as const
 /**
  * WM-283: the season-end review. Confidence moves `met` for an objective met, `met` + `beaten` a level beaten and −`missed`
- * a level missed; `cupMet` for a cup objective met, −`cupMissed` for one missed, −`money` for each money objective missed. The
+ * a level missed, or `titleClose` for a miss of 1 against the title; `cupMet` for a cup objective met, −`cupMissed` for one missed, −`money` for each money objective missed. The
  * sacking chance is `peak` × (T − C) / T, with floors `missTwo` for a miss of 2, `missThree` for 3 or more and `relegated` for
  * a relegated Liga Prima club against a top-half objective, capped at `cap`.
  */
-export const WM283 = { met: 20, beaten: 15, missed: 25, cupMet: 5, cupMissed: 10, money: 10, peak: 0.9, missTwo: 0.6, missThree: 0.8, relegated: 0.95, cap: 0.95 } as const
+export const WM283 = { met: 20, beaten: 15, missed: 25, titleClose: -8, cupMet: 5, cupMissed: 10, money: 10, peak: 0.9, missTwo: 0.6, missThree: 0.8, relegated: 0.95, cap: 0.95 } as const
 /**
  * WM-284: reputation. A league title adds `titlePrima` in the Liga Prima or a league without Liga Secunda, `titleSecunda`
  * in the Liga Secunda; promotion `promotion`; the league cup `leagueCup`; a continental cup `continental`; the league objective

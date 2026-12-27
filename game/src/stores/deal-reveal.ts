@@ -1,8 +1,8 @@
-// useDealReveal (DEC-37): a purchase, a pre-agreement (WM-245) or a free-agent signing of the user's, agreed by every party, of a
-// clone whose legend has a stature of 6, 6.5 or 7 plays the draft's reveal at that stature's level. The worker's view of the talks'
-// end carries the level (`reveal` on a completed negotiation-updated, 0 below stature 6 or for another club's deal), and the
-// transfer-news item just before it names the clone. The reveals a command or a simulation calls for play one after another, over
-// whatever screen is open.
+// useDealReveal (DEC-37, G367): a purchase or a free-agent signing of the user's, agreed by every party, of a clone whose legend has
+// a stature of 6, 6.5 or 7 plays the draft's reveal at that stature's level. A deal agreed now that joins later (a pre-agreement or
+// a pre-contract) plays it when its clone arrives, on the arrival's transfer-news event; an immediate signing plays it on the
+// completed negotiation-updated, whose preceding transfer-news item names the clone. The reveals a command or a simulation calls
+// for play one after another, over whatever screen is open.
 import { create } from 'zustand'
 
 import { engine } from '../app/engine.ts'
@@ -14,6 +14,10 @@ let next = 0
 
 /** The reveal `e` calls for, named from `before`, the event just ahead of it; null when it calls for none. */
 function revealOf(e: EventView, before: EventView | undefined): DealRevealItem | null {
+  if (e.type === 'transfer-news') {
+    if (e.reveal === 0 || e.item.name === null) return null
+    return { key: next++, level: e.reveal, name: e.item.name }
+  }
   if (e.type !== 'negotiation-updated' || e.status !== 'completed' || e.reveal === 0) return null
   if (before?.type !== 'transfer-news' || before.item.name === null) return null
   return { key: next++, level: e.reveal, name: before.item.name }

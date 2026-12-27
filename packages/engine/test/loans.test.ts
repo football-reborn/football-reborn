@@ -1,7 +1,7 @@
 // loans (WM-270, WM-276, WM-87). The rows live in loans-rows.ts, shared with specs/adapters/loans.ts.
 import { test } from 'node:test'
 
-import { loan001, loan002, loan003, loan004, loan005, loan006, loan007, loan008, loan009, loan010, loan011, loan012, loan013, loan014, loan015, loan016, loan017, loan018, loan019, loan020, loan021, loan022, loan023, loan024, loan025, loan026, loan027, loan028, loan029, loan030, loan031, loan032, loan033, loan034, loan035, loan036, loan037, loan038, loan040, loan041 } from './loans-rows.ts'
+import { loan001, loan002, loan003, loan004, loan005, loan006, loan007, loan008, loan009, loan010, loan011, loan012, loan013, loan014, loan015, loan016, loan017, loan018, loan019, loan020, loan021, loan022, loan023, loan024, loan025, loan026, loan027, loan028, loan029, loan030, loan031, loan032, loan033, loan034, loan035, loan036, loan037, loan038, loan040, loan041, loan042 } from './loans-rows.ts'
 
 test('LOAN-001: a loan signs the clone at the borrower, splits his wage, and the next season\'s bill stays at his owner', loan001)
 test('LOAN-002: at the rollover the loan ends, the clone returns to his owner, and the loan-return is a move before expiry', loan002)
@@ -47,3 +47,4 @@ test('LOAN-037: an AI club lists its strongest non-starters, at most the limit w
 test('LOAN-038: the user\'s club\'s moves list loans and early loan returns with paidK, not a rollover return', loan038)
 test('LOAN-040: a clone shown for loan stays for loan on the Market row and his card while the user or another club talks about him', loan040)
 test('LOAN-041: a clone who joined this season may be listed for loan and lent once; lentSeason refuses him a second loan until the next season', loan041)
+test('LOAN-042: a loan\'s place and negative level follow the idle rule in loanScore and loanJoinChance, and a listed clone reads idle 1 in the level of both', loan042)

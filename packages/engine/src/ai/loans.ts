@@ -16,6 +16,7 @@ import type { Clone, Lineup, LoanShare, Negotiation, Role, Slot, World } from '.
 import { endLoanCostK, loansOut } from '../loans.ts'
 import { ROLES } from '../world.ts'
 import { aiPlan, loanParts, moveParts, phi, type LoanPool, type MarketDay, type Scan, talksAllow } from './market.ts'
+import { idleOf } from './market-score.ts'
 
 /**
  * WM-272: the owner's chance that it agrees to the borrower's offer of `share` of the wage, for clone `c` at its owner
@@ -45,14 +46,16 @@ export function loanCounter(world: World, day: MarketDay, c: Clone, offer: LoanS
 }
 
 /**
- * WM-273, DEC-137: a loan's level for clone `c` at his owner going to club `k`, with z(ambition) `z`: WM-97's weight ×
+ * WM-273, DEC-137, WM-97: a loan's level for clone `c` at his owner going to club `k`, with z(ambition) `z`: WM-97's weight ×
  * clamp(1 + z, 0, 2) × WM-273's `levelW` × (k's popularity − his owner's) / WM-97's `levelPer`, at every age, with no λ or tier
- * part; 0 for a clone with no club.
+ * part; when negative it is multiplied by 1 − WM-97's `idle.level` × `idle` (his own idle, unless given); 0 for a clone with
+ * no club.
  */
-export function loanLevel(world: World, k: ClubId, c: Clone, z: number): number {
+export function loanLevel(world: World, k: ClubId, c: Clone, z: number, idle = idleOf(world, c)): number {
   if (c.clubId === null) return 0
   const amb = WM97.weight * Math.min(2, Math.max(0, 1 + z))
-  return (amb * WM273.levelW * (world.clubs[k].popularity - world.clubs[c.clubId].popularity)) / WM97.levelPer
+  const level = (amb * WM273.levelW * (world.clubs[k].popularity - world.clubs[c.clubId].popularity)) / WM97.levelPer
+  return level < 0 ? level * (1 - WM97.idle.level * idle) : level
 }
 
 /**
@@ -60,14 +63,14 @@ export function loanLevel(world: World, k: ClubId, c: Clone, z: number): number 
  * no wage term, S = place + level + past + move + taste
  * (the move term WM-97's, the taste from the season draw and the talks draw), and the main reason against it: the most negative
  * of place, level and taste ('stay' for the taste and when none is negative). `listed`, a clone on his own club's loan list
- * reads his place there as 0, neither starter nor bench cover.
+ * reads his place there as 0, neither starter nor bench cover, and reads idle 1 in the level (WM-97).
  */
 export function loanScore(
   world: World, d: Derived, day: MarketDay, k: ClubId, c: Clone, season: number, talks: number, listed: boolean,
 ): { score: number; reason: 'place' | 'level' | 'stay' } {
   const z = ambitionZ(c)
   const p = moveParts(world, d, day, k, c, z, listed ? 0 : undefined)
-  const level = loanLevel(world, k, c, z)
+  const level = loanLevel(world, k, c, z, listed ? 1 : idleOf(world, c))
   const taste = WM97.tasteSeason * season + WM97.tasteTalks * talks
   let reason: 'place' | 'level' | 'stay' = 'stay', worst = Math.min(0, taste)
   for (const [r, v] of [['place', p.place], ['level', level]] as const) if (v < worst) { worst = v; reason = r }
@@ -76,12 +79,12 @@ export function loanScore(
 
 /**
  * WM-273: the chance club `k` gives that clone `c` joins on loan, Φ((place + level + past − 0.25 + 0.5) / σ) at z = 0 with
- * no taste, σ the spread of the two tastes as WM-273's stated rates read it (0.5 and 0.3); `listed` as in loanScore.
+ * no taste, σ the spread of the two tastes as WM-273's stated rates read it (0.5 and 0.3); `listed` as in loanScore, idle 1 in the level included.
  */
 export function loanJoinChance(world: World, d: Derived, day: MarketDay, k: ClubId, c: Clone, listed: boolean): number {
   const p = loanParts(world, d, day, k, c, listed ? 0 : undefined)
   const sd = sqrt(WM97.tasteSeason * WM97.tasteSeason + WM97.tasteTalks * WM97.tasteTalks)
-  return phi((p.place + loanLevel(world, k, c, 0) + p.past + WM97.move - WM273.refuseBelow) / sd)
+  return phi((p.place + loanLevel(world, k, c, 0, listed ? 1 : idleOf(world, c)) + p.past + WM97.move - WM273.refuseBelow) / sd)
 }
 
 /**

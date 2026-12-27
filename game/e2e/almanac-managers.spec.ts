@@ -73,10 +73,15 @@ async function expectManagerPage(p: Page, expected: {
   const clubs = fill(en[expected.clubs === 1 ? 'almanac.clubs-count.one' : 'almanac.clubs-count.other'], { count: expected.clubs })
   const trophies = fill(en[expected.trophies === 1 ? 'almanac.trophies-count.one' : 'almanac.trophies-count.other'], { count: expected.trophies })
   await expect(totals).toHaveText(fill(en['almanac.coach-totals-now'], { seasons, clubs, trophies }))
-  await expect(p.getByTestId('coach-record-season')).toHaveCount(expected.seasons)
-  await expect(p.getByTestId('coach-record-season').last()).toContainText(expected.clubName)
+  const seasonRows = p.getByTestId('coach-record-season')
+  await expect(seasonRows).toHaveCount(expected.seasons)
+  // G366: latest season first; the oldest finished season carries its place and division
+  await expect(seasonRows.first()).toContainText(expected.clubName)
+  if (expected.seasons > 1) {
+    await expect(seasonRows.last().getByTestId('coach-record-place')).not.toBeEmpty()
+    await expect(seasonRows.last().getByTestId('coach-record-division')).not.toBeEmpty()
+  }
   await expect(p.getByTestId('coach-record-trophy')).toHaveCount(expected.trophies)
-  if (expected.trophies === 0) await expect(p.getByText(en['almanac.no-trophies'])).toBeVisible()
 }
 
 interface WorkingRow { name: string; line: string; seasons: number; clubs: number; trophies: number }

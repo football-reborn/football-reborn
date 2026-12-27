@@ -87,9 +87,12 @@ export function sackChance(confidence: number, threshold: number): number {
   return confidence < threshold ? WM282.peak * pow((threshold - confidence) / threshold, 2) : 0
 }
 
-/** WM-283: the confidence change at the season review. */
-export function reviewDelta(miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2): number {
-  let d = miss === 0 ? WM283.met : miss < 0 ? WM283.met + WM283.beaten * -miss : -WM283.missed * miss
+/** WM-283: the confidence change at the season review; a miss of 1 against the title costs only `titleClose`. */
+export function reviewDelta(miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: ObjectiveLevel): number {
+  let d = miss === 0 ? WM283.met
+    : miss < 0 ? WM283.met + WM283.beaten * -miss
+    : objective === 0 && miss === 1 ? WM283.titleClose
+    : -WM283.missed * miss
   if (cup === 'met') d += WM283.cupMet
   else if (cup === 'missed') d -= WM283.cupMissed
   return d - WM283.money * moneyMissed
@@ -106,6 +109,33 @@ export function benchAcceptChance(reputation: number, popularity: number): numbe
   return clamp(WM285.accept - WM285.perPoint * Math.max(0, reputation - popularity), WM285.floor, WM285.accept)
 }
 
+/** WM-280: a club's final place in its league: its division place, plus the Liga Prima's clubs for a Liga Secunda club. */
+function leaguePlace(world: World, tables: readonly (readonly ClubId[])[], clubId: ClubId): number {
+  const d = divisionOf(world, clubId)
+  const place = tables[d].indexOf(clubId) + 1
+  if (divisionTier(world, d) === 0) return place
+  const prima = leagueDivisions(world, leagueOf(world, clubId))[0]
+  return world.divisions[prima].clubIds.length + place
+}
+
+/**
+ * WM-280: the finishes an old save's boards lack, read from the last `seasons` history tables for `clubId`: a table is the
+ * user's division's, whose division is the one whose `champions` entry is its first club (tier 0 without `champions`), and a
+ * Liga Secunda place counts the Liga Prima's clubs plus the place. Latest first.
+ */
+function historyFinishes(world: World, clubId: ClubId): number[] {
+  const out: number[] = []
+  for (const rec of world.history.seasons.slice(-WM280.seasons).reverse()) {
+    if (!rec.table.length) continue
+    const idx = rec.table.findIndex((r) => r.clubId === clubId)
+    if (idx < 0) continue
+    const d = rec.champions ? rec.champions.findIndex((c) => c === rec.table[0].clubId) : -1
+    const tier = d >= 0 ? divisionTier(world, d) : 0
+    out.push(tier === 1 ? world.divisions[d - 1].clubIds.length + idx + 1 : idx + 1)
+  }
+  return out
+}
+
 /** WM-280: set every club's objectives as the summer window opens and start its board at the season's base confidence. */
 export function setObjectives(session: Session): void {
   const { world, derived } = session
@@ -116,12 +146,25 @@ export function setObjectives(session: Session): void {
     for (const k of v.clubIds) strength.set(k, clubStrength(teamPhases(world, derived, lineups[k]), means))
   })
   const objectives = new Map<ClubId, BoardObjectives>()
-  world.divisions.forEach((v) => {
+  world.divisions.forEach((v, d) => {
     const clubs = v.clubIds.length
     const ranked = [...v.clubIds].sort((a, b) => strength.get(b)! - strength.get(a)! || a - b)
     const pMean = v.clubIds.reduce((t, k) => t + world.clubs[k].popularity, 0) / clubs
+    const tier = divisionTier(world, d)
     ranked.forEach((k, i) => {
-      const league = leagueObjective(i + 1, world.clubs[k].popularity, pMean, clubs)
+      const existing = world.boards?.[k]
+      const finishes = existing?.finishes ?? historyFinishes(world, k)
+      // WM-280: a finish reads in the present division; a Liga Secunda place counts from the Liga Prima's clubs
+      const primaClubs = tier === 1 ? world.divisions[leagueDivisions(world, leagueOf(world, k))[0]].clubIds.length : 0
+      const read = tier === 1 ? finishes.map((p) => Math.max(1, p - primaClubs)) : finishes
+      const expected = read.length ? WM280.past * (read.reduce((t, p) => t + p, 0) / read.length) + (1 - WM280.past) * (i + 1) : i + 1
+      let league = leagueObjective(expected, world.clubs[k].popularity, pMean, clubs)
+      // WM-280: a club staying in the same tier rises at most one level a season; lowering has no limit
+      if (existing?.objectives.season === world.season - 1) {
+        const primaCount = world.divisions[leagueDivisions(world, leagueOf(world, k))[0]].clubIds.length
+        const previousTier = hasSecunda(world) && world.rank[k] >= primaCount ? 1 : 0
+        if (previousTier === tier) league = Math.max(league, existing.objectives.league - 1) as ObjectiveLevel
+      }
       let cup: CupObjective | null = null
       if (world.leagues.length > 1) {
         const l = leagueOf(world, k)
@@ -294,6 +337,12 @@ export function reviewBoards(session: Session): EngineEvent[] {
   if (!world.boards) return events
   const tables = finalTables(world)
   const clubs = clubIdsOf(world)
+  // WM-280: every club's league finish, latest first, kept to `WM280.seasons`, with or without a manager
+  for (const k of clubs) {
+    const b = boardOf(world, k)
+    if (!b) continue
+    b.finishes = [leaguePlace(world, tables, k), ...(b.finishes ?? [])].slice(0, WM280.seasons)
+  }
   for (const k of clubs) {
     const b = boardOf(world, k)
     if (!b || clubManager(world, k) === null) continue
@@ -308,10 +357,11 @@ export function reviewBoards(session: Session): EngineEvent[] {
     const budgetNeg = world.clubs[k].finance.budgetK < 0
     const wageNeg = wageRoomK(world, k) < 0
     const moneyMissed = (budgetNeg ? 1 : 0) + (wageNeg ? 1 : 0) as 0 | 1 | 2
-    const delta = reviewDelta(miss, cup, moneyMissed)
+    const objective = b.objectives.league
+    const delta = reviewDelta(miss, cup, moneyMissed, objective)
     const confidence = clamp(b.confidence + delta, 0, 255)
     b.confidence = confidence
-    b.review = { season: world.season, reached, delta } satisfies BoardReview
+    b.review = { season: world.season, reached, delta, objective, confidence } satisfies BoardReview
     const threshold = sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
     const relegated = hasSecunda(world) && divisionTier(world, d) === 0 && place > n - 3
     const relegatedAgainstTopHalf = relegated && b.objectives.league <= 2

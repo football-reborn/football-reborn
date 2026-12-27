@@ -33,10 +33,11 @@ const MAIN_GOLDEN_1 = {
   // the numbers of arrivals (WM-147), and in the matches the changes made only when play is stopped (WM-160, WM-161, WM-162)
   matchday1: '488d93619206d03c5696b2143054edaf',
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
-  lastMatchday: 'e4f3a784ed67fa8cd67b81a8805400f8',
+  // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
+  lastMatchday: '03a062086f073191dce64e2c225d92ee',
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: '43594dbb2a2060c419f5a289decf602b',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'fe41132c4e85c92b2e6e354fc22ba30f',
+  rollover: '5b947f169861cbc2e43290bb6e374695',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: '1669260790914f21e21f05db78b7018b',
 }
 
 /**

@@ -37,7 +37,7 @@ import { assignShirts, leaveTakers, setClub, signClone } from './shirts.ts'
 import { standings } from './standings.ts'
 import { closeSeasonNews, recordMove } from './transfer-record.ts'
 import type { PackIndex } from './pack-index.ts'
-import type { CoachClone, LeagueId, Lineup, MoveKind, RetiredClone, Role, Session, World, YouthDraftState } from './types.ts'
+import type { CoachClone, LeagueId, Lineup, MoveKind, RetiredClone, Role, Session, TransferNews, World, YouthDraftState } from './types.ts'
 import { openValue } from './valuation.ts'
 import { ROLES, addClone, addCoach, areaClubs, blockedDna, drawClubs, drawCoachDna, drawIntakeDna, freeAgents } from './world.ts'
 
@@ -241,7 +241,8 @@ export function rollover(session: Session): EngineEvent[] {
   world.history.lastRollover = { season: ended, retired }
   const played = new Map(Object.values(world.clubs).map((c) => [c.id, { division: divisionOf(world, c.id), ticketsK: c.finance.season.ticketsK }]))
   openLedgers(world)   // the new season's ledgers open at each club's budget
-  const expired = expireContracts(world)   // WM-89
+  const expiredArrivals: TransferNews[] = []
+  const expired = expireContracts(world, expiredArrivals)   // WM-89; G367: pre-contract arrivals
   const moves = promoteRelegate(world)   // §19.3: after contract expiry, before the intake
   const { entered, events: exits } = replaceLeavers(session)
   const sponsors = renewSponsors(world, played)   // WM-239, before WM-129's estimate counts the new fee
@@ -256,7 +257,7 @@ export function rollover(session: Session): EngineEvent[] {
   return [
     ...returnEvents,
     ...retired.map((r): EngineEvent => ({ type: 'clone-retired', cloneId: r.cloneId, dnaId: r.dnaId, returnsSeason: r.returnsSeason })), ...coachesOut, ...managerOut,
-    ...publishNews(world, expired), ...moves, ...exits, ...sponsors, ...freed, ...picks, ...appointed,
+    ...publishNews(world, expired, expiredArrivals), ...moves, ...exits, ...sponsors, ...freed, ...picks, ...appointed,
   ]
 }
 

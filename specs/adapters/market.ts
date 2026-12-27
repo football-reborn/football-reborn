@@ -7,9 +7,9 @@ import assert from 'node:assert/strict'
 
 import * as engine from '../../packages/engine/src/index.ts'
 import {
-  WM15, WM18, WM39, WM92, WM99, WM119, WM275, WM310,
+  WM15, WM18, WM34, WM39, WM91, WM92, WM97, WM99, WM119, WM275, WM310,
   ageOf, ambitionZ, applyCommand, autoLineup, buildDerived, committedK, demand, buildPackIndex, createCareer, draftScore, enterSummary, fairWage, freeAgents,
-  fundamentalValue, managersOf, openingLineups, pendingDecisions, schedule, slotValue, stream, worldHash,
+  fundamentalValue, managersOf, matchdayOf, openingLineups, pendingDecisions, schedule, slotValue, stream, worldHash,
   type Clone, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type PackIndex, type Rejection, type Role,
   type Session, type TransferNews, type World,
 } from '../../packages/engine/src/index.ts'
@@ -25,6 +25,7 @@ import { mkt026, mkt027, mkt028, mkt029 } from '../../packages/engine/test/in-ta
 import { mkt030, mkt031, mkt032 } from '../../packages/engine/test/listed-bids-rows.ts'
 import { mkt033, mkt034 } from '../../packages/engine/test/deadline-waves-rows.ts'
 import { mkt035, mkt036, mkt037, mkt038, mkt039 } from '../../packages/engine/test/market-turns-rows.ts'
+import { neg039 } from '../../packages/engine/test/chance-market-rows.ts'
 import { squadProblemText } from '../../game/src/components/lineup-text.ts'
 import { WM41 as UI_WM41 } from '../../game/src/worker/protocol.ts'
 
@@ -314,20 +315,31 @@ const lambdaOf = (s: Session, k: ClubId): number => keep(s, `lam${k}`, () => {
   const p = engine.teamPhases(s.world, s.derived, lineupOf(s, k))
   return Math.log(engine.offence(p)) + Math.log(engine.resistance(p))
 })
+/** WM-97: how idle club clone `x` is, 0 to 1: his starts share against `WM97.idle.share`, 0 with nothing to read. */
+function idleOf(s: Session, x: Clone): number {
+  const w = s.world
+  if (x.clubId === null || x.loan !== undefined || x.joinedSeason === w.season) return 0
+  const p = w.phase
+  const now = p.kind === 'winter-window' ? WM91.winterAfterMatchday : matchdayOf(p) ?? 0
+  const rate = now >= WM97.idle.fromMatchday ? x.seasonStats.starts / now : w.season > 1 ? x.lastSeason.starts / WM34.matchdays : null
+  return rate === null ? 0 : Math.min(1, Math.max(0, 1 - rate / WM97.idle.share))
+}
 /**
  * WM-97: the parts of clone `x`'s score of a move to club `k`, z(ambition) `z`: place and level weighted 0.5 × clamp(1 + z, 0,
- * 2) and by age (level also counts the two lineups' λ and the two divisions' tiers); wage clamp(ln(demand / wage), −1, 1) by
- * age − 0.25 for the move; a free agent's place at k alone and wage 0.5.
+ * 2) and by age (level also counts the two lineups' λ and the two divisions' tiers); his place now counts × (1 − idle) and a
+ * negative level part × (1 − 0.75 × idle); wage clamp(ln(demand / wage), −1, 1) by age − 0.25 for the move; a free agent's place
+ * at k alone and wage 0.5.
  */
 function partsOf(s: Session, k: ClubId, x: Clone, z: number, asFree = false): { place: number; level: number; wage: number } {
   const a = age(s, x), amb = 0.5 * Math.min(2, Math.max(0, 1 + z))
   if (x.clubId === null || asFree) return { place: amb * weight(a, 23, 31, 1.3, 0.8) * placeAt(s, k, x), level: 0, wage: 0.5 }
-  const w = x.contract?.wageK ?? 0
+  const w = x.contract?.wageK ?? 0, idle = idleOf(s, x)
   const tier = (c: ClubId) => engine.divisionTier(s.world, engine.divisionOf(s.world, c))
+  const level = amb * levelWeight(a) * ((s.world.clubs[k].popularity - s.world.clubs[x.clubId].popularity) / 51
+    + (lambdaOf(s, k) - lambdaOf(s, x.clubId)) / 0.1 + (tier(x.clubId) - tier(k)))
   return {
-    place: amb * weight(a, 23, 31, 1.3, 0.8) * (placeAt(s, k, x) - placeAt(s, x.clubId, x)),
-    level: amb * levelWeight(a) * ((s.world.clubs[k].popularity - s.world.clubs[x.clubId].popularity) / 51
-      + (lambdaOf(s, k) - lambdaOf(s, x.clubId)) / 0.1 + (tier(x.clubId) - tier(k))),
+    place: amb * weight(a, 23, 31, 1.3, 0.8) * (placeAt(s, k, x) - placeAt(s, x.clubId, x) * (1 - idle)),
+    level: level < 0 ? level * (1 - WM97.idle.level * idle) : level,
     wage: weight(a, 23, 30, 0.7, 1.3) * (w > 0 ? Math.min(1, Math.max(-1, Math.log(demandOf(s, x).wageK / w))) : 1) - 0.25,
   }
 }
@@ -689,6 +701,7 @@ const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) 
 // ---------- rows ----------
 
 export const rows: RowExecutors = {
+  'NEG-039': neg039,
   // the user's transfer list and need (4)
   'MKT-014': mkt014,
   'MKT-015': mkt015,

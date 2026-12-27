@@ -683,11 +683,15 @@ export interface CoachAlmanacView {
   working: { clubId: number; name: CloneNameView; user: boolean; seasons: number; clubs: number; trophies: number }[]
   rows: { record: number; name: CloneNameView; user: boolean; retiredSeason: number; seasons: number; clubs: number; trophies: number }[]
 }
+/** G366: a coach's finished season with its final league place, division and trophies; the season in play has no place, division or trophy. */
+export interface CoachSeasonView {
+  season: number; clubId: number | null; place: number | null; division: number | null; trophies: number[]
+}
 /** WM-238: a retired coach's record, his clubs with the seasons at each, his seasons and trophies. */
 export interface RetiredCoachView {
   kind: 'retired-coach'; record: number; dnaId: number; name: CloneNameView; user: boolean; birthSeason: number; retiredSeason: number
   clubs: { clubId: number | null; seasons: number }[]
-  seasons: { season: number; clubId: number | null }[]
+  seasons: CoachSeasonView[]
   trophies: { season: number; competition: number }[]
 }
 /**
@@ -697,7 +701,7 @@ export interface RetiredCoachView {
 export interface ManagerRecordView {
   kind: 'manager-record'; clubId: number; name: CloneNameView; user: boolean; birthSeason: number
   clubs: { clubId: number | null; seasons: number }[]
-  seasons: { season: number; clubId: number | null }[]
+  seasons: CoachSeasonView[]
   trophies: { season: number; competition: number }[]
 }
 export type QueryRejectionCode =
@@ -712,9 +716,9 @@ export interface QueryRejectedView { kind: 'query-rejected'; code: QueryRejectio
 export type EventView =
   | Exclude<EngineEvent, { type: 'phase-changed' } | { type: 'transfer-news' } | { type: 'negotiation-updated' }>
   | { type: 'phase-changed'; phase: PhaseView }
-  | { type: 'transfer-news'; item: TransferItemView }
-  // DEC-37: reveal, the level of the clone's legend on the completion of a purchase, pre-agreement or free-agent signing of
-  // the user's, 0 on every other update and below stature 6
+  | { type: 'transfer-news'; item: TransferItemView; reveal: 0 | RevealLevel }   // G367: reveal when a later-joining deal's clone arrives
+  // DEC-37: reveal, the level of the clone's legend on the completion of a purchase or free-agent signing of the user's, 0 on
+  // every other update and below stature 6
   // talk, the user's talks a `closed` update ended, also when the step that closed them deleted the market; null on every other
   // update and on talks his club is no party to
   | (Extract<EngineEvent, { type: 'negotiation-updated' }> & { reveal: 0 | RevealLevel; talk: NegotiationView | null })
@@ -881,7 +885,7 @@ const SHAPES = {
   'retired-club': { clubId: 'int?', seasons: 'int' },
   'coach-almanac-row': { record: 'int', name: '@clone-name', user: 'bool', retiredSeason: 'int', seasons: 'int', clubs: 'int', trophies: 'int' },
   'working-coach-row': { clubId: 'int', name: '@clone-name', user: 'bool', seasons: 'int', clubs: 'int', trophies: 'int' },
-  'coach-season': { season: 'int', clubId: 'int?' },
+  'coach-season': { season: 'int', clubId: 'int?', place: 'int?', division: 'int?', trophies: '[]int' },
   'trophy-row': { season: 'int', competition: 'int' },
   'best-season': { season: 'int', starts: 'int', goals: 'int' },
   // views: the value of `kind` names the shape
@@ -1163,7 +1167,7 @@ const SHAPES = {
   'event:coach-appointed': { type: 'str', coachId: 'int', clubId: 'int' },
   'event:user-manager-retired': { type: 'str', coachId: 'int', dnaId: 'int', returnsSeason: 'int' },
   'event:user-manager-chosen': { type: 'str', coachId: 'int', dnaId: 'int' },
-  'event:transfer-news': { type: 'str', item: '@transfer-item' },
+  'event:transfer-news': { type: 'str', item: '@transfer-item', reveal: 'int' },   // reveal: G367
   'event:negotiation-updated': { type: 'str', negotiationId: 'int', status: 'str', reveal: 'int', talk: '@negotiation?' },   // reveal: DEC-37
   'event:issue-published': { type: 'str', season: 'int', number: 'int' },
   'event:merit-paid': { type: 'str', clubId: 'int', amountK: 'int' },
@@ -1235,7 +1239,7 @@ export const FORBIDDEN_KEYS: readonly string[] = [
  * match and a season. No view carries stature (DEC-88).
  */
 const ALLOWED_HERE: Record<string, readonly string[]> = {
-  reveal: ['event:draft-picked', 'event:negotiation-updated'], rating: ['rating-row', 'match-rating', 'stop-clone'], averageRating: ['season-stats', 'card-season', 'career-stats'],   // a past season's and the career's average too; rating-row: a match's ratings, and the user-match item's 
+  reveal: ['event:draft-picked', 'event:transfer-news', 'event:negotiation-updated'], rating: ['rating-row', 'match-rating', 'stop-clone'], averageRating: ['season-stats', 'card-season', 'career-stats'],   // a past season's and the career's average too; rating-row: a match's ratings, and the user-match item's
 }
 for (const [shape, fields] of Object.entries(SHAPES)) {
   for (const key of Object.keys(fields)) {
@@ -1286,7 +1290,7 @@ function checkShape(shape: string, value: unknown, at: string): void {
   if (shape === 'clone-at' && ![1, 2, 3, 4].includes(value.band as number)) throw new Error(`${at}.band: ${JSON.stringify(value.band)} is not 1, 2, 3 or 4`)
   if ((shape === 'user-board' || shape === 'user-sacking') && ((value.confidenceOutOf100 as number) < 0 || (value.confidenceOutOf100 as number) > 100)) throw new Error(`${at}.confidenceOutOf100: ${JSON.stringify(value.confidenceOutOf100)} is not a whole number from 0 to 100`)
   if (shape === 'event:draft-picked' && ![1, 2, 3, null].includes(value.reveal as number | null)) throw new Error(`${at}.reveal: ${JSON.stringify(value.reveal)} is not 1, 2, 3 or null`)
-  if (shape === 'event:negotiation-updated' && ![0, 1, 2, 3].includes(value.reveal as number)) throw new Error(`${at}.reveal: ${JSON.stringify(value.reveal)} is not 0, 1, 2 or 3`)
+  if ((shape === 'event:transfer-news' || shape === 'event:negotiation-updated') && ![0, 1, 2, 3].includes(value.reveal as number)) throw new Error(`${at}.reveal: ${JSON.stringify(value.reveal)} is not 0, 1, 2 or 3`)
 }
 
 /**
@@ -1459,12 +1463,12 @@ export function talksMarks(world: World, clones: readonly Clone[]): Map<CloneId,
     let others = 0, agreed = false, waiting = false, renewing = false, signing = false
     for (const n of talks) {
       if (n.kind === 'renewal') renewing = true
-      // WM-253: another club's pre-contract talks are signing talks elsewhere
-      else if (n.kind === 'free-agent' || n.kind === 'pre-contract') signing = signing || n.buyerId !== user
+      // WM-253, WM-92: another club's pre-contract talks count as rivals, not as a signing bar; one waiting bars move-agreed
+      else if (n.kind === 'free-agent') signing = signing || n.buyerId !== user
       else if (n.buyerId !== user) {
         others++
         if (n.waiting) waiting = true
-        else if (n.stage === 'terms') agreed = true
+        else if (n.kind === 'purchase' && n.stage === 'terms') agreed = true
       }
     }
     // WM-270, WM-271: another club's clone on loan is barred on-loan before the other bars; WM-92, WM-270: the user's
@@ -1559,9 +1563,11 @@ export function transferView(ctx: ViewContext, item: TransferNews): TransferItem
 export function negotiationView(ctx: ViewContext, n: Negotiation, user: ClubId): NegotiationView {
   const open = n.status === 'open', p = ctx.world.phase
   const deadline = open && ((p.kind === 'summer-window' && p.day === WM91.summer) || (p.kind === 'winter-window' && p.day === WM91.winter))
-  const others = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x !== n && x.status === 'open' && x.cloneId === n.cloneId && (x.kind === 'purchase' || x.kind === 'loan')).length : 0   // loans too
-  // WM-97: the clubs in personal terms with the clone now, this negotiation included when it is one
-  const talking = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x.status === 'open' && x.cloneId === n.cloneId && x.kind === 'purchase' && x.stage === 'terms' && !x.waiting).length : 0
+  const others = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x !== n && x.status === 'open' && x.cloneId === n.cloneId
+    && (x.kind === 'purchase' || x.kind === 'loan' || ((n.kind === 'pre-contract' || n.kind === 'renewal') && x.kind === 'pre-contract'))).length : 0   // loans and pre-contract rivals too
+  // WM-97, WM-253: the clubs in personal terms with the clone now, this negotiation included when it is one
+  const talking = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x.status === 'open' && x.cloneId === n.cloneId
+    && (x.kind === 'purchase' || x.kind === 'pre-contract') && x.stage === 'terms' && !x.waiting).length : 0
   const mine = n.deadlineAnswers?.[n.buyerId === user ? 'buyer' : 'other'] ?? 0
   // a completed purchase whose clone waits to move to its buyer ended in a pre-agreement; WM-245: so did a free-agent signing agreed on a matchday
   const pend = n.status === 'completed' && (n.kind === 'purchase' || n.kind === 'pre-contract' || n.kind === 'free-agent') ? pendingOf(ctx.world, n.cloneId) : undefined
@@ -1655,7 +1661,7 @@ function acceptRefused(ctx: ViewContext, n: Negotiation, user: ClubId): Negotiat
  */
 export function eventView(session: Session, e: EngineEvent, before?: EngineEvent): EventView {
   if (e.type === 'phase-changed') return { type: 'phase-changed', phase: phaseView(e.phase) }
-  if (e.type === 'transfer-news') return { type: 'transfer-news', item: transferView(viewContext(session), e.item) }
+  if (e.type === 'transfer-news') return { type: 'transfer-news', item: transferView(viewContext(session), e.item), reveal: arrivalReveal(session, e) }
   if (e.type === 'negotiation-updated') {
     const n = closedTalk(e), user = session.world.userClubId
     return {
@@ -1668,14 +1674,23 @@ export function eventView(session: Session, e: EngineEvent, before?: EngineEvent
 /** The events of one command or advance as they leave the engine, in order (eventView), with the session the command left. */
 export const eventViews = (session: Session, events: readonly EngineEvent[]): EventView[] => events.map((e, i) => eventView(session, e, events[i - 1]))
 
-/** the deals whose completion plays the reveal for the user's club: a purchase, a purchase agreed outside a window, a free agent signed. */
-const REVEALED: ReadonlySet<TransferNews['kind']> = new Set(['purchase', 'pre-agreement', 'free-agent', 'pre-contract'])   // a pre-contract too
+/** G367: the deals whose arrival plays the reveal for the user's club: a later purchase or a free agent joining. */
+const ARRIVED: ReadonlySet<TransferNews['kind']> = new Set(['purchase', 'free-agent'])
+/** G367: the reveal's level of a later-joining deal when its clone reaches the user's club, 0 on every other transfer-news event. */
+function arrivalReveal(session: Session, e: Extract<EngineEvent, { type: 'transfer-news' }>): 0 | RevealLevel {
+  if (e.arrival !== true) return 0
+  const { world } = session, item = e.item
+  if (item.toClubId === null || item.toClubId !== world.userClubId || !ARRIVED.has(item.kind) || !Object.hasOwn(world.clones, item.cloneId)) return 0
+  return revealLevel(session.pack.dnaById.get(world.clones[item.cloneId].dnaId)?.statureScore ?? 0) ?? 0
+}
+/** The deals whose immediate completion plays the reveal for the user's club: a purchase or a free agent signed on a window day. */
+const REVEALED: ReadonlySet<TransferNews['kind']> = new Set(['purchase', 'free-agent'])
 /**
  * DEC-37: the reveal's level
- * of a deal just completed. A completion is sent right after the transfer-news item of its own deal (completeDeal, preAgree), so
+ * of a deal just completed. A completion is sent right after the transfer-news item of its own deal (completeDeal), so
  * `before` names the clone and the clubs: the level of the clone's legend (stature 6, 6.5 or 7) when the item brings him to the
- * user's club as a purchase, a pre-agreement or a free-agent signing; 0 otherwise. It reads the pack's stature only: no draw and no
- * state, so the market and every result stay as they were.
+ * user's club as a purchase or a free-agent signing; 0 otherwise. A later-joining deal reveals when he arrives (arrivalReveal).
+ * It reads the pack's stature only: no draw and no state, so the market and every result stay as they were.
  */
 function dealReveal(session: Session, before: EngineEvent | undefined): 0 | RevealLevel {
   if (before?.type !== 'transfer-news') return 0

@@ -16,7 +16,7 @@ import { neg029, neg030 } from '../../packages/engine/test/pre-agreement-rows.ts
 import { neg031, neg032 } from '../../packages/engine/test/replacement-first-rows.ts'
 import { neg033 } from '../../packages/engine/test/one-sale-rows.ts'
 import { neg034 } from '../../packages/engine/test/no-dead-bids-rows.ts'
-import { neg035, neg036, neg037, neg038, neg039 } from '../../packages/engine/test/chance-market-rows.ts'
+import { neg035, neg036, neg037, neg038, neg060 } from '../../packages/engine/test/chance-market-rows.ts'
 import { syntheticRuntimePack, testUser } from '../../packages/engine/test/synthetic-pack.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { declineBids, lineupOf as marketLineup, refusalOf, reservationOf, scoreOf, unchanged } from './market.ts'
@@ -253,7 +253,7 @@ export const rows: RowExecutors = {
   'NEG-036': neg036,
   'NEG-037': neg037,
   'NEG-038': neg038,
-  'NEG-039': neg039,
+  'NEG-060': neg060,
   'NEG-001'() {
     const s = fixture('neg-001'), w = s.world
     const target = others(s)[0]

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { applyCommand, assertViewShape, buildPackIndex, createCareer, nextStep, pendingDecisions, runQuery, squadProblems, type Session } from '../src/index.ts'
 import { car051, car052, car055 } from './next-match-rows.ts'
 import { car050 } from './simulate-rows.ts'
+import { car073 } from './offer-rows.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
@@ -77,6 +78,7 @@ test('CAR-050: simulate-to a matchday passes the window days and the matchdays b
 test('CAR-051: from the summer window Next decision passes the window\'s days and stops before matchday 1, and a new run there applies no command', car051)
 test('CAR-052: Next decision never plays the user\'s match; once it is played, the next run stops before his next one, with no result moved', car052)
 test('CAR-055: a clone hurt in the user\'s held lineup never stops Next decision on lineup-invalid; under the harness WM-114 answers it with the AI lineup', car055)
+test('CAR-073: a winter window offers only clubs in trouble, fewer when fewer are in trouble, and one fallback with none', car073)
 
 test('draft-picks lists every round\'s picks so far, and the draft view carries the rows of its round\'s picks', () => {
   const s = career('ca-picks')

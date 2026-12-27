@@ -9,7 +9,7 @@ import { cupCompetition, cupWinner } from './cups.ts'
 import { userDivision } from './fixtures.ts'
 import type { CloneId, ClubId, Season } from './ids.ts'
 import { scorers, standings } from './standings.ts'
-import type { Clone, CloneName, CloneRecord, CoachClone, CoachRecord, Competition, SeasonRecord, Session, UserManager, World } from './types.ts'
+import type { Clone, CloneName, CloneRecord, CoachClone, CoachRecord, Competition, DivisionId, SeasonRecord, Session, UserManager, World } from './types.ts'
 
 /**
  * The record of the season in play: the final table and top scorers of the user's division, the Liga Prima of the user's
@@ -48,9 +48,12 @@ export const averageTenths = (ratingHalves: number, starts: number): number => M
  */
 export function addSeasonRows(world: World): void {
   const season = world.season
+  const tables = world.divisions.map((_, k) => standings(world, Infinity, k))
+  const placed = new Map<ClubId, { place: number; division: DivisionId }>()
+  tables.forEach((table, division) => table.forEach((row, i) => placed.set(row.clubId, { place: i + 1, division })))
   const won = new Map<ClubId, Competition[]>()
   const add = (k: ClubId, competition: Competition) => won.set(k, [...(won.get(k) ?? []), competition])
-  world.divisions.forEach((_, k) => add(standings(world, Infinity, k)[0].clubId, k))
+  tables.forEach((table, k) => add(table[0].clubId, k))
   for (const st of world.seasonState.cups ?? []) { const w = cupWinner(st); if (w !== null) add(w, cupCompetition(st.cup)) }
   for (const c of Object.values(world.clones)) {
     const st = c.seasonStats
@@ -64,7 +67,8 @@ export function addSeasonRows(world: World): void {
   const coaches: [Coach, ClubId | null][] = Object.values(world.coaches ?? {}).sort((a, b) => a.id - b.id).map((c) => [c, c.clubId])
   if (world.userManager) coaches.push([world.userManager, world.userClubId])
   for (const [c, clubId] of coaches) {
-    c.seasons.push({ season, clubId })
+    const at = clubId === null ? undefined : placed.get(clubId)
+    c.seasons.push({ season, clubId, ...(at ? { place: at.place, division: at.division } : {}) })
     for (const competition of clubId === null ? [] : won.get(clubId) ?? []) c.trophies.push({ season, competition })
   }
 }

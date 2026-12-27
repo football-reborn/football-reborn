@@ -95,7 +95,7 @@ export {
   matchdayTalks, openWindowTransfers, purchaseJoins, userBidsOpen,
   aiLoanFor, aiPreContractFor, preContractable, preContractEnded, preContractPeriod, preContractTime, renewable,   // WM-253, WM-275
 } from './negotiation.ts'
-export { arrivalWagesK, committedK, dueAt, joinsWindow, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers } from './pending.ts'   // WM-245
+export { arrivalWagesK, committedK, dueAt, joinsWindow, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers, preContractCrowd } from './pending.ts'   // WM-245
 export {
   attendanceOf, capacityOf, commercialShareK, divisionEconomy, earnK, expectAfterMoves, finalTables, matchAttendance, newClub, newLedger, openFinances, openLedgers, payCupTickets, payFee, payMatchday, payMerit, payRelease,
   popularityWeight, reserveK, revenueK, seasonOneRevenueK, startPopularity, ticketForm, wageBillK, wagePartK, wageRoomK,

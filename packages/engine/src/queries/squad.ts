@@ -12,7 +12,8 @@ import { divisionOf, fixtureList, matchdayOf, nextLeagueMatchday } from '../fixt
 import type { CloneId, ClubId } from '../ids.ts'
 import { lineupFillViews } from '../lineup-fills.ts'
 import { autoLineup, FORMATION_IDS, FRIENDLY, openingLineups, ruleOf, validateLineup } from '../lineup.ts'
-import { inTalks, preContractable, preContractEnded, preContractPeriod } from '../negotiation.ts'
+import { inTalks, openFor, preContractable, preContractEnded, preContractPeriod } from '../negotiation.ts'
+import { talksAllow } from '../ai/market.ts'
 import { renewalPrompts } from '../news.ts'
 import { fixtureLineup } from '../opponent.ts'
 import { pendingArrivals, pendingDepartures } from '../pending.ts'
@@ -95,8 +96,10 @@ function cloneQuery(q: Asked<'clone'>, { session, world, user, ctx }: Ask): View
   // WM-92: a free agent's signing opens in a window and on a matchday or cup day, so his card carries his demand there
   const talks = p.kind === 'summer-window' || p.kind === 'winter-window' || matchdayOf(p) !== null
   const d = user !== null && c.clubId === null && talks && ageOf(c, world.season) >= WM39.eligibleAge ? demand(world, session.derived, c.id) : null
-  // WM-253: another club's clone in his last season, in the period, with his demand for a pre-contract
-  const pre = user !== null && c.clubId !== null && c.clubId !== user && preContractPeriod(world) && preContractable(world, c) && !preContractEnded(world, user, c.id)
+  // WM-253: another club's clone in his last season, in the period, with his demand for a pre-contract; WM-92: the user's
+  // club may join other clubs' pre-contract talks, but holds only one with him
+  const pre = user !== null && c.clubId !== null && c.clubId !== user && preContractPeriod(world) && preContractable(world, c)
+    && talksAllow(openFor(world, c.id), user, 'pre-contract', true) && !preContractEnded(world, user, c.id)
     ? demand(world, session.derived, c.id) : null
   return cardView(ctx, c, renewalPrompts(session, c.id)[0] ?? null, release, d ? { demandWageK: d.wageK, demandYears: d.years } : null,   // Renew contract on the card
     pre ? { demandWageK: pre.wageK, demandYears: pre.years } : null)

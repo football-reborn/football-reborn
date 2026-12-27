@@ -12,7 +12,7 @@ import type { ClubId, CloneId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import type { CloneName, CloneRecord, CoachRecord, CoachSeasonRow, Role, SeasonRow, TrophyRow, World } from './types.ts'
 import {
-  byName, cardSeason, careerAverage, coachNameView, nameView, type CoachAlmanacView, type LegendCareerView, type LegendCloneView, type LegendCoachCloneView, type LegendCoachView,
+  byName, cardSeason, careerAverage, coachNameView, nameView, type CoachAlmanacView, type CoachSeasonView, type LegendCareerView, type LegendCloneView, type LegendCoachCloneView, type LegendCoachView,
   type LegendListView, type LegendPageView, type LegendPlayerView, type LegendSpellView, type LegendView, type LegendWho,
   type ManagerRecordView, type RetiredCloneView, type RetiredCoachView, type ViewContext, type WorldAlmanacView,
 } from './views.ts'
@@ -270,13 +270,40 @@ function clubsOf(rows: readonly { clubId: number | null }[]): { clubId: number |
   return clubs
 }
 
+/**
+ * G366: a coach's season rows with their final place, division and trophies. Rows written by an older version carry no
+ * place or division: the history's final table and champions supply them when they name the club; the season in play has
+ * neither and no trophy.
+ */
+function coachSeasonViews(world: World, seasons: readonly CoachSeasonRow[], trophies: readonly TrophyRow[]): CoachSeasonView[] {
+  return seasons.map((r) => {
+    const rec = r.clubId === null ? undefined : world.history.seasons.find((s) => s.season === r.season)
+    let place = r.place ?? null
+    let division = r.division ?? null
+    if (place === null && rec && r.clubId !== null) {
+      const i = rec.table.findIndex((row) => row.clubId === r.clubId)
+      if (i >= 0) place = i + 1
+    }
+    if (division === null && rec && r.clubId !== null && place !== null && rec.champions?.length) {
+      // rec.table is the user's division alone, so the division is known only when the club is in it
+      const champion = rec.table[0]?.clubId
+      const d = champion === undefined ? -1 : rec.champions.indexOf(champion)
+      if (d >= 0) division = d
+    }
+    return {
+      season: r.season, clubId: r.clubId, place, division,
+      trophies: trophies.filter((t) => t.season === r.season).map((t) => t.competition),
+    }
+  })
+}
+
 /** WM-238: a retired coach's record, by its place in history.retiredCoaches; null past the list. */
 export function retiredCoachView(ctx: ViewContext, record: number): RetiredCoachView | null {
   const r = ctx.world.history.retiredCoaches[record]
   if (!r) return null
   return {
     kind: 'retired-coach', record, dnaId: r.dnaId, name: coachNameView(ctx.pack, r.name, r.dnaId), user: r.user, birthSeason: r.birthSeason, retiredSeason: r.retiredSeason,
-    clubs: clubsOf(r.seasons), seasons: r.seasons.map((x) => ({ season: x.season, clubId: x.clubId })),
+    clubs: clubsOf(r.seasons), seasons: coachSeasonViews(ctx.world, r.seasons, r.trophies),
     trophies: r.trophies.map((x) => ({ season: x.season, competition: x.competition })),
   }
 }
@@ -287,7 +314,7 @@ export function managerRecordView(ctx: ViewContext, clubId: ClubId): ManagerReco
   if (!m) return null
   return {
     kind: 'manager-record', clubId, name: coachNameView(ctx.pack, m.name, m.dnaId), user: m.user, birthSeason: m.birthSeason,
-    clubs: clubsOf(m.seasons), seasons: m.seasons.map((r) => ({ season: r.season, clubId: r.clubId })),
+    clubs: clubsOf(m.seasons), seasons: coachSeasonViews(ctx.world, m.seasons, m.trophies),
     trophies: m.trophies.map((t) => ({ season: t.season, competition: t.competition })),
   }
 }

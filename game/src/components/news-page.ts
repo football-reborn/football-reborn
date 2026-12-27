@@ -183,8 +183,8 @@ export function dealText(c: PageContext, d: TransferItemView): [string, string] 
     : d.kind === 'free-agent' && d.fromClubId !== null ? 'news.deal.free-agent-from' : `news.deal.${d.kind}`
   // a loan's line says on loan, so its right column, a fee's place, stays empty as a loan return's does. WM-245: a free agent's
   // pre-agreement has no seller club, so its right column reads free, as a signing's does
-  const right = d.kind === 'purchase' || d.kind === 'taken-over' || d.kind === 'chose-other' || (d.kind === 'pre-agreement' && d.fromClubId !== null) ? formatCredits(d.feeK)
-      : d.kind === 'free-agent' || d.kind === 'pre-contract' || d.kind === 'pre-agreement' ? t('news.free') : ''
+  const right = d.kind === 'purchase' || d.kind === 'taken-over' || (d.kind === 'chose-other' && d.feeK > 0) || (d.kind === 'pre-agreement' && d.fromClubId !== null) ? formatCredits(d.feeK)
+      : d.kind === 'free-agent' || d.kind === 'pre-contract' || d.kind === 'pre-agreement' || d.kind === 'chose-other' ? t('news.free') : ''   // WM-253: a pre-contract he chose has no fee
   // the club by its name as Tables prints it (`clubNameText`), not its three-letter short name, which no screen explains; whole,
   // the deal's line wrapping between words when it is longer than its row
   const [to, from] = [dealClub(c, d.toClubId, d.toName), dealClub(c, d.fromClubId, d.fromName)]

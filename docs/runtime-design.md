@@ -1162,7 +1162,7 @@ type EngineEvent =
   | { type: 'injury'; cloneId: CloneId; clubId: ClubId; matchdays: number; cause: 'match' | 'training' }
   | { type: 'friendly-played'; season: Season; day: number; opponentId: ClubId; home: boolean }   // the result is in SeasonState.friendlies
   | { type: 'decision-required'; decision: Decision }
-  | { type: 'transfer-news'; item: TransferNews }                                  // every completed deal, release and expiry (WM-113)
+  | { type: 'transfer-news'; item: TransferNews; arrival?: true }                  // every completed deal, release and expiry (WM-113); arrival: G367 later-joining deal arrives
   | { type: 'negotiation-updated'; negotiationId: NegotiationId; status: 'opened' | 'countered' | 'agreed-fee' | 'completed' | 'closed' }   // user's club only
   | { type: 'merit-paid'; clubId: ClubId; amountK: number }                        // WM-100
   | { type: 'attendance'; fixture: FixtureIndex; clubId: ClubId; attendance: number; capacity: number }   // WM-101: the user's club's home league match, after its matchday's money
@@ -2012,14 +2012,16 @@ division, so its only competition is 0 and the league champion is the only winne
 order, seasons per club and totals from the rows; the best season as the row with the most goals,
 then the most starts, then the earliest; top-scorer seasons from `SeasonRecord.topScorers`.
 
-The coaches' record (WM-238): on entering `summary` every coach clone, then the user's manager, gains a row with the club
-he manages (the user's club for the user's manager) and a `TrophyRow` per competition that club won. When he retires, `retireCoach`
-appends his `CoachRecord` to `history.retiredCoaches`; the queries `coach-almanac` and `retired-coach` read it by its place in that list.
+The coaches' record (WM-238, G366): on entering `summary` every coach clone, then the user's manager, gains a row with the club
+he manages (the user's club for the user's manager), its final league place and division (both absent when he has no club), and a
+`TrophyRow` per competition that club won. When he retires, `retireCoach` appends his `CoachRecord` to `history.retiredCoaches`;
+the queries `coach-almanac` and `retired-coach` read it by its place in that list. A coach's season row in a view carries the
+club, its final place and division, and the trophies won that season; his page lists his seasons latest first.
 
 The managers at work read the same rows: the user's manager at his club and each coach clone on a club's bench.
 `coach-almanac` lists them in `working`, the user's first, then by trophies, seasons and name, at most 50, beside the retired `rows`,
 and its `total` counts both. `manager-record` gives one's clubs, seasons and trophies by his club. The season in play has no stored
-row before the summary, so the view adds it last, at his club; at the summary its row is there and is counted once, on his card
+row before the summary, so the view adds it last, at his club, with no place, division or trophies; at the summary its row is there and is counted once, on his card
 (`manager-card`) too. A season without a club counts no club in either list.
 
 `nameOf(world, cloneId): CloneName | null` reads `clones`, then `history.retired`. A `discard` item
@@ -2313,7 +2315,7 @@ stars, never as 0–255 values or star ranges (DEC-88).
 
 | Never crosses the protocol | Crosses as |
 | --- | --- |
-| `statureScore` | as a `reveal` level 1–3 on `draft-picked` for the user's own pick (DEC-37); nowhere else, no card included (DEC-88) |
+| `statureScore` | as a `reveal` level 1–3 on `draft-picked` for the user's own pick, and on the `transfer-news` or `negotiation-updated` event of the user's immediate signing or later arrival (DEC-37, G367); nowhere else, no card included (DEC-88) |
 | the 10 Intangibles, current or potential | — |
 | `potential`, F, R, `devShift`, `declineMult`, `primeShift`, `longevityShift` | — |
 | `growthYears`, `declineDelay`, match experience, E30 (WM-69…WM-72, WM-190) | — (WM-9) |
@@ -2468,7 +2470,7 @@ object and nested object) and `FORBIDDEN_KEYS` (`statureScore`, every Intangible
 `experience`, `load`, `matchFactor`, `centre`, `truePeak`, `draftScore`, `slotValue`,
 `strength`, `offence`, `resistance`, `phases`, `fundamentalValue`, `reservationK`,
 `reservationWageK`, `limitK`, `hidden`). `statureScore` is allowed on no view (DEC-88), and `reveal`
-only on the `draft-picked` payload (DEC-37). `rating` and `averageRating` are allowed only inside
+only on the `draft-picked` payload, on an arrival's `transfer-news` and on a `negotiation-updated` event (DEC-37, G367). `rating` and `averageRating` are allowed only inside
 `MatchdayResultView`, `SeasonStatsView`, the `user-match` item of `NewspaperView` and, `averageRating` alone, a finished season's
 `CardSeasonView` and a career's `CareerStatsView` on the card and in `RetiredCloneView`; `SquadSort` and every list query reject them as a sort key. `assertViewShape(value)` walks a value
 and fails on an unknown kind, a missing or extra key, a forbidden key at any depth, or a field typed
@@ -3901,7 +3903,7 @@ interface UserManager {                                     // WM-233: the clone
 interface CoachClone {                                      // WM-222: a clone of a coach of the pack, named as a player clone is (WM-145, WM-146)
   id: CoachId; dnaId: DnaId; name: CloneName; birthSeason: Season   // his age is the season less birthSeason
   clubId: ClubId | null                                     // the club he manages; null while free; never the user's club
-  seasons: { season: Season; clubId: ClubId | null }[]     // WM-238: one row per finished season; the user's manager has the same two lists
+  seasons: { season: Season; clubId: ClubId | null; place?: number; division?: DivisionId }[]   // WM-238, G366: one row per finished season; place and division are the final league position and division (absent on a row without a club or an older save); the user's manager has the same two lists
   trophies: TrophyRow[]                                     // WM-238: one row per competition his club won
 }
 interface SeasonState { cups?: CupState[] }                 // §5.5: the season's six cups, competitions 8–13 in order, opened when matchday 1 starts

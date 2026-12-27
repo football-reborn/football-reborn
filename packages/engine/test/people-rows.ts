@@ -233,8 +233,9 @@ const heldAt = (w: World, clubId: number): Held | null => {
   return c ? { ...c, user: false } : null
 }
 /** His stored season rows, with the season in play last at his club unless a stored row already holds it (the summary). */
-const seasonsOf = (w: World, held: Held, clubId: number): { season: number; clubId: number | null }[] => {
-  const rows: { season: number; clubId: number | null }[] = held.seasons.map((r) => ({ season: r.season, clubId: r.clubId }))
+type ExpectedSeason = { season: number; clubId: number | null; place?: number; division?: number }
+const seasonsOf = (w: World, held: Held, clubId: number): ExpectedSeason[] => {
+  const rows: ExpectedSeason[] = held.seasons.map((r) => ({ season: r.season, clubId: r.clubId, ...(r.place === undefined ? {} : { place: r.place }), ...(r.division === undefined ? {} : { division: r.division }) }))
   return rows.some((r) => r.season === w.season) ? rows : [...rows, { season: w.season, clubId }]
 }
 /** His clubs in the order he joined them, with the seasons at each; a season without a club keeps its null entry. */
@@ -270,7 +271,12 @@ const recordOf = (w: World, pack: PackIndex, clubId: number, held: Held) => {
   const seasons = seasonsOf(w, held, clubId)
   return {
     kind: 'manager-record' as const, clubId, name: coachNameView(pack, held.name, held.dnaId), user: held.user, birthSeason: held.birthSeason,
-    clubs: clubsOf(seasons), seasons, trophies: held.trophies.map((t) => ({ season: t.season, competition: t.competition })),
+    clubs: clubsOf(seasons),
+    seasons: seasons.map((r) => ({
+      season: r.season, clubId: r.clubId, place: r.place ?? null, division: r.division ?? null,
+      trophies: held.trophies.filter((t) => t.season === r.season).map((t) => t.competition),
+    })),
+    trophies: held.trophies.map((t) => ({ season: t.season, competition: t.competition })),
   }
 }
 const recordQuery = (clubId: number): Query => ({ type: 'manager-record', clubId: clubId as never })

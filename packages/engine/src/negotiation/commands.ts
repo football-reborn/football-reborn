@@ -55,8 +55,8 @@ function checkOpen(session: Session, buyer: ClubId, deadline: boolean, cmd: Reco
 /**
  * WM-253: open-negotiation with `preContract`, the reasons in order: outside the period, the user's own clone, under the
  * eligible age or on a youth agreement, not in the last season of a contract (a free agent, a renewal agreed), in other talks than
- * his club's renewal or with a pending transfer, the pair's talks ended in this period, the user's WM92.maxOpenUser talks, the wage and the
- * length, then WM-99's below 0.
+ * his club's renewal or other clubs' pre-contracts (WM-92), or with a pending transfer, the pair's talks ended in this period,
+ * the user's WM92.maxOpenUser talks, the wage and the length, then WM-99's below 0.
  */
 function checkPreContract(session: Session, buyer: ClubId, deadline: boolean, c: Clone, cmd: Record<string, unknown>): Rejection | Plan {
   const { world, derived } = session
@@ -65,7 +65,7 @@ function checkPreContract(session: Session, buyer: ClubId, deadline: boolean, c:
   if (ageOf(c, world.season) < WM39.eligibleAge || c.contract?.academy) return reject('academy')
   if (c.loan) return reject('on-loan')   // WM-270, WM-271: no pre-contract of a clone on loan
   if (c.clubId === null || !c.contract || c.contract.untilSeason !== world.season) return reject('not-expiring')
-  if (!preContractable(world, c)) return reject('clone-in-talks')
+  if (!preContractable(world, c) || !talksAllow(openFor(world, c.id), buyer, 'pre-contract', true)) return reject('clone-in-talks')
   if (preContractEnded(world, buyer, c.id)) return reject('pre-contract-ended')
   const open = negotiations(world).filter((n) => n.status === 'open' && n.buyerId === buyer && n.kind !== 'renewal').length
   if (open >= WM92.maxOpenUser) return reject('negotiation-limit')

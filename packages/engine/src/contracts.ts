@@ -104,8 +104,8 @@ export function scaleToRoom(world: World, k: ClubId, contracts: readonly Contrac
  * contract renewed in the season just played (WM-98) takes its new wage instead and runs on. WM-245: a clone with a
  * pending transfer is skipped; his new contract starts when he moves.
  */
-export function expireContracts(world: World): TransferNews[] {
-  const news = preContractMoves(world)
+export function expireContracts(world: World, arrivals?: TransferNews[]): TransferNews[] {
+  const news = preContractMoves(world, arrivals)
   for (const c of Object.values(world.clones).sort((a, b) => a.id - b.id)) {
     if (pendingOf(world, c.id)) continue
     const item = expireContract(world, c)
@@ -119,7 +119,7 @@ export function expireContracts(world: World): TransferNews[] {
  * for the agreed length from the new season, with one free-agent item of the rollover from his old club and no fee; one whose clone
  * retired lapses, and one whose buyer left the world lapses with the clone left to WM-89's expiry.
  */
-function preContractMoves(world: World): TransferNews[] {
+function preContractMoves(world: World, arrivals?: TransferNews[]): TransferNews[] {
   const all = pendingTransfers(world), pre = all.filter((t) => t.preContract)
   if (pre.length === 0) return []
   const rest = all.filter((t) => !t.preContract)
@@ -132,7 +132,9 @@ function preContractMoves(world: World): TransferNews[] {
     signClone(world, c, t.buyerId)
     signingGain(world, c, t.buyerId)
     c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
-    news.push(newsItem(world, 'free-agent', c, t.sellerId, t.buyerId, t.wageK, t.years))
+    const item = newsItem(world, 'free-agent', c, t.sellerId, t.buyerId, t.wageK, t.years)
+    news.push(item)
+    arrivals?.push(item)
   }
   return news
 }
@@ -258,8 +260,9 @@ export function newsItem(world: World, kind: TransferNews['kind'], c: Clone, fro
  * WM-113: the one way a transfer-news item enters the career. Each item joins `world.news`, the season's feed oldest 
  * first (absent until the first item, so a career without one keeps its hash), and goes out as a transfer-news event.
  */
-export function publishNews(world: World, items: readonly TransferNews[]): EngineEvent[] {
+export function publishNews(world: World, items: readonly TransferNews[], arrivals?: readonly TransferNews[]): EngineEvent[] {
   if (items.length) (world.news ??= []).push(...items)
-  return items.map((item) => ({ type: 'transfer-news' as const, item }))
+  const arriving = arrivals ? new Set(arrivals) : null
+  return items.map((item) => ({ type: 'transfer-news' as const, item, ...(arriving?.has(item) ? { arrival: true as const } : {}) }))
 }
 

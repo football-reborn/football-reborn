@@ -135,8 +135,8 @@ function preSign(session: Session, n: Negotiation, wageK: number, years: number,
 /**
  * WM-253: a pre-contract agreed on window day or matchday `day`: the clone stays at his club and a pending transfer with fee
  * 0 waits for the rollover (WM-89), next season's summer window as its window; agreedMatchday the matchday about to be played (19
- * in the winter window). His club's open renewal ends `signed-elsewhere`; the negotiation ends completed with one pre-contract
- * item (WM-113).
+ * in the winter window). His club's open renewal ends `signed-elsewhere` and every other pre-contract talk ends
+ * `chose-other` through closeRivals (WM-92); the negotiation ends completed with one pre-contract item (WM-113).
  */
 function signPreContract(session: Session, n: Negotiation, wageK: number, years: number, day: number): EngineEvent[] {
   const { world } = session
@@ -147,8 +147,7 @@ function signPreContract(session: Session, n: Negotiation, wageK: number, years:
   })
   n.status = 'completed'
   const item: TransferNews = { ...newsItem(world, 'pre-contract', c, c.clubId, n.buyerId, wageK, years), window: w ? windowName(w) : 'season', day, joins }
-  const renewals = openFor(world, c.id).filter((x) => x.kind === 'renewal').flatMap((x) => ended(session, x, 'signed-elsewhere', day))
-  return [...publishNews(world, [item]), updated(n, 'completed'), ...renewals]
+  return [...publishNews(world, [item]), updated(n, 'completed'), ...closeRivals(session, n, day)]
 }
 
 /**
@@ -172,6 +171,7 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
   if (rest.length) world.pendingTransfers = rest
   else delete world.pendingTransfers
   const items: TransferNews[] = []
+  const arrivals: TransferNews[] = []
   const item = (kind: TransferNews['kind'], x: Clone, from: ClubId | null, to: ClubId, fee: number, wage: number, length: number): TransferNews =>
     ({ ...newsItem(world, kind, x, from, to, wage, length), window: at.window, day: 1, feeK: fee })
   for (const t of due) {
@@ -188,7 +188,9 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
       signClone(world, c, t.buyerId)
       signingGain(world, c, t.buyerId)   // WM-244
       c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
-      items.push(item('free-agent', c, null, t.buyerId, 0, t.wageK, t.years))
+      const signed = item('free-agent', c, null, t.buyerId, 0, t.wageK, t.years)
+      items.push(signed)
+      arrivals.push(signed)   // G367: the later-joining deal is welcomed when he arrives
       continue
     }
     if (world.clubs[t.sellerId].finance.budgetK < 0 && !saleKeepsSquad(world, c)) {   // WM-90 reads the budget itself
@@ -202,9 +204,11 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
     signClone(world, c, t.buyerId)
     signingGain(world, c, t.buyerId)   // WM-244
     c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
-    items.push({ ...item('purchase', c, t.sellerId, t.buyerId, t.feeK, t.wageK, t.years), bidders: t.bidders })
+    const bought = { ...item('purchase', c, t.sellerId, t.buyerId, t.feeK, t.wageK, t.years), bidders: t.bidders }
+    items.push(bought)
+    arrivals.push(bought)   // G367: the later-joining purchase is welcomed when he arrives
   }
-  return publishNews(world, items)
+  return publishNews(world, items, arrivals)
 }
 
 /**

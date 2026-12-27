@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { decisionDone, type DecisionAnswer } from '../src/components/decision-done.ts'
-import { formatMoney } from '../src/i18n/t.ts'
+import { formatDayMonth, formatMoney, summerDayDate, winterDayDate } from '../src/i18n/t.ts'
 import type { CloneId, CloneNameView, ClubId, EventView, NegotiationView, TransferItemView } from '../src/worker/protocol.ts'
 
 const NAME: CloneNameView = { firstName: 'Gaël', dnaCode: 'SJB', generation: 1, dnaName: null, dnaPrimeYear: null }
@@ -25,6 +25,7 @@ const negotiation = (over: Partial<NegotiationView> = {}): NegotiationView => ({
 
 const transfer = (over: Partial<TransferItemView> = {}): EventView => ({
   type: 'transfer-news',
+  reveal: 0,
   item: {
     season: 1, window: 'summer', day: 3, kind: 'purchase', cloneId: clone(11), fromClubId: club(1), toClubId: club(2),
     feeK: 5000, wageK: 60, years: 3, name: NAME, fromName: 'Home FC', toName: 'Away FC',
@@ -45,6 +46,11 @@ test('a transfer-news item for the answered clone: a sale out, a signing in, a f
   assert.equal(line([transfer({ kind: 'purchase', fromClubId: club(2), toClubId: club(1), feeK: 5000 })], 'accept'), 'Gaël SJB signed for ₵5.0M')
   assert.equal(line([transfer({ kind: 'free-agent', fromClubId: null, toClubId: club(1), feeK: 0 })], 'accept'), 'Gaël SJB signed')
   assert.equal(line([transfer({ kind: 'pre-agreement', fromClubId: club(1), toClubId: club(2), feeK: 5000 })], 'accept'), 'Deal agreed for Gaël SJB')
+  const summer = formatDayMonth(summerDayDate(1, 1)), winter = formatDayMonth(winterDayDate(1, 1))
+  assert.equal(line([transfer({ kind: 'pre-agreement', fromClubId: club(2), toClubId: club(1), feeK: 5000, joins: { window: 'summer', season: 1 } })], 'accept'), `Deal agreed for Gaël SJB, joins on ${summer}`)
+  assert.equal(line([transfer({ kind: 'pre-contract', fromClubId: club(2), toClubId: club(1), feeK: 0, joins: { window: 'winter', season: 1 } })], 'accept'), `Deal agreed for Gaël SJB, joins on ${winter}`)
+  assert.equal(line([transfer({ kind: 'pre-contract', fromClubId: club(1), toClubId: club(2), feeK: 0, joins: { window: 'winter', season: 1 } })], 'accept'), 'Deal agreed for Gaël SJB')
+  assert.equal(line([transfer({ kind: 'pre-agreement', fromClubId: club(2), toClubId: club(1), feeK: 5000, joins: null })], 'accept'), 'Deal agreed for Gaël SJB')
   assert.equal(line([transfer({ kind: 'renewal', fromClubId: club(1), toClubId: club(1), feeK: 0 })], 'accept'), 'Gaël SJB renewed')
 })
 

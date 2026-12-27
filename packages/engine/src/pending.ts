@@ -1,7 +1,7 @@
 // WM-245: the pending transfers, purchases agreed outside a window that move their clone as the next window opens.
 // What the checks read of them: a club's committed fees, its pending arrivals and departures, and a clone's pending transfer.
 import { clonesLentBy } from './club-index.ts'
-import { WM91 } from './constants.ts'
+import { WM91, WM253 } from './constants.ts'
 import type { CloneId, ClubId } from './ids.ts'
 import type { Clone, PendingTransfer, PendingWindow, World } from './types.ts'
 
@@ -25,6 +25,12 @@ export const joiningCount = (world: World, k: ClubId): number =>
  * out. A caller adds the talks of its own that would take one more.
  */
 export const placesTaken = (world: World, k: ClubId, squad: number): number => squad + joiningCount(world, k) + clonesLentBy(world, k).length
+/**
+ * WM-253: what a clone's score of a pre-contract with club `k` loses to those it has signed: `crowd.per` for each beyond
+ * `crowd.free`, as every one of them was promised a place in next season's squad.
+ */
+export const preContractCrowd = (world: World, k: ClubId): number =>
+  WM253.crowd.per * Math.max(0, pendingArrivals(world, k).filter((p) => p.preContract).length - WM253.crowd.free)
 /** Club `k`'s pending departures, in agreement order. */
 export const pendingDepartures = (world: World, k: ClubId): PendingTransfer[] => pendingTransfers(world).filter((p) => p.sellerId === k)
 /**

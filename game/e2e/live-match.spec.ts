@@ -91,7 +91,8 @@ async function expectKeysFit(page: Page, frame: Frame, at: string, twoRows = fal
   }
 }
 
-/** The words of `locator`'s text that break across two lines: a word's range has its client rects on more than one top (±3 px). */
+/** The words of `locator`'s text that break across two lines: a word's range has its client rects on more than one top (±3 px).
+ *  A row's goals and card beside the name (`row-marks`) are no part of the name's last word. */
 async function brokenWords(locator: Locator): Promise<string[]> {
   return locator.evaluate((el) => {
     const out: string[] = []
@@ -100,6 +101,7 @@ async function brokenWords(locator: Locator): Promise<string[]> {
     const chars: { node: Text; offset: number }[] = []
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const t = n as Text
+      if (t.parentElement?.closest('[data-testid="row-marks"]')) continue
       for (let i = 0; i < t.data.length; i++) chars.push({ node: t, offset: i })
     }
     const text = chars.map((c) => c.node.data[c.offset]).join('')

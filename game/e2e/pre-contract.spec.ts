@@ -204,23 +204,27 @@ test.describe('pre-contracts on the e2e career', () => {
       await expect(talks).toBeVisible()
       await expect(talks).toContainText(parts(en['negotiations.pre-contract'])[0])
       const negotiationId = Number(await talks.getAttribute('data-negotiation'))
-      // his answer on the next window day
-      await settle(p, negotiationId)
-      const phase = await p.getByTestId('home-phase').innerText()
-      await nextWindowDay(p)
-      await homeAfter(p, 600_000)
-      await expect(p.getByTestId('home-phase')).not.toHaveText(phase, { timeout: 60_000 })
-      await toMarket(p)
-      await p.getByTestId('tab-market-negotiations').tap()
-      await openEnded(p)
+      // he hears other clubs for two window days before he answers (WM-253)
       const ended = p.locator(`[data-testid="negotiation-ended"][data-negotiation="${negotiationId}"]`)
+      for (let day = 0; day < 3; day++) {
+        await p.getByTestId('tab-home').tap()
+        await settle(p, negotiationId)
+        const phase = await p.getByTestId('home-phase').innerText()
+        await nextWindowDay(p)
+        await homeAfter(p, 600_000)
+        await expect(p.getByTestId('home-phase')).not.toHaveText(phase, { timeout: 60_000 })
+        await toMarket(p)
+        await p.getByTestId('tab-market-negotiations').tap()
+        await openEnded(p)
+        if (await ended.count()) break
+      }
       await expect(ended).toBeVisible()
       const end = await ended.getAttribute('data-end')
       if (end === 'completed') {
         signed = { id, negotiationId }
         return joining
       }
-      expect(['refused', 'renewed']).toContain(end)
+      expect(['refused', 'renewed', 'chose-other']).toContain(end)
     }
     throw new Error('no clone signed on a pre-contract within 6 tries')
   }

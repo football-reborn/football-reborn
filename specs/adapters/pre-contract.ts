@@ -1,7 +1,7 @@
 // Executes specs/pre-contract.tsv against packages/engine (pre-contracts with another club's clone in his last season;
 // WM-253, with WM-89, WM-97, WM-98, WM-109, WM-111, WM-113 and WM-245). The rows live in packages/engine/test/pre-contract-rows.ts,
 // shared with packages/engine/test/pre-contract.test.ts.
-import { prc001, prc002, prc003, prc004, prc005, prc006, prc007, prc008, prc009 } from '../../packages/engine/test/pre-contract-rows.ts'
+import { prc001, prc002, prc003, prc004, prc005, prc006, prc007, prc008, prc009, prc010, prc011, prc012, prc013, prc014, prc015 } from '../../packages/engine/test/pre-contract-rows.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 
 export const rows: RowExecutors = {
@@ -14,4 +14,10 @@ export const rows: RowExecutors = {
   'PRC-007': prc007,
   'PRC-008': prc008,
   'PRC-009': prc009,
+  'PRC-010': prc010,
+  'PRC-011': prc011,
+  'PRC-012': prc012,
+  'PRC-013': prc013,
+  'PRC-014': prc014,
+  'PRC-015': prc015,
 }

@@ -175,8 +175,8 @@ export interface BoardObjectives {
 }
 /** WM-281's four terms, as last computed. */
 export interface BoardTerms { results: number; place: number; fans: number; money: number }
-/** WM-283: the last review's outcome. */
-export interface BoardReview { season: Season; reached: LevelReached; delta: number }
+/** WM-283: the last review's outcome; `objective` and `confidence` are the reviewed season's objective and the confidence after it (WM-135, optional for old saves). */
+export interface BoardReview { season: Season; reached: LevelReached; delta: number; objective?: ObjectiveLevel; confidence?: number }
 /** WM-280…WM-285: a club's board. */
 export interface Board {
   objectives: BoardObjectives
@@ -187,6 +187,7 @@ export interface Board {
   matches: number             // league matches the current manager has led the club in, across seasons (WM-282's 10)
   worried?: Season            // WM-286: the season the user's board was first worried, at most once a season
   review?: BoardReview
+  finishes?: number[]         // WM-280: the club's last three final league places, latest first, written at the season's review
   sacked: { coachId: CoachId | null; season: Season }[]   // managers it sacked (null: the user's), only those of this season or the one before
   asked: CoachId[]            // WM-285: coach clones asked for the current empty bench
   askedUser: boolean          // WM-285: whether the user was asked for it
@@ -217,7 +218,7 @@ export type LeagueId = number
  */
 export interface SeasonRow { season: Season; clubId: ClubId | null; starts: number; goals: number; ratingTenths?: number }
 export interface TrophyRow { season: Season; competition: Competition }                             // WM-148
-export interface CoachSeasonRow { season: Season; clubId: ClubId | null }                           // WM-238
+export interface CoachSeasonRow { season: Season; clubId: ClubId | null; place?: number; division?: DivisionId }   // WM-238; G366: final place and division
 
 export interface Clone {
   id: CloneId
