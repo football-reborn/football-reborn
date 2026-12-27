@@ -226,6 +226,9 @@ test.describe('the Almanac\'s managers at work', () => {
     await expect(otherKey).toHaveAttribute('data-club', String(otherClubId))
     await expect(otherKey).toHaveAttribute('data-user', 'false')
     await expect(otherKey).toHaveText(otherStored.name)
+    // his line is drawn before the club's rows, which make the page tall enough to scroll
+    await expect(page.getByTestId('squad-list')).toHaveAttribute('data-current', 'true', { timeout: 30_000 })
+    await expect(page.getByTestId('squad-list').locator('li').nth(11)).toBeAttached({ timeout: 30_000 })
     await otherKey.evaluate((e) => e.scrollIntoView({ block: 'start' }))
     const squadAt = await y(page)
     expect(squadAt).toBeGreaterThan(0)
