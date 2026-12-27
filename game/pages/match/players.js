@@ -42,6 +42,7 @@ function keeperOf(s, tau) { return T.figs.find((f) => f.s === s && inGoal(f) && 
 function inGoal(f) { return m.slots[f.s][f.slot] === 'GK' }
 let roles = [], ringFig = null, faceFig = null; const pinned = new Set(), walled = new Set(); // walled: the clones in a free kick's wall this frame
 // to p by time t: as fast as it takes, up to RUSH_MAX
+const ogBy = (act, f) => act.k === 'own-goal' && !!act.og && f === fig(act.og); // the author of the own goal the action ends in: he runs to his touch, not with the clone he marks
 function rush(f, p, t, tau) { if (!f || !onPitch(f, tau) || tau >= f.exitStart) return; f.tx = p.x; f.ty = p.y; f.st = .18; f.ms = clamp(1.4 * Math.hypot(f.x - p.x, f.y - p.y) / Math.max(.12, t - tau), 7, RUSH_MAX) * PACE }
 function nextRun(f, tau) { const R = T.runs, key = f.s * 100 + f.k; let lo = 0, hi = R.length; while (lo < hi) { const md = (lo + hi) >> 1; if (R[md].t <= tau) lo = md + 1; else hi = md } for (let i = lo; i < R.length && R[i].t <= tau + LOOK + 1; i++) if (R[i].key === key) return R[i].at; return null } // where a clone plays the ball next, in the next few seconds
 function applyRuns(tau) { // the clones of the coming moves head for where they will play the ball, early enough to be there when it arrives; looks LOOK_FAR ahead, as runPlan may send a clone with far to run
@@ -303,7 +304,7 @@ function targets(seg, u, B, tau) {
       const k = seg.pr != null ? pressPace(b, a ? { x: a.tx, y: a.ty } : P, (s) => aim(el + s), len - seg.pr - el, st0) : 0; // UI-902: the slowest pace that puts him on the clone PRESS_T before the out, up to the page's top speed (DEC-145)
       set(b, aim(el), lerp(st0, .1, k), lerp(20, RUSH_MS, k));
     }
-    else if (b) set(b, seg.lay ? { x: P.x + (hash(mi * 1000 + seg.ri, seg.n, 5) - .5) * .6, y: P.y - back(act.s) * LAY_D } : { x: P.x + (hash(mi * 1000 + seg.ri, seg.n, 5) - .5) * 1.6, y: P.y - back(act.s) * lerp(2.4, 1.2, clamp(u / .8, 0, 1)) }, .35, 14); // the two close in; the winner comes away with the ball; the marker goal-side of a forward holding the ball up
+    else if (b && !(ogBy(act, b) && pinned.has(b))) set(b, seg.lay ? { x: P.x + (hash(mi * 1000 + seg.ri, seg.n, 5) - .5) * .6, y: P.y - back(act.s) * LAY_D } : { x: P.x + (hash(mi * 1000 + seg.ri, seg.n, 5) - .5) * 1.6, y: P.y - back(act.s) * lerp(2.4, 1.2, clamp(u / .8, 0, 1)) }, .35, 14); // the two close in; the winner comes away with the ball; the marker goal-side of a forward holding the ball up
     if (seg.Ps !== seg.P0 && !(seg.by && el < (seg.tk || 0) && fig(seg.by) === fig(act.sh))) rush(fig(act.sh), { x: seg.Ps.x, y: seg.Ps.y + back(act.s) * .8 }, seg.tPs, tau); // the shooter gets to where he is set up, once he has played the ball himself when he is the one bringing it
     ringFig = a; faceFig = b; label(a, 'ctrl'); label(b, 'face');
   } else if (seg.type === 'travel') {
@@ -389,7 +390,7 @@ function targets(seg, u, B, tau) {
   }
   if (act && breakAct(act) && act.a && act.b) { // the defender drops towards his own goal on the runner's inside
     const R = fig(act.a), D = fig(act.b), drib = T.segs.find((sg) => sg.act === act && sg.type === 'drib' && sg.D && same2(sg.D, D));
-    if (R && D && onPitch(D, tau) && tau < D.exitStart && !D.lying && !(drib && tau >= drib.t0 - 1e-6) && !(seg.type !== 'contest' && pinned.has(D))) { // the duel over, he goes to his next one when his run to it starts
+    if (R && D && !ogBy(act, D) && onPitch(D, tau) && tau < D.exitStart && !D.lying && !(drib && tau >= drib.t0 - 1e-6) && !(seg.type !== 'contest' && pinned.has(D))) { // the duel over, he goes to his next one when his run to it starts
       const ds = 1 - act.s, rf = toFrame(ds, R), l = lerp(rf.l, .5, .25);
       let st = BRK.get(act); if (!st) { st = { d0: toFrame(ds, D).d }; BRK.set(act, st) }
       const targetD = Math.max(.03, st.d0 - .04);

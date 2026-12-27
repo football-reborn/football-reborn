@@ -17,8 +17,12 @@ import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The matches (seed:club index:matchday) of the match scan's sample (scan-N, club N − 1) that hold an own goal: in open play
- *  (scan-27 and scan-13), with a header (scan-11), from a cross (scan-23) and from a corner (scan-28). */
-const SEEDS = 'scan-27:26:1,scan-13:12:2,scan-11:10:2,scan-23:22:4,scan-28:27:4'
+ *  (scan-27, scan-30), on a break one on one with the keeper (scan-12), with a header from a free kick (scan-11) and from a corner
+ *  (scan-19), from a cross (scan-23) and from a throw-in (scan-17). */
+const SEEDS = 'scan-27:26:1,scan-30:29:4,scan-12:11:8,scan-11:10:2,scan-19:18:6,scan-23:22:4,scan-17:16:10'
+/** Matches whose goals from play are made own goals of the marker, each with one scored one on one with the keeper: round him (scan-13,
+ *  scan-18) or with a shot (scan-12, scan-9). */
+const MADE = 'scan-13:12:4,scan-18:17:2,scan-12:11:5,scan-9:8:7'
 
 /** Select match `i`, jump to `at`: 0.1 s after the own goal's touch starts, or 0.6 s into its goal segment. */
 const JUMP_OWN_GOAL = String.raw`(i, at) => {
@@ -41,16 +45,19 @@ let dir = ''
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(20 * 60_000)
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'match-own-goals-'))
-  execFileSync('node', [path.join(ROOT, 'scripts/match-scan.ts'), 'pages', '--seeds', SEEDS, '--out', dir], { stdio: 'inherit' })
-  const keys = JSON.parse(fs.readFileSync(path.join(dir, 'matches.json'), 'utf8')) as string[]
   const ctx = await newChosenContext(browser, { ...PHONE })
   const page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(`file://${path.join(dir, 'matches.html')}`)
-  for (let i = 0; i < keys.length; i++) {
-    const ownGoals = await page.evaluate(`(${OG_PROBE})(${i})`) as ProbeOwnGoal[]
-    results.push({ key: keys[i], ownGoals })
+  for (const [sub, seeds, flags] of [['real', SEEDS, []], ['made', MADE, ['--goals-as-own']]] as const) {
+    const out = path.join(dir, sub)
+    execFileSync('node', [path.join(ROOT, 'scripts/match-scan.ts'), 'pages', '--seeds', seeds, '--out', out, ...flags], { stdio: 'inherit' })
+    const keys = JSON.parse(fs.readFileSync(path.join(out, 'matches.json'), 'utf8')) as string[]
+    await page.goto(`file://${path.join(out, 'matches.html')}`)
+    for (let i = 0; i < keys.length; i++) {
+      const ownGoals = await page.evaluate(`(${OG_PROBE})(${i})`) as ProbeOwnGoal[]
+      results.push({ key: keys[i], ownGoals })
+    }
   }
   await ctx.close()
   expect(errors).toEqual([])
@@ -62,7 +69,7 @@ test('UI-2501: an own goal is drawn as the author\'s touch of a cross or a pass 
   const caseLine = (x: ProbeOwnGoal & { key: string }) => `${x.key} ${x.t}'${x.p ? '+' + x.p : ''} how ${x.how ?? 'none'} side ${x.side} author ${x.author ?? 'none'} touch ${x.touch ?? 'none'} dTouch ${x.dTouch ?? 'none'} bad [${x.bad.join(', ')}]`
   console.log(`UI-2501: ${all.length} own goals`)
   for (const x of all) console.log(`  ${caseLine(x)}`)
-  expect(all.length, 'the matches hold own goals').toBeGreaterThan(0)
+  expect(results.filter((r) => r.ownGoals.length === 0).map((r) => r.key), 'matches with no own goal').toEqual([])
   const shots = process.env.G262_SHOTS
   if (shots) {
     const firstIdx = results.findIndex((r) => r.ownGoals.length > 0)
@@ -70,7 +77,7 @@ test('UI-2501: an own goal is drawn as the author\'s touch of a cross or a pass 
     for (const [tag, dev] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LANDSCAPE]] as const) {
       const ctx = await newChosenContext(browser, { ...dev })
       const page = await ctx.newPage()
-      await page.goto(`file://${path.join(dir, 'matches.html')}`)
+      await page.goto(`file://${path.join(dir, 'real', 'matches.html')}`)
       for (const at of ['touch', 'banner'] as const) {
         const ok = await page.evaluate(`(${JUMP_OWN_GOAL})(${firstIdx}, '${at}')`) as boolean
         if (!ok) { console.log(`UI-2501: no ${at} moment for the screenshot`); continue }

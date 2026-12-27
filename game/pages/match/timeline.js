@@ -252,6 +252,7 @@ function buildMatch(m) {
     for (const row of [r, m.rows[ri + 1]]) if (row) for (const a of row.acts) if (!a.a) a.a = mateNear(a.s, [], ball, tau);
     r.acts.forEach((a, n) => {
       if (a.k === 'own-goal' && a.og && !a.sh) a.sh = a.og; // the author takes the shooter's part, the clone who played the ball in stays in x
+      if (a.k === 'own-goal' && a.og) a.oo = a.rd = undefined; // nobody goes on to beat the keeper: he stays on his line, and the author touches the ball played in
       const next = n < r.acts.length - 1 ? r.acts[n + 1] : (m.rows[ri + 1] ? m.rows[ri + 1].acts[0] : null);
       if (breakAct(a) && a.z0 === undefined) { // a break starts where the ball is won and runs up the pitch in the runner's lane, or in the zone the action ends in when the side keeps it or is fouled
         a.z0 = a.z; const rf = F(a.a), sl = rf && m.slots[a.s][rf.slot], ln = sl && sl !== 'GK' ? (sl[0] === 'L' ? 0 : sl[0] === 'R' ? 2 : 1) : ZLANE[a.z0];
@@ -961,7 +962,9 @@ function buildMatch(m) {
             // straight from a kick-off the shooter may not leave his half before the kick: the ball goes where he can meet it, and he runs on with it (as koOn)
             const koMeet = (p) => { const D0 = hyp(R, p); let x = 0; for (let i = 1; i <= 24; i++) { const xi = D0 * i / 24, Q = toward(R, p, xi), dq = hyp(P0, Q); if (xi / vK + .15 <= spT(dq)) x = xi } const Qf = toward(R, p, x), Qc = carryCap(p, p, R); return clampField(hyp(R, Qf) >= hyp(R, Qc) ? Qf : Qc) }; // further than a carry from where he strikes it: played longer, into his run
             const sP = (p) => (kickoff && !ownOg ? koMeet(p) : th ? clampField(towardM(from, p, THROW_M)) : weak ? outW(p) : p); // a throw-in carries at most THROW_M m
-            const P = sk && strikeAt(a.s, sk, ku, weak ? inW(R) : R, (p) => areaOk(p) && !tooFar(sP(p), p));
+            // an own goal: the ball is played to where its author meets it, OG_PASS m or more from the clone who plays it in, so the author alone is at it
+            const P = ownOg ? strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && hypM(from, p) >= OG_PASS && (!th || hypM(from, p) <= THROW_M)) || strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && (!th || hypM(from, p) <= THROW_M))
+              : sk && strikeAt(a.s, sk, ku, weak ? inW(R) : R, (p) => areaOk(p) && !tooFar(sP(p), p));
             if (P) { Pk = P; Ps = sP(P); cutK = weak && !kickoff }
             else {
               const PsZ = clampField({ x: P0.x + (k3 - .5) * 8, y: P0.y - back(a.s) * 5 }), tg = clamp(hyp(P0, R) / 24, .35, .6) * PACE;
@@ -969,7 +972,7 @@ function buildMatch(m) {
               if (th && hypM(from, Ps) > THROW_M) Ps = clampField(towardM(from, Ps, THROW_M));
               Pk = weak ? intoZone(a.s, a.z, inW(Ps)) : Ps; cutK = weak;
             }
-            const dp = hyp(P0, Ps); t1 = Math.max(spT(dp), kickoff ? hyp(R, Ps) / vK + .3 : 0); loft = dp > 20 ? Math.min(4, dp * .09) : 0;
+            const dp = hyp(P0, Ps); t1 = Math.max(spT(dp), kickoff ? hyp(R, Ps) / vK + .3 : ownOg ? hyp(R, Ps) / V_RUSH : 0); loft = dp > 20 ? Math.min(4, dp * .09) : 0;
           }
           addSeg({ type: 'pass', from, to: Ps, loft, endH, h0: deadK === 'throw-in' ? THROW_H : 0, dur: t1, recv: a.sh, head, setp: deliv && setp ? { ...setp, gatherOnly: true } : null });
           if (crossBall) Pk = Ps;

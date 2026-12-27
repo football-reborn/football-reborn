@@ -28,6 +28,7 @@
 //   node scripts/match-scan.ts carries <dir>                                                    a scan's carries back more than 25 m, one line each
 //   node scripts/match-scan.ts still <dir>                                                      a scan's stretches longer than 3 s with nothing drawn, one line each
 //   node scripts/match-scan.ts pages --seeds seed:club[:n],… [--matchdays 1] --out dir        the page the e2e rows play (UI-448, UI-451, UI-456, UI-476); :n, that career's n-th match alone
+//                                    [--goals-as-own]                                         UI-2501: every goal from play made an own goal
 //                                    [--keeper-lost N]                                         UI-728: the opponent's keeper hurt at minute N with its changes made
 // Needs build/runtime-pack.json.gz (make runtime-pack) and the Chromium that Playwright installs.
 import fs from 'node:fs'
@@ -111,6 +112,15 @@ function writePage(pages: PageMatch[], file: string) {
   fs.writeFileSync(file, assemblePage({ matches, colours: COLOURS }).replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, ''))
 }
 
+/** UI-2501: each goal from play of a match made an own goal of the clone who marked the one on the ball, as the engine records one. */
+function goalsAsOwn(page: PageMatch) {
+  type Act = { k: string; s: number; how?: string; b?: RestartRef | null; sh?: RestartRef | null; x?: RestartRef | null; og?: RestartRef }
+  for (const r of page.rows) for (const a of r.acts as unknown as Act[]) {
+    if (a.k !== 'goal' || !a.b || a.b[0] === a.s || a.how === 'penalty' || a.how === 'free-kick') continue
+    a.k = 'own-goal'; a.og = a.b; a.x = a.x ?? a.sh; a.sh = null
+  }
+}
+
 /** The page the e2e rows play (UI-448, UI-451, UI-456, UI-476): the first `matchdays` followed matches of each career seed:club of `--seeds`. */
 function pagesMode() {
   const out = path.resolve(arg('out', path.join(os.tmpdir(), 'match-scan-pages'))), md = Number(arg('matchdays', '1')), lost = Number(arg('keeper-lost', '0'))
@@ -118,6 +128,7 @@ function pagesMode() {
   const pack = loadPack()
   // seed:club:n takes that career's n-th followed match alone, after the n − 1 before it are played
   const list = arg('seeds', '').split(',').filter(Boolean).flatMap((x) => { const [seed, k, only] = x.split(':'); return only ? seededMatches(pack, seed, Number(k), Number(only), lost).slice(Number(only) - 1) : seededMatches(pack, seed, Number(k), md, lost) })
+  if (process.argv.includes('--goals-as-own')) for (const x of list) goalsAsOwn(x.page)
   writePage(list.map((x) => x.page), path.join(out, 'matches.html'))
   fs.writeFileSync(path.join(out, 'matches.json'), JSON.stringify(list.map((x) => x.key)))
 }

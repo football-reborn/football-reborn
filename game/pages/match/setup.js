@@ -78,6 +78,7 @@ const V_SHAPE = 9 / PACE; // the top speed at which a clone goes to his place in
 const SEEN = 1.2; // how long before a minute starts the page knows at least what it holds (HOST.LEAD, less the time the engine takes to play it)
 const V_RUSH = RUSH_MAX * PACE / 1.4; // the mean pace of a clone who hurries
 const SHAPE_S = 2; // the width in seconds of the Gaussian average that keeps the shape with the play, not each touch, over the samples known by the current minute
+const OG_PASS = 6; // the shortest ball, in metres, played in to the author of an own goal
 const HOLD_D = .9; // how far behind the ball a clone stands to play it
 const RUN_ON = 2.9; // UI-981: the gait cycle of a running figure (f.gait 2), one stride on each foot: the least a break's runner runs on to the ball
 const STEP_OFF = 3.5; // UI-1161: how far, in metres, the clone who cuts out or reads a pass stands from its way when it is played
