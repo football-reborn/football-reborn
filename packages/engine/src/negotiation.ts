@@ -4,13 +4,13 @@
 import { ageOf } from './ageing.ts'
 import { aiEndsLoan, loanCounter, loanPick, loanReservePick, loanScore, onLoanList, ownerYes } from './ai/loans.ts'
 import {
-  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingPrice, askingWindow, bargainChance, bargainRatio, benchNeedHolds, cloneScore, feeAnswer, firstWageOffer, limitBase, marketDay, maxWage, newScan, notForSaleFloorK, opened, preContractPick, refuses, renewalsDue,
-  replacementFor as replacement, reservationPrice, reservationWage, termsAnswer, windowDayOf, type MarketDay, type OpenOptions, type Scan,
+  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingPrice, askingWindow, bargainChance, bargainRatio, benchNeedHolds, cloneScore, feeAnswer, firstWageOffer, floorFactor, limitBase, marketDay, maxWage, newScan, notForSaleFloorK, opened, placeAt, preContractPick, refuses, renewalsDue,
+  replacementFor as replacement, reservationPrice, reservationWage, termsAnswer, termsFloor, windowDayOf, type MarketDay, type OpenOptions, type Scan,
 } from './ai/market.ts'
 import { clonesOfClub, clubIdsOf } from './club-index.ts'
 import { managersOf } from './coach.ts'
 import { WM34, WM39, WM41, WM91, WM97, WM99, WM109, WM110, WM253, WM271, WM272, WM273, WM310 } from './constants.ts'
-import { demand, newsItem, publishNews, releaseKeepsSquad, saleKeepsSquad } from './contracts.ts'
+import { ambitionZ, demand, newsItem, publishNews, releaseKeepsSquad, saleKeepsSquad } from './contracts.ts'
 import type { Derived } from './derived.ts'
 import type { EngineEvent } from './events.ts'
 import { matchdayOf } from './fixtures.ts'
@@ -461,16 +461,30 @@ export function mustWait(world: World, d: Derived, n: Deal): boolean {
 }
 
 /**
- * WM-96, WM-97: personal terms open: the clone asks its demand for its preferred length (its reservation wage on the deadline day).
- * except for a renewal, the clone scores the move (cloneScore, set in `hidden.score`, his main reason in `refusal` when he
- * refuses), and his reservation wage moves × clamp(1 − 0.1 × score, 0.85, 1.2); `talks`, for tests, his taste draw of these
- * talks in place of the seeded one.
+ * WM-96, WM-97: personal terms open: the clone asks its demand for its preferred length (its whole floor on the deadline day).
+ * His reservation wage is drawn and moves × floorFactor(age, z(ambition), place), `place` a renewal's starter or reserve at his
+ * club and null otherwise; a renewal asking more than the present wage `W` brings it down toward `W` by `share` × (rw − W), and
+ * its floor's limit becomes `walkPct`% (`hidden.leastPct`) in place of `leastPct`%; except for a renewal, the clone scores the
+ * move (cloneScore, set in `hidden.score`, his main reason in `refusal` when he refuses), and his reservation wage moves ×
+ * clamp(1 − 0.1 × score, 0.85, 1.2); `talks`, for tests, his taste draw of these talks in place of the seeded one.
  */
 function openTerms(world: World, d: Derived, n: Negotiation, deadline: boolean, memo: MarketDay, talks?: number): void {
-  const dem = demand(world, d, n.cloneId), draws = negotiationDraws(world, n.buyerId, n.cloneId)
-  let rw = reservationWage(dem.wageK, draws.u)
+  const c = world.clones[n.cloneId]
+  const dem = demand(world, d, n.cloneId), draws = negotiationDraws(world, n.buyerId, n.cloneId), z = ambitionZ(c)
+  const place = n.kind === 'renewal' ? (placeAt(d, memo, ownerOf(c)!, c) === 2 ? 'starter' : 'reserve') : null
+  let rw = reservationWage(dem.wageK, draws.u) * floorFactor(ageOf(c, world.season), z, place), leastPct: number = WM97.leastPct
+  if (n.kind === 'renewal' && c.contract && !c.contract.academy) {
+    const W = c.contract.wageK
+    if (dem.wageK > W && rw > W) {
+      let share = c.contract.untilSeason === world.season ? WM97.raise.lastSeason : WM97.raise.later
+      if (z > WM97.ambZ) share *= 0.5
+      rw -= share * (rw - W)
+      leastPct = WM97.walkPct
+      n.hidden.leastPct = leastPct
+    }
+  }
   if (n.kind !== 'renewal') {
-    const scored = cloneScore(world, d, memo, n.buyerId, world.clones[n.cloneId], seasonTaste(world, n.cloneId), talks ?? draws.t)
+    const scored = cloneScore(world, d, memo, n.buyerId, c, seasonTaste(world, n.cloneId), talks ?? draws.t)
     const score = scored.score + (n.kind === 'pre-contract' ? preContractTime(world) : 0), reason = scored.reason   // WM-253
     n.hidden.score = score
     if (score < WM97.refuseBelow) n.refusal = reason
@@ -478,7 +492,7 @@ function openTerms(world: World, d: Derived, n: Negotiation, deadline: boolean, 
   }
   n.stage = 'terms'
   n.hidden.reservationWageK = rw
-  n.terms = { round: 0, demandWageK: dem.wageK, demandYears: dem.years, offerWageK: null, offerYears: null, askWageK: deadline ? Math.ceil(rw) : dem.wageK }
+  n.terms = { round: 0, demandWageK: dem.wageK, demandYears: dem.years, offerWageK: null, offerYears: null, askWageK: deadline ? termsFloor(rw, dem.years, dem.years, dem.wageK, leastPct) : dem.wageK }
 }
 
 /**

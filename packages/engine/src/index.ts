@@ -83,7 +83,7 @@ export {
 } from './lifecycle.ts'
 export { aiUpkeep, emergencyChoice, emergencyNeed, emergencyRole, emergencySign, fieldEleven, marketBlocked, promoteAcademy, signAtDemand } from './ai/transfers.ts'
 export {
-  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingCut, askingPrice, bargainChance, bargainRatio, benchCover, benchGain, benchNeedHolds, buyAge, cloneScore, defaultAskingK, endChance, feeAnswer, firstWageOffer, halveGap, isListed, joinChance, lengthReservation, limitBase, marketAgeFactor,
+  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingCut, askingPrice, bargainChance, bargainRatio, benchCover, benchGain, benchNeedHolds, buyAge, cloneScore, defaultAskingK, endChance, feeAnswer, firstWageOffer, floorFactor, halveGap, isListed, joinChance, lengthAsk, lengthReservation, limitBase, marketAgeFactor,
   listingRefusal, loanListingRefusal, marketDay, maxWage, moveParts, newScan, notForSaleFloorK, phi, placeAt, preContractPick, raiseOffer, refuses, renewalsDue, reservationPrice, reservationWage, talksAllow, termsAnswer, unsettled,
   windowDayOf, windowFactor, wouldStart, yesChance, type BenchCover, type MarketDay, type OpenOptions, type Refusal, type Scan,
 } from './ai/market.ts'

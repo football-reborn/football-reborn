@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 import * as engine from '../../packages/engine/src/index.ts'
 import {
-  WM15, WM18, WM34, WM39, WM91, WM92, WM97, WM99, WM119, WM275, WM310,
+  WM15, WM18, WM34, WM39, WM91, WM92, WM96, WM97, WM99, WM119, WM275, WM310,
   ageOf, ambitionZ, applyCommand, autoLineup, buildDerived, committedK, demand, buildPackIndex, createCareer, draftScore, enterSummary, fairWage, freeAgents,
   fundamentalValue, managersOf, matchdayOf, openingLineups, pendingDecisions, schedule, slotValue, stream, worldHash,
   type Clone, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type PackIndex, type Rejection, type Role,
@@ -633,11 +633,16 @@ function maxWageOf(s: Session, n: Negotiation): number {
 }
 type TermsState = { offerWageK: number; offerYears: number; askWageK: number; round: number; demandWageK: number; demandYears: number }
 /** WM-97 then WM-110: the clone answers the AI buyer's wage offer, and the buyer its counter in the same move. */
-function termsNext(t: TermsState, rw: number, max: number, deadline: boolean) {
-  const floor = rw * (1 + 0.05 * Math.abs(t.offerYears - t.demandYears))
+function termsNext(t: TermsState, rw: number, max: number, deadline: boolean, leastPct: number) {
+  // WM-97: 5% a season off the preferred length, or 6% a season beyond when the preferred is 2 or less, at most 12%; whole floor at least leastPct% of the demand and WM-96's minimum
+  const length = t.demandYears <= WM97.long.preferredMax && t.offerYears > t.demandYears
+    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (t.offerYears - t.demandYears)) / 100)
+    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(t.offerYears - t.demandYears))
+  const floor = Math.max(Math.floor(length), Math.ceil((leastPct / 100) * t.demandWageK), WM96.min)
   if (t.offerWageK >= floor) return { completed: t.offerWageK }
-  if (t.offerWageK < 0.6 * t.demandWageK || t.round >= 3) return { close: 'terms' as const }
-  const ask = deadline ? Math.ceil(floor) : Math.ceil(Math.max(floor, t.askWageK - (t.askWageK - t.offerWageK) / 2))
+  if (t.offerWageK < (WM97.walkPct / 100) * t.demandWageK || t.round >= WM97.offers) return { close: 'terms' as const }
+  const halved = Math.ceil(Math.max(floor, t.askWageK - (t.askWageK - t.offerWageK) / 2))
+  const ask = deadline ? floor : Math.max(floor, Math.min(halved, engine.lengthAsk(t.demandWageK, t.offerYears, t.demandYears)))
   if (ask <= max) return { completed: ask }
   if (deadline) return { close: 'terms' as const }
   return { ask, offer: Math.max(t.offerWageK, Math.floor(t.offerWageK + (Math.min(ask, max) - t.offerWageK) / 2)), round: t.round + 1 }
@@ -930,7 +935,7 @@ export const rows: RowExecutors = {
         for (const n of negs(r).filter((x) => x.kind === 'renewal' && (x.openedDay === day || before.has(x.id)))) {
           const pre = n.openedDay === day ? firsts.get(n.cloneId)! : before.get(n.id)!
           if (n.openedDay === day) { maxes.set(n.id, maxWageOf(r, n)); assert.ok(pre, `renewal of ${n.cloneId} expected`) }
-          const want = termsNext(pre, n.hidden.reservationWageK!, maxes.get(n.id)!, deadline)
+          const want = termsNext(pre, n.hidden.reservationWageK!, maxes.get(n.id)!, deadline, n.hidden.leastPct ?? WM97.leastPct)
           branches.add(Object.keys(want).join())
           assertTerms(r, n, want, `day ${day}, renewal ${n.id}`)
         }

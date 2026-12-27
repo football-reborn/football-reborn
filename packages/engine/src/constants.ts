@@ -325,15 +325,26 @@ export const WM94 = {
  */
 export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, floorPlusK: 12_000, aiMarks: 2, aiMarkAge: 31 } as const
 /**
- * WM-97: rw = demand × U(rwLo, rwHi) × (1 + `lengthPct`% per season off the preferred length); the clone walks away from an
- * offer below `walkPct`% of the demand or after the buyer's `offers`th; a clone with z(ambition) above `ambZ` is unsettled with
- * starts below `playPct`% of the matchdays of this season and the last, and refuses to renew. `idle`: a clone's idle factor
- * clamp(1 − his starts share / `share`, 0, 1), the share over the matchdays played once `fromMatchday` are (19 in the winter
- * window), else the last season's over 38 when the season is later than 1, 0 for a free agent, a clone on loan or one who
- * joined this season; his place now counts × (1 − idle) and a negative level part × (1 − `level` × idle).
+ * WM-97: rw = demand × U(rwLo, rwHi) × floorFactor × length, its whole floor rounded down to the k and held at or above
+ * `leastPct`% of the demand and WM-96's minimum; the clone walks away from an offer below `walkPct`% of the demand or after the
+ * buyer's `offers`th; a clone with z(ambition) above `ambZ` is unsettled with starts below `playPct`% of the matchdays of this
+ * season and the last, and refuses to renew. `floor`: floorFactor = 1 − cut / 100, cut =
+ * min(`ageMax`, `agePct` × max(0, age − `ageFrom` + 1))% plus `starterPct`% for a starter of his club's current auto-lineup in a
+ * renewal, or `reservePct`% for a reserve there aged `ageFrom` or more, the whole cut halved when z(ambition) > `ambitious`.
+ * `long`: length is 1 + `lengthPct`% per season between the offered and preferred lengths, except when the preferred length is
+ * `preferredMax` or less and the offer is longer, when each season beyond it takes `pct`% off, at most `max`%. `raise`: a
+ * renewal asking more than the present wage `W` brings rw down by `share` × (rw − W), `lastSeason` when the contract ends this
+ * season and `later` when it runs later, halved when z(ambition) > `ambZ`, and then the floor's limit is `walkPct`% in place of
+ * `leastPct`%; a youth agreement has no present wage. `idle`: a clone's
+ * idle factor clamp(1 − his starts share / `share`, 0, 1), the share over the matchdays played once `fromMatchday` are (19 in
+ * the winter window), else the last season's over 38 when the season is later than 1, 0 for a free agent, a clone on loan or one
+ * who joined this season; his place now counts × (1 − idle) and a negative level part × (1 − `level` × idle).
  */
 export const WM97 = {
-  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, offers: 3, ambZ: 0.5, playPct: 30, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
+  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, leastPct: 70, offers: 3, ambZ: 0.5, playPct: 30, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
+  floor: { ageFrom: 30, agePct: 2, ageMax: 10, starterPct: 5, reservePct: 5, ambitious: 0.5 },
+  long: { preferredMax: 2, pct: 6, max: 12 },
+  raise: { lastSeason: 0.25, later: 0.5 },
   // the clone's score of a move, S = place + level + wage + move + past + taste; he refuses below `refuseBelow`, and his
   // reservation wage moves × clamp(1 − `rwPer` × S, `rwMin`, `rwMax`). Place: `weight` × clamp(1 + z(ambition), 0, 2) × its age
   // weight × (his place at the buyer − his place now), a starter 2, a slot's bench cover 1, otherwise 0; level: `weight` × clamp(1 +

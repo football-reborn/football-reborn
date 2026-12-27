@@ -104,7 +104,7 @@ export const holdsMarks = (m: MarksMatch): boolean => m.goals >= 2 && ['goal', '
 /** The followed matches UI-473 reads, by seed and matchday. */
 export const RULE_MATCHES: readonly (readonly [string, number])[] = [['e2e-1', 1], ['e2e-2', 1], ['e2e-3', 1], ['e2e-1', 6], ['e2e-6', 1]]
 /** The seed that held when this was last run; another is found when it no longer does. */
-export const KNOWN_OPEN_SEED = 'e2e-4'
+export const KNOWN_OPEN_SEED = 'e2e-45'
 export interface Shorts { filled: number; open: number }
 /** The `short` events of `match`: how many were filled at a later stop (the clone named again as the one a change takes off) and how many never. */
 export function shorts(match: PageMatch): Shorts {
@@ -118,7 +118,7 @@ export interface MarksCheckMatch { seed: string; md: number; match: PageMatch; s
 export interface MarksPlan { matches: MarksCheckMatch[]; extra: MarksCheckMatch[]; seen: Shorts; openFrom: string | null; filledFrom: string | null; extraMs: number }
 
 /** UI-473's matches: RULE_MATCHES, then matchday 1 of `known` and e2e-4…e2e-<max> until both a filled and an open short are seen. */
-export function marksPlan(known = KNOWN_OPEN_SEED, max = 40): MarksPlan {
+export function marksPlan(known = KNOWN_OPEN_SEED, max = 60): MarksPlan {
   const matches: MarksCheckMatch[] = [], extra: MarksCheckMatch[] = [], seen = { filled: 0, open: 0 }
   let openFrom: string | null = null, filledFrom: string | null = null, extraMs = 0
   const add = (seed: string, md: number, list: MarksCheckMatch[]) => {

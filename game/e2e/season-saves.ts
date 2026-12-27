@@ -6,7 +6,7 @@
 // season 1's summary, at the season's end before the rollover (`career-903`); `draft` is season 2's youth draft after season 1's
 // end, the user's club on the clock, with what the engine's Auto-pick drafts there and the prospects it leaves at the user's next
 // turn, played on a copy of the saved world as the game's worker reads it. The code of the tree that runs it plays and saves the
-// career, so the run on main's code places a save main's game opens. One play serves every spec of a run: Playwright's single
+// career, so the run on main's code places a save main's game opens. One play a seed serves every spec of a run: Playwright's single
 // worker keeps the module, and so the promise.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,7 +24,7 @@ import { writeSave, type CareerPointer, type SnapshotRecord } from '../src/persi
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 // e2e-2: on e2e-1 the board sacks the user at season 1's review, so the youth draft that follows holds no club of his
-const SEED = 'e2e-2'
+const DEFAULT_SEED = 'e2e-2'
 
 /** A save as the device's store holds it. */
 export interface Saved {
@@ -80,7 +80,7 @@ const draftOf = (s: Session): YouthDraftView | null =>
   (s.world.phase.kind === 'season-end' && s.world.phase.stage.name === 'youth-draft' ? runQuery(s, { type: 'youth-draft' }) as YouthDraftView : null)
 const prospectsOf = (v: YouthDraftView): Prospect[] => v.prospects.map((r) => ({ cloneId: r.cloneId, role: r.role as Prospect['role'] }))
 
-async function play(): Promise<SeasonSaves> {
+async function play(SEED: string): Promise<SeasonSaves> {
   const runtime = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'build/runtime-pack.json.gz'))).toString('utf8')) as RuntimePack
   const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/almanac/clubs.json'), 'utf8')) as AlmanacClubs
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/official-almanac.json'), 'utf8')) as Record<string, string>
@@ -135,9 +135,12 @@ async function play(): Promise<SeasonSaves> {
   return { userClubId: w.userClubId!, clubs: worldClubs, late, last, summary, draft: { ...saved, prospects, autoPick: picked, afterAuto: prospectsOf(next), nextRound: next.round + 1 } }
 }
 
-let played: Promise<SeasonSaves> | null = null
-/** The career's three saves, played once a run. */
-export const seasonSaves = (): Promise<SeasonSaves> => (played ??= play())
+const played = new Map<string, Promise<SeasonSaves>>()
+/** The saves of the career on `seed`, played once a run. */
+export function seasonSaves(seed = DEFAULT_SEED): Promise<SeasonSaves> {
+  if (!played.has(seed)) played.set(seed, play(seed))
+  return played.get(seed)!
+}
 
 /**
  * Places the save's records in the device's store, as the game's worker writes them (card-moves.spec.ts places its own alike). A

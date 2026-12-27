@@ -315,7 +315,8 @@ export function car057(): void {
   }
   // a free agent's signing the user opened, with the clone's counter waiting, is answered by aiTerms at maxWage
   {
-    const s = afterDraft('car-057-0', 0), user = s.world.userClubId!, cloneId = 409 as CloneId   // a midfielder, for the same reason
+    // a free agent with a demand above the least wage (id 50, 6k a matchday): an offer at 70% of it is below the 70% floor and above 60%
+    const s = afterDraft('car-057-0', 0), user = s.world.userClubId!, cloneId = 50 as CloneId
     const d = demand(s.world, s.derived, cloneId)
     ok(s, { type: 'open-negotiation', cloneId, wageK: Math.max(3, Math.floor(d.wageK * 0.7)), years: d.years })
     ok(s, { type: 'advance-window-day' })

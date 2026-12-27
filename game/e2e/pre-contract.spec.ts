@@ -5,21 +5,20 @@
 // user's own clones that another club signs is marked as leaving on a free while he still plays. The clone answers at or above his
 // reservation wage with a yes (WM-97: at most 1.14 times his demand), so the offer at 1.2 times his demand for his preferred length
 // is a yes unless he refuses the club as the talks open; a refusal tries the next clone. A board that sacks the user: the career
-// takes the first offer, as a user who goes on managing does, and the winter window's pre-contracts are his new club's. On 0.6.7's
-// engine e2e-1's season 1 has no pre-contract out of the user's clubs (his board sacks him after matchdays 13 and 30); e2e-10's
-// keeps him and has four of his clones signed on pre-contracts in the winter window. `G117_SHOTS=<folder>` saves each screen as
-// `<screen>-<phone|landscape|portrait>.png`.
+// takes the first offer, as a user who goes on managing does, and the winter window's pre-contracts are his new club's. Seed e2e-22's
+// board keeps the user through season 1 and other clubs sign three of his clones on pre-contracts in the winter window (0.8.11).
+// `G117_SHOTS=<folder>` saves each screen as `<screen>-<phone|landscape|portrait>.png`.
 import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { contractEnd } from '../src/i18n/t.ts'
 import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { answerDecisions, homeAfter, inWindow, lineupAutoPick, nextWindowDay, openEnded, openOwnSquad, playMatchday, runStarted, takeJobOffer, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, nextWindowDay, openEnded, openFilters, openOwnSquad, playMatchday, runStarted, takeJobOffer, toHome } from './flow.ts'
 import { newChosenContext } from './context.ts'
 import { atSizesOf, cut } from './layout.ts'
 
-const SEED = 'e2e-10'
+const SEED = 'e2e-22'
 const SIZES = [
   { tag: 'phone', size: PHONE.viewport },
   { tag: 'landscape', size: MATEPAD_LANDSCAPE.viewport },
@@ -49,6 +48,19 @@ async function toMarket(p: Page, oldest = false): Promise<void> {
   if (await head.getAttribute('data-desc') !== 'true') await head.getByTestId('sort-age').tap()
   await expect(head).toHaveAttribute('data-desc', 'true')
   await expect(list.locator('[data-testid^="row-clone-"]').first()).toHaveAttribute('data-age', /^3\d$/)
+}
+
+/** The Market's Contract ending filter on: the list draws only the rows near the screen, so without it few of them are in their last season. */
+async function onlyEnding(p: Page): Promise<void> {
+  await openFilters(p, 'market')
+  const check = p.getByTestId('check-market-expiring'), count = p.getByTestId('market-count')
+  if (!(await check.isChecked())) {
+    const before = await count.getAttribute('data-count')
+    await check.tap()
+    await expect(check).toBeChecked()
+    await expect(count).not.toHaveAttribute('data-count', before!)
+  }
+  await closeFilters(p, 'market')
 }
 
 /** The ids of the Market search's first rows of clones at a club, in the list's order. */
@@ -145,14 +157,17 @@ test.describe('pre-contracts on the e2e career', () => {
     await expect(p.getByTestId('home-phase')).toContainText(winter)
   }
 
-  /** The Market search's first clone of another club in his last season whose Offer sheet has a Free in summer tab, not in `tried`; his card left open. */
+  /** With the Contract ending filter, the Market search's first clone of another club in his last season who may be bought now and whose Offer sheet has a Free in
+   * summer tab, not in `tried`; his card left open. A clone who moved this season reads Offer for next season, and is passed over. */
   async function offering(tried: ReadonlySet<number> = new Set()): Promise<number> {
     await toMarket(p, true)
+    await onlyEnding(p)
     for (const id of (await atClubs(p)).filter((x) => !tried.has(x)).slice(0, 40)) {
       if (!(await p.getByTestId(`row-clone-${id}`).isVisible())) continue   // a row the list no longer draws
       await openCard(p, id)
-      if (await p.getByTestId('card-until').innerText() === last() && await p.getByTestId('btn-card-offer').isVisible()) {
-        await p.getByTestId('btn-card-offer').tap()
+      const offer = p.getByTestId('btn-card-offer')
+      if (await p.getByTestId('card-until').innerText() === last() && await offer.isVisible() && await offer.textContent() === en['card.offer']) {
+        await offer.tap()
         const sheet = p.getByTestId('offer-sheet')
         await expect(sheet).toBeVisible()
         if (await sheet.getByTestId('tab-offer-free').isVisible()) {
@@ -165,7 +180,7 @@ test.describe('pre-contracts on the e2e career', () => {
       }
       await p.getByTestId('btn-card-close').tap()
     }
-    throw new Error('no clone of another club in his last season with a Free in summer tab among the first 40 rows')
+    throw new Error('no clone of another club in his last season with a Free in summer tab among the first rows of the Contract ending filter')
   }
 
   /**
@@ -337,6 +352,7 @@ test.describe('pre-contracts on the e2e career', () => {
     for (let n = 0; n < 40; n++) {
       await openOwnSquad(p)
       if (await leaving.count()) break
+      expect(await p.getByTestId('tab-continue').getAttribute('data-action'), 'a clone of the user\'s signed by another club before the season ends').not.toBe('continue')
       await step(p)
     }
     await openOwnSquad(p)

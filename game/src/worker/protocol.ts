@@ -80,6 +80,18 @@ export const CUP_DATES = { leagueCup: [2, 6, 11, 17, 24, 38], groups: [3, 5, 8, 
 /** WM-99: the wage a negotiation command takes, in k a matchday, and the contract's length in years. */
 export const WAGE_K = { min: 3, max: 1000000 } as const
 export const CONTRACT_YEARS = { min: 1, max: 5 } as const
+/**
+ * WM-97: the clone's ask for an offered length, in whole k a matchday, as the engine's `lengthAsk`: 5% a season off the
+ * preferred length, or 6% less a season beyond it when the preferred length is 2 or less and the offer is longer, at most 12%,
+ * at least WM-96's minimum (WM99.wage.min). The UI reads this file alone (P3), so the formula is kept here and held equal to the
+ * engine's by game/test/wage.test.ts.
+ */
+export const lengthAsk = (demandK: number, years: number, preferred: number): number => {
+  const factor = preferred <= 2 && years > preferred
+    ? 1 - Math.min(12, 6 * (years - preferred)) / 100
+    : 1 + 0.05 * Math.abs(years - preferred)
+  return Math.max(WAGE_K.min, Math.round(demandK * factor))
+}
 /** WM-91: the days of each window; the last is the deadline day. */
 export const WINDOW_DAYS = { summer: 21, winter: 10 } as const
 /** WM-214, DEC-69: the competition of the summer friendlies, after the six cups; a friendly's match view has matchday 0. */

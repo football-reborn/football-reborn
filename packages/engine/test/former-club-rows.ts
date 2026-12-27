@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 
 import {
-  WM39, WM91, WM97, WM253, ageOf, applyCommand, buildDerived, buildPackIndex, cloneScore, createCareer, demand, inTalks, joinChance, marketDay,
+  WM39, WM91, WM97, WM253, ageOf, ambitionZ, applyCommand, buildDerived, buildPackIndex, cloneScore, createCareer, demand, floorFactor, inTalks, joinChance, marketDay,
   managersOf, negotiationDraws, openNegotiation, preContractPeriod, preContractTime, preContractable, reservationWage, runQuery, seasonTaste,
   type Clone, type ClubId, type Command, type DnaId, type EngineEvent, type Negotiation, type Session, type World,
 } from '../src/index.ts'
@@ -60,7 +60,8 @@ function checkTerm(copies: Copies, buyer: ClubId, x: Clone, extra: number, what:
   near(copies.otherClub.n.hidden.score!, base + extra, `${what}: his legend at a third club only`)
   near(copies.otherDna.n.hidden.score!, base + extra, `${what}: another legend at the buyer`)
   const s = copies.none.s
-  const rw0 = reservationWage(demand(s.world, s.derived, x.id).wageK, negotiationDraws(s.world, buyer, x.id).u)
+  const floor = floorFactor(ageOf(x, s.world.season), ambitionZ(x), null)
+  const rw0 = reservationWage(demand(s.world, s.derived, x.id).wageK, negotiationDraws(s.world, buyer, x.id).u) * floor
   for (const [name, r] of Object.entries(copies)) {
     const score = r.n.hidden.score!
     const expected = rw0 * Math.min(WM97.rwMax, Math.max(WM97.rwMin, 1 - WM97.rwPer * score))
@@ -84,7 +85,7 @@ const otherClone = (w: World, x: Clone) => Object.values(w.clones).find((c) => c
 /**
  * NEG-040 (WM-97): a purchase, by the user's club and by an AI club of a clone of the user's, scores the past term + 0.3
  * when the clone's dnaId is listed at the buyer, not when it is listed at a third club only or another clone's dnaId is listed
- * at the buyer; his reservation wage follows the score and is 3% of reservationWage(demand, u) lower with the term.
+ * at the buyer; his reservation wage follows the score and the age floor and is 3% of reservationWage(demand, u) × floor lower with the term.
  */
 export function neg040(): void {
   const base = summer('neg-040'), w0 = base.world, user = w0.userClubId!

@@ -311,7 +311,7 @@ const negotiation = obj<Negotiation>({
   })),
   loan: opt(obj<NonNullable<Negotiation['loan']>>({ round: pos, offer: loanShare, counter: nullable(loanShare) })),   // WM-271
   hidden: obj<Negotiation['hidden']>({
-    reservationK: nullable(num), reservationWageK: nullable(num), limitK: nullable(num), need: nullable(marketNeed), score: opt(num), notForSale: opt(yes), floorK: opt(num),
+    reservationK: nullable(num), reservationWageK: nullable(num), limitK: nullable(num), need: nullable(marketNeed), score: opt(num), leastPct: opt(num), notForSale: opt(yes), floorK: opt(num),
   }),
   refusal: opt(refusal), deadlineAnswers: opt(obj<NonNullable<Negotiation['deadlineAnswers']>>({ buyer: nat, other: nat })),
   openedOnMatchday: opt(yes), waiting: opt(obj<NonNullable<Negotiation['waiting']>>({ wageK: nnum, years: nat, place: opt(pos), share: opt(loanShare) })),

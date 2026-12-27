@@ -481,6 +481,7 @@ export interface Negotiation {
     limitK: number | null
     need: MarketNeed | null
     score?: number                    // WM-97: the clone's score of the move, set as personal terms open (not for a renewal)
+    leastPct?: number                 // WM-97: the renewal's floor limit in percent of the demand (WM97.walkPct); absent reads WM97.leastPct
     notForSale?: true                 // WM-95: the bid opened on a clone marked Not for sale, so its raises keep his floor
     floorK?: number                   // WM-93: with notForSale, his floor on the day the bid opened, under which an AI seller ends the talks
   }

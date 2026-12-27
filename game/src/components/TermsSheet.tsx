@@ -1,6 +1,7 @@
 // TermsSheet (DEC-89, WM-97): the personal terms of a renewal, a purchase once its fee is agreed, a free agent's signing or a
 // pre-contract. It shows the clone's demand, the user's last offer and the clone's last counter, a wage a season typed in k or
-// stepped by 5% of the demand, and the length from 1 to 5 years. Offer, Counter, Accept and the walk-away send ordinary commands,
+// stepped by max(1, round(2% of the demand)) k a matchday, and the length from 1 to 5 years; while the user has not offered, the
+// demand and the wage field follow the clone's ask for the selected length (WM-97). Offer, Counter, Accept and the walk-away send ordinary commands,
 // so a rejection's copy shows on the sheet; Offer and Counter carry what they send in `data-k` and `data-years`.
 //
 // WM-99: on the user's turn the walk-away key reads End talks; on the other side's turn the sheet shows the waiting line, Back and
@@ -27,12 +28,12 @@ import { useNav } from '../app/screens.ts'
 import { useCareer } from '../stores/career.ts'
 import { useMarket } from '../stores/market.ts'
 import { useNames } from '../stores/names.ts'
-import { CONTRACT_YEARS, type CloneId, type CloneNameView, type NegotiationView } from '../worker/protocol.ts'
+import { CONTRACT_YEARS, WAGE_K, lengthAsk, type CloneId, type CloneNameView, type NegotiationView } from '../worker/protocol.ts'
 import { lineWithName } from './CardName.tsx'
 import { AcceptRefused, DealFacts, talksTitle } from './DealFacts.tsx'
 import { errorText } from './ErrorPanel.tsx'
 import { NextSeasonNote } from './NextSeasonNote.tsx'
-import { matchdayK, seasonK, wageStep, wageText } from './wage.ts'
+import { followsLength, matchdayK, openingWageK, seasonK, wageStep, wageText } from './wage.ts'
 
 const YEARS = Array.from({ length: CONTRACT_YEARS.max - CONTRACT_YEARS.min + 1 }, (_, i) => CONTRACT_YEARS.min + i)
 
@@ -81,18 +82,29 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   const countered = mine && terms.offerWageK !== null
   // his ask is shown once it differs from his demand: after his counter, or on the deadline day (WM-91)
   const asks = mine && (countered || terms.askWageK !== terms.demandWageK)
-  const [season, setSeason] = useState(() => seasonK(mine ? terms.askWageK : demandWageK))
+  // WM-97: while the user has made no offer, the demand line and the wage field follow the ask for the selected length; the
+  // deadline day's own ask, below his demand, stays as it is
+  const beforeOffer = followsLength(terms, asks)
   // a renewal before the contract's last season ends in that season or later, so its length is at least the seasons to that one
   const now = useCareer.getState().career?.season ?? null
   const until = negotiation ? (negotiation.kind === 'renewal' ? negotiation.facts?.row.contractEnd ?? null : null) : renewsUntil
   const early = until !== null && now !== null && until > now
   const minYears = early ? Math.max(CONTRACT_YEARS.min, until - now) : CONTRACT_YEARS.min
-  const [years, setYears] = useState(() => Math.max(terms?.offerYears ?? demandYears, minYears))
+  const initYears = Math.max(terms?.offerYears ?? demandYears, minYears)
+  const [season, setSeason] = useState(() => seasonK(openingWageK(terms, asks, demandWageK, initYears, demandYears)))
+  const [years, setYears] = useState(() => initYears)
+  const [edited, setEdited] = useState(false)
   const [sent, setSent] = useState(false)
   const back = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (!panel) back.current?.focus() }, [panel])
-  const step = wageStep(seasonK(demandWageK))
+  const step = wageStep(demandWageK)
   const wageK = matchdayK(season)
+  const demandK = beforeOffer ? lengthAsk(demandWageK, years, demandYears) : demandWageK
+  const demandShownYears = beforeOffer ? years : demandYears
+  const chooseYears = (n: number) => {
+    setYears(n)
+    if (beforeOffer && !edited) setSeason(seasonK(lengthAsk(demandWageK, n, demandYears)))
+  }
   const send = async (body: Parameters<typeof command>[0], close: boolean) => {
     setSent(true)
     if (await command(body) && close) onClose()
@@ -134,7 +146,7 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
         {pre && <p className="m-0 mb-3" data-testid="terms-pre-contract">{t('terms.pre-contract')}</p>}
         <dl className="contract-facts m-0 mb-3">
           <dt className="t-label text-muted">{t('terms.demand')}</dt>
-          <dd className="m-0" data-testid="terms-demand" data-k={seasonK(demandWageK)} data-years={demandYears}>{t('terms.wage-for', { wage: wageText(demandWageK), years: yearsText(demandYears) })}</dd>
+          <dd className="m-0" data-testid="terms-demand" data-k={seasonK(demandK)} data-years={demandShownYears}>{t('terms.wage-for', { wage: wageText(demandK), years: yearsText(demandShownYears) })}</dd>
           {terms?.offerWageK != null && terms.offerYears != null && <>
             <dt className="t-label text-muted">{t(sale ? 'terms.their-offer' : 'terms.your-offer', { club: other })}</dt>
             <dd className="m-0" data-testid="terms-offer" data-k={seasonK(terms.offerWageK)}>{t('terms.wage-for', { wage: wageText(terms.offerWageK), years: yearsText(terms.offerYears) })}</dd>
@@ -160,18 +172,18 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
         {!waits && !sale && !waiting && <>
         <label className="t-label text-muted" htmlFor="terms-wage">{t('terms.wage')}</label>
         <div className="mb-1 mt-1 flex items-center gap-2">
-          <button type="button" className="btn" data-testid="btn-terms-less" aria-label={t('terms.wage-less')} disabled={busy} onClick={() => setSeason((s) => Math.max(0, s - step))}>−</button>
+          <button type="button" className="btn" data-testid="btn-terms-less" aria-label={t('terms.wage-less')} disabled={busy} onClick={() => { setEdited(true); setSeason((s) => Math.max(seasonK(WAGE_K.min), s - step)) }}>−</button>
           <input
             id="terms-wage" className="field t-data min-w-0 flex-1" data-testid="input-terms-wage" type="number" inputMode="numeric" min={0} step={10}
-            value={Number.isFinite(season) ? season : ''} onChange={(e) => setSeason(e.target.value === '' ? 0 : Number(e.target.value))}
+            value={Number.isFinite(season) ? season : ''} onChange={(e) => { setEdited(true); setSeason(e.target.value === '' ? 0 : Number(e.target.value)) }}
           />
-          <button type="button" className="btn" data-testid="btn-terms-more" aria-label={t('terms.wage-more')} disabled={busy} onClick={() => setSeason((s) => s + step)}>+</button>
+          <button type="button" className="btn" data-testid="btn-terms-more" aria-label={t('terms.wage-more')} disabled={busy} onClick={() => { setEdited(true); setSeason((s) => s + step) }}>+</button>
         </div>
         <p className="t-label m-0 mb-1 text-muted" id="terms-years-label">{t('terms.years')}</p>
         <div className="chips mb-3" role="group" aria-labelledby="terms-years-label">
           {YEARS.map((n) => (
             <button key={n} type="button" className="btn chip" data-testid={`btn-terms-years-${n}`} aria-pressed={years === n} aria-label={yearsText(n)}
-              disabled={n < minYears} aria-describedby={early ? 'terms-extends' : undefined} onClick={() => setYears(n)}>{n}</button>
+              disabled={n < minYears} aria-describedby={early ? 'terms-extends' : undefined} onClick={() => chooseYears(n)}>{n}</button>
           ))}
         </div>
         {early && (

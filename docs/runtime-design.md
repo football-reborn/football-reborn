@@ -1895,8 +1895,8 @@ function refuses(world: World, d: Derived, n: Negotiation, buyerLineup: () => Li
    cover, under WM-41's minimums and its budget and unless it has an open or agreed purchase of him; the day's
    market day is built after those returns.
    On the deadline day no negotiation opens; an offer made the day before is answered at the
-   reservation figures (the seller counters ⌈R⌉, the clone asks ⌈rw⌉ for the length offered, and
-   terms that open that day ask ⌈rw⌉ at the preferred length), the user may accept on the deadline
+   reservation figures (the seller counters ⌈R⌉, the clone asks his whole floor for the length offered (WM-97), and
+   terms that open that day ask that floor at the preferred length), the user may accept on the deadline
    day itself, and a counter made on it is never answered. Leaving the deadline day closes every
    negotiation still open (`deadline`) and deletes `world.market`.
 4. The reservation price R is set when a purchase opens, from the seller's current auto-lineup and

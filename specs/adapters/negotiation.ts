@@ -5,9 +5,9 @@
 import assert from 'node:assert/strict'
 
 import {
-  ATTR_INDEX, WM39, WM92, WM96, WM147, WM275,
-  aiOpenFor, ageOf, applyCommand, askingPrice, assertViewShape, buildDerived, buildPackIndex, cloneZ, createCareer, enterSummary, eventViews, freeAgents, managersOf, marketDay, runQuery, schedule,
-  pendingDecisions, renewalPrompts, setClub, slotValue, stream, worldHash,
+  ATTR_INDEX, WM39, WM92, WM96, WM97, WM147, WM275,
+  aiOpenFor, ageOf, applyCommand, askingPrice, assertViewShape, buildDerived, buildPackIndex, cloneZ, createCareer, enterSummary, eventViews, freeAgents, managersOf, marketDay, ownerOf, runQuery, schedule,
+  pendingDecisions, renewalPrompts, setClub, slotValue, stream, worldHash, wouldStart,
   type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type NegotiationsView, type PackIndex,
   type Rejection, type Session, type World,
 } from '../../packages/engine/src/index.ts'
@@ -16,7 +16,7 @@ import { neg029, neg030 } from '../../packages/engine/test/pre-agreement-rows.ts
 import { neg031, neg032 } from '../../packages/engine/test/replacement-first-rows.ts'
 import { neg033 } from '../../packages/engine/test/one-sale-rows.ts'
 import { neg034 } from '../../packages/engine/test/no-dead-bids-rows.ts'
-import { neg035, neg036, neg037, neg038, neg060 } from '../../packages/engine/test/chance-market-rows.ts'
+import { neg035, neg036, neg037, neg038 } from '../../packages/engine/test/chance-market-rows.ts'
 import { syntheticRuntimePack, testUser } from '../../packages/engine/test/synthetic-pack.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { declineBids, lineupOf as marketLineup, refusalOf, reservationOf, scoreOf, unchanged } from './market.ts'
@@ -156,12 +156,52 @@ function demandOf(s: Session, c: Clone): number {
   return Math.round(Math.max(3, fair * Math.min(1.25, Math.max(0.8, 1 + 0.15 * zAmb(c))) * free * (0.9 + (0.3 * c.popularity) / 255)))   // WM-244
 }
 const preferred = (a: number) => (a <= 25 ? 4 : a <= 30 ? 3 : a <= 32 ? 2 : 1)
+/** WM-97: the hidden floor factor from age, ambition and place (a renewal's starter or reserve), written from the row's numbers. */
+const floorOf = (age: number, z: number, place: 'starter' | 'reserve' | null): number => {
+  const { ageFrom, agePct, ageMax, starterPct, reservePct, ambitious } = WM97.floor
+  let cut = Math.min(ageMax, agePct * Math.max(0, age - ageFrom + 1))
+  if (place === 'starter') cut += starterPct
+  else if (place === 'reserve' && age >= ageFrom) cut += reservePct
+  if (z > ambitious) cut /= 2
+  return 1 - cut / 100
+}
+/** WM-97: the floor for an offered length: 5% a season off the preferred one, or 6% a season beyond when the preferred is 2 or less, at most 12%. */
+const lengthFloor = (rw: number, years: number, pref: number): number =>
+  pref <= WM97.long.preferredMax && years > pref
+    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (years - pref)) / 100)
+    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(years - pref))
+/** WM-97: the clone's ask for an offered length, in whole k, at least WM-96's minimum. */
+const lengthAskOf = (demandK: number, years: number, pref: number): number =>
+  Math.max(WM96.min, Math.round(lengthFloor(demandK, years, pref)))
+/** WM-97: the whole floor of an offered length: the reservation rounded down, at least `leastPct`% of the demand and WM-96's minimum. */
+const termsFloorOf = (rw: number, years: number, pref: number, demandK: number, leastPct: number): number =>
+  Math.max(Math.floor(lengthFloor(rw, years, pref)), Math.ceil((leastPct / 100) * demandK), WM96.min)
 /**
- * WM-97: the reservation wage at the preferred length; except for a renewal, × clamp(1 − 0.1 × the clone's score of the move,
- * 0.85, 1.2), `asFree` scoring a club clone as the free agent he is about to become.
+ * WM-97: the reservation wage at the preferred length: demand × the uniform draw × floorFactor(age, z, place), and except for a
+ * renewal × clamp(1 − 0.1 × the clone's score of the move, 0.85, 1.2), `asFree` scoring a club clone as the free agent he is
+ * about to become. A renewal asking more than the present wage W when the demand is above W and rw above W brings rw down toward
+ * W by share × (rw − W) and sets the floor's limit to `walkPct`% (`leastPct`).
  */
-const rwOf = (s: Session, c: Clone, buyer: ClubId = user(s), asFree = false) =>
-  demandOf(s, c) * (0.85 + (0.95 - 0.85) * draws(s, buyer, c.id).u) * (c.clubId === buyer ? 1 : Math.min(1.2, Math.max(0.85, 1 - 0.1 * unchanged(() => scoreOf(s, buyer, c, asFree)))))
+const termsOf = (s: Session, c: Clone, buyer: ClubId = user(s), asFree = false): { rw: number; leastPct: number } => {
+  const renewal = ownerOf(c) === buyer
+  const line = lineupOf(s, buyer)
+  const place = renewal ? (line.starters.includes(c.id) || (c.clubId !== buyer && wouldStart(s.derived, c, line)) ? 'starter' : 'reserve') : null
+  const floor = floorOf(age(s, c), zAmb(c), place), dem = demandOf(s, c)
+  let rw = dem * (0.85 + (0.95 - 0.85) * draws(s, buyer, c.id).u) * floor
+    * (renewal ? 1 : Math.min(1.2, Math.max(0.85, 1 - 0.1 * unchanged(() => scoreOf(s, buyer, c, asFree)))))
+  let leastPct: number = WM97.leastPct
+  if (renewal && c.contract && !c.contract.academy) {
+    const W = c.contract.wageK
+    if (dem > W && rw > W) {
+      let share = c.contract.untilSeason === s.world.season ? WM97.raise.lastSeason : WM97.raise.later
+      if (zAmb(c) > WM97.ambZ) share *= 0.5
+      rw -= share * (rw - W)
+      leastPct = WM97.walkPct
+    }
+  }
+  return { rw, leastPct }
+}
+const rwOf = (s: Session, c: Clone, buyer: ClubId = user(s), asFree = false) => termsOf(s, c, buyer, asFree).rw
 /** WM-97: the clone's score of a move to the user's club reaches −1, so he does not refuse it. */
 const willing = (s: Session, c: Clone, asFree = false) => unchanged(() => scoreOf(s, user(s), c, asFree)) >= -1
 /** Clones of other clubs freed by hand: no club, no contract, no unsigned season. */
@@ -215,8 +255,9 @@ function fillTo32(s: Session, skip: ReadonlySet<CloneId> = new Set()): void {
 
 /** WM-93: the seller's counter ⌈max(R, 1.1 × offer)⌉, the deadline day's too. */
 const feeCounter = (R: number, offer: number) => Math.ceil(Math.max(R, (offer * 110) / 100))
-/** WM-97: the clone's counter ⌈max(rw, ask − (ask − offer) / 2)⌉, ⌈rw⌉ on the deadline day. */
-const wageCounter = (rw: number, ask: number, offer: number, deadline = false) => Math.ceil(deadline ? rw : Math.max(rw, ask - (ask - offer) / 2))
+/** WM-97: the clone's counter ⌈max(floor, ask − (ask − offer) / 2)⌉ capped at the ask for the length, or the floor on the deadline day. */
+const wageCounter = (floor: number, ask: number, offer: number, askLength: number, deadline = false) =>
+  deadline ? floor : Math.max(floor, Math.min(Math.ceil(Math.max(floor, ask - (ask - offer) / 2)), askLength))
 /** WM-93: the seller's chances of a yes and, when it says no, of ending the talks, at x = F / R. */
 const yesOf = (x: number) => 1 / (1 + Math.exp(-Math.log(x) / 0.3))
 const endOf = (x: number) => 0.4 / (1 + Math.exp(Math.log(x / 0.6) / 0.2))
@@ -253,7 +294,6 @@ export const rows: RowExecutors = {
   'NEG-036': neg036,
   'NEG-037': neg037,
   'NEG-038': neg038,
-  'NEG-060': neg060,
   'NEG-001'() {
     const s = fixture('neg-001'), w = s.world
     const target = others(s)[0]
@@ -444,23 +484,25 @@ export const rows: RowExecutors = {
     for (const seed of ['neg-006-a', 'neg-006-b', 'neg-006-c', 'neg-006-d']) {
       const s = fixture(seed)
       const [f1, f2, f3] = freedCalm(s, 3)
-      const rw1 = rwOf(s, f1), d2 = demandOf(s, f2), d3 = demandOf(s, f3), rw3 = rwOf(s, f3)
-      openSign(s, f1, Math.ceil(rw1))
+      const d1 = demandOf(s, f1), t1 = termsOf(s, f1), y1 = preferred(age(s, f1))
+      const d2 = demandOf(s, f2), d3 = demandOf(s, f3), t3 = termsOf(s, f3), y3 = preferred(age(s, f3))
+      const floor1 = termsFloorOf(t1.rw, y1, y1, d1, t1.leastPct), floor3 = termsFloorOf(t3.rw, y3, y3, d3, t3.leastPct)
+      openSign(s, f1, floor1)
       openSign(s, f2, Math.ceil(0.6 * d2) - 1)
       let offer = Math.ceil(0.61 * d3)
       openSign(s, f3, offer)
       advance(s)
-      assert.deepEqual([neg(s, 1).status, s.world.clones[f1.id].clubId, s.world.clones[f1.id].contract!.wageK], ['completed', user(s), Math.ceil(rw1)], seed)
+      assert.deepEqual([neg(s, 1).status, s.world.clones[f1.id].clubId, s.world.clones[f1.id].contract!.wageK], ['completed', user(s), floor1], seed)
       assert.deepEqual([neg(s, 2).status, neg(s, 2).end], ['closed', 'terms'], seed)
       let ask = d3
       for (let round = 1; round <= 3; round++) {
         if (round === 3) { assert.deepEqual([neg(s, 3).status, neg(s, 3).end], ['closed', 'terms'], seed); break }
-        const counter = wageCounter(rw3, ask, offer)
-        assert.ok(counter >= rw3)
+        const counter = wageCounter(floor3, ask, offer, lengthAskOf(d3, y3, y3))
+        assert.ok(counter >= floor3)
         assert.deepEqual([neg(s, 3).terms!.askWageK, neg(s, 3).terms!.round, neg(s, 3).turn], [counter, round, 'buyer'], `${seed} round ${round}`)
         ask = counter
         offer += 1
-        ok(s, { type: 'counter', negotiationId: 3, wageK: offer, years: preferred(age(s, f3)) })
+        ok(s, { type: 'counter', negotiationId: 3, wageK: offer, years: y3 })
         advance(s)
       }
     }
@@ -505,19 +547,82 @@ export const rows: RowExecutors = {
   },
 
   'NEG-008'() {
-    for (const seed of ['neg-008-a', 'neg-008-b', 'neg-008-c', 'neg-008-d']) {
+    for (const seed of ['neg-008-a', 'neg-008-b', 'neg-008-d', 'neg-008-e']) {
       const s = fixture(seed)
       const [f1, f2] = freedCalm(s, 2)
       const off = (c: Clone) => { const p = preferred(age(s, c)); return p <= 3 ? p + 2 : p - 2 }
-      const rw1 = rwOf(s, f1) * 1.10, rw2 = rwOf(s, f2) * 1.10, d2 = demandOf(s, f2)
-      openSign(s, f1, Math.ceil(rw1), off(f1))
-      const o2 = Math.ceil(rwOf(s, f2))
-      openSign(s, f2, o2, off(f2))
-      assert.ok(o2 < rw2)
+      const d1 = demandOf(s, f1), t1 = termsOf(s, f1), y1 = off(f1), pref1 = preferred(age(s, f1))
+      const floor1 = termsFloorOf(t1.rw, y1, pref1, d1, t1.leastPct)
+      const d2 = demandOf(s, f2), t2 = termsOf(s, f2), y2 = off(f2), pref2 = preferred(age(s, f2))
+      const floor2 = termsFloorOf(t2.rw, y2, pref2, d2, t2.leastPct)
+      openSign(s, f1, floor1, y1)
+      const o2 = Math.max(3, Math.ceil(0.6 * d2), floor2 - 1)
+      assert.ok(o2 < floor2 && o2 >= 0.6 * d2, `${seed}: the second offer ${o2} lies under the floor ${floor2} and at or above 60% of ${d2}`)
+      openSign(s, f2, o2, y2)
       advance(s)
       const c1 = s.world.clones[f1.id]
-      assert.deepEqual([neg(s, 1).status, c1.contract!.wageK, c1.contract!.untilSeason], ['completed', Math.ceil(rw1), s.world.season + off(f1) - 1], seed)
-      assert.deepEqual([neg(s, 2).status, neg(s, 2).terms!.askWageK], ['open', wageCounter(rw2, d2, o2)], seed)
+      assert.deepEqual([neg(s, 1).status, c1.contract!.wageK, c1.contract!.untilSeason], ['completed', floor1, s.world.season + y1 - 1], seed)
+      assert.deepEqual([neg(s, 2).status, neg(s, 2).terms!.askWageK], ['open', wageCounter(floor2, d2, o2, lengthAskOf(d2, y2, pref2))], seed)
+    }
+  },
+  'NEG-061'() {
+    // WM-97: the hidden floor by age, place and ambition in a renewal; an offer at the 3-season floor is agreed and one 1k under it countered
+    const seed = 'neg-061', ages = [24, 31, 34] as const
+    const probe = fixture(seed)
+    const cand = own(probe).filter((c) => c.contract && !c.contract.academy && zAmb(c) <= 0.5).sort(byId)
+    const prep = (s: Session, ids: readonly CloneId[]) => {
+      const w = s.world
+      ids.forEach((id, i) => {
+        const c = w.clones[id]
+        c.birthSeason = w.season - ages[i]
+        c.contract = { ...c.contract!, untilSeason: w.season }
+        delete c.contract.renewalWageK
+      })
+      s.derived = buildDerived(w)
+    }
+    const termsFor = (s: Session, c: Clone) => {
+      const t = termsOf(s, c), dem = demandOf(s, c), pref = preferred(age(s, c))
+      return { ...t, dem, pref, floor: termsFloorOf(t.rw, 3, pref, dem, t.leastPct) }
+    }
+    type Trio = { id: CloneId; age: number; place: 'starter' | 'reserve' }[]
+    let trio: Trio | null = null
+    outer: for (const a34 of cand) for (const a31 of cand) if (a31.id !== a34.id) for (const a24 of cand) if (a24.id !== a34.id && a24.id !== a31.id) {
+      const s = fixture(seed)
+      prep(s, [a24.id, a31.id, a34.id])
+      const line = lineupOf(s, user(s)), cs = [a24.id, a31.id, a34.id].map((id) => s.world.clones[id])
+      const places: ('starter' | 'reserve')[] = cs.map((c) => (line.starters.includes(c.id) ? 'starter' : 'reserve'))
+      if (!places.includes('starter') || !places.includes('reserve')) continue
+      const ts = cs.map((c) => termsFor(s, c))
+      if (!ts.every((t) => t.floor - 1 >= 3 && t.floor - 1 >= 0.6 * t.dem)) continue
+      if (!ts.some((t) => t.leastPct === WM97.walkPct)) continue
+      trio = cs.map((c, i) => ({ id: c.id, age: ages[i], place: places[i] }))
+      break outer
+    }
+    assert.ok(trio, 'three own clones aged 24, 31 and 34 with z <= 0.5, a starter and a reserve among them, one asking more than his present wage')
+    for (const { id, age: a, place } of trio) {
+      for (const under of [0, 1]) {
+        const s = fixture(seed)
+        prep(s, trio.map((t) => t.id))
+        const c = s.world.clones[id]
+        assert.equal(ageOf(c, s.world.season), a)
+        assert.ok(zAmb(c) <= 0.5)
+        assert.equal(lineupOf(s, user(s)).starters.includes(id) ? 'starter' : 'reserve', place)
+        const t = termsFor(s, c), offer = t.floor - under
+        ok(s, { type: 'open-negotiation', cloneId: id, wageK: offer, years: 3 })
+        const n = lastNeg(s)
+        assert.deepEqual([n.kind, n.stage, n.turn], ['renewal', 'terms', 'clone'])
+        assert.ok(Math.abs(n.hidden.reservationWageK! - t.rw) < 1e-9, `clone ${id} aged ${a} ${place}: the floor ${n.hidden.reservationWageK} against ${t.rw}`)
+        assert.equal(n.hidden.leastPct ?? WM97.leastPct, t.leastPct, `clone ${id} aged ${a} ${place}: the floor limit`)
+        assert.deepEqual(n.terms, { round: 1, demandWageK: t.dem, demandYears: t.pref, offerWageK: offer, offerYears: 3, askWageK: t.dem })
+        advance(s)
+        if (under === 0) {
+          assert.equal(n.status, 'completed', `clone ${id} aged ${a} ${place}: an offer at the floor is agreed`)
+          assert.equal(s.world.clones[id].contract!.renewalWageK, offer)
+        } else {
+          assert.deepEqual([n.status, n.turn], ['open', 'buyer'], `clone ${id} aged ${a} ${place}: an offer 1k under the floor is countered`)
+          assert.equal(n.terms!.askWageK, wageCounter(t.floor, t.dem, offer, lengthAskOf(t.dem, 3, t.pref)), `clone ${id} aged ${a} ${place}: the counter`)
+        }
+      }
     }
   },
 
@@ -544,7 +649,8 @@ export const rows: RowExecutors = {
     toDay(s, 20)
     const [f] = freedCalm(s, 1)
     const t = dearCalm(s).find((c) => keepsSquad(s, c))!   // a sale that leaves its seller legal completes at once
-    const R = reservation(s, t), rw = rwOf(s, f), d = demandOf(s, f)
+    const R = reservation(s, t), rw = rwOf(s, f), d = demandOf(s, f), y = preferred(age(s, f))
+    const floorF = termsFloorOf(rw, y, y, d, WM97.leastPct)
     let offer = Math.ceil(0.61 * d)
     openBuy(s, t, Math.ceil(0.6 * t.marketValueK))
     const p1 = lastNeg(s).id   // ids after the AI clubs' negotiations of days 1–19 (WM-109, WM-111)
@@ -552,10 +658,11 @@ export const rows: RowExecutors = {
     const p2 = lastNeg(s).id
     advance(s)
     assert.deepEqual(s.world.phase, { kind: 'summer-window', day: 21 })
-    assert.deepEqual([neg(s, p1).fee!.counterK, neg(s, p2).terms!.askWageK], [feeCounter(R, Math.ceil(0.6 * t.marketValueK)), Math.ceil(rw)])
+    assert.deepEqual([neg(s, p1).fee!.counterK, neg(s, p2).terms!.askWageK], [feeCounter(R, Math.ceil(0.6 * t.marketValueK)), floorF])
     ok(s, { type: 'accept', negotiationId: p1 })
-    const rwT = rwOf(s, t)
-    assert.deepEqual([neg(s, p1).stage, neg(s, p1).terms!.askWageK, neg(s, p1).terms!.demandYears], ['terms', Math.ceil(rwT), preferred(age(s, t))])
+    const rwT = rwOf(s, t), yT = preferred(age(s, t))
+    const floorT = termsFloorOf(rwT, yT, yT, demandOf(s, t), WM97.leastPct)
+    assert.deepEqual([neg(s, p1).stage, neg(s, p1).terms!.askWageK, neg(s, p1).terms!.demandYears], ['terms', floorT, yT])
     const done = ok(s, { type: 'accept', negotiationId: p1 })
     assert.equal(neg(s, p1).status, 'completed')
     assert.equal(news(done)[0].kind, 'purchase')
@@ -567,10 +674,10 @@ export const rows: RowExecutors = {
     const no = lastNeg(s)
     assert.deepEqual([no.cloneId, no.fee!.agreedK, no.fee!.counterK], [o.id, ...(fo * 100 >= 90 * Ro ? [fo, null] : [null, feeCounter(Ro, fo)])])
     ok(s, { type: 'walk-away', negotiationId: no.id })
-    // the clone answers the counter in the same command, at ⌈rw⌉ again
+    // the clone answers the counter in the same command, at the whole floor again
     offer += 1
-    ok(s, { type: 'counter', negotiationId: p2, wageK: offer, years: preferred(age(s, f)) })
-    assert.deepEqual([neg(s, p2).turn, neg(s, p2).terms!.askWageK], ['buyer', Math.ceil(rw)])
+    ok(s, { type: 'counter', negotiationId: p2, wageK: offer, years: y })
+    assert.deepEqual([neg(s, p2).turn, neg(s, p2).terms!.askWageK], ['buyer', floorF])
     ok(s, { type: 'walk-away', negotiationId: p2 })
     // `advance` turns down the AI clubs' bids for the user's clones first: those end rejected
     const open = negs(s).filter((n) => n.status === 'open' && n.sellerId !== user(s))

@@ -24,9 +24,9 @@ import { ROLES } from '../world.ts'
 import { draftScore } from './draft.ts'
 import { freeInSummer, loanList, markedBy, transferList } from './market-lists.ts'
 import { askEstimate, askingBase, askingCut, askLow, estimate, limitBase } from './market-price.ts'
-import { buyAge, halveGap, joinChance, lengthReservation, raiseOffer } from './market-score.ts'
+import { buyAge, floorFactor, halveGap, joinChance, lengthAsk, lengthReservation, raiseOffer, termsFloor } from './market-score.ts'
 export {
-  agreedScore, buyAge, cloneScore, halveGap, joinChance, lengthReservation, loanParts, moveParts, phi, placeAt, raiseOffer, reservationWage, type Refusal,
+  agreedScore, buyAge, cloneScore, floorFactor, halveGap, joinChance, lengthAsk, lengthReservation, loanParts, moveParts, phi, placeAt, raiseOffer, reservationWage, termsFloor, type Refusal,
 } from './market-score.ts'
 export {
   askEstimate, askingBase, askingCut, askingMargin, askingPrice, askingWindow, bargainChance, bargainRatio, defaultAskingK, limitBase, marketAgeFactor, moneyOf,
@@ -442,13 +442,18 @@ export function feeAnswer(n: Negotiation, deadline: boolean, u: number, agreedK:
   return { counter: listed ? Math.min(askingK, counter) : counter }
 }
 
-/** WM-97: the clone's answer to the buyer's last wage offer for its length; on the deadline day it counters at its reservation wage. */
+/**
+ * WM-97: the clone's answer to the buyer's last wage offer for its length: the whole floor of the offered length, at least
+ * `leastPct`% of the demand (WM-97's, or the renewal's own in `hidden.leastPct`) and WM-96's minimum; it agrees at or above it,
+ * counters at it on the deadline day, and otherwise counters at the floor or the halved gap, at most its ask for the length.
+ */
 export function termsAnswer(n: Negotiation, deadline: boolean): Answer {
-  const t = n.terms!, offer = t.offerWageK!
-  const rw = lengthReservation(n.hidden.reservationWageK!, t.offerYears!, t.demandYears)
-  if (offer >= rw) return { agree: offer }
+  const t = n.terms!, offer = t.offerWageK!, years = t.offerYears!
+  const floor = termsFloor(n.hidden.reservationWageK!, years, t.demandYears, t.demandWageK, n.hidden.leastPct ?? WM97.leastPct)
+  if (offer >= floor) return { agree: offer }
   if (offer < (WM97.walkPct / 100) * t.demandWageK || t.round >= WM97.offers) return { close: 'terms' }
-  return { counter: deadline ? Math.ceil(rw) : halveGap(t.askWageK, offer, rw) }
+  const ask = lengthAsk(t.demandWageK, years, t.demandYears)
+  return { counter: deadline ? floor : Math.max(floor, Math.min(halveGap(t.askWageK, offer, floor), ask)) }
 }
 
 /**

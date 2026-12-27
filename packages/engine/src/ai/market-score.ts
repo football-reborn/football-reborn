@@ -1,6 +1,6 @@
 // How a clone judges a move (WM-97): the parts of his score, the chance he joins and the wage he accepts.
 import { ageOf } from '../ageing.ts'
-import { WM18, WM34, WM91, WM97, WM109 } from '../constants.ts'
+import { WM18, WM34, WM91, WM96, WM97, WM109 } from '../constants.ts'
 import { ambitionZ } from '../contracts.ts'
 import type { Derived } from '../derived.ts'
 import { divisionOf, divisionTier, matchdayOf } from '../fixtures.ts'
@@ -167,8 +167,34 @@ export function cloneScore(world: World, d: Derived, day: MarketDay, k: ClubId, 
 
 /** WM-97: the clone's reservation wage at its preferred length, `u` the negotiation's uniform draw. */
 export const reservationWage = (demandK: number, u: number): number => demandK * (WM97.rwLo + (WM97.rwHi - WM97.rwLo) * u)
-/** WM-97: the reservation wage for an offered length, 5% more for each season off the preferred one. */
-export const lengthReservation = (rw: number, years: number, preferred: number): number => rw * (1 + (WM97.lengthPct / 100) * Math.abs(years - preferred))
+/**
+ * WM-97: the hidden floor factor on a clone's reservation wage from his age, his ambition and his place in a renewal: the cut
+ * in percent is min(`ageMax`, `agePct` × max(0, age − `ageFrom` + 1)) plus `starterPct` for a starter, or `reservePct` for a
+ * reserve aged `ageFrom` or more, halved when z(ambition) > `ambitious`; returns 1 − cut / 100.
+ */
+export function floorFactor(age: number, z: number, place: 'starter' | 'reserve' | null): number {
+  const { ageFrom, agePct, ageMax, starterPct, reservePct, ambitious } = WM97.floor
+  let cut = Math.min(ageMax, agePct * Math.max(0, age - ageFrom + 1))
+  if (place === 'starter') cut += starterPct
+  else if (place === 'reserve' && age >= ageFrom) cut += reservePct
+  if (z > ambitious) cut *= 0.5
+  return 1 - cut / 100
+}
+/**
+ * WM-97: the reservation wage for an offered length: 5% more for each season off the preferred one, except when the preferred
+ * length is `long.preferredMax` or less and the offer is longer, when each season beyond it takes `long.pct`% off, at most
+ * `long.max`%.
+ */
+export const lengthReservation = (rw: number, years: number, preferred: number): number =>
+  preferred <= WM97.long.preferredMax && years > preferred
+    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (years - preferred)) / 100)
+    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(years - preferred))
+/** WM-97: the clone's ask for an offered length, in whole k a matchday: `lengthReservation` of the demand, rounded, at least WM-96's minimum. */
+export const lengthAsk = (demandK: number, years: number, preferred: number): number =>
+  Math.max(WM96.min, Math.round(lengthReservation(demandK, years, preferred)))
+/** WM-97: the whole floor of an offered length: the reservation rounded down to the k, at least `leastPct`% of the demand rounded up and WM-96's minimum. */
+export const termsFloor = (rw: number, years: number, preferred: number, demandK: number, leastPct: number): number =>
+  Math.max(Math.floor(lengthReservation(rw, years, preferred)), Math.ceil((leastPct / 100) * demandK), WM96.min)
 /** WM-93, WM-97: a counter halves the gap between the last ask and the offer without going below the floor, rounded up to the k. */
 export const halveGap = (ask: number, offer: number, floor: number): number => Math.ceil(Math.max(floor, ask - (ask - offer) / 2))
 /** WM-110: an AI buyer's next offer, half the gap toward `target` rounded down to the k, never below its last offer. */

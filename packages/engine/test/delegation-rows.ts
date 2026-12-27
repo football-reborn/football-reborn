@@ -26,8 +26,9 @@ import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from './generate-packs.ts
 import { syntheticRuntimePack, testCoach } from './synthetic-pack.ts'
 
 const SEED = 'g155'
-// g158-2; on g158 the market changes the club's squad so the test coach's manager chooses 2-3-5 at the cup kick-off, not the 2-3-2-3 the user holds (WM-255)
-const UMG031_SEED = 'g158-2'
+// a seed on which the test coach's manager keeps one formation to the cup kick-off and the banned pair moves the sliders; a change of the
+// market changes the club's squad, and then the seed may no longer hold (WM-255)
+const UMG031_SEED = 'g158'
 const SLIDERS: Tactics = { tempo: 2, width: 4, pressing: 2, lineHeight: 4, passingStyle: 2, mentality: 3 }
 
 export function ok(s: Session, cmd: Command): void {
@@ -70,11 +71,11 @@ function multiCoach(pack: PackIndex, seed: string, id: number): number {
 }
 
 /**
- * UMG-023, UMG-030: the user's manager on SEED g155, coach 51561. Of the pack's coaches whose person has no player profile, he is
+ * UMG-023, UMG-030: the user's manager on SEED g155, coach 51562. Of the pack's coaches whose person has no player profile, he is
  * the lowest id from 17 who knows several formations on the seed (3), makes the club kick off in more than one formation across the run
  * and plays WM-255's formation against a different WM-228's at a league or cup kick-off (the lowest coach from 17 to pass both rows).
  */
-const TWO_LEAGUE_COACH = 51561
+const TWO_LEAGUE_COACH = 51562
 /**
  * UMG-028: the fixture's manager on seed umg-025, coach 49. The seed's testCoach (coach 1) knows one formation and WM-255's lineup
  * equals WM-228's; coach 49 knows 8 formations on the seed and plays WM-255's 4-6-0 against WM-228's 4-5-1 at matchday 1.
@@ -242,7 +243,7 @@ export function umg022(): void {
  * UMG-023: the tactics left to the manager. The user holds a formation his manager does not know and his sliders; after `delegate`
  * and at every kick-off the formation is the one an AI club's manager chooses for the same match, WM-255's against the opponent at a
  * league or cup match and WM-228's at a friendly, his eleven carried onto it, and the sliders WM-57's on the eleven that plays,
- * shifted by the manager's style. On SEED g155 the row uses coach 51561 (TWO_LEAGUE_COACH), who knows several formations, makes the club
+ * shifted by the manager's style. On SEED g155 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes the club
  * kick off in more than one and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 export function umg023(): void {
@@ -556,9 +557,8 @@ function cupBanPair(s: Session, lineup: Lineup): [CloneId, CloneId] {
  */
 export function umg031(): void {
   const s = twoLeagueCareer(undefined, UMG031_SEED)
-  // On SEED g158-2 the test coach's manager plays the first formation he knows at every kick-off, so the user holding it keeps
-  // the formation from changing the lineup (g158 before, where the market changes the club's squad so the manager chooses
-  // 2-3-5 at the cup kick-off).
+  // On UMG031_SEED the test coach's manager plays the first formation he knows at every kick-off, so the user holding it keeps
+  // the formation from changing the lineup.
   const formation = knownFormations(managerOf(s))[0]
   ok(s, { type: 'set-formation', formation })
   ok(s, { type: 'delegate', part: 'tactics', on: true })

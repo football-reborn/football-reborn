@@ -12,7 +12,7 @@ import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 // one namespace, so that on code without pre-contracts each row fails on its own rather than the module failing to link
 const {
-  WM18, WM34, WM39, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
+  WM18, WM34, WM39, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, ambitionZ, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
   demand, inTalks, joinChance, marketDay, maxWage, newScan, openNegotiation, preContractPeriod, preContractPick, preContractTime,
   preContractable, preContractCrowd, renewable, renewalPrompts, reservationWage, retireProbability, returnLoans, runQuery, saleCandidates, seasonTaste, negotiationDraws, slotValue,
   stream, talksAllow, renewalsDue, stepNegotiation, matchdayTalks, unsettled,
@@ -449,8 +449,8 @@ export function prc006(): void {
 
 /**
  * PRC-007 (WM-253, WM-97): the clone scores a pre-contract as WM-97's move plus the time term timeMax × (m − 19) / 19, 0 in the
- * winter window and 0.5 × 11/19 on matchday 30; his reservation wage moves × clamp(1 − 0.1 × score, 0.85, 1.2); a club's chance
- * that he joins adds the same term.
+ * winter window and 0.5 × 11/19 on matchday 30; his reservation wage moves × floorFactor(age, z) × clamp(1 − 0.1 × score, 0.85,
+ * 1.2), floorFactor from the age cut and no place; a club's chance that he joins adds the same term.
  */
 export function prc007(): void {
   for (const [phase, time] of [[WINTER_1, 0], [{ kind: 'matchday', next: 30 }, WM253.timeMax * 11 / 19], [{ kind: 'matchday', next: 38 }, WM253.timeMax]] as const) {
@@ -466,7 +466,8 @@ export function prc007(): void {
     const n = last(w), score = base + time
     near(n.hidden.score!, score, 'the score')
     const dem = demand(w, s.derived, x.id)
-    near(n.hidden.reservationWageK!, reservationWage(dem.wageK, draws.u) * Math.min(WM97.rwMax, Math.max(WM97.rwMin, 1 - WM97.rwPer * score)), 'the reservation wage')
+    const floor = engine.floorFactor(ageOf(x, w.season), ambitionZ(x), null)
+    near(n.hidden.reservationWageK!, reservationWage(dem.wageK, draws.u) * floor * Math.min(WM97.rwMax, Math.max(WM97.rwMin, 1 - WM97.rwPer * score)), 'the reservation wage')
     assert.equal(n.refusal !== undefined, score < WM97.refuseBelow)
     assert.ok(joinChance(w, s.derived, day, user, x, time) >= joinChance(w, s.derived, day, user, x), 'the chance rises with the term')
   }

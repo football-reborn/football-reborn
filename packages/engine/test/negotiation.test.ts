@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  WM39, WM93, ageOf, applyCommand, buildPackIndex, createCareer, endChance, feeAnswer, yesChance, halveGap, lengthReservation, negotiationDraws, replay, reservationWage,
+  WM39, WM93, WM97, ageOf, ambitionZ, applyCommand, buildPackIndex, createCareer, demand, endChance, feeAnswer, yesChance, halveGap, lengthAsk, lengthReservation, floorFactor, managersOf, marketDay, negotiationDraws, placeAt, replay, reservationWage,
   pendingDecisions, renewalPrompts, termsAnswer, unsettled, worldHash,
   type Clone, type Command, type Negotiation, type Session,
 } from '../src/index.ts'
@@ -38,13 +38,45 @@ function negotiation(stage: 'fee' | 'terms', patch: Partial<Negotiation> = {}): 
   }
 }
 
-test('halveGap, lengthReservation and reservationWage follow WM-93 and WM-97', () => {
+test('halveGap, lengthReservation, floorFactor and reservationWage follow WM-93 and WM-97', () => {
   assert.equal(halveGap(137.5, 80, 110), 110)   // the halved gap is below the floor
   assert.equal(halveGap(137.5, 100, 110), 119)
   assert.equal(halveGap(119, 105, 110), 112)
   near(lengthReservation(100, 4, 4), 100)
   near(lengthReservation(100, 2, 4), 110)
   near(lengthReservation(100, 5, 4), 105)
+  // WM-97: an offer longer than a short preferred length takes 6% a season off, at most 12%; shorter still pays 5%
+  near(lengthReservation(100, 3, 2), 94)
+  near(lengthReservation(100, 4, 2), 88)
+  near(lengthReservation(100, 5, 2), 88)
+  near(lengthReservation(100, 1, 2), 105)
+  near(lengthReservation(100, 2, 1), 94)
+  near(lengthReservation(100, 3, 1), 88)
+  near(lengthReservation(100, 4, 1), 88)
+  near(lengthReservation(100, 1, 1), 100)
+  near(lengthReservation(100, 4, 3), 105)
+  near(lengthReservation(100, 5, 3), 110)
+  // WM-97: the ask for a length is the demand's reservation rounded, at least WM-96's minimum
+  assert.equal(lengthAsk(100, 4, 2), 88)
+  assert.equal(lengthAsk(5, 3, 3), 5)
+  assert.equal(lengthAsk(3, 3, 3), 3)
+  // WM-97: the age floor is 2% a season from age 30, capped at 10%, plus place in a renewal, halved when z(ambition) > 0.5
+  near(floorFactor(29, 0, null), 1)
+  near(floorFactor(30, 0, null), 0.98)
+  near(floorFactor(31, 0, null), 0.96)
+  near(floorFactor(32, 0, null), 0.94)
+  near(floorFactor(34, 0, null), 0.90)
+  near(floorFactor(40, 0, null), 0.90)
+  near(floorFactor(29, 0, 'starter'), 0.95)
+  near(floorFactor(29, 0, 'reserve'), 1)
+  near(floorFactor(30, 0, 'starter'), 0.93)
+  near(floorFactor(30, 0, 'reserve'), 0.93)
+  near(floorFactor(34, 0, 'starter'), 0.85)
+  near(floorFactor(34, 0, 'reserve'), 0.85)
+  near(floorFactor(34, 0.5, 'reserve'), 0.85)
+  near(floorFactor(34, 0.6, null), 0.95)
+  near(floorFactor(34, 1, 'starter'), 0.925)
+  near(floorFactor(30, 1, 'reserve'), 0.965)
   near(reservationWage(100, 0), 85)
   near(reservationWage(100, 0.5), 90)
   near(reservationWage(100, 1), 95)
@@ -70,14 +102,64 @@ test('feeAnswer: one draw u gives a yes under yesChance(F / R), an end under yes
   assert.ok(endChance(0.3) > endChance(0.6) && endChance(0.6) > endChance(1) && endChance(0.01) <= WM93.endMax && WM93.endMax < 1, 'falling, never certain')
 })
 
-test('termsAnswer weighs the length, closes below 60% of the demand or at the 3rd offer, and asks its reservation wage on the deadline day', () => {
-  const at = (offerWageK: number, offerYears: number, round = 1) =>
-    negotiation('terms', { terms: { round, demandWageK: 100, demandYears: 3, offerWageK, offerYears, askWageK: 100 }, hidden: { reservationK: null, reservationWageK: 90, limitK: null, need: null } })
+test('termsAnswer weighs the length, closes below 60% of the demand or at the 3rd offer, and asks its whole floor on the deadline day', () => {
+  const at = (offerWageK: number, offerYears: number, round = 1, demandWageK = 100, demandYears = 3, reservationWageK = 90, hidden: Partial<Negotiation['hidden']> = {}) =>
+    negotiation('terms', {
+      terms: { round, demandWageK, demandYears, offerWageK, offerYears, askWageK: demandWageK },
+      hidden: { reservationK: null, reservationWageK, limitK: null, need: null, ...hidden },
+    })
   assert.deepEqual(termsAnswer(at(90, 3), false), { agree: 90 })
   assert.deepEqual(termsAnswer(at(90, 4), false), { counter: 95 })   // 94.5 for one season off the preferred length
+  // a short preferred length: 4 seasons takes 12% off the reservation wage (90 × 0.88 = 79.2)
+  assert.deepEqual(termsAnswer(at(79, 4, 1, 100, 2), false), { agree: 79 })
+  assert.deepEqual(termsAnswer(at(80, 4, 1, 100, 2), false), { agree: 80 })
   assert.deepEqual(termsAnswer(at(59, 3), false), { close: 'terms' })
   assert.deepEqual(termsAnswer(at(80, 3, 3), false), { close: 'terms' })
   assert.deepEqual(termsAnswer(at(80, 3), true), { counter: 90 })
+  // WM-97: the floor is whole k, and never under 70% of the demand or WM-96's minimum
+  assert.deepEqual(termsAnswer(at(4, 3, 1, 5, 3, 4.5), false), { agree: 4 })
+  assert.deepEqual(termsAnswer(at(3, 3, 1, 4, 3, 3.6), false), { agree: 3 })
+  assert.deepEqual(termsAnswer(at(2, 3, 1, 3, 3, 2.7), false), { counter: 3 })
+  assert.deepEqual(termsAnswer(at(87, 3, 1, 100, 3, 87.4), false), { agree: 87 })
+  assert.deepEqual(termsAnswer(at(86, 3, 1, 100, 3, 87.4), false), { counter: 93 })
+  // WM-97: a counter never stands above the ask for the length (100 × 0.88 = 88)
+  assert.deepEqual(termsAnswer(at(85, 4, 1, 100, 2, 100), false), { counter: 88 })
+  // WM-97: a renewal asking above the present wage uses 60% of the demand, not 70%
+  assert.deepEqual(termsAnswer(at(18, 3, 1, 30, 3, 18.5, { leastPct: 60 }), false), { agree: 18 })
+  assert.deepEqual(termsAnswer(at(22, 3, 1, 30, 3, 22.75, { leastPct: 60 }), false), { agree: 22 })
+  assert.deepEqual(termsAnswer(at(21, 3, 1, 30, 3, 22.75, { leastPct: 60 }), false), { counter: 26 })
+  assert.deepEqual(termsAnswer(at(24, 3, 1, 30, 3, 24.875, { leastPct: 60 }), false), { agree: 24 })
+})
+
+test('WM-97: a renewal asking more than the present wage brings rw toward it and uses the 60% limit', () => {
+  const seed = 'neg-raise'
+  const base = summer(seed)
+  const candidates = Object.values(base.world.clones).filter((c) => c.clubId === base.world.userClubId && c.contract && !c.contract.academy && !c.loan)
+  const calm = candidates.find((c) => ambitionZ(c) <= 0.5)
+  const ambitious = candidates.find((c) => ambitionZ(c) > 0.5)
+  assert.ok(calm, 'an own calm clone')
+  for (const c0 of [calm, ambitious].filter((c): c is Clone => c !== undefined)) {
+    for (const last of [true, false]) {
+      const s = summer(seed)
+      const c = s.world.clones[c0.id]
+      c.contract = { ...c.contract!, wageK: 1, untilSeason: last ? s.world.season : s.world.season + 1 }
+      delete c.contract.renewalWageK
+      const dem = demand(s.world, s.derived, c.id)
+      assert.ok(dem.wageK > 1)
+      const memo = marketDay(s.world, s.derived, false, managersOf(s.world, s.pack))
+      const place = placeAt(s.derived, memo, s.world.userClubId!, c) === 2 ? 'starter' : 'reserve'
+      const z = ambitionZ(c)
+      const rw0 = reservationWage(dem.wageK, negotiationDraws(s.world, s.world.userClubId!, c.id).u) * floorFactor(ageOf(c, s.world.season), z, place)
+      assert.ok(rw0 > 1, `clone ${c.id}: rw ${rw0} above the present wage`)
+      const share = (last ? WM97.raise.lastSeason : WM97.raise.later) * (z > WM97.ambZ ? 0.5 : 1)
+      must(s, { type: 'open-negotiation', cloneId: c.id, wageK: dem.wageK, years: dem.years })
+      const n = s.world.market!.negotiations.at(-1)!
+      assert.equal(n.kind, 'renewal')
+      near(n.hidden.reservationWageK!, rw0 - share * (rw0 - 1))
+      assert.equal(n.hidden.leastPct, WM97.walkPct)
+      assert.equal(n.terms!.askWageK, dem.wageK)
+    }
+  }
 })
 
 test('a negotiation draws from its own stream: another negotiation opened first moves neither its draws nor its reservation price', () => {
