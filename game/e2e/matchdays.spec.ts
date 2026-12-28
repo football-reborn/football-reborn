@@ -22,7 +22,7 @@ import { WM147 } from '@football-reborn/engine'
 
 import { en } from '../src/i18n/en.ts'
 import { formatCredits, formatMoney } from '../src/i18n/t.ts'
-import { answerDecisions, backHome, bootReady, expectDecisionFits, expectGoHold, flipNames, goalsOn, goKey, homeAfter, homeSettled, inWindow, lineupAutoPick, newCareer, nextWindowDay, openCompetitions, openOwnSquad, openTransfers, openWorld, pickCompetition, playCupDay, playMatchday, runStarted, throughSummary, transfersToHome } from './flow.ts'
+import { answerDecisions, backHome, bootReady, expectDecisionFits, expectGoHold, flipNames, goalsOn, goKey, homeAfter, homeSettled, inWindow, lineupAutoPick, newCareer, nextWindowDay, openCompetitions, openOwnSquad, openSection, openTransfers, openWorld, pickCompetition, playCupDay, playMatchday, runStarted, throughSummary, transfersToHome } from './flow.ts'
 import { findFirstCareerSeed } from './career-seed.ts'
 import { expectWithinP6, measureTap, throttle, type Timing } from './p6.ts'
 import { newChosenContext } from './context.ts'
@@ -430,6 +430,16 @@ test.describe('three matchdays on a fixed lineup, then a simulation to the seaso
     expect(seen).toEqual(ref.scores)
   })
 
+  test('UI-038: the result of a home match shows its attendance, never above the stadium capacity', () => {
+    // matchdays 1–3, whose results playOne read
+    const home = played.filter((p) => p.home)
+    expect(home.length).toBeGreaterThan(0)
+    for (const p of home) {
+      expect(p.attendance!).toBeGreaterThan(0)
+      expect(p.attendance!).toBeLessThanOrEqual(p.capacity!)
+    }
+  })
+
   test('UI-032: the own club row is highlighted and labelled You; progress shows the matchday number', async () => {
     await page.getByTestId('tab-league-table').tap()
     const own = (await tableRows(page)).filter((r) => r.own)
@@ -619,15 +629,8 @@ test.describe('the lineup the auto-pick left, through a season', () => {
   })
   test.afterAll(async () => { await p2.context().close() })
 
-  test('UI-038: the result of a home match shows its attendance, never above the stadium capacity; simulate-to stops at the next window day', async () => {
+  test('UI-038: simulate-to stops at the next window day', async () => {
     test.setTimeout(600_000)
-    // the first career's matchdays 1–3, whose results playOne read
-    const home = played.filter((p) => p.home)
-    expect(home.length).toBeGreaterThan(0)
-    for (const p of home) {
-      expect(p.attendance!).toBeGreaterThan(0)
-      expect(p.attendance!).toBeLessThanOrEqual(p.capacity!)
-    }
     // a bid for one of his clones may stop the run before the window: he walks away from it and simulates on
     await simulateOn(p2, 'next-window', p2.locator('[data-testid="simulate-stop"][data-reason="target-reached"]'), 600_000)
     await expect(p2.getByTestId('home-phase')).toContainText('Winter window, day 1 of 10')
@@ -655,8 +658,12 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await stopped(p2)
     await expect(p2.getByTestId('simulate-stop')).toHaveAttribute('data-reason', 'cancelled')
     await expect(p2.getByTestId('simulate-stop')).toContainText(/after matchday \d+/)
-    await expect(p2.getByTestId('home-phase')).toContainText('Matchday')
+    // the run is cancelled where the machine's speed puts it, which may be the day of a cup match
+    await expect(p2.getByTestId('home-phase')).toContainText(/Matchday|Cup match/)
     await p2.getByTestId('tab-league').tap()
+    // on a cup day Tables opens on that cup's Fixtures (UI-652)
+    await openSection(p2, 'leagues')
+    await p2.getByTestId('tab-league-table').tap()
     const rows = await tableRows(p2)
     const counts = new Set(rows.map((r) => r.played))
     expect(counts.size).toBe(1)
@@ -670,6 +677,8 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     test.setTimeout(300_000)
     await homeSettled(p2, 60_000)
     expect(ending.length).toBeGreaterThan(0)
+    if (await p2.getByTestId('tab-continue').getAttribute('data-action') === 'play-cup-day') await playCupDay(p2)
+    await homeSettled(p2, 60_000)
     await openOwnSquad(p2)
     // a clone may refuse at his own demand (WM-96, WM-98), and which one does depends on the matchday the run was cancelled on, so
     // up to three are offered theirs and the deal read is one of those who signed
@@ -699,7 +708,8 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await expectGoHold(p2, 'play-matchday', '')
     const md = Number((await p2.getByTestId('home-phase').innerText()).match(/Matchday (\d+)/)![1])
     await playMatchday(p2)
-    await expect(p2.getByTestId('home-phase')).toContainText(`Matchday ${md + 1}`, { timeout: MATCH_MS })
+    // the next date is the following matchday, or a cup match before it
+    await expect(p2.getByTestId('home-phase')).toContainText(new RegExp(`Matchday ${md + 1}\\b|Cup match`), { timeout: MATCH_MS })
     await openTransfers(p2)
     await expect(p2.getByTestId('screen-transfers')).toBeVisible()
     for (let n = 0; n < 20 && await p2.getByTestId('btn-transfers-more').isVisible(); n++) await p2.getByTestId('btn-transfers-more').tap()
