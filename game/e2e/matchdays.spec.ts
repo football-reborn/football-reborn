@@ -1,4 +1,4 @@
-// Matchdays (specs/game-ui-matchdays.tsv UI-030…UI-038, specs/game-ui-identity.tsv UI-136; specs/game-ui-news.tsv UI-090…UI-092,
+// Matchdays (specs/game-ui-matchdays.tsv UI-030…UI-038, UI-3446, specs/game-ui-identity.tsv UI-136; specs/game-ui-news.tsv UI-090…UI-092,
 // UI-094, UI-095, UI-099 and specs/game-ui-identity.tsv UI-137; UI-175 and UI-180 on the retired clones of its season; UI-190 on
 // its retired coaches; specs/game-ui-market.tsv UI-213 on an AI club's bid in season 2's summer window; specs/game-ui-season.tsv
 // UI-050…UI-055, UI-057 and specs/game-ui-identity.tsv UI-138, UI-139; specs/game-ui-sponsors.tsv UI-859 on the season summary's
@@ -102,7 +102,7 @@ interface Played { matchday: number; home: boolean; attendance: number | null; c
 
 /**
  * Before the matchday, the starters (UI-036); Play matchday and Result only; the summary's sections (UI-033) and attendance
- * (UI-038); the round's results its Continue opens, and Back to the summary.
+ * (UI-3446); the round's results its Continue opens, and Back to the summary.
  */
 async function playOne(page: Page): Promise<Played> {
   if (await page.getByTestId('btn-fix-lineup').isVisible()) await autoPick(page)
@@ -430,7 +430,7 @@ test.describe('three matchdays on a fixed lineup, then a simulation to the seaso
     expect(seen).toEqual(ref.scores)
   })
 
-  test('UI-038: the result of a home match shows its attendance, never above the stadium capacity', () => {
+  test('UI-3446: the result of a home match shows its attendance, never above the stadium capacity', () => {
     // matchdays 1–3, whose results playOne read
     const home = played.filter((p) => p.home)
     expect(home.length).toBeGreaterThan(0)

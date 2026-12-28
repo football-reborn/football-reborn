@@ -62,7 +62,7 @@ specs/match-view.tsv	packages/engine/src/match-view.ts;packages/engine/src/views
 specs/protocol.tsv	game/src/worker/*;game/test/*;game/official-almanac.json;game/almanac-blocklist.json;game/src/i18n/en.ts;game/src/i18n/local-almanac.ts;game/src/i18n/local-almanac.online.ts;game/src/stores/last-almanac.ts	40
 specs/user-manager.tsv	packages/engine/src/user-manager.ts;packages/engine/src/coach.ts;packages/engine/src/world.ts;packages/engine/src/career.ts;packages/engine/src/lineup.ts;packages/engine/src/lifecycle.ts;packages/engine/src/types.ts;packages/engine/src/commands.ts;packages/engine/src/queries.ts;packages/engine/harness/metrics.ts;packages/engine/src/press.ts;packages/engine/src/news.ts;packages/engine/src/delegation.ts;packages/engine/test/delegation-rows.ts	33
 specs/game-ui.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	39
-specs/game-ui-matchdays.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh;game/test/*	31
+specs/game-ui-matchdays.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh;game/test/*	32
 specs/game-ui-identity.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	24
 specs/game-ui-card.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	20
 specs/game-ui-contract-ends.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	7
