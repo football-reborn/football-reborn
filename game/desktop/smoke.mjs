@@ -31,8 +31,10 @@ timer = setTimeout(() => {
 
 async function launch() {
   const args = [`--user-data-dir=${userData}`]
-  if (process.env.FR_SMOKE_NO_SANDBOX === '1') args.push('--no-sandbox')
-  const app = await electron.launch({ executablePath, args })
+  // on Linux Playwright adds --no-sandbox unless told otherwise, and the game refuses to start that way
+  const chromiumSandbox = process.env.FR_SMOKE_NO_SANDBOX !== '1'
+  if (!chromiumSandbox) args.push('--no-sandbox')
+  const app = await electron.launch({ executablePath, args, chromiumSandbox })
   current = app
   const page = await app.firstWindow()
   await app.context().route('https://api.github.com/**', (route) => route.abort())
