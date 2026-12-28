@@ -24,9 +24,9 @@ const PAGES: Record<string, string> = {
 }
 
 /** Whether the build file `rel` (from the build folder, with /) is left out of the kept set. The APK and its version.json
- * under /android/ are served by the network, never kept. */
+ * under /android/ and apps.json, which the deploy adds after sw.js is written, are served by the network, never kept. */
 function leftOut(rel: string): boolean {
-  if (rel === 'sw.js' || rel === 'build.txt' || rel === '_headers' || rel === 'bench.html') return true
+  if (rel === 'sw.js' || rel === 'build.txt' || rel === '_headers' || rel === 'apps.json' || rel === 'bench.html') return true
   return rel.startsWith('assets/bench-') || rel.startsWith('android/')
 }
 

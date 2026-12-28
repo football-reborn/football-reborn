@@ -36,15 +36,19 @@ test('a clean tree with every allowed import passes', () => {
   try { assert.deepEqual(checkLayers(dir), []) } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('only native.ts and awake.ts load the Android plugins', () => {
+test('only shell.ts and native.ts load the Android plugins', () => {
   const dir = tree({
     ...CLEAN,
+    'game/src/app/shell.ts': "export const k = import('@capacitor-community/keep-awake')\n",
     'game/src/app/native.ts': "import { App } from '@capacitor/app'\nexport const a = App\n",
     'game/src/app/awake.ts': "export const k = import('@capacitor-community/keep-awake')\n",
     'game/src/screens/Start.tsx': "import { Share } from '@capacitor/share'\nexport const s = Share\n",
   })
   try {
-    assert.deepEqual(checkLayers(dir).map((v) => [v.file, v.rule]), [['game/src/screens/Start.tsx', 'ui-imports-other']])
+    assert.deepEqual(checkLayers(dir).map((v) => [v.file, v.rule]).sort(), [
+      ['game/src/app/awake.ts', 'ui-imports-other'],
+      ['game/src/screens/Start.tsx', 'ui-imports-other'],
+    ])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 

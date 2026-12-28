@@ -62,3 +62,9 @@ distribution of builds.
 **Verification:** optional check `npm audit --omit=dev --audit-level=high` at the workspace root; needs network, reported as skipped with the reason when unavailable.
 
 Not applicable: Spoofing and Repudiation — there are no identities, accounts or multi-party actions in an offline single-player game.
+
+### T8 — The page of the desktop app reaches the computer
+**Asset:** the player's computer · **STRIDE:** Elevation of privilege
+**Failure:** a text of an almanac or a fault of Chromium lets the page of the Windows or Linux app read files, start programs or open another site inside the app.
+**Control:** the page runs in Chromium's sandbox, isolated, without Node, under a Content-Security-Policy, from an origin of its own (`app://game`); navigation, new windows and permissions are refused, except the wake lock and https links, which open in the browser. The preload exposes one constant and no channel. Electron's fuses are closed. Started with no sandbox, the Linux app closes. Electron is one of its three supported major versions.
+**Verification:** security flow static checks (`game/test/desktop.security.ts`); `game/desktop/test/shell.test.mjs` tries a navigation, a new window and a permission in the built app; the public workflow `desktop.yml` checks on Windows and Ubuntu that the sandbox is on and that Electron's version is supported.

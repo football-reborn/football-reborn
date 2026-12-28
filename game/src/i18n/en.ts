@@ -89,11 +89,16 @@ export const en = {
   'notice.accept': 'Accept all',
   'notice.on': 'Analytics are on.',
   'notice.off': 'Analytics are off.',
-  // the Android app's update notice on Start
+  // the apps' update notice on Start
   'update.title': 'New version available',
   'update.text': 'Football Reborn {version} is out. Your careers stay on this device.',
   'update.action': 'Update',
   'update.later': 'Later',
+  // the desktop shell's close question when a followed match is open
+  'close.title': 'Close Football Reborn?',
+  'close.text': 'The match in progress is not saved. The career reopens before kick-off.',
+  'close.stay': 'Stay',
+  'close.leave': 'Close',
   // the almanac a new career draws from, and the list of almanacs
   'almanacs.title': 'Choose the DNA bank',
   'almanacs.story': 'The machines grow every clone of the career from the DNA bank chosen here. The official bank ships with the game; the others are online or in a file.',

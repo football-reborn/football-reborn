@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// Stands in for Wine in electron-builder's Windows build, which starts the half-made installer once, to get the uninstaller out of
+// it. This reads the uninstaller from the file with electron-builder's own reader, so the build machine needs no Wine.
+//   wine <out>/<name>.exe   writes <out>/<name>.__uninstaller.exe
+const path = require('node:path')
+const { UninstallerReader } = require('app-builder-lib/out/targets/nsis/nsisUtil.js')
+
+const installer = process.argv[2]
+if (process.argv.length !== 3 || !installer.endsWith('.exe')) {
+  console.error(`tools/wine: only reads the uninstaller of one installer, not ${JSON.stringify(process.argv.slice(2))}`)
+  process.exit(1)
+}
+const uninstaller = path.join(path.dirname(installer), `${path.basename(installer, 'exe')}__uninstaller.exe`)
+UninstallerReader.exec(installer, uninstaller).catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

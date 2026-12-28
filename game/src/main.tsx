@@ -7,8 +7,9 @@ import { App } from './app/App.tsx'
 import { loadedTexts, pickLang } from './i18n/lang.ts'
 import { keptLang, useLang } from './stores/lang.ts'
 import { startCounting } from './app/count.ts'
+import { startBackListener } from './app/shell.ts'
 import { currentScreen, useNav } from './app/screens.ts'
-import { persistStorage, saveWhenHidden } from './app/device-save.ts'
+import { persistStorage, saveWhenHidden, startClose } from './app/device-save.ts'
 import { registerOffline } from './app/offline.ts'
 import { ONLINE } from './worker/release.ts'
 import { useEditorAlmanac } from './stores/editor-almanac.ts'
@@ -25,6 +26,7 @@ try {
 // the careers' storage kept by the browser, and the career saved when the app goes to the background
 void persistStorage()
 saveWhenHidden()
+startClose()
 
 // the shirt sponsors' list, the build's own at once, then the kept one and our website's
 startSponsors()
@@ -32,9 +34,8 @@ startSponsors()
 // the build that goes online keeps its release for opening with no connection
 registerOffline()
 
-// the app's native Back button, loaded only in the app build so the web bundles carry no Capacitor code
-// the constant is read here, not through APP: only so does the bundler leave the native modules out of the web build
-if (typeof __GAME_APP__ === 'boolean' && __GAME_APP__) void import('./app/native.ts').then((m) => m.initNative())
+// the system Back button listener, which only Android has; shell.ts loads the native module only in the app build
+void startBackListener()
 
 // an almanac the online editor hands over, when it opened this page for that
 useEditorAlmanac.getState().listen()

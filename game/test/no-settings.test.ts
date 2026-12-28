@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 
 import {
-  COUNT_KEY, COUNT_URL, countOpen, counting, flush, onSharedDomain,
+  COUNT_KEY, COUNT_URL, countOpen, counting, flush, onSharedDomain, type CountEnv,
 } from '../src/app/count.ts'
 import { ASKS_CONSENT, CONSENT_COOKIE_ATTRS, COOKIES_URL, LICENCES_URL, PRIVACY_URL } from '../src/app/publisher.ts'
 import { SETTINGS } from '../src/app/settings.ts'
@@ -13,7 +13,7 @@ import { useNotice } from '../src/stores/notice.ts'
 
 const ALL_EMPTY = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', androidVersionUrl: '', androidDownloadUrl: '',
+  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 
 const run = (code: string): void => {
@@ -42,8 +42,10 @@ test('with no settings no host is on the shared domain', () => {
 test('with no settings nothing is counted and no request is sent', async () => {
   assert.equal(counting({ origin: 'https://play.example.org', online: true, app: false }), false)
   assert.equal(counting({ origin: 'https://localhost', online: false, app: true }), false)
+  assert.equal(counting({ origin: 'app://game', online: false, app: true, file: 'deb' }), false)
   assert.equal(counting({ origin: 'https://localhost', online: true, app: false }), false)
-  for (const env of [{ origin: 'https://play.example.org', online: true, app: false }, { origin: 'https://localhost', online: false, app: true }]) {
+  const envs: Partial<CountEnv>[] = [{ origin: 'https://play.example.org', online: true, app: false }, { origin: 'https://localhost', online: false, app: true }, { origin: 'app://game', online: false, app: true, file: 'deb' }]
+  for (const env of envs) {
     const initial = JSON.stringify({ last: '2026-12-23', days: [{ day: '2026-12-23', open: true, new: true, week: true, month: true, careers: 1, seasons: 0 }] })
     const map = new Map<string, string>([['fr-notice', 'accepted'], [COUNT_KEY, initial]])
     const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v) }, removeItem: (k: string) => { map.delete(k) } }
@@ -81,7 +83,7 @@ test('with no settings the app asks for no update, no consent and links /licence
     const publisher = await import(${JSON.stringify(new URL('../src/app/publisher.ts', import.meta.url).href)})
     const found = await update.checkUpdate()
     if (found !== null || calls !== 0) process.exit(1)
-    if (update.VERSION_URL !== '' || update.UPDATE_URL !== '') process.exit(1)
+    if (update.APPS_URL !== '' || update.DOWNLOAD_URL !== '' || update.updateUrl('android') !== '') process.exit(1)
     if (publisher.ASKS_CONSENT || publisher.LICENCES_URL !== '/licences.html') process.exit(1)
   `)
 })

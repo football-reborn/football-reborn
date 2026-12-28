@@ -14,6 +14,17 @@ const isHttpsUrl = (value: string): boolean => {
   try { return new URL(value).protocol === 'https:' } catch { return false }
 }
 
+/** An https address ending with /, with no query or fragment. */
+const isHttpsFolder = (value: string): boolean => {
+  if (!isHttpsUrl(value) || !value.endsWith('/')) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.search === '' && url.hash === '' && url.username === '' && url.password === ''
+  } catch {
+    return false
+  }
+}
+
 /** An https address at the root, with the trailing slash and no path, query or fragment. */
 const isSiteAddress = (value: string): boolean => {
   if (!isHttpsUrl(value) || !value.endsWith('/')) return false
@@ -45,8 +56,8 @@ const SETTINGS: readonly { key: keyof GameSettings; variable: string; check?: (v
   { key: 'cookieDomain', variable: 'COOKIE_DOMAIN', check: isCookieDomain, expectation: 'a lower-case host name' },
   { key: 'countUrl', variable: 'COUNT_URL', check: isHttpsUrl },
   { key: 'analyticsToken', variable: 'ANALYTICS_TOKEN', check: isAnalyticsToken, expectation: 'letters, digits, - and _' },
-  { key: 'androidVersionUrl', variable: 'ANDROID_VERSION_URL', check: isHttpsUrl },
-  { key: 'androidDownloadUrl', variable: 'ANDROID_DOWNLOAD_URL', check: isHttpsUrl },
+  { key: 'appsUrl', variable: 'APPS_URL', check: isHttpsUrl },
+  { key: 'appDownloadUrl', variable: 'APP_DOWNLOAD_URL', check: isHttpsFolder, expectation: 'an https address ending with /' },
 ]
 
 /** The publisher's settings from `env`: each trimmed, '' when unset; a value that fails its check throws naming its variable. */

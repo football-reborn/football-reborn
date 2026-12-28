@@ -19,15 +19,15 @@ export interface GameSettings {
   countUrl: string
   /** the site token of the analytics beacon; '' loads no beacon */
   analyticsToken: string
-  /** the online version.json the Android app reads; '' looks for no update */
-  androidVersionUrl: string
-  /** the address the Android update link opens; '' looks for no update */
-  androidDownloadUrl: string
+  /** the online apps.json the apps read; '' looks for no update */
+  appsUrl: string
+  /** the address the app download links start from, ending with /; '' looks for no update */
+  appDownloadUrl: string
 }
 
 export const EMPTY_SETTINGS: GameSettings = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', androidVersionUrl: '', androidDownloadUrl: '',
+  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 
 export const SETTINGS: GameSettings = typeof __GAME_SETTINGS__ === 'object' ? __GAME_SETTINGS__ : EMPTY_SETTINGS

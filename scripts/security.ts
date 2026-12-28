@@ -160,6 +160,15 @@ const VERIFICATIONS: Record<string, Verification[]> = {
     tests: ['T7: no production dependency carries a high or critical advisory'],
     optional: true,
   }],
+  T8: [{
+    component: 'game/desktop',
+    file: 'game/test/desktop.security.ts',
+    tests: [
+      'T8: the desktop window runs its page in the sandbox, isolated and without Node',
+      'T8: the desktop app is built with its fuses closed',
+      'T8: the desktop preload gives the page one constant and no channel',
+    ],
+  }],
 }
 
 type Status = 'passed' | 'failed' | 'error' | 'skipped'

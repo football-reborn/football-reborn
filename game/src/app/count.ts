@@ -8,6 +8,7 @@
 // Pure helpers, so Node's tests run them.
 import { CONSENT_COOKIE, CONSENT_COOKIE_ATTRS, GAME_VERSION, NOTICE_KEY } from './publisher.ts'
 import { PLAY_ORIGIN, SETTINGS } from './settings.ts'
+import { appFile, type AppFile } from './shell.ts'
 import { getLang, type Lang } from '../i18n/lang.ts'
 import { APP, ONLINE } from '../worker/release.ts'
 
@@ -16,6 +17,7 @@ export const COUNT_KEY = 'fr-count'
 
 const WEB_ORIGIN = PLAY_ORIGIN
 const APP_ORIGIN = 'https://localhost'
+const DESKTOP_ORIGIN = 'app://game'
 const COUNT_TIMEOUT_MS = 5000
 const MAX_DAYS = 31
 const MAX_CAREERS = 50
@@ -80,7 +82,7 @@ export interface CountState {
 }
 
 export type CountKind = 'careers' | 'seasons'
-export type CountApp = 'web' | 'android'
+export type CountApp = 'web' | 'android' | 'windows' | 'linux'
 /** the player's choice on this device. */
 export type Consent = 'accepted' | 'declined'
 
@@ -95,6 +97,8 @@ export interface CountEnv {
   origin: string
   online: boolean
   app: boolean
+  /** the app's file kind: android, windows, deb or appimage; null in the web build. */
+  file: AppFile | null
 }
 
 /** the browser's cookie, through the same dependency seam as storage so Node's tests can fake it. */
@@ -345,7 +349,7 @@ const liveOrigin = (): string => {
   }
 }
 
-const liveEnv = (): CountEnv => ({ origin: liveOrigin(), online: ONLINE, app: APP })
+const liveEnv = (): CountEnv => ({ origin: liveOrigin(), online: ONLINE, app: APP, file: appFile() })
 
 const envOf = (deps?: CountDeps): CountEnv => (deps?.env ? { ...liveEnv(), ...deps.env } : liveEnv())
 
@@ -414,11 +418,21 @@ const forgetOldNotice = (deps?: CountDeps): void => {
   try { storageOf(deps)?.removeItem(NOTICE_KEY) } catch { /* storage refused */ }
 }
 
-/** true only in the online web build on the game's own address or the app build on https://localhost, when a count address is set. */
+/** the app a report counts as: web, android, or the desktop's windows or linux. */
+export function countApp(env?: Partial<CountEnv>): CountApp {
+  const e = env ? { ...liveEnv(), ...env } : liveEnv()
+  if (e.app && e.origin === DESKTOP_ORIGIN) {
+    const file = e.file === undefined ? appFile() : e.file
+    return file === 'windows' ? 'windows' : 'linux'
+  }
+  return e.app ? 'android' : 'web'
+}
+
+/** true only in the online web build on the game's own address, the Android app on https://localhost or the desktop app on app://game, when a count address is set. */
 export function counting(env?: Partial<CountEnv>): boolean {
   if (COUNT_URL === '') return false
   const e = env ? { ...liveEnv(), ...env } : liveEnv()
-  return (e.online && WEB_ORIGIN !== '' && e.origin === WEB_ORIGIN) || (e.app && e.origin === APP_ORIGIN)
+  return (e.online && WEB_ORIGIN !== '' && e.origin === WEB_ORIGIN) || (e.app && (e.origin === APP_ORIGIN || e.origin === DESKTOP_ORIGIN))
 }
 
 const countsBuild = (deps?: CountDeps): boolean => counting(deps?.env)
@@ -717,7 +731,7 @@ export function useOf(state: CountState, deps?: CountDeps): CountUse {
 async function doFlush(deps?: CountDeps): Promise<void> {
   const state = readState(deps)
   const env = envOf(deps)
-  const body = report(state, env.app ? 'android' : 'web', GAME_VERSION, useOf(state, deps))
+  const body = report(state, countApp(env), GAME_VERSION, useOf(state, deps))
   if (!body) return
   const sent = state.days.map(copyDay)
   const at = epoch

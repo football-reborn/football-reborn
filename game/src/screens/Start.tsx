@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import wordmark from '../assets/marks/game-wordmark.svg'
 import { ASKS_CONSENT, COOKIES_URL, GAME_BUILD, GAME_VERSION, LICENCES_URL, PRIVACY_URL } from '../app/publisher.ts'
-import { checkUpdate, putOffUpdate, UPDATE_URL, type NewerVersion } from '../app/update.ts'
+import { checkUpdate, putOffUpdate, updateUrl, type NewerVersion } from '../app/update.ts'
 import { APP } from '../worker/release.ts'
 import { useNav } from '../app/screens.ts'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
@@ -181,7 +181,7 @@ function UpdateNotice({ version, onLater }: { version: string; onLater: () => vo
       </div>
       <div className="ml-auto flex items-center gap-2">
         <button type="button" className="btn" data-testid="btn-update-later" onClick={onLater}>{t('update.later')}</button>
-        <a className="btn btn-primary" href={UPDATE_URL} target="_blank" rel="noopener" data-testid="link-update">{t('update.action')}</a>
+        <a className="btn btn-primary" href={updateUrl()} target="_blank" rel="noopener" data-testid="link-update">{t('update.action')}</a>
       </div>
     </section>
   )

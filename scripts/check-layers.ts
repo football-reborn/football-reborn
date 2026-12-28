@@ -32,8 +32,8 @@ const UI_PAGE_KITS = 'game/pages/match/kits.mjs'
 const UI_WORKER_FILES = ['game/src/worker/protocol', 'game/src/worker/client', 'game/src/worker/release']
 const WORKER_ENTRY = 'game/src/worker/engine.worker'
 const UI_PACKAGES = ['react', 'react-dom', 'zustand']
-/** The UI files that may load the Android app's plugins; the web bundles reach them only through a dynamic import. */
-const NATIVE_FILES = ['game/src/app/native.ts', 'game/src/app/awake.ts']
+/** The UI files that may load the Android app's plugins; shell.ts reaches native.ts and the keep-awake plugin by dynamic import. */
+const NATIVE_FILES = ['game/src/app/shell.ts', 'game/src/app/native.ts']
 const NATIVE_SCOPES = ['package:@capacitor/', 'package:@capacitor-community/']
 const MATH_MODULE = 'packages/engine/src/math.ts'
 const FORBIDDEN_GLOBALS = new Set([

@@ -18,8 +18,8 @@ export function backStep(canGoBack: boolean, stackLength: number, noticeOpen = f
 }
 
 /** listens to the system Back button and applies backStep. */
-export function initNative(): void {
-  void App.addListener('backButton', ({ canGoBack }) => {
+export function initNative(listener: Pick<typeof App, 'addListener'> = App): void {
+  void listener.addListener('backButton', ({ canGoBack }) => {
     const step = backStep(canGoBack, useNav.getState().stack.length, useNotice.getState().open)
     if (step === 'history') history.back()
     else if (step === 'screen') useNav.getState().back()

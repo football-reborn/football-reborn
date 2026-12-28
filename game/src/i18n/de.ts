@@ -88,6 +88,10 @@ export const de: Partial<Record<Key, string>> = {
   'update.text': 'Football Reborn {version} ist da. Deine Karrieren bleiben auf diesem Gerät.',
   'update.action': 'Update',
   'update.later': 'Später',
+  'close.title': 'Football Reborn schließen?',
+  'close.text': 'Das laufende Spiel wird nicht gespeichert. Die Karriere öffnet vor dem Anpfiff wieder.',
+  'close.stay': 'Bleiben',
+  'close.leave': 'Schließen',
 
   'almanacs.title': 'Wähle die DNA-Bank',
   'almanacs.story': 'Aus der DNA-Bank, die du hier wählst, züchten die Maschinen jeden Klon. Die offizielle ist im Spiel enthalten, andere sind online oder in einer Datei.',

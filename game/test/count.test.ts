@@ -7,7 +7,7 @@ import test from 'node:test'
 
 import { TEST_ENV } from './settings.ts'
 import {
-  COUNT_KEY, COUNT_URL, accept, consent, countCareer, countOpen, counted, counting, countSeason, decline, flush, localDay, onSharedDomain, opened,
+  COUNT_KEY, COUNT_URL, accept, consent, countApp, countCareer, countOpen, counted, counting, countSeason, decline, flush, localDay, onSharedDomain, opened,
   reconcileConsent, report, setConsent, startConsent, startCounting,
   type ConsentCookie, type CountDeps, type CountEnv, type CountState, type DayCount,
 } from '../src/app/count.ts'
@@ -15,7 +15,10 @@ import { CONSENT_COOKIE, CONSENT_COOKIE_ATTRS, GAME_VERSION, NOTICE_KEY } from '
 
 const PLAY_ORIGIN = new URL(TEST_ENV.PLAY_URL!).origin
 const WEB: Partial<CountEnv> = { origin: PLAY_ORIGIN, online: true, app: false }
-const APP: Partial<CountEnv> = { origin: 'https://localhost', online: false, app: true }
+const APP: Partial<CountEnv> = { origin: 'https://localhost', online: false, app: true, file: 'android' }
+const DESKTOP_WINDOWS: Partial<CountEnv> = { origin: 'app://game', online: false, app: true, file: 'windows' }
+const DESKTOP_DEB: Partial<CountEnv> = { origin: 'app://game', online: false, app: true, file: 'deb' }
+const DESKTOP_APPIMAGE: Partial<CountEnv> = { origin: 'app://game', online: false, app: true, file: 'appimage' }
 const LOCAL: Partial<CountEnv> = { origin: 'http://127.0.0.1:2111', online: false, app: false }
 const TODAY = '2026-12-23'
 
@@ -123,21 +126,38 @@ test('report carries the app, version, use and days, or is null when off or empt
   assert.deepEqual(report({ days: [day(TODAY, { open: true })] }, 'android', '0.7.0'), {
     app: 'android', version: '0.7.0', use: { lang: 'en', device: 'computer', bank: 'none' }, days: [day(TODAY, { open: true })],
   })
+  for (const app of ['windows', 'linux'] as const) {
+    assert.deepEqual(report({ days: [day(TODAY, { open: true })] }, app, '0.7.0'), {
+      app, version: '0.7.0', use: { lang: 'en', device: 'computer', bank: 'none' }, days: [day(TODAY, { open: true })],
+    })
+  }
   assert.deepEqual(report({ bank: 'legends', days: [day(TODAY, { open: true })] }, 'web', '0.7.0', { lang: 'it', device: 'phone' }), {
     app: 'web', version: '0.7.0', use: { lang: 'it', device: 'phone', bank: 'legends' }, days: [day(TODAY, { open: true })],
   })
 })
 
-test('counting is true only for the online web build on its origin or the app build on https://localhost', () => {
+test('counting is true only for the online web build on its origin or the app build on https://localhost or app://game', () => {
   assert.equal(COUNT_URL, TEST_ENV.COUNT_URL)
   assert.equal(counting({ origin: PLAY_ORIGIN, online: true, app: false }), true)
-  assert.equal(counting({ origin: 'https://localhost', online: false, app: true }), true)
+  assert.equal(counting({ origin: 'https://localhost', online: false, app: true, file: 'android' }), true)
+  assert.equal(counting(DESKTOP_WINDOWS), true)
+  assert.equal(counting(DESKTOP_DEB), true)
+  assert.equal(counting(DESKTOP_APPIMAGE), true)
   assert.equal(counting({ origin: PLAY_ORIGIN, online: false, app: false }), false)
-  assert.equal(counting({ origin: PLAY_ORIGIN, online: false, app: true }), false)
+  assert.equal(counting({ origin: PLAY_ORIGIN, online: false, app: true, file: 'android' }), false)
   assert.equal(counting({ origin: 'https://localhost', online: true, app: false }), false)
-  assert.equal(counting({ origin: 'http://localhost', online: false, app: true }), false)
+  assert.equal(counting({ origin: 'http://localhost', online: false, app: true, file: 'android' }), false)
   assert.equal(counting({ origin: 'http://127.0.0.1:2111', online: true, app: false }), false)
   assert.equal(counting({ origin: 'https://preview.example.org', online: true, app: false }), false)
+})
+
+test('countApp reports web, android, windows or linux by the build and its file', () => {
+  assert.equal(countApp({ online: true, app: false, origin: PLAY_ORIGIN, file: null }), 'web')
+  assert.equal(countApp({ online: false, app: true, origin: 'https://localhost', file: 'android' }), 'android')
+  assert.equal(countApp(DESKTOP_WINDOWS), 'windows')
+  assert.equal(countApp(DESKTOP_DEB), 'linux')
+  assert.equal(countApp(DESKTOP_APPIMAGE), 'linux')
+  assert.equal(countApp({ online: false, app: true, origin: 'app://game', file: null }), 'linux')
 })
 
 test('consent reads accepted or declined from fr-notice, and a stored off true reads as declined', () => {
@@ -373,11 +393,13 @@ test('declining during a request leaves the state off and empty', async () => {
   assert.equal(consent(deps), 'declined')
 })
 
-test('flush sends the app build as android', async () => {
-  const m = memory({ [NOTICE_KEY]: 'accepted', [COUNT_KEY]: JSON.stringify({ last: TODAY, days: [day(TODAY, { open: true })] }) })
-  const calls: Call[] = []
-  await flush(depsOf(m.storage, fakeFetch(calls), { env: APP }))
-  assert.equal(JSON.parse(calls[0]!.init!.body as string).app, 'android')
+test('flush sends the app build as android, or as windows or linux on the desktop', async () => {
+  for (const [env, app] of [[APP, 'android'], [DESKTOP_WINDOWS, 'windows'], [DESKTOP_DEB, 'linux'], [DESKTOP_APPIMAGE, 'linux']] as const) {
+    const m = memory({ [NOTICE_KEY]: 'accepted', [COUNT_KEY]: JSON.stringify({ last: TODAY, days: [day(TODAY, { open: true })] }) })
+    const calls: Call[] = []
+    await flush(depsOf(m.storage, fakeFetch(calls), { env }))
+    assert.equal(JSON.parse(calls[0]!.init!.body as string).app, app)
+  }
 })
 
 test('startCounting counts open now, again on visibility on a new day, and flushes when online', async () => {

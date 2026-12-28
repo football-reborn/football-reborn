@@ -1,0 +1,21 @@
+{
+  "name": "football-reborn",
+  "productName": "Football Reborn",
+  "desktopName": "football-reborn.desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Football Reborn desktop shell",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "bash build.sh",
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Football Reborn <noreply@footballreborn.com>",
+  "homepage": "https://www.footballreborn.com/"
+}

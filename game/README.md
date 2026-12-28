@@ -38,9 +38,9 @@ A build reads these environment variables. All are empty by default, and an empt
 | `SHARE_IMAGE_URL` | The picture of a shared link, 1200 × 630 | No picture tags in the page |
 | `PRIVACY_URL`, `COOKIES_URL` | The two policies | Their links are hidden |
 | `COOKIE_DOMAIN` | The domain, `example.org`, whose subdomains share the language and the analytics choice in a cookie | Both are kept in the browser's storage |
-| `COUNT_URL` | The address that receives the daily count of devices, from the web game and the Android app | Nothing is counted. With no `ANALYTICS_TOKEN` either, the game asks for no consent |
+| `COUNT_URL` | The address that receives the daily count of devices, from the web game, the Android app and the desktop app | Nothing is counted. With no `ANALYTICS_TOKEN` either, the game asks for no consent |
 | `ANALYTICS_TOKEN` | The site token of Cloudflare Web Analytics, public in every page | No analytics script |
-| `ANDROID_VERSION_URL`, `ANDROID_DOWNLOAD_URL` | The online `version.json` the Android app compares itself with, and the address its Update link opens | The app looks for no update |
+| `APPS_URL`, `APP_DOWNLOAD_URL` | The online `apps.json` the Android and desktop apps compare themselves with, and the address their Update link opens (it must end with `/`) | The apps look for no update |
 | `SPONSORS_URL` | A sponsors list the open game reads each hour (runtime-design §12.10) | The build's own list alone |
 | `SPONSORS_DIR` | A folder with `list.json` and logos that replaces the bundled sponsors; a relative path starts at the repository's root | The 43 invented sponsors |
 | `BUILD_NUMBER_OFFSET` | A whole number added to the count of commits that numbers a build | 0 |

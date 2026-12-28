@@ -1,0 +1,101 @@
+# The Windows and Linux files players download, installed and played on real machines. It runs when a release is published, and by
+# hand with a release's tag. On each system the game installs, opens inside Chromium's sandbox, keeps a career when its window is
+# closed and finds it again. The files come from the release as a player gets them; the test comes from the default branch.
+name: desktop
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag, build-<number>
+        required: true
+permissions:
+  contents: read
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  electron:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'build-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      # Electron supports its three newest stable major versions
+      - name: The Electron version still gets security fixes
+        run: |
+          latest=$(npm view electron dist-tags.latest)
+          used=$(node -p "require('./game/desktop/package.json').devDependencies.electron")
+          echo "in use $used, latest $latest"
+          test "${used%%.*}" -ge $(( ${latest%%.*} - 2 )) || { echo "Electron ${used%%.*} gets no more fixes: update game/desktop" >&2; exit 1; }
+  windows:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'build-')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.13.1
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: gh release download "$env:TAG" -R "${{ github.repository }}" -p '*-windows.exe' -D files
+        shell: pwsh
+      - name: Install, play, remove
+        shell: pwsh
+        run: |
+          $exe = Get-Item files/*.exe
+          Start-Process $exe.FullName -ArgumentList '/S' -Wait
+          $app = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Football Reborn.exe' | Select-Object -First 1
+          if (-not $app) { throw 'the game is not installed' }
+          node game/desktop/smoke.mjs $app.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # the careers' folder must outlive the uninstaller
+          $kept = Join-Path $env:APPDATA 'Football Reborn/kept.txt'
+          New-Item -ItemType File -Force -Path $kept | Out-Null
+          $un = Get-Item (Join-Path $app.DirectoryName 'Uninstall Football Reborn.exe')
+          Start-Process $un.FullName -ArgumentList '/S' -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $app.FullName); $i++) { Start-Sleep 1 }
+          if (Test-Path $app.FullName) { throw 'the uninstaller left the game' }
+          if (-not (Test-Path $kept)) { throw 'the uninstaller deleted the careers folder' }
+  ubuntu:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'build-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [deb, AppImage]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.13.1
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: gh release download "$TAG" -R "${{ github.repository }}" -p '*-linux.${{ matrix.file }}' -D files
+      # an installed Ubuntu lets only the programs it knows use the sandbox, which the .deb arranges; the AppImage is for the
+      # systems without that restriction, so it is tried with the restriction off
+      - name: Install and play
+        env:
+          FILE: ${{ matrix.file }}
+        run: |
+          if [ "$FILE" = deb ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+            sudo apt-get install -y ./files/*.deb
+            app=$(readlink -f "$(command -v football-reborn)")
+          else
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            app=$(readlink -f files/*.AppImage); chmod +x "$app"
+          fi
+          xvfb-run -a node game/desktop/smoke.mjs "$app"

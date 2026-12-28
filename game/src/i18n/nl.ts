@@ -88,6 +88,10 @@ export const nl: Partial<Record<Key, string>> = {
   'update.text': 'Football Reborn {version} is uit. Je carrières blijven op dit apparaat.',
   'update.action': 'Update',
   'update.later': 'Later',
+  'close.title': 'Football Reborn sluiten?',
+  'close.text': 'De wedstrijd die bezig is, wordt niet opgeslagen. De carrière opent opnieuw voor de aftrap.',
+  'close.stay': 'Blijven',
+  'close.leave': 'Sluiten',
 
   'almanacs.title': 'Kies de DNA-bank',
   'almanacs.story': 'De machines kweken alle klonen uit de DNA-bank die je hier kiest. De officiële bank zit in het spel, de andere staan online of in een bestand.',

@@ -9,7 +9,7 @@ import { TEST_ENV } from './settings.ts'
 
 const ALL_EMPTY = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', androidVersionUrl: '', androidDownloadUrl: '',
+  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 
 const refuses = (variable: string, value: string): void => {
@@ -34,21 +34,28 @@ test('every setting is trimmed and each valid kind is accepted', () => {
     COOKIE_DOMAIN: TEST_ENV.COOKIE_DOMAIN,
     COUNT_URL: TEST_ENV.COUNT_URL,
     ANALYTICS_TOKEN: TEST_ENV.ANALYTICS_TOKEN,
-    ANDROID_VERSION_URL: TEST_ENV.ANDROID_VERSION_URL,
-    ANDROID_DOWNLOAD_URL: TEST_ENV.ANDROID_DOWNLOAD_URL,
+    APPS_URL: TEST_ENV.APPS_URL,
+    APP_DOWNLOAD_URL: TEST_ENV.APP_DOWNLOAD_URL,
   })
   assert.deepEqual(settings, {
     sponsorsUrl: TEST_ENV.SPONSORS_URL, playUrl: TEST_ENV.PLAY_URL, siteUrl: TEST_ENV.SITE_URL,
     shareImageUrl: TEST_ENV.SHARE_IMAGE_URL, privacyUrl: TEST_ENV.PRIVACY_URL, cookiesUrl: TEST_ENV.COOKIES_URL,
     cookieDomain: TEST_ENV.COOKIE_DOMAIN, countUrl: TEST_ENV.COUNT_URL, analyticsToken: TEST_ENV.ANALYTICS_TOKEN,
-    androidVersionUrl: TEST_ENV.ANDROID_VERSION_URL, androidDownloadUrl: TEST_ENV.ANDROID_DOWNLOAD_URL,
+    appsUrl: TEST_ENV.APPS_URL, appDownloadUrl: TEST_ENV.APP_DOWNLOAD_URL,
   })
 })
 
 test('a bad https address is refused naming its variable', () => {
-  for (const variable of ['SPONSORS_URL', 'SHARE_IMAGE_URL', 'PRIVACY_URL', 'COOKIES_URL', 'COUNT_URL', 'ANDROID_VERSION_URL', 'ANDROID_DOWNLOAD_URL']) {
+  for (const variable of ['SPONSORS_URL', 'SHARE_IMAGE_URL', 'PRIVACY_URL', 'COOKIES_URL', 'COUNT_URL', 'APPS_URL']) {
     for (const bad of ['http://www.example.org/x', 'not-an-address', 'https://']) refuses(variable, bad)
   }
+})
+
+test('APP_DOWNLOAD_URL must be an https address ending with /', () => {
+  for (const bad of ['http://www.example.org/download/', 'not-an-address', 'https://', 'https://www.example.org/download', 'https://www.example.org/download/?a=1']) {
+    refuses('APP_DOWNLOAD_URL', bad)
+  }
+  assert.equal(readSettings({ APP_DOWNLOAD_URL: 'https://www.example.org/download/' }).appDownloadUrl, 'https://www.example.org/download/')
 })
 
 test('PLAY_URL and SITE_URL must be an https root address ending with /', () => {

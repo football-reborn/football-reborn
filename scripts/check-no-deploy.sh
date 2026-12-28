@@ -7,7 +7,7 @@
 #   bash scripts/check-no-deploy.sh [repository dir]
 set -uo pipefail
 
-ALLOWED=(.github/workflows/ci.yml .github/workflows/e2e.yml .github/workflows/balance.yml)
+ALLOWED=(.github/workflows/ci.yml .github/workflows/e2e.yml .github/workflows/balance.yml .github/workflows/desktop.yml)
 DEPLOY='wrangler|pages deploy'
 
 ROOT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"

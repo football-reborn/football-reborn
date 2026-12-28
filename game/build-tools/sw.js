@@ -182,7 +182,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  // The APK and version.json under /android/ are always fetched from the network, never answered with the game's page
-  if (url.pathname.startsWith('/android/')) return
+  // apps.json, the APK and version.json under /android/ are always fetched from the network, never answered with the game's page
+  if (url.pathname === '/apps.json' || url.pathname.startsWith('/android/')) return
   event.respondWith(handle(request))
 })

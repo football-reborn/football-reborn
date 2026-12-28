@@ -1,39 +1,15 @@
 // Keeps the screen on, for the bench and the followed match, as the intro mockup does: a Screen Wake Lock where the browser offers
 // one (https and localhost), otherwise a muted, invisible looping video drawn from a canvas, which is what plain http on the
-// tailnet gets. The lock is dropped while the page is hidden and taken again when it comes back. The app uses the native keep-awake
-// plugin instead, loaded only there, and tolerates stop before it has loaded.
-import { APP } from '../worker/release.ts'
+// tailnet gets. The lock is dropped while the page is hidden and taken again when it comes back. The Android app uses the native keep-awake
+// plugin instead, loaded only there by shell.ts, and tolerates stop before it has loaded.
+import { keepScreenOn, type Awake } from './shell.ts'
 
-export interface Awake { stop(): void }
-
-type KeepAwakeModule = { KeepAwake: { keepAwake(): Promise<void>; allowSleep(): Promise<void> } }
-
-// the constant is read here, not through APP: only so does the bundler leave the plugin out of the web build
-const plugin = (): Promise<KeepAwakeModule> =>
-  typeof __GAME_APP__ === 'boolean' && __GAME_APP__ ? import('@capacitor-community/keep-awake') : Promise.reject(new Error('the web build has no keep-awake plugin'))
-
-/** a promise must never resolve to the plugin itself: Capacitor's plugin answers every name, `then` included, so the promise takes
- *  it for another promise, calls KeepAwake.then and never settles. The module that holds it is passed on instead. */
-export function nativeAwake(load: () => Promise<KeepAwakeModule> = plugin): Awake {
-  let on = true
-  let kept = false
-  const loaded = load()
-  void loaded.then((m) => {
-    if (!on) return
-    kept = true
-    return m.KeepAwake.keepAwake()
-  }).catch(() => {})
-  return {
-    stop() {
-      if (!on) return
-      on = false
-      if (kept) void loaded.then((m) => m.KeepAwake.allowSleep()).catch(() => {})
-    },
-  }
-}
+export type { Awake } from './shell.ts'
+export { nativeAwake } from './shell.ts'
 
 export function keepAwake(): Awake {
-  if (APP) return nativeAwake()
+  const native = keepScreenOn()
+  if (native) return native
   let on = true
   let lock: WakeLockSentinel | null = null
   let asking = false

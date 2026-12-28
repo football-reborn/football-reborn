@@ -116,6 +116,7 @@ pre{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:
 ${fontItems}
 </ul>
 <h2>Software packages</h2>
+<p>The Windows and Linux apps also hold Electron and Chromium: their licences are the files LICENSE.electron.txt and LICENSES.chromium.html in the app's folder.</p>
 <ul>
 ${packageItems}
 </ul>

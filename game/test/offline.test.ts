@@ -23,6 +23,8 @@ function fixture(): string {
     'bench.html': '<!doctype html><title>bench</title>',
     'build.txt': 'abcdef0\n',
     '_headers': '/android/football-reborn.apk\n',
+    'apps.json': '{"version":"0.8.13"}\n',
+    'android/version.json': '{}\n',
     'sw.js': '// the worker\n',
     'manifest.webmanifest': '{"name":"Football Reborn"}',
     'assets/main-abc.js': 'console.log(1)\n',
@@ -55,7 +57,7 @@ test('keptFiles names every file the game needs, the pages without .html, and le
     assert.equal(kept['/licences'], hash('<!doctype html><title>licences</title>'))
     assert.equal(kept['/assets/main-abc.js'], hash('console.log(1)\n'))
     assert.equal(kept['/data/almanac/index.json'], hash('{"blocks":[]}'))
-    for (const address of ['/bench.html', '/assets/bench-xyz.js', '/assets/bench-run-123.js', '/sw.js', '/build.txt', '/_headers', '/assets/.dot.js', '/.well-known/x']) {
+    for (const address of ['/bench.html', '/assets/bench-xyz.js', '/assets/bench-run-123.js', '/sw.js', '/build.txt', '/_headers', '/apps.json', '/android/version.json', '/assets/.dot.js', '/.well-known/x']) {
       assert.equal(address in kept, false, address)
     }
   } finally {

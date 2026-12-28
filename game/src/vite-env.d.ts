@@ -14,3 +14,8 @@ declare const __GAME_EDITOR_ORIGIN__: string
 declare const __GAME_SHELF_ORIGIN__: string
 /** the publisher's build settings (build-tools/settings.ts), written in by vite.config.ts at build time. */
 declare const __GAME_SETTINGS__: import('./app/settings.ts').GameSettings
+
+interface Window {
+  frShell?: import('./app/shell.ts').ShellInfo
+  frClose?: () => Promise<import('./app/device-save.ts').CloseQuestion | null>
+}
