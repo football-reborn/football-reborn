@@ -182,7 +182,9 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
           </> : (
             <p className="m-0 mb-2" data-testid="loan-waiting">{t(waitingKey, { club: other })}</p>
           ))}
-          {rejection && error && <p role="alert" className="m-0 mb-2 text-danger" data-testid={`loan-rejection-${error.reason}`}>{rejection}</p>}
+          <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="loan-alert">
+            {rejection && error && <p className="m-0 mb-2 text-danger" data-testid={`loan-rejection-${error.reason}`}>{rejection}</p>}
+          </div>
           {squadFull && (
             <p className="m-0 mb-3 font-semibold" data-testid="deal-squad-full">{t('deal.squad-full')}</p>
           )}

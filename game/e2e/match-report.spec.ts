@@ -122,7 +122,7 @@ test.describe.serial('another club\'s friendly opens its match report', () => {
   test('UI-470: no Watch key on the day\'s friendlies or on the user\'s friendly\'s report; each row of the list is one key that opens its report', async () => {
     await noWatch(page, 'the day\'s friendlies')
     const rows = page.getByTestId('round-friendly')
-    for (const i of [0, first.at, opp.at]) await expect(rows.nth(i).getByTestId('btn-open-report'), `row ${i}`).toHaveAccessibleName(/^Match report: /)
+    for (const i of [0, first.at, opp.at]) await expect(rows.nth(i).getByTestId('btn-open-report'), `row ${i}`).toHaveAccessibleName(/, score \d+–\d+, /)
     await page.getByTestId('btn-back').tap()
     await expect(page.getByTestId('screen-friendly-result')).toBeVisible()
     await noWatch(page, 'the user\'s friendly\'s report')

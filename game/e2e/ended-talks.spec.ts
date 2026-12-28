@@ -130,7 +130,9 @@ for (const [name, device] of SIZES) {
       const placement = await panel.evaluate((el) => {
         const first = document.querySelector('[data-testid="home-first"]')
         const block = document.querySelector('[data-testid="decisions-block"]')
-        return { inFirst: !!first && first.contains(el), beforeBlock: block === null ? null : el.nextElementSibling === block }
+        let next = el.nextElementSibling
+        while (next?.matches('[role="status"]:empty')) next = next.nextElementSibling // the place where an answer is announced, nothing drawn
+        return { inFirst: !!first && first.contains(el), beforeBlock: block === null ? null : next === block }
       })
       expect(placement.inFirst, `${name}: the panel stands inside home-first`).toBe(true)
       if (placement.beforeBlock !== null) expect(placement.beforeBlock, `${name}: the panel stands directly before the decisions block`).toBe(true)

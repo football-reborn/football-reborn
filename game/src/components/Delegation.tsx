@@ -19,12 +19,11 @@ export const useDelegated = (part: DelegationPart): boolean => useTactics((s) =>
 export function DelegateSwitch({ part }: { part: DelegationPart }) {
   const on = useDelegated(part)
   const delegate = useTactics((s) => s.delegate)
-  const label = `delegate-${part}-label`
   return (
     <div className="delegate-switch" data-testid={`delegate-${part}`} data-on={on}>
-      <span id={label} className="delegate-switch-label">{t(`delegation.switch.${part}` as const)}</span>
+      <span className="delegate-switch-label">{t(`delegation.switch.${part}` as const)}</span>
       <button
-        type="button" role="switch" aria-checked={on} aria-labelledby={label} className="btn chip delegate-key" data-testid={`switch-delegate-${part}`}
+        type="button" role="switch" aria-checked={on} aria-label={`${t(`delegation.switch.${part}` as const)}, ${t(on ? 'delegation.on' : 'delegation.off')}`} className="btn chip delegate-key" data-testid={`switch-delegate-${part}`}
         onClick={() => { void delegate(part, !on).then((refused) => { if (refused) useTactics.setState({ error: refused }) }) }}
       >{t(on ? 'delegation.on' : 'delegation.off')}</button>
     </div>

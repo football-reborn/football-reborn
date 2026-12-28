@@ -79,7 +79,7 @@ export function CompetitionSheet({ world, national, international, own, ownCup, 
                       key={d} type="button"
                       className={`btn btn-back btn-pick comp-key ${pressed ? 'btn-primary' : ''}`}
                       data-testid={`pick-division-${d}`} data-section="leagues" data-own={d === own}
-                      data-kept={d === kept.leagues} aria-pressed={pressed} aria-label={divisionName(l.league, tier)}
+                      data-kept={d === kept.leagues} aria-pressed={pressed} aria-label={d === own ? `${divisionName(l.league, tier)}, ${t('league.you')}` : divisionName(l.league, tier)}
                       onClick={() => onPick({ section: 'leagues', division: d })}
                     >
                       {t(`tables.tier.${tier}` as Key)}

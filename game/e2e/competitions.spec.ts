@@ -241,12 +241,12 @@ test.describe.serial('Competitions, the competition label and a Home of the pres
       id: (e.getAttribute('data-testid') ?? '').replace('scorer-', ''),
       name: (e.querySelector('[data-testid="scorer-name"]')?.textContent ?? '').trim(),
     })))
-    const keyOf = (name: string) => list.getByRole('button', { name: fill(en['decisions.open-card'], { name }), exact: true })
+    const keyOf = (name: string) => list.getByRole('button', { name, exact: true })
     for (const { id, name } of rowInfo) {
       expect(id, 'the row carries its clone id').toMatch(/^\d+$/)
       expect(name, `scorer ${id} has a name`).not.toBe('')
       await expect(keyOf(name), `scorer ${id}'s key`).toHaveCount(1)
-      await expect(keyOf(name)).toHaveAccessibleName(fill(en['decisions.open-card'], { name }))
+      await expect(keyOf(name)).toHaveAccessibleName(name)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no sideways scroll').toBeLessThanOrEqual(0)
     await shots(page, 'top-scorers')

@@ -13,11 +13,15 @@ export function errorText(e: ProtocolError): string {
 
 /** `budget`, the figures of a fee above the budget, names them in place of the bare reason. */
 export function ErrorPanel({ error, budget = null }: { error: ProtocolError | null; budget?: BudgetFigures | null }) {
-  if (!error) return null
-  const named = error.reason === 'insufficient-budget' && budget && overBudget(budget.spendK, budget.feeK) !== null
+  const named = error?.reason === 'insufficient-budget' && budget && overBudget(budget.spendK, budget.feeK) !== null
+  // the live region is always here, before an error fills it: a screen reader announces text that replaces its content
   return (
-    <p role="alert" data-testid={`msg-rejection-${error.reason}`} className="panel panel-need text-danger">
-      {named ? <BudgetOverText {...budget} /> : errorText(error)}
-    </p>
+    <div role="status" aria-live="polite" aria-atomic="true" data-testid="error-live">
+      {error && (
+        <p data-testid={`msg-rejection-${error.reason}`} className="panel panel-need text-danger">
+          {named ? <BudgetOverText {...budget!} /> : errorText(error)}
+        </p>
+      )}
+    </div>
   )
 }

@@ -287,7 +287,8 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
     const homeKey = goKey(page, 'continue')
     await expect(homeKey).toBeVisible()
     await expect(homeKey).toHaveAttribute('title', en['home.next-season'])
-    await expect(homeKey).toHaveAccessibleName(en['home.next-season'])
+    await expect(homeKey).toHaveAccessibleName(en['tab.next-season'])
+    await expect(homeKey).toHaveAccessibleDescription(en['home.next-season'])
   })
 
   test('UI-914: from the youth draft Season end is held with Season end on and runs through the picks and season 2 to its round results; the panel\'s Squad names the picks and its longer Contracts shows six and after Show all as many as the key counted; after Next day in season 3 the panel is gone', async ({}, info) => {

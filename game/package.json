@@ -1,6 +1,6 @@
 {
   "name": "@football-reborn/game",
-  "version": "0.8.13",
+  "version": "0.8.14",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -23,6 +23,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "tailwindcss": "4.3.5",
     "vite": "8.4.5"

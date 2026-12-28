@@ -30,6 +30,7 @@ import { header, story } from '../components/terminal.ts'
 import type { Key } from '../i18n/en.ts'
 import { LOCAL_COPY } from '../i18n/local-almanac.ts'
 import { getLang } from '../i18n/lang.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { almanacDescription, formatStamp, summerDayDate, t } from '../i18n/t.ts'
 import { useEditorShelf } from '../stores/editor-shelf.ts'
 import { deviceStorage, OFFICIAL_CHOICE, readLastAlmanac, sameChoice, writeLastAlmanac } from '../stores/last-almanac.ts'
@@ -176,7 +177,7 @@ export function Almanacs() {
     <li key={testId(e)} className={e.file ? 'almanac-file' : undefined}>
       <button
         type="button" className="row-btn almanac-row" data-testid={testId(e)} data-kind={e.kind} aria-pressed={sameChoice(choiceOf(e), selected)}
-        disabled={almanacBusy !== null} onClick={() => setSelected(choiceOf(e))} aria-label={t('almanacs.choose', { name: entryName(e) })}
+        disabled={almanacBusy !== null} onClick={() => setSelected(choiceOf(e))}
       >
         <span className="min-w-0 wrap-anywhere almanac-name" data-testid="almanac-name">{entryName(e)}</span>
         {sameChoice(choiceOf(e), selected) && (
@@ -192,7 +193,7 @@ export function Almanacs() {
       {e.file && !e.file.used && (
         <button
           type="button" className="btn" data-testid={`btn-delete-${testId(e)}`} disabled={almanacBusy !== null}
-          aria-label={t('almanacs.file-delete-label', { name: entryName(e) })} onClick={() => setDoomed(e)}
+          aria-label={withShown(t('start.delete'), t('almanacs.file-delete-label', { name: entryName(e) }))} onClick={() => setDoomed(e)}
         >{t('start.delete')}</button>
       )}
     </li>
@@ -229,7 +230,7 @@ export function Almanacs() {
               <li key={a.key}>
                 <button
                   type="button" className="row-btn almanac-row" data-testid={`row-almanac-editor-${a.key}`} data-kind="editor"
-                  disabled={almanacBusy !== null} aria-label={t('almanacs.choose', { name: a.name })}
+                  disabled={almanacBusy !== null}
                   onClick={() => void useEditorShelf.getState().open(a)}
                 >
                   <span className="min-w-0 wrap-anywhere almanac-name" data-testid="almanac-name">{a.name}</span>

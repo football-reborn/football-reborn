@@ -94,7 +94,7 @@ export function FinancesPane({ finances, contracts, loans }: { finances: Finance
             <div className="col-span-full">
               <dt className="t-label text-muted">{t('finances.wage-room')}</dt>
               <dd className={`m-0 t-data ${f.wageRoomK < 0 ? 'text-danger' : ''}`} data-testid="finances-wage-room" data-k={f.wageRoomK}><Money k={f.wageRoomK} signed /></dd>
-              <p className="t-note m-0 text-muted" data-testid="finances-wage-room-how">{t('finances.wage-room-how')}</p>
+              <dd className="t-note m-0 text-muted" data-testid="finances-wage-room-how">{t('finances.wage-room-how')}</dd>
             </div>
           )}
           <div><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0"><Money k={seasonK(f.wageBillK)} testId="finances-wage-bill" /></dd></div>

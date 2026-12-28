@@ -36,7 +36,8 @@ export function seasonObjectivesText(board: Pick<UserBoardView, 'league' | 'plac
 
 /** WM-281: the board's confidence as the number out of 100 and its spoken label. */
 export function confidenceText(outOf100: number): { text: string; label: string } {
-  return { text: t('board.confidence-value', { value: outOf100 }), label: t('board.confidence-aria', { value: outOf100 }) }
+  const text = t('board.confidence-value', { value: outOf100 })
+  return { text, label: `${text}, ${t('board.confidence-aria', { value: outOf100 })}` }
 }
 
 /** WM-280: the cup objective, or none. */

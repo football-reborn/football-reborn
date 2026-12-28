@@ -20,8 +20,8 @@
 .table-cols > :nth-child(n + 3) { text-align: right; }
 /* the position's number right-aligned under "#", as every number of a table stands under its label */
 .table-cols > :first-child { text-align: right; padding-right: 4px; }
-/* a club name on two lines keeps the row's figures on its first line */
-.table-cols .club-link { vertical-align: top; }
+/* a club name on two lines keeps the row's figures on its first line; its key grows to 24 px without moving the row */
+.table-cols .club-link { vertical-align: top; padding-block: 1.5px; margin-block: -1.5px; }
 .fixture-cols { display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); column-gap: 8px; }
 /* the friendly entry: the two sides face to
    face with their kit chips and notes; the Next games card's entries take the same layout, with no key */
@@ -78,11 +78,13 @@
 .change-mark svg { display: block; flex: none; align-self: center; }
 /* a change row's arrow, and the arrow with the clone's name beside it */
 .change-arrow { display: inline-flex; align-items: center; flex: none; }
-.change-side { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.change-side { display: inline-flex; align-items: center; gap: 4px; min-width: 0; line-height: 24px; }
 .ratings-divider { padding: 10px 16px 4px; border-top: 2px solid var(--color-line); }
 /* a summary's cards, changes and injuries: the minute, what happened, the club */
 .summary-cols { display: grid; grid-template-columns: 3.2rem minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 8px; }
 .minute-row { grid-template-columns: 3.2rem minmax(min-content, 1fr) fit-content(45%); }
+/* two change names on two lines keep the row's height and leave each name's 44 px key 24 px clear of the other */
+.minute-row:has(.change-side) { padding-block: 3px; }
 /* the club cell's kit chip beside the name, the chip on the first line, the name wrapping inside its column */
 .summary-club { display: flex; align-items: flex-start; justify-content: flex-end; gap: 4px; }
 .summary-club .kit-chip { width: 12px; height: 14px; margin-top: 1px; }

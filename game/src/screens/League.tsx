@@ -130,7 +130,7 @@ export function League({ open }: { open?: CompetitionOpen }) {
     ? { section, division }
     : { section, ...(cup ? { cup } : {}) }
   return (
-    <ScreenFrame name="league" title={t('tables.title')} onBack={overResults ? () => useNav.getState().back() : undefined} tabs={<TabBar current="league" />} wide>
+    <ScreenFrame name="league" title={t('tables.title')} onBack={overResults ? () => useNav.getState().back() : undefined} tabs={<TabBar current="league" />} wide view={section}>
       {rail && all.length > 0 && (
         <div role="tablist" className="comp-sections mb-4 grid grid-cols-3 gap-1" aria-label={t('comp.sections')} data-testid="comp-sections">
           {SECTIONS.map((s) => (

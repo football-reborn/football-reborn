@@ -29,9 +29,10 @@
   <div class="prog" id="prog"><i id="pb"></i></div>
 </div></header>
 <main class="wrap">
+  <h1 class="sr">Match Commentary</h1>
   <div class="stage">
   <div class="saytabs" id="sayTabs" role="tablist" aria-label="Above the pitch"><button role="tab" id="tabSay" class="on" aria-selected="true" aria-controls="sayBox" data-testid="tab-commentary">Commentary</button><button role="tab" id="tabStats" aria-selected="false" aria-controls="statBox" data-testid="tab-stats">Statistics</button></div>
-  <section class="say" id="sayBox" role="tabpanel" aria-live="polite"><span class="sm" id="sayMin">1'</span><p id="say"></p></section>
+  <section class="say" id="sayBox" role="tabpanel"><span class="sm" id="sayMin">1'</span><p id="say"></p></section>
   <section class="stats" id="statBox" role="tabpanel" aria-label="Match statistics" data-testid="panel-stats" hidden><ol id="statList"></ol><button class="btn" id="statMore" data-testid="btn-stats-all" aria-expanded="false" aria-controls="statList">All statistics</button></section>
   <div class="pitchwrap" id="pw"><canvas id="cv" aria-label="Pitch"></canvas><button class="replay" id="replay" hidden aria-label="Replay: back to live"><b>⟲ REPLAY</b><span>LIVE ›</span></button><button class="btn" id="full" data-testid="btn-match-full" aria-pressed="false" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="in" d="M1 1h6v2H3v4H1zM11 1h6v6h-2V3h-4zM1 11h2v4h4v2H1zM15 11h2v6h-6v-2h4z" fill="currentColor"/></svg></button><button class="btn zone" id="zone" data-testid="btn-match-zones" aria-pressed="true">Hide zones</button></div>
   <div class="duel" id="duel">
@@ -54,6 +55,7 @@
   </aside>
 </main>
 <!-- End's sheet, the confirm: the choices that apply at the minute shown, and Cancel -->
+<div class="sr" id="matchLive" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="endsheet" id="endSheet" hidden><section class="endbox" role="dialog" aria-modal="true" aria-labelledby="endHead" data-testid="end-sheet">
   <h2 id="endHead">Play on at once</h2>
   <p>The match is played on to the point you choose, with the result it has at any speed. Each goal, card and change goes into the commentary and the line-ups.</p>

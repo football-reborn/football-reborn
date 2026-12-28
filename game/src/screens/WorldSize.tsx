@@ -95,7 +95,7 @@ export function WorldSize() {
             <li key={keyOf(r)}>
               <button
                 type="button" className="row-btn size-row" data-testid={`row-size-${keyOf(r)}`} data-alone={r.alone} aria-pressed={on}
-                aria-label={t('size.choose', { size: sizeName(r) })} onClick={() => choose(r)}
+                onClick={() => choose(r)}
               >
                 <span className="min-w-0 size-name" data-testid="size-name">{sizeName(r)}</span>
                 {keyOf(r) === keyOf({ leagues: view.suggested.areas.length, secunda: view.suggested.secunda }) && (

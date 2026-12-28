@@ -13,7 +13,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
-import { lowerNoun, t } from '../i18n/t.ts'
+import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
+import { formatFixed, lowerNoun, positionCode, t } from '../i18n/t.ts'
 import { sortRows, type DraftSort, type DraftSortKey } from '../stores/draft.ts'
 import type { CloneRowView, Role } from '../worker/protocol.ts'
 import { PlayerTable, TableCells } from './PlayerTable.tsx'
@@ -23,6 +24,10 @@ const Row = memo(function Row({ row, full, takenBy, waiting, onPick, onOpen }: {
   row: CloneRowView; full: string | null; takenBy: string | null; waiting: boolean; onPick: (row: CloneRowView) => void; onOpen: (cloneId: number) => void
 }) {
   const dna = cloneNameText(row.name, 'dna'), clone = cloneNameText(row.name, 'clone')
+  const label = cloneRowLabel({
+    names: [dna, clone, ...(takenBy === null && full ? [full] : [])], position: positionCode(row.mainPosition), age: row.age,
+    categories: row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })),
+  })
   // "→ club" too long for the Pick key's place goes on a line of its own under the row
   const li = useRef<HTMLLIElement>(null)
   useWholeNames(li, takenBy)
@@ -30,7 +35,7 @@ const Row = memo(function Row({ row, full, takenBy, waiting, onPick, onOpen }: {
     <li ref={li} className={`dt-row${takenBy !== null ? ' dt-taken' : ''}`} data-testid={`row-clone-${row.cloneId}`} data-role={row.role} data-age={row.age}
       data-fit={takenBy !== null ? '' : undefined}
       data-full={full ? 'true' : 'false'} data-taken={takenBy !== null ? 'true' : 'false'}>
-      <button type="button" className="row-btn dt-cells" data-testid="btn-open" aria-label={t('squad.open', { name: dna })} onClick={() => onOpen(row.cloneId)}>
+      <button type="button" className="row-btn dt-cells" data-testid="btn-open" aria-label={label} onClick={() => onOpen(row.cloneId)}>
         <TableCells row={row} name={<>
           <span className="dt-dna font-semibold" data-testid="row-dna-name">{dna}</span>
           <span className="dt-clone t-data text-muted" data-testid="row-clone-name">{clone}</span>
@@ -41,7 +46,7 @@ const Row = memo(function Row({ row, full, takenBy, waiting, onPick, onOpen }: {
         ? <span className="dt-taken-to" data-testid="row-taken" data-name="lines" title={t('draft.taken-by', { club: takenBy })}>{t('draft.taken-to', { club: takenBy })}</span>
         : <button
             type="button" className="btn btn-primary dt-pick draft-pick" data-testid="btn-pick" disabled={full !== null || waiting}
-            aria-label={t('draft.pick-name', { name: dna })} onClick={() => onPick(row)}
+            aria-label={withShown(t('draft.pick'), t('draft.pick-name', { name: dna }))} onClick={() => onPick(row)}
           >{t('draft.pick')}</button>}
     </li>
   )

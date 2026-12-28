@@ -27,8 +27,10 @@ import { DelegateLine, TakeBack } from './Delegation.tsx'
 import { useStaged } from './staged.ts'
 import { useCard } from '../app/screens.ts'
 import { cloneNameText } from '../i18n/names.ts'
+import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
 import { useClubName } from './club-name.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { contractEnd, formatFixed, formatMoney, loanEnd, positionCode, t } from '../i18n/t.ts'
+import { seasonK } from './wage.ts'
 import { useCareer } from '../stores/career.ts'
 import { useNames } from '../stores/names.ts'
 import { lineupOf, useTactics } from '../stores/tactics.ts'
@@ -112,6 +114,7 @@ const Row = memo(function Row({ r, section, selected, slotFit, listMode, onTap, 
 }) {
   const mode = useNames((s) => s.mode)
   const clubName = useClubName()
+  const season = useCareer((s) => s.career?.season ?? 1)
   const { row } = r
   const name = cloneNameText(row.name, mode)
   // the level word's colour, clamped to the four bands
@@ -120,18 +123,43 @@ const Row = memo(function Row({ r, section, selected, slotFit, listMode, onTap, 
   // a suspended clone out of the eleven and the bench cannot be placed; the tap reaches `onTap`, which says why. He and the injured
   // out of the eleven and the bench are the Unavailable section
   const refused = row.suspendedFor > 0 && section === 'unavailable'
+  const borrowed = r.loanedTo === undefined && typeof row.loanOwnerId === 'number'
+  const fitWord = slotFit ? roleLabel(slotFit.level, slotFit.learned)
+    : section === 'starter' && r.fit ? roleLabel(r.fit.level, r.fit.learned) : null
+  const marks = [
+    row.injuredFor > 0 && t('injury.out', { count: row.injuredFor }),
+    row.suspendedFor > 0 && t('suspension.out', { count: row.suspendedFor }),
+    r.academy && section !== 'academy' && t('squad.academy'),
+    r.listed && (row.askingK === null ? t('squad.listed') : t('squad.listed-asking', { sale: t('squad.listed'), price: formatMoney(row.askingK) })),
+    r.loanListed && t('squad.loan-listed'),
+    row.notForSale && r.loanedTo === undefined && r.joins === undefined && t('squad.not-for-sale'),
+    r.loanedTo === undefined && typeof row.loanOwnerId === 'number' && t('lineup.on-loan', { club: clubName(row.loanOwnerId) }),
+    r.leaves && t(r.next ? 'lineup.leaves.next' : r.free ? 'lineup.leaves.free' : `lineup.leaves.${r.leaves}`),
+    r.joins && t(r.next ? 'lineup.joins.next' : r.free ? 'lineup.joins.free' : `lineup.joins.${r.joins}`),
+    r.loanedTo !== undefined && t('lineup.loaned-out', { club: clubName(r.loanedTo), share: r.share ?? 0 }),
+  ]
+  const label = cloneRowLabel({
+    names: [name], shirt: row.shirt, position: r.fit ? positionCode(r.place) : positionCode(row.mainPosition), age: row.age,
+    categories: listMode === 'ratings' ? row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })) : undefined,
+    contract: listMode === 'contract' ? [
+      { label: t('lineup.col.value'), value: formatMoney(row.marketValueK) },
+      { label: t('lineup.col.wage'), value: row.wageK === null ? '—' : formatMoney(seasonK(row.wageK)) },
+      { label: t('lineup.col.until'), value: row.contractEnd === null ? '—' : borrowed ? loanEnd(season) : contractEnd(row.contractEnd, season) },
+    ] : undefined,
+    condition: listMode === 'ratings' ? row.condition : undefined, fit: fitWord, marks,
+  })
   return (
     <li className="dt-row pick-row" data-section={section}>
       <button
         type="button" className={`row-btn dt-cells pick-select${listMode === 'contract' ? ' dt-contract' : ''}`} data-testid={`pick-${row.cloneId}`} data-clone={row.cloneId} data-role={row.role} data-main={row.mainPosition} data-shirt={row.shirt ?? undefined} aria-pressed={selected}
         data-academy={r.academy ? 'true' : undefined} data-age={row.age} disabled={section === 'arrivals' || section === 'loaned' || (section === 'unavailable' && row.injuredFor > 0)}
         aria-disabled={refused || undefined} data-suspended={row.suspendedFor > 0 ? row.suspendedFor : undefined}
-        aria-label={t('lineup.row-label', { place: positionCode(r.place), name, shirt: row.shirt ?? '', condition: row.condition })} onClick={() => onTap(row.cloneId)}
+        aria-label={label} onClick={() => onTap(row.cloneId)}
       >
         <TableCells
           row={row}
           mode={listMode}
-          borrowed={r.loanedTo === undefined && typeof row.loanOwnerId === 'number'}
+          borrowed={borrowed}
           position={r.fit && <><RoleShirt level={r.fit.level} learned={r.fit.learned} size={16} placed /><span className="pick-place">{positionCode(r.place)}</span></>}
           name={<>
             <span className="shirt t-data">{row.shirt ?? ''}</span>
@@ -366,8 +394,8 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
                 const list = full ? all : []
                 const sorted = SORTED.has(section)
                 return (
-                  <section key={section} aria-label={t(`lineup.section.${section}`)} data-testid={`section-${section}`}>
-                    <h3 className="pick-head t-label">{t(`lineup.section.${section}`)} <span className="text-muted">{section === 'starter' ? view.starters.length : all.length}</span></h3>
+                  <section key={section} aria-label={`${t(`lineup.section.${section}`)} ${section === 'starter' ? view.starters.length : all.length}`} data-testid={`section-${section}`}>
+                    <h2 className="pick-head t-label">{t(`lineup.section.${section}`)} <span className="text-muted">{section === 'starter' ? view.starters.length : all.length}</span></h2>
                     <TableHead sort={sorted ? order : null} onSort={sorted ? onSort : undefined} action="card" testId={`lineup-head-${section}`} extra={listMode === 'ratings' ? headExtra : undefined} mode={listMode} shirt />
                     <ul className="rows m-0 list-none p-0" data-sort={sorted ? order.key : undefined}>
                       {list.map((r) => <Row key={r.row.cloneId} r={r} section={section} selected={sel === r.row.cloneId} slotFit={FIT_SECTIONS.has(section) ? slotFitOf(r.row.cloneId) : null} listMode={listMode} onTap={tap} onCard={openCard} />)}
@@ -388,7 +416,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
                 </button>
                 <button
                   type="button" data-testid="btn-view-switch" data-view={listMode} className="btn btn-back t-label inline-flex items-center gap-2 view-switch"
-                  aria-label={t(listMode === 'ratings' ? 'lineup.view.ratings-label' : 'lineup.view.contract-label')}
+                  aria-label={withShown(t(listMode === 'ratings' ? 'lineup.view.ratings' : 'lineup.view.contract'), t(listMode === 'ratings' ? 'lineup.view.ratings-label' : 'lineup.view.contract-label'))}
                   onClick={() => chooseListMode(listMode === 'ratings' ? 'contract' : 'ratings')}
                 >
                   <Icon name="switch" size={16} />

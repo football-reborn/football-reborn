@@ -22,6 +22,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 
 import type { Key } from '../../i18n/en.ts'
 import { cloneNameText } from '../../i18n/names.ts'
+import { cloneRowLabel } from '../../i18n/row-label.ts'
 import { positionCode, t } from '../../i18n/t.ts'
 import { useCareer } from '../../stores/career.ts'
 import { useMatch } from '../../stores/match.ts'
@@ -268,7 +269,7 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
   )
   if (!full) {
     return (
-      <div className="sheet-backdrop">
+      <div className="sheet-backdrop" onKeyDown={(e) => { if (e.key === 'Escape' && inn !== null) { e.stopPropagation(); setInn(null) } }}>
         <div
           role="dialog" aria-modal="true" aria-labelledby="stop-title" aria-busy="true" className="sheet stop-sheet" data-testid="stop-sheet"
           data-cause={stop?.cause} data-minute={stop?.minute} data-plus={stop?.plus} data-waits={stop?.waits} data-from-minute={from.minute} data-from-plus={from.plus} data-tab={tab}
@@ -320,7 +321,7 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
   const pickFormation = (f: FormationId) => { if (f !== stop.formation) { clear(); void setLineup(f) } }
   const slide = (key: keyof Tactics, level: SliderLevel) => void setTactics({ ...stop.tactics, [key]: level })
   return (
-    <div className="sheet-backdrop">
+    <div className="sheet-backdrop" onKeyDown={(e) => { if (e.key === 'Escape' && inn !== null) { e.stopPropagation(); setInn(null) } }}>
       <div
         role="dialog" aria-modal="true" aria-labelledby="stop-title" aria-busy="false" className="sheet stop-sheet" data-testid="stop-sheet"
         data-cause={stop.cause} data-minute={stop.minute} data-plus={stop.plus} data-waits={stop.waits} data-from-minute={from.minute} data-from-plus={from.plus} data-tab={tab}
@@ -350,9 +351,11 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
                 tabIndex={id === tab ? 0 : -1} data-testid={`stop-tab-${id}`} className={'btn btn-back px-1' + (id === tab ? ' btn-primary' : '')}
                 onClick={() => setTab(id)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
                   e.preventDefault()
-                  selectTab(id === 'changes' ? 'tactics' : 'changes')
+                  if (e.key === 'Home') selectTab(STOP_TABS[0])
+                  else if (e.key === 'End') selectTab(STOP_TABS[STOP_TABS.length - 1])
+                  else selectTab(id === 'changes' ? 'tactics' : 'changes')
                 }}
               >{t(id === 'changes' ? 'match.tab.changes' : 'match.tab.tactics')}</button>
             ))}
@@ -429,11 +432,22 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
                     {cs.map((c) => {
                       const chosen = (place === 'bench' ? inn : out?.cloneId) === c.cloneId
                       const fit = slot !== null && c.place !== 'off' ? levelAt(c, slot) : null
+                      const goals = facts.goals.filter((g) => g.cloneId === c.cloneId).length
+                      const card = facts.cards.filter((x) => x.cloneId === c.cloneId).at(-1)
+                      const label = cloneRowLabel({
+                        lead: 'position', names: [name(c)], position: positionCode(c.slot), fit: fit ? roleLabel(fit.level, fit.learned) : null,
+                        rating: c.rating === null ? null : halfPoint(c.rating), condition: c.condition,
+                        form: c.lastMean === null ? null : t(`match.form-label-${c.trend ?? 'level'}` as Key, { value: halfPoint(c.lastMean) }),
+                        marks: [
+                          goals > 0 && t('result.goal-count', { count: goals }),
+                          card && (card.kind === 'second-yellow' ? t('result.second-yellow') : t(card.kind === 'red' ? 'report.stat.reds' : 'report.stat.yellows')),
+                        ],
+                      })
                       return (
                         <li key={c.cloneId} className="stop-li">
                           <button
                             type="button" className="row-btn stop-row" data-testid={`stop-clone-${c.cloneId}`} data-place={c.place} aria-pressed={chosen} data-fit=""
-                            disabled={c.place === 'off' || (c.place === 'bench' && !canSub) || inCall.has(c.cloneId)} onClick={() => pick(c)}
+                            disabled={c.place === 'off' || (c.place === 'bench' && !canSub) || inCall.has(c.cloneId)} aria-label={label} onClick={() => pick(c)}
                           >
                             <span className="t-label text-muted stop-slot">{positionCode(c.slot)}</span>
                             <span className="stop-name" data-name="">

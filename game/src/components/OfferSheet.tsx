@@ -87,10 +87,12 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
                 tabIndex={id === active ? 0 : -1} data-testid={`tab-offer-${id}`} className={'btn btn-back px-1' + (id === active ? ' btn-primary' : '')}
                 onClick={() => select(id)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
                   e.preventDefault()
                   const i = tabs.indexOf(id)
-                  select(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length])
+                  if (e.key === 'Home') select(tabs[0])
+                  else if (e.key === 'End') select(tabs[tabs.length - 1])
+                  else select(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length])
                 }}
               >{t(label[id])}</button>
             ))}

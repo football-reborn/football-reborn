@@ -255,7 +255,7 @@ export function Draft() {
   )
 
   return (
-    <ScreenFrame name="draft" title={t('draft.title')} foot={foot} wide="full">
+    <ScreenFrame name="draft" title={t('draft.title')} foot={foot} wide="full" view={started ? 'board' : 'intro'}>
       {(!started || !view) && (
         <div data-testid="draft-intro" className="draft-intro">
           <div className="draft-intro-head flex flex-col gap-4">
@@ -265,6 +265,7 @@ export function Draft() {
           </div>
           {view && (
             <section className="draft-intro-squad" data-testid="draft-squad" aria-label={t('draft.squad')}>
+              <h2 className="sr-only">{t('draft.squad')}</h2>
               {/* Goalkeepers and Defenders, then Midfielders and Forwards, each column under its head on the tablet */}
               {[ROLES.slice(0, 2), ROLES.slice(2)].map((col, i) => (
                 <div key={i} className={`places-col places-col-${i + 1}`}>

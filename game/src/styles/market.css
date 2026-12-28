@@ -72,3 +72,15 @@
 .squad-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 16px; }
 .squad-row .shirt { display: inline-block; min-width: 2.2ch; color: var(--color-ochre); }
 .cats { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+
+/* the availability boxes keep their 20 px mark inside a 24 px pressable box, so the mark and the label's height do not move */
+input[data-testid^="check-market-"] {
+  appearance: none; width: 24px; height: 24px; margin: 0 -2px; flex: none;
+  background: center / 20px 20px no-repeat;
+}
+input[data-testid^="check-market-"]:not(:checked) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='.5' y='.5' width='19' height='19' rx='2' fill='%233b3b3b' stroke='%23858585'/%3E%3C/svg%3E");
+}
+input[data-testid^="check-market-"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='.5' y='.5' width='19' height='19' rx='2' fill='%2399c8ff' stroke='%2399c8ff'/%3E%3Cpath d='M5 10.5l3.5 3.5L15 6.5' fill='none' stroke='%230e0b09' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

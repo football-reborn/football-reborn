@@ -29,7 +29,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** The seed that held when this was last run; another is found when it no longer does (on e2e-3 the bench offer waits after matchday
  *  37, and the search from it to e2e-13 takes about 12 minutes; e2e-1 again with 0.6.11's loans ended early). */
-const HELD_SEED = 'e2e-1'
+const HELD_SEED = 'e2e-6'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const REVIEW_SEED = 'e2e-2'
 /** the review's sacking is prepared on one career, never searched. The review's draw is the seed's own (WM-283), so it holds

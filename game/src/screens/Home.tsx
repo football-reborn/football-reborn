@@ -99,7 +99,14 @@ function ResumedNotice() {
   return (
     <div className="mb-4 flex flex-col items-start gap-2" data-testid="home-resumed" role="status">
       {lines.map((l) => <p key={l} className="m-0"><span className="tag">{t('home.resumed')}</span> {l}</p>)}
-      <button type="button" className="btn-text" data-testid="btn-resumed-close" onClick={() => useCareers.getState().seenResumed()}>{t('app.close')}</button>
+      <button
+        type="button" className="btn-text" data-testid="btn-resumed-close"
+        onClick={() => {
+          useCareers.getState().seenResumed()
+          const heading = document.querySelector<HTMLElement>('[data-screen-root] h1')
+          if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+        }}
+      >{t('app.close')}</button>
     </div>
   )
 }
@@ -335,7 +342,7 @@ export function Home() {
       action={<>
         {/* back to Start, the career saved first; not while the game moves on or a followed match is open */}
         {!busy && !career.followed && (
-          <button type="button" className="btn btn-back t-label" data-testid="btn-to-start" disabled={leaving} title={t('home.to-start-label')} aria-label={t('home.to-start-label')} onClick={() => { void useCareers.getState().toStart() }}>{t('home.to-start')}</button>
+          <button type="button" className="btn btn-back t-label" data-testid="btn-to-start" disabled={leaving} title={t('home.to-start-label')} onClick={() => { void useCareers.getState().toStart() }}>{t('home.to-start')}</button>
         )}
         <button type="button" className="btn btn-back t-label" data-testid="btn-open-almanac" onClick={() => push({ name: 'almanac' })}>{t('home.almanac')}</button>
       </>}

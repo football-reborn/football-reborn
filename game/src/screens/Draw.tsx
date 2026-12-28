@@ -88,7 +88,7 @@ export function Draw() {
     }
   }
   return (
-    <ScreenFrame name="draw" onBack={nav.back} fit>
+    <ScreenFrame name="draw" heading={t('draw.title')} onBack={nav.back} fit>
       <div data-testid={`draw-page-${no}`} className="flex min-h-0 flex-1 flex-col">
         <Terminal page={no} rows={rows} keys={keys} animate={!filling} fill onTap={() => { if (ready) setShown(20) }} />
       </div>

@@ -213,7 +213,7 @@ export function MatchChronicle() {
 
   // the screen's layer lies over the frame and lets its taps through; the error panel and the stop sheet take theirs
   return (
-    <div data-testid="screen-match-chronicle" className="fixed inset-0 z-[11] pointer-events-none">
+    <main data-testid="screen-match-chronicle" className="fixed inset-0 z-[11] pointer-events-none">
       <h1 className="sr-only">{title}</h1>
       {shown && (
         <p className="sr-only" aria-live="off">
@@ -235,6 +235,6 @@ export function MatchChronicle() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }

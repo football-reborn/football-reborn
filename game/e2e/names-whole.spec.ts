@@ -56,7 +56,7 @@ function broken(root: Element, words: readonly string[]): string[] {
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const text = n.textContent ?? '', el = n.parentElement
     if (!el || !el.getClientRects().length) continue
-    if (getComputedStyle(el).visibility === 'hidden' || el.closest('.sr-only, [data-testid="slot-name"]')) continue
+    if (getComputedStyle(el).visibility === 'hidden' || el.closest('.sr-only, .sr, [data-testid="slot-name"]')) continue
     for (const w of words) {
       for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) {
         const r = doc.createRange()

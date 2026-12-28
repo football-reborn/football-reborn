@@ -231,11 +231,11 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
   // each row's talks mark, by clone
   const marks = useMemo(() => new Map((view?.talks ?? []).map((m) => [m.cloneId, m])), [view])
   // a row's one status line: the user's open talk for the clone, else its last ended talk as the buyer, else none
-  const statusOf = (r: CloneRowView): { state: RowStatus['state']; node: ReactNode; notForSale: boolean } | null => {
+  const statusOf = (r: CloneRowView): { state: RowStatus['state']; node: ReactNode; text: string; notForSale: boolean } | null => {
     const n = mine.get(r.cloneId) ?? endedBy.get(r.cloneId)
     if (!n) return null
     const s = rowStatus(n, clubName, () => MARK)
-    return { state: s.state, notForSale: n.end === 'not-for-sale', node: s.moneyK === null ? s.text : withNode(s.text, <Money k={s.moneyK} />) }
+    return { state: s.state, notForSale: n.end === 'not-for-sale', text: rowStatus(n, clubName).text, node: s.moneyK === null ? s.text : withNode(s.text, <Money k={s.moneyK} />) }
   }
   // the user's purchases agreed outside a window, by clone: the window each joins in. WM-253: a pre-contract's arrival, on a free
   // at the start of next season; a clone who moved this season, next season

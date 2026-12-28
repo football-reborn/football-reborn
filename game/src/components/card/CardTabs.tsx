@@ -8,6 +8,7 @@ import { ShirtMark, roleLabel, shownLevel } from '../RoleShirt.tsx'
 import type { Key } from '../../i18n/en.ts'
 import { useClubName } from '../club-name.ts'
 import { CATEGORY_ORDER } from '../../i18n/profile.ts'
+import { withShown } from '../../i18n/row-label.ts'
 import { formatDecimal, formatFixed, positionCode, t } from '../../i18n/t.ts'
 import type { CloneCardView, Slot, VisibleCategory } from '../../worker/protocol.ts'
 import { seasonYears } from '../../app/phase.ts'
@@ -72,7 +73,7 @@ export function Details({ card, keeper, season }: { card: CloneCardView; keeper:
           <button
             key={c} type="button" role="tab" id={`card-tab-${c}`} className={`card-tab t-label${c === 'seasons' || c === 'contract' ? ' card-tab-wide' : ''}`}
             data-testid={c === 'seasons' || c === 'contract' ? `tab-${c}` : `tab-attr-${c}`} aria-selected={c === tab}
-            aria-controls="card-tab-panel" aria-label={tabLabel(c)} onClick={() => setTab(c)}
+            aria-controls="card-tab-panel" aria-label={withShown(tabName(c), tabLabel(c))} onClick={() => setTab(c)}
           >{tabName(c)}</button>
         ))}
       </div>

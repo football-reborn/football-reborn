@@ -1,5 +1,5 @@
 // ── layout ──
-const sayBox = $('sayBox'), sayP = $('say'), sayMin = $('sayMin');
+const sayBox = $('sayBox'), sayP = $('say'), sayMin = $('sayMin'), matchLive = $('matchLive');
 function layout(keepCam = false) { // keepCam: the head changed height, so the camera goes on from where it was
   fitClubs();
   const land = window.matchMedia('(min-width:1000px) and (orientation:landscape)').matches;
@@ -118,7 +118,8 @@ let listEls = [], shownTo = -1;
 function lineLi(i) {
   const e = T.lines[i], r = m.rows[e.ri], li = document.createElement('li');
   li.dataset.i = i; li.className = e.pi === -1 ? rowClass(r) : e.pi === -2 ? '' : 'post';
-  li.innerHTML = `<span class="m">${minLbl(r)}'</span><span class="t">${fillHTML(lineText(e, r))}</span>`;
+  // a line is a key that shows its moment again; the list is one stop of Tab, and the arrows walk its lines
+  li.innerHTML = `<button type="button" class="ln" tabindex="-1"><span class="m">${minLbl(r)}'</span><span class="t">${fillHTML(lineText(e, r))}</span></button>`;
   return li;
 }
 // The list holds every line up to the live edge (the furthest point reached), newest at the top; the line being shown is marked
@@ -128,14 +129,16 @@ function showList(upto, cur) {
   if (upto > shownTo) for (let i = shownTo + 1; i <= upto; i++) { listEls[i] = lineLi(i); L.prepend(listEls[i]) }
   else for (let i = shownTo; i > upto; i--) { if (listEls[i]) listEls[i].remove(); listEls[i] = null }
   shownTo = upto;
-  if (curLi !== cur && listEls[curLi]) listEls[curLi].classList.remove('cur');
-  if (listEls[cur]) listEls[cur].classList.add('cur'); curLi = cur;
+  if (curLi !== cur && listEls[curLi]) { listEls[curLi].classList.remove('cur'); listEls[curLi].firstElementChild.tabIndex = -1 }
+  if (listEls[cur]) { listEls[cur].classList.add('cur'); listEls[cur].firstElementChild.tabIndex = 0 } curLi = cur;
 }
 function resetList() { $('list').innerHTML = ''; listEls = []; shownTo = -1; curLi = -1 }
 function setLine(e) {
   const r = m.rows[e.ri], text = lineText(e, r);
   sayP.innerHTML = fillHTML(text); sayMin.textContent = minLbl(r) + "'";
   sayBox.className = 'say ' + (e.pi >= 0 ? 'post' : e.pi === -2 ? '' : rowClass(r) === 'goal' ? 'goal' : rowClass(r) === 'stop' ? 'stop' : '');
+  // the live region stands outside the commentary panel, so hiding that panel for Statistics cannot silence a goal, card or change
+  if (matchLive) matchLive.textContent = `${minLbl(r)}' ${(sayP.textContent || '').replace(/\s+/g, ' ').trim()}`;
   fitSay(); liveIdx = Math.max(liveIdx, e.i); showList(liveIdx, e.i);
 }
 const roleText = (r) => { if (!r) return ''; const ap = m.apps[r[0]][r[1]]; return tr(ROLE[ap.slot] || ap.slot) };
@@ -345,15 +348,24 @@ const END = { was: false, to: null };
 /** The choices at the minute shown: half-time while the first half is on (hosted, while the game has not played past the half-time stop);
  *  full time, worded for extra time once it has begun. */
 function endChoices() { const t = m.rows[curSeg ? curSeg.ri : 0].t; return { half: HOSTED ? HOST.half && t <= 45 : t <= 45, extra: t > 90 } }
-function endSheet(on) {
+function endSheet(on, refocus = true) {
   $('endSheet').hidden = !on; $('end').setAttribute('aria-expanded', String(on));
-  if (!on) return;
+  if (!on) { if (refocus) $('end').focus(); return; }
   const c = endChoices(), half = $('endSheet').querySelector('[data-to="half"]'), whole = $('endSheet').querySelector('[data-to="full"]');
   half.hidden = !c.half; whole.textContent = c.extra ? tr('To the end of extra time') : tr('To full time');
   // the style guide's column of full-width buttons: the first choice is the primary, and has the focus
   half.classList.toggle('btn-primary', c.half); whole.classList.toggle('btn-primary', !c.half);
   (c.half ? half : whole).focus();
 }
+$('endSheet').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); $('endCancel').click(); return; }
+  if (e.key !== 'Tab') return;
+  const list = [...$('endSheet').querySelectorAll('button:not([hidden]):not([disabled])')];
+  if (!list.length) return;
+  const first = list[0], last = list[list.length - 1], at = document.activeElement;
+  if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+});
 $('end').onclick = () => {
   if (!T || END.to !== null || !$('endSheet').hidden || (HOSTED && HOST.pressed('stop'))) return; // nothing before the match; one run at a time
   END.was = playing; setPlaying(false); endSheet(true);
@@ -361,7 +373,7 @@ $('end').onclick = () => {
 $('endCancel').onclick = () => { endSheet(false); if (END.was) setPlaying(true) };
 for (const b of $('endSheet').querySelectorAll('[data-to]')) b.onclick = () => endTo(b.dataset.to);
 function endTo(to) {
-  endSheet(false);
+  endSheet(false, false);
   if (HOSTED) { END.to = to; $('end').disabled = true; updateUI(); HOST.post({ fr: 'end', to }); return } // the page stays paused until the minutes arrive; the clock says it waits at once
   const ri = m.rows.findIndex((r) => r.t > 45); // standalone: the half-time whistle (the end of the first half's last minute), or the end
   jump(to === 'half' && ri > 0 ? T.mstart[ri] - 1e-3 : T.total);
@@ -373,6 +385,10 @@ $('list').addEventListener('click', (ev) => {
   const e = T.lines[+li.dataset.i];
   if (e.pi < 0) jump(T.mstart[e.ri], { ri: e.ri, pi: e.pi }); else jump(e.tau, null);
   const r = cv.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+$('list').addEventListener('keydown', (ev) => {
+  const li = ev.target.closest('li'), step = { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' }[ev.key]; if (!li || !step) return;
+  ev.preventDefault(); if (li[step]) li[step].firstElementChild.focus();
 });
 // the hosted match's competition label, a flat glyph per kind and the competition and its round as text
 const COMP_GLYPH = { league: ['1,2 11,2 11,4 1,4', '1,5 11,5 11,7 1,7', '1,8 11,8 11,10 1,10'], national: ['1,1 11,1 9,7 3,7', '5,7 7,7 7,9 5,9', '3,9 9,9 9,11 3,11'], international: ['6,0 12,6 6,12 0,6'], friendly: ['1,5 11,5 11,7 1,7'] };
@@ -484,9 +500,14 @@ function fitMarks() {
 // on the device tells the story
 // the key, as the game's NameSwitch, shows the mode's name and says what a tap does (game/src/i18n/en.ts, names.*)
 const NAME_KEY = { c: [tr('Clones'), tr('Showing the clones’ names; switch to the legends’ names')], l: [tr('Legends'), tr('Showing the legends’ names; switch to the clones’ names')] };
+// a control's name starts with the text it shows, so saying what is written presses it (G374)
+const shownLabel = (shown, label) => {
+  const fold = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  return fold(label).startsWith(fold(shown)) ? label : `${shown}, ${label}`;
+};
 function setMode(v, morph = false) {
   was = mode; mode = v; if (HOSTED) { if (!HOST.quiet) HOST.post({ fr: 'names', legends: v === 'l' }) } else NAMES.save(v === 'l'); if (morph) NAMES.begin();
-  $('names').setAttribute('aria-pressed', String(v === 'l')); $('names').setAttribute('aria-label', NAME_KEY[v][1]); $('namesT').textContent = NAME_KEY[v][0]; $('namesT').dataset.w = NAME_KEY[v === 'l' ? 'c' : 'l'][0];
+  $('names').setAttribute('aria-pressed', String(v === 'l')); $('names').setAttribute('aria-label', shownLabel(NAME_KEY[v][0], NAME_KEY[v][1])); $('namesT').textContent = NAME_KEY[v][0]; $('namesT').dataset.w = NAME_KEY[v === 'l' ? 'c' : 'l'][0];
   clubText(); if (cssW) layout(); if (T && HOSTED) metaText(); if (T) { const keep = shownTo, cur = curLi; resetList(); showList(keep, cur); lastLine = null; lastPanel = ''; widthCache.clear(); updateUI(); renderXI(true); dirty = 3 }
   if (morph) { NAMES.morphAll(); const told = NAMES.tell(); if (told) placeTold(told) }
 }
@@ -509,6 +530,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
   const ck = e.target.closest && e.target.closest('.ck');
   if (ck && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.repeat) openCk(ck); return; } // the key opens its clone's card
+  if (e.key === ' ' && e.target.closest && e.target.closest('button:focus-visible')) return; // Space presses the key the keyboard stands on
   if (e.key === ' ') { e.preventDefault(); $('play').click() } else if (e.key === 'ArrowRight') $('next').click(); else if (e.key === 'ArrowLeft') $('prev').click();
 });
 

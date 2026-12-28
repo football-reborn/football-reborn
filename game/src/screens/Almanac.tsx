@@ -17,6 +17,7 @@ import { Icon } from '../components/Icon.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { TabBar } from '../components/TabBar.tsx'
 import type { Key } from '../i18n/en.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { almanacDescription, formatCount, t } from '../i18n/t.ts'
 import { useAlmanac } from '../stores/almanac.ts'
 import { useCareer } from '../stores/career.ts'
@@ -55,7 +56,7 @@ export function Almanac() {
             return (
               <button
                 key={`${which}-${who}`} type="button" role="tab" className={`btn btn-back px-1 ${on ? 'btn-primary' : ''}`}
-                aria-selected={on} aria-label={t(`almanac.tab-label.${which}-${who}` as Key)} data-testid={`${which}-filter-${who}`}
+                aria-selected={on} aria-label={withShown(t(`almanac.filter.${who}` as Key), t(`almanac.tab-label.${which}-${who}` as Key))} data-testid={`${which}-filter-${who}`}
                 onClick={() => {
                   if (which === 'legends') { setTab('legends'); setLegendsWho(who) } else { setTab('world'); setWorldFilter(who) }
                 }}

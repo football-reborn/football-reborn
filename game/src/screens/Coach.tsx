@@ -21,6 +21,7 @@ import { header, story } from '../components/terminal.ts'
 import { countryName } from '../i18n/countries.ts'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { formatFixed, formatStamp, summerDayDate, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useLang } from '../stores/lang.ts'
@@ -97,12 +98,12 @@ export function Coach({ next = false }: { next?: boolean }) {
       <div className="coach-cols coach-heads" data-testid="coach-heads">
         <button
           type="button" className={`coach-sort coach-sort-name t-label${sort === 'name' ? ' text-own' : ' text-muted'}`} data-testid="btn-coach-sort-name"
-          aria-pressed={sort === 'name'} aria-label={t('coach.sort-name')} onClick={() => setSort(sort === 'name' ? 'stars' : 'name')}
+          aria-pressed={sort === 'name'} aria-label={withShown(t('coach.head.name'), t('coach.sort-name'))} onClick={() => setSort(sort === 'name' ? 'stars' : 'name')}
         >{t('coach.head.name')}</button>
         {VALUE_KEYS.map((k) => (
           <button
             key={k} type="button" className={`coach-sort t-label${sort === k ? ' text-own' : ' text-muted'}`} data-testid={`btn-coach-sort-${k}`}
-            aria-pressed={sort === k} aria-label={t('coach.sort', { what: t(`coach.card.${k}`) })} onClick={() => setSort(sort === k ? 'stars' : k)}
+            aria-pressed={sort === k} aria-label={withShown(t(`coach.head.${k}`), t('coach.sort', { what: t(`coach.card.${k}`) }))} onClick={() => setSort(sort === k ? 'stars' : k)}
           >{t(`coach.head.${k}`)}</button>
         ))}
       </div>
@@ -112,7 +113,7 @@ export function Coach({ next = false }: { next?: boolean }) {
             <button
               type="button" className="row-btn coach-row h-full" data-testid={`row-coach-${c.coachId}`} onClick={() => setOpen(c)}
               aria-label={t('coach.row.label', {
-                name: c.knownAs, nation: countryName(c.nationality), formation: c.formations[0],
+                name: c.knownAs, nation: `${c.nationality} (${countryName(c.nationality)})`, formation: c.formations[0],
                 developing: formatFixed(c.legend.developing, 1), motivating: formatFixed(c.legend.motivating, 1),
                 discipline: formatFixed(c.legend.discipline, 1), reading: formatFixed(c.legend.reading, 1),
               })}
@@ -143,9 +144,9 @@ function CoachCard({ coach, formationSlots, onClose, onChoose }: { coach: CoachR
   const formationButton = (f: string, testId: string, preferred: boolean) => (
     <button
       type="button" className={preferred ? 'btn chip chip-preferred t-data' : 'btn chip t-data'} data-testid={testId} aria-pressed={shown === f}
-      aria-label={preferred ? t('coach.card.formation-open-preferred', { formation: f }) : t('coach.card.formation-open', { formation: f })}
+      aria-label={withShown(f, preferred ? t('coach.card.formation-open-preferred', { formation: f }) : t('coach.card.formation-open', { formation: f }))}
       onClick={() => setShown(shown === f ? null : f)}
-    >{f}{preferred && <span className="text-muted"> · {t('tactics.formation.preferred')}</span>}</button>
+    >{f}{preferred && <span className="text-muted" aria-hidden="true"> · {t('tactics.formation.preferred')}</span>}</button>
   )
   useEffect(() => {
     choose.current?.focus()
@@ -185,11 +186,11 @@ function CoachCard({ coach, formationSlots, onClose, onChoose }: { coach: CoachR
           </ul>
         </section>
         {shown && (
-          <section className="mt-3" data-testid="coach-card-pitch" aria-label={t('coach.card.pitch', { formation: shown })}>
+          <div className="mt-3" data-testid="coach-card-pitch">
             <h4 className="t-label m-0 mb-2 text-own" data-testid="coach-card-pitch-name">{shown}</h4>
             <Pitch slots={pitch} captain={null} formation={shown} label={t('coach.card.pitch', { formation: shown })} />
             <button type="button" className="btn mt-2" data-testid="btn-close-pitch" onClick={() => setShown(null)}>{t('app.back')}</button>
-          </section>
+          </div>
         )}
         <h4 className="t-label m-0 mt-3 text-muted">{t('coach.card.style')}</h4>
         <dl className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1" data-testid="coach-card-style">
@@ -203,7 +204,7 @@ function CoachCard({ coach, formationSlots, onClose, onChoose }: { coach: CoachR
         {/* one row: Choose stays at the right edge with Back to its left; its accessible name names the coach */}
         <div className="sheet-foot mt-6 flex justify-end gap-3">
           <button type="button" className="btn shrink-0" data-testid="btn-close-card" onClick={onClose}>{t('app.back')}</button>
-          <button ref={choose} type="button" className="btn btn-primary text-center" data-testid="btn-choose-coach" aria-label={t('coach.choose', { name: coach.knownAs })} onClick={onChoose}>{t('coach.choose-this')}</button>
+          <button ref={choose} type="button" className="btn btn-primary text-center" data-testid="btn-choose-coach" aria-label={withShown(t('coach.choose-this'), t('coach.choose', { name: coach.knownAs }))} onClick={onChoose}>{t('coach.choose-this')}</button>
         </div>
       </div>
     </div>

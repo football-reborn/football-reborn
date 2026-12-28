@@ -30,6 +30,7 @@ import { fact, header, story } from '../components/terminal.ts'
 import type { Key } from '../i18n/en.ts'
 import { LOCAL_COPY } from '../i18n/local-almanac.ts'
 import { cupDate, formatDate, matchdayDate, summerDayDate, t, winterDayDate } from '../i18n/t.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { useCareers } from '../stores/careers.ts'
 import { useNotice } from '../stores/notice.ts'
 import { useSession } from '../stores/session.ts'
@@ -128,16 +129,16 @@ function CareerRow({ c }: { c: SavedCareerView }) {
       <div className="career-keys">
         <button
           type="button" className="btn" data-testid={`btn-delete-${id}`} disabled={resuming !== null}
-          aria-label={t('start.delete-label', { coach: coachText(c), club: clubText(c) })} onClick={() => useCareers.getState().askDelete(id)}
+          aria-label={withShown(t('start.delete'), t('start.delete-label', { coach: coachText(c), club: clubText(c) }))} onClick={() => useCareers.getState().askDelete(id)}
         >{t('start.delete')}</button>
         <button
           type="button" className="btn" data-testid={`btn-export-${id}`} disabled={resuming !== null || exporting !== null} aria-busy={exporting === id}
-          aria-label={t('start.export-label', { coach: coachText(c), club: clubText(c) })}
+          aria-label={withShown(t('start.export'), t('start.export-label', { coach: coachText(c), club: clubText(c) }))}
           onClick={() => { void useCareers.getState().exportCareer(id) }}
         >{t('start.export')}</button>
         <button
           type="button" className="btn btn-primary" data-testid={`btn-resume-${id}`} disabled={resuming !== null} aria-busy={resuming === id}
-          aria-label={t('start.continue-label', { coach: coachText(c), club: clubText(c) })} aria-describedby={notes || undefined}
+          aria-label={withShown(t('start.continue'), t('start.continue-label', { coach: coachText(c), club: clubText(c) }))} aria-describedby={notes || undefined}
           onClick={() => { void useCareers.getState().resume(id) }}
         >{t('start.continue')}</button>
       </div>

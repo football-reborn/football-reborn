@@ -185,7 +185,7 @@ for (const [tag, device] of SIZES) {
       const key = head.getByTestId('btn-to-start')
       await expect(key).toBeVisible()
       expect(((await key.textContent()) ?? '').trim(), 'the key reads Careers').toBe('Careers')
-      await expect(key).toHaveAttribute('aria-label', 'Save the career and go back to the list of careers')
+      await expect(key).toHaveAttribute('title', 'Save the career and go back to the list of careers')
       const starts = await head.locator('button').evaluateAll((els) => els
         .map((e) => (e.textContent ?? '').trim())
         .filter((text) => text.toLowerCase() === 'start'))

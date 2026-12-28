@@ -19,7 +19,7 @@ test('the intro page has every mark filled in, one intro section and the panel w
     assert.equal(source.split(mark).length, 2, `page.html has ${mark} once`)
     assert.ok(!page.includes(mark), `${mark} filled in`)
   }
-  assert.equal(page.split('<section class="screen intro" id="intro"').length, 2)
+  assert.equal(page.split('<main class="screen intro" id="intro"').length, 2)
   assert.match(page, /<div class="seg names" id="names"[^>]* hidden>/)
 })
 

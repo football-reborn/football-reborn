@@ -38,7 +38,7 @@ export function NewspaperArchive() {
             <li key={`${issue.season}-${issue.tag}`}>
               <button
                 type="button" className="row-btn flex-col items-start text-left" data-testid={`archive-issue-${issue.season}-${issue.tag}`}
-                aria-label={t('archive.row.label', { number: no, dateline })} onClick={() => nav.push({ name: 'newspaper-issue', season: issue.season, tag: issue.tag })}
+                aria-label={`${t('archive.row.label', { number: no, dateline })}${headline ? `, ${headline}` : ''}`} onClick={() => nav.push({ name: 'newspaper-issue', season: issue.season, tag: issue.tag })}
               >
                 <span className="t-label text-own">{no}</span>
                 <span className="t-label text-muted">{dateline}</span>

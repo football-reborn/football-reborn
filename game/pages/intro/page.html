@@ -71,6 +71,7 @@ button:focus-visible{outline:2px solid var(--own);outline-offset:2px}
 
 /* intro: the setting of DEC-52 in six flat-polygon scenes and the title (DEC-22) */
 .intro{-webkit-tap-highlight-color:transparent;height:100vh;height:100dvh;overflow:hidden;background:#020407;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;--ix-size:var(--fr-type-head)}
+.intro .sr{cursor:default}
 .ix-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
 .ix-stage canvas{position:absolute;left:0;top:0;display:block}
 .ix-skip{position:absolute;z-index:1;right:calc(8px + env(safe-area-inset-right));bottom:8px}
@@ -460,7 +461,8 @@ dialog.cardx{padding:0;width:100%;max-width:100%;max-height:calc(100dvh - 44px);
 </div>
 
 <!-- Intro: the setting of DEC-52 in six scenes, then the title -->
-<section class="screen intro" id="intro" data-testid="screen-intro" hidden>
+<main class="screen intro" id="intro" data-testid="screen-intro" hidden>
+  <h1 class="sr">Football Reborn</h1>
   <div class="ix-stage" id="ixStage">
     <canvas id="ixCanvas" aria-hidden="true"></canvas>
     <button class="mini ix-skip" id="ixSkip" data-testid="btn-intro-skip" aria-label="Skip the intro">Skip ›</button>
@@ -473,7 +475,7 @@ dialog.cardx{padding:0;width:100%;max-width:100%;max-height:calc(100dvh - 44px);
     <p class="ix-text ix-measure" id="ixMeasure" aria-hidden="true"></p>
   </div>
   <div class="ix-langs" id="ixLangs" data-testid="intro-langs" hidden></div>
-</section>
+</main>
 <script>
 const $ = (s, root = document) => root.querySelector(s)
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }

@@ -163,7 +163,7 @@ test.describe('a clone who moved this season, bought for next season', () => {
     await expect(row.getByTestId('row-bar')).toHaveCount(0)
     await expect(key).toHaveAttribute('data-next', 'true')
     await expect(key).toHaveText(T('market.row-offer-next'))
-    await expect(key).toHaveAttribute('aria-label', fill(T('market.row-offer-next-label'), { name: rowName }))
+    await expect(key).toHaveAttribute('aria-label', `${T('market.row-offer-next')}, ${fill(T('market.row-offer-next-label'), { name: rowName })}`)
     const control = await findRow(p, plan.control)
     const controlKey = p.getByTestId(`btn-market-offer-${plan.control}`)
     await expect(control.getByTestId('row-bar')).toHaveCount(0)

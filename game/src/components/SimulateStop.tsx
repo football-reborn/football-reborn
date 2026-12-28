@@ -56,10 +56,14 @@ export function SimulateStop() {
   const career = useCareer((s) => s.career)
   const clubs = useCareer((s) => s.clubs)
   const mode = useNames((s) => s.mode)
-  if (!stop) return null
-  const text = stop.reason === 'cancelled' && stop.matchday ? t('home.stopped-after', { matchday: stop.matchday })
-    : stop.reason === 'match' ? matchText(career, clubs?.clubs ?? [], mode) : t(`home.stopped.${stop.reason}`)
+  const text = stop
+    ? (stop.reason === 'cancelled' && stop.matchday ? t('home.stopped-after', { matchday: stop.matchday })
+      : stop.reason === 'match' ? matchText(career, clubs?.clubs ?? [], mode) : t(`home.stopped.${stop.reason}`))
+    : null
+  // the status region stays in place before the next stop's line replaces its content
   return (
-    <p className={`panel m-0${stop.reason === 'decision' ? ' panel-need' : ''}`} role="status" data-testid="simulate-stop" data-reason={stop.reason}>{text}</p>
+    <div role="status" aria-live="polite" aria-atomic="true" data-testid="simulate-stop-live">
+      {stop && <p className={`panel m-0${stop.reason === 'decision' ? ' panel-need' : ''}`} data-testid="simulate-stop" data-reason={stop.reason}>{text}</p>}
+    </div>
   )
 }

@@ -16,6 +16,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import type { Key } from '../i18n/en.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { positionCode, t } from '../i18n/t.ts'
 import type { CloneRowView } from '../worker/protocol.ts'
 import { ContractEndText } from './ContractEndText.tsx'
@@ -109,7 +110,7 @@ export function TableHead({ sort, onSort, action, testId, extra, shirt = false, 
               <button
                 key={k} type="button" className={`dt-sort t-label ${left(k)}${k === PRICE_SORT_KEY ? ' dt-sort-price' : ''}`} style={k === PRICE_SORT_KEY ? undefined : { gridArea: area(k) }} title={title(k)}
                 data-testid={`sort-${k}`} aria-pressed={sort?.key === k}
-                aria-label={t(sort?.key === k ? (sort.desc ? 'draft.sorted-desc' : 'draft.sorted-asc') : 'draft.sort-by', { column: t(sortName(k)) })}
+                aria-label={withShown(t(headKey(k)), t(sort?.key === k ? (sort.desc ? 'draft.sorted-desc' : 'draft.sorted-asc') : 'draft.sort-by', { column: t(sortName(k)) }))}
                 onClick={() => onSort(k)}
               >
                 {left(k) === '' && sort?.key === k && <span aria-hidden="true">{t(sort.desc ? 'draft.arrow-desc' : 'draft.arrow-asc')}</span>}

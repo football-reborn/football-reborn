@@ -6,7 +6,6 @@ import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefOb
 import { openClone } from '../app/open-clone.ts'
 import { useCard } from '../app/screens.ts'
 import { cloneNameText } from '../i18n/names.ts'
-import { t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { CloneNameView } from '../worker/protocol.ts'
 
@@ -67,7 +66,7 @@ export function NameKeySpan({ text, onOpen, cloneId, spanRef }: {
   return (
     <span
       ref={spanRef} role="button" tabIndex={0} className="name-key" data-testid="name-key" data-clone={cloneId}
-      data-short={text.length < 8 ? '' : undefined} aria-label={t('decisions.open-card', { name: text })}
+      data-short={text.length < 8 ? '' : undefined}
       onClick={onClick} onKeyDown={onKeyDown}
     >{text}</span>
   )

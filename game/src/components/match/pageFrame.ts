@@ -51,7 +51,9 @@ function show(on: boolean): void {
   if (!frame) return
   frame.toggleAttribute('inert', !on)
   frame.setAttribute('aria-hidden', String(!on))
+  frame.tabIndex = on ? 0 : -1
   frame.classList.toggle('shown', on)
+  if (!on && (document.activeElement === frame || frame.contentDocument?.hasFocus())) frame.blur()
 }
 
 /** Shows the frame over the app with `title` as its name. */

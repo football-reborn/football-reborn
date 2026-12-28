@@ -248,7 +248,9 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
             )}
             <p className="m-0 mb-2" data-testid="fee-waiting">{t(cupDay ? 'fee.waiting-cup-day' : matchday ? 'fee.waiting-matchday' : 'fee.waiting', { club: other })}</p>
           </>}
-          {rejection && error && <p role="alert" className="m-0 mb-2 text-danger" data-testid={`fee-rejection-${error.reason}`}>{rejection}</p>}
+          <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="fee-alert">
+            {rejection && error && <p className="m-0 mb-2 text-danger" data-testid={`fee-rejection-${error.reason}`}>{rejection}</p>}
+          </div>
           {squadFull && (
             <p className="m-0 mb-3 font-semibold" data-testid="deal-squad-full">{t('deal.squad-full')}</p>
           )}

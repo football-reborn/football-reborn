@@ -135,6 +135,192 @@ function useScrollRule() {
   }, [move])
 }
 
+/**
+ * One focus rule for every dialog in the document: its focus stays inside the topmost dialog while Tab moves, and closing it gives
+ * the focus back to the control that opened it. ConsentNotice keeps its own trap (its layer is skipped here), and the match page's
+ * own dialog lives in its frame and traps there.
+ */
+function useDialogFocus() {
+  useEffect(() => {
+    const DIALOG = '[role="dialog"], [role="alertdialog"]'
+    interface Open { el: HTMLElement; opener: HTMLElement | null }
+    let stack: Open[] = []
+    let lastOutside: HTMLElement | null = null
+    const visible = (el: HTMLElement): boolean => el.isConnected && !el.closest('[hidden], [inert], [aria-hidden="true"]')
+      && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none'
+    const dialogs = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(DIALOG)]
+      .filter((el) => visible(el) && !el.closest('.notice-layer'))
+    const top = (): HTMLElement | null => dialogs().at(-1) ?? null
+    const focusables = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )].filter((el) => el.tabIndex >= 0 && visible(el) && !el.closest('[inert], [hidden], [aria-hidden="true"]'))
+    const focusDialog = (dialog: HTMLElement, last = false) => {
+      const list = focusables(dialog)
+      const target = last ? list.at(-1) : list[0]
+      if (target) { target.focus({ preventScroll: true }); return }
+      if (dialog.tabIndex < 0) dialog.tabIndex = -1
+      dialog.focus({ preventScroll: true })
+    }
+    const active = (): HTMLElement | null => {
+      const el = document.activeElement as HTMLElement | null
+      return el && el !== document.body && el !== document.documentElement ? el : null
+    }
+    let scheduled = false
+    const sync = () => {
+      if (scheduled) return
+      scheduled = true
+      requestAnimationFrame(() => {
+        scheduled = false
+        const now = dialogs()
+        const before = stack.map((s) => s.el)
+        const removed = stack.filter((s) => !now.includes(s.el))
+        const next: Open[] = now.map((el) => stack.find((s) => s.el === el) ?? { el, opener: active() && !el.contains(active()) ? active() : lastOutside })
+        stack = next
+        const topNow = now.at(-1) ?? null
+        const topBefore = before.at(-1) ?? null
+        if (topNow && topNow !== topBefore && active() && !topNow.contains(active())) focusDialog(topNow)
+        if (!topNow && topBefore) {
+          const gone = removed.find((s) => s.el === topBefore) ?? removed.at(-1)
+          const opener = gone?.opener
+          // a screen that gave the focus back itself (a name's key, the match frame) has the last word
+          if (!active() && opener?.isConnected && !opener.closest('[inert], [hidden], [aria-hidden="true"]')) opener.focus({ preventScroll: true })
+        }
+      })
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'open'] })
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && !el.closest(DIALOG) && !el.closest('.notice-layer') && el !== document.body) lastOutside = el
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const dialog = top()
+      if (!dialog) return
+      const list = focusables(dialog)
+      const el = active()
+      if (list.length === 0) { e.preventDefault(); focusDialog(dialog); return }
+      const first = list[0]!, last = list[list.length - 1]!
+      if (!el || !dialog.contains(el) || !list.includes(el)) { e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true }); return }
+      if (e.shiftKey && el === first) { e.preventDefault(); last.focus({ preventScroll: true }) }
+      else if (!e.shiftKey && el === last) { e.preventDefault(); first.focus({ preventScroll: true }) }
+    }
+    document.addEventListener('focusin', onFocusIn, true)
+    document.addEventListener('keydown', onKey, true)
+    sync()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('focusin', onFocusIn, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [])
+}
+
+/** A focused control under the sticky foot is scrolled clear of it, so the focus mark is seen. */
+function useFocusAboveFoot() {
+  useEffect(() => {
+    const keep = (el: HTMLElement, foot: HTMLElement) => {
+      const fr = foot.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      if (r.width <= 0 || r.height <= 0 || r.bottom <= fr.top - 8 || r.top >= fr.bottom) return
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null
+      if (!el || el === document.body || el === document.documentElement) return
+      // only keyboard focus moves the page; a tap's focus must not disturb the scroll the screen chose
+      if (!el.matches(':focus-visible')) return
+      const dialog = el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]')
+      if (dialog) {
+        const foot = dialog.querySelector<HTMLElement>('.sheet-foot')
+        if (foot) requestAnimationFrame(() => keep(el, foot))
+        return
+      }
+      if (el.closest('[data-screen-foot]')) return
+      requestAnimationFrame(() => {
+        const foot = document.querySelector<HTMLElement>('[data-screen-foot]')
+        if (foot) keep(el, foot)
+      })
+    }
+    // the page keeps room for the foot only while Tab moves the focus: left there, it would move the scrolls a tap starts
+    const root = document.documentElement
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Tab') root.dataset.keys = '' }
+    const onPointer = () => { delete root.dataset.keys }
+    document.addEventListener('focusin', onFocus, true)
+    document.addEventListener('keydown', onKey, true)
+    document.addEventListener('pointerdown', onPointer, true)
+    return () => {
+      document.removeEventListener('focusin', onFocus, true)
+      document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('pointerdown', onPointer, true)
+      onPointer()
+    }
+  }, [])
+}
+
+/**
+ * The title and focus each screen announces: the window title names the screen's heading, and a screen change moves focus to that
+ * heading once, after the screen that focused one of its own keys has had its chance. A dialog keeps the focus, and a redraw of the
+ * same screen (the draft's board, a heading whose data arrives later) moves neither title nor focus unless its view changed.
+ */
+function useScreenAnnouncement(screen: ReturnType<typeof currentScreen>, move: number, lang: string) {
+  const last = useRef<string | null>(null)
+  const pending = useRef(false)
+  const hadDialog = useRef(false)
+  const screenRef = useRef(screen)
+  const moveRef = useRef(move)
+  screenRef.current = screen
+  moveRef.current = move
+  useEffect(() => {
+    let frame = 0
+    let timer = 0
+    // focus lays the page out at once: it waits for the screen to be painted, so a tap answers as soon as before (P6)
+    const focusHeading = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+      frame = requestAnimationFrame(() => { timer = window.setTimeout(focusNow) })
+    }
+    const focusNow = () => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return
+      const active = document.activeElement as HTMLElement | null
+      // a match frame on the screen holds the focus the user gave it; hidden, it is inert and its focus is none to keep
+      const usable = active && active !== document.body && active !== document.documentElement && active.isConnected
+        && !active.closest('[inert], [hidden], [aria-hidden="true"]')
+      if (usable) return
+      const current = document.querySelector<HTMLElement>('[data-screen-root] h1')
+      if (!current?.isConnected) return
+      if (current.tabIndex < 0) current.tabIndex = -1
+      current.focus({ preventScroll: true })
+    }
+    const sync = () => {
+      const root = document.querySelector('[data-screen-root]')
+      const heading = root?.querySelector<HTMLElement>('h1') ?? null
+      const text = (heading?.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const title = text ? `${text} · ${t('app.title')}` : t('app.title')
+      if (document.title !== title) document.title = title
+      const shown = root?.querySelector<HTMLElement>('[data-testid^="screen-"]')
+      const view = shown?.getAttribute('data-view') ?? ''
+      const id = `${moveRef.current}:${JSON.stringify(screenRef.current)}:${shown?.getAttribute('data-testid') ?? ''}:${view}`
+      const dialog = !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')
+      if (id === last.current) {
+        if (pending.current && heading) { pending.current = false; focusHeading() }
+        else if (hadDialog.current && !dialog && heading) focusHeading()
+        hadDialog.current = dialog
+        return
+      }
+      const first = last.current === null
+      last.current = id
+      pending.current = !first && !heading
+      hadDialog.current = dialog
+      if (!first && heading) focusHeading()
+    }
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-view'] })
+    return () => observer.disconnect()
+  }, [screen, move, lang])
+}
+
 export function App() {
   const boot = useSession((s) => s.boot)
   const fault = useSession((s) => s.fault)
@@ -143,13 +329,16 @@ export function App() {
   const nav = useNav()
   const draw = useSession((s) => s.draw)
   const noticeOpen = useNotice((s) => s.open)
-  useLang((s) => s.lang)   // a language change re-renders the whole tree
+  const lang = useLang((s) => s.lang)   // a language change re-renders the whole tree
   // the consent dialog blocks every screen and overlay under it; the intro before Start is not blocked
   const blocked = noticeOpen && screen.name !== 'intro'
   // a user without a club has no squad, tactics or market of his own
   const noClub = useCareer((s) => s.career !== null && s.career.userClubId === null)
   useLeaveGuard()
   useScrollRule()
+  useScreenAnnouncement(screen, nav.move.n, lang)
+  useDialogFocus()
+  useFocusAboveFoot()
   useEffect(() => { useSession.getState().start() }, [])
   useEffect(() => { listenEndedTalks(() => useCareer.getState().career?.season ?? 0) }, [])
   useEffect(() => { if (draw) warmCrests(draw.leagues.flatMap((l) => l.divisions.flatMap((d) => d.clubs))) }, [draw])

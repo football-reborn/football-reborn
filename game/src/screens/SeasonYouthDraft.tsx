@@ -71,7 +71,7 @@ export function SeasonYouthDraft() {
               return (
                 <button
                   key={r ?? 'all'} type="button" className="btn chip" data-testid={`btn-youth-role-${r ?? 'all'}`} data-count={n} aria-pressed={role === r}
-                  aria-label={`${name} ${n}`} disabled={n === 0 && role !== r} onClick={() => choose(r, draft)}
+                  disabled={n === 0 && role !== r} onClick={() => choose(r, draft)}
                 >
                   {r ? <><span className="role-long">{name}</span><span className="role-short">{t(`squad.role.${r}` as Key)}</span></> : name}
                   {' '}<span className="text-muted">{n}</span>

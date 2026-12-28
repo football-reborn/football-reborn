@@ -264,7 +264,8 @@ async function expectNamesKey(page: Page, at: string, mode: 'c' | 'l'): Promise<
   expect([k!.icon, k!.d], `${at}: the game's switch glyph`).toEqual(['switch', SWITCH_D])
   expect(k!.fill, `${at}: the glyph in the text's colour`).toBe(k!.ink)
   const l = mode === 'l'
-  expect([k!.text, k!.pressed, k!.label], `${at}: the name of the mode shown, as NameSwitch`).toEqual([en[l ? 'names.dna' : 'names.clone'], String(l), en[l ? 'names.label.dna' : 'names.label.clone']])
+  const shown = en[l ? 'names.dna' : 'names.clone'], label = en[l ? 'names.label.dna' : 'names.label.clone']
+  expect([k!.text, k!.pressed, k!.label], `${at}: the name of the mode shown, as NameSwitch`).toEqual([shown, String(l), `${shown}, ${label}`])
   const game = await gameButton(page, 'btn btn-back', l)
   expect([k!.clip, k!.edge, k!.plate], `${at}: NameSwitch's parallelogram and plate`).toEqual([game.clip, game.edge, game.plate])
   expect([Math.round(k!.panel.h), Math.round(k!.key.h)], `${at}: the panel and its key 24 px high`).toEqual([24, 24])

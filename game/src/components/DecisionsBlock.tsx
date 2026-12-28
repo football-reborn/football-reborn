@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNav } from '../app/screens.ts'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { useClubName } from './club-name.ts'
 import { formatMoney, positionCode, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
@@ -330,7 +331,7 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
                 <li key={key} tabIndex={-1} data-testid="decision" data-kind={d.kind}>
                   {gone ? withNode(t('decision.choose-coach.retired', { name: MARK }), <RetiredManagerKey name={gone} />) : decisionText(d)}
                   <div className="mt-2 flex flex-wrap justify-end gap-2">
-                    <button type="button" className="btn btn-primary" data-testid="btn-choose-next-coach" aria-label={t('decision.choose-coach')} onClick={() => useNav.getState().push({ name: 'coach', next: true })}>{t('decisions.choose-coach')}</button>
+                    <button type="button" className="btn btn-primary" data-testid="btn-choose-next-coach" aria-label={withShown(t('decisions.choose-coach'), t('decision.choose-coach'))} onClick={() => useNav.getState().push({ name: 'coach', next: true })}>{t('decisions.choose-coach')}</button>
                   </div>
                 </li>
               )

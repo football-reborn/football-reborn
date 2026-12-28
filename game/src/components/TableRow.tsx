@@ -7,7 +7,8 @@ import { SaleMark } from './SaleMark.tsx'
 import { TableCells } from './PlayerTable.tsx'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
+import { formatFixed, formatMoney, positionCode, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { CloneRowView, TalksMarkView } from '../worker/protocol.ts'
 
@@ -30,7 +31,7 @@ interface RowProps {
   /** in a table whose rows end in a key, a row with none keeps the key's room, so its value stays in the column. */
   keyGap?: boolean
   /** the row's one status line, drawn as its first mark, with its state. */
-  status?: { state: string; node: ReactNode; /** the line already says he is not for sale, so the row draws no tag. */ notForSale?: boolean } | null
+  status?: { state: string; node: ReactNode; text: string; /** the line already says he is not for sale, so the row draws no tag. */ notForSale?: boolean } | null
   /** the row's line under the numbers holds the value alone, with no club or Free agent. */
   noClub?: boolean
   /** on the Market's search, a clone at a club in the last season of his contract. */
@@ -46,11 +47,33 @@ export const TableRow = memo(function TableRow({ row, onOpen, club, action = nul
   const mode = useNames((s) => s.mode)
   const name = cloneNameText(row.name, mode)
   const at = row.at && row.at.slot !== row.mainPosition ? row.at : null
+  const shownClub = noClub ? null : club !== undefined || row.clubId === null ? club ?? t('squad.free') : null
+  const marks = [
+    status?.text,
+    at && t('squad.at', { position: positionCode(at.slot), level: t(`lineup.fit.${at.band}` as Key) }),
+    row.academy && t('squad.academy'),
+    row.listed && (row.askingK === null ? t('squad.listed') : t('squad.listed-asking', { sale: t('squad.listed'), price: formatMoney(row.askingK) })),
+    row.loanListed && t('squad.loan-listed'),
+    expiring && t('market.expiring'),
+    row.notForSale && !status?.notForSale && t('squad.not-for-sale'),
+    inTalks && t('market.in-talks'),
+    bar && t(`market.bar.${bar}` as Key),
+    joins && t(`signing.joins.${joins}`),
+    row.injuredFor > 0 && t('injury.out', { count: row.injuredFor }),
+    note,
+  ]
+  const label = cloneRowLabel({
+    names: [name], shirt: shirt && row.shirt !== null ? row.shirt : null, position: positionCode(row.mainPosition), age: row.age,
+    categories: row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })),
+    club: shownClub, value: formatMoney(row.marketValueK), marks,
+  })
+  const actionText = action ? t(action === 'negotiate' ? 'decisions.negotiate' : action === 'sign' ? 'market.row-sign' : next ? 'market.row-offer-next' : 'market.row-offer') : ''
+  const actionLabel = action ? t((action === 'offer' && next ? 'market.row-offer-next-label' : `market.row-${action}-label`) as Key, { name }) : ''
   return (
     <li className="dt-row">
       <button
         type="button" className="row-btn dt-cells" data-testid={`row-clone-${row.cloneId}`} data-role={row.role} data-position={row.mainPosition}
-        data-age={row.age} data-shirt={row.shirt ?? ''} data-academy={row.academy} data-value={row.marketValueK} aria-label={t('squad.open', { name })}
+        data-age={row.age} data-shirt={row.shirt ?? ''} data-academy={row.academy} data-value={row.marketValueK} aria-label={label}
         onClick={() => onOpen(row.cloneId)}
       >
         <TableCells
@@ -86,8 +109,8 @@ export const TableRow = memo(function TableRow({ row, onOpen, club, action = nul
         <button
           type="button" className="btn dt-pick" data-testid={`btn-market-${action === 'negotiate' ? 'negotiate' : 'offer'}-${row.cloneId}`} data-kind={action}
           data-next={action === 'offer' && next ? 'true' : undefined}
-          aria-label={t((action === 'offer' && next ? 'market.row-offer-next-label' : `market.row-${action}-label`) as Key, { name })} disabled={actionDisabled} onClick={() => onAction(row.cloneId)}
-        >{t(action === 'negotiate' ? 'decisions.negotiate' : action === 'sign' ? 'market.row-sign' : next ? 'market.row-offer-next' : 'market.row-offer')}</button>
+          aria-label={withShown(actionText, actionLabel)} disabled={actionDisabled} onClick={() => onAction(row.cloneId)}
+        >{actionText}</button>
       )}
       {!(action && onAction) && keyGap && <span className="dt-pick-gap" />}
     </li>

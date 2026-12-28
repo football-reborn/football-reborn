@@ -164,7 +164,7 @@ async function checkScreen(page: Page, screen: string, pageNo: number): Promise<
   const reader = await term.locator('.sr-only p').evaluateAll((els) => els.map((e) => e.textContent ?? ''))
   if (reader.length === 0) problems.push(`page ${pageNo}: no reader rows`)
   else if (!new RegExp(`^\\s*${pageNo}\\s+\\S`).test(reader[0])) problems.push(`page ${pageNo}: first reader row "${reader[0].trim()}" does not start with its page number`)
-  const h1 = screenEl.locator('h1')
+  const h1 = screenEl.locator('h1:not(.sr-only)')   // a heading only a screen reader hears is no title above the page
   if (await h1.count() > 0) {
     const title = (await h1.first().textContent() ?? '').trim().toUpperCase()
     const titles = await term.locator('.tt-grid .tt-title').evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim().toUpperCase()))

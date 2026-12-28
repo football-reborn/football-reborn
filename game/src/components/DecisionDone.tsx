@@ -15,6 +15,11 @@ export function DecisionDone() {
     const timer = setTimeout(() => useDecisionDone.getState().clear(), 6000)
     return () => clearTimeout(timer)
   }, [text, at])
-  if (text === null || at !== version) return null
-  return <p data-testid="decision-done" role="status" className="decision-done panel m-0">{text}</p>
+  const shown = text !== null && at === version ? text : null
+  // the status region stays in place before the answer's line fills it
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true" data-testid="decision-done-live" className={shown !== null ? 'decision-done' : undefined}>
+      {shown !== null && <p data-testid="decision-done" className="panel m-0">{shown}</p>}
+    </div>
+  )
 }

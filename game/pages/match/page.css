@@ -9,6 +9,7 @@
   --font:'Saira','Arial Narrow',Arial,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;--fr-type-label:12px;--fr-type-body:15px;--fr-type-head:22px;--fr-type-title:34px;--fr-cut-button:7px;--fr-cut-panel:10px;--fr-cut:14px;
 }
 *{box-sizing:border-box}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:500 var(--fr-type-body)/1.4 var(--font);font-stretch:87.5%;-webkit-text-size-adjust:100%;overflow-x:hidden}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -169,7 +170,9 @@ body:not(.full) .ctl{position:sticky;bottom:0;z-index:4;background:var(--bg);pad
 }
 .meta{margin:4px 0 8px;font-size:var(--fr-type-label);color:var(--muted)}
 .list{list-style:none;margin:0 0 40px;padding:0;background:var(--surface)}
-.list li{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;line-height:1.35}
+.list li{border-bottom:1px solid var(--line)}
+.ln{display:flex;gap:10px;width:100%;margin:0;padding:9px 12px;border:0;background:none;color:inherit;font:inherit;line-height:1.35;letter-spacing:inherit;text-align:left;text-transform:none;cursor:pointer}
+.ln:focus-visible{outline-offset:-2px}
 .list li .m{flex:0 0 3.3em;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .clock .add{display:inline-block;margin-left:.2em;padding:0 .3em;background:var(--glass);border:1px solid var(--line);color:var(--success);font-size:.85em;line-height:1.3}
 .list li.goal{background:var(--lit)}.list li.goal .t{color:var(--accent);font-weight:600}
@@ -177,6 +180,7 @@ body:not(.full) .ctl{position:sticky;bottom:0;z-index:4;background:var(--bg);pad
 .list li.sub .t::after{content:"  ⇄";color:var(--own)}
 .list li.post{background:var(--raised);color:var(--own);font-weight:600}
 .list li.cur{box-shadow:inset 4px 0 0 var(--accent);background:var(--raised)}
+.list li.cur.stop{background:#2e1410}
 @media (min-width:700px){
   .team{font-size:var(--fr-type-head)}
   .tabs button,.seg button{font-size:var(--fr-type-body);min-height:42px}
@@ -255,7 +259,8 @@ body:not(.full) .ctl{position:sticky;bottom:0;z-index:4;background:var(--bg);pad
 .stats .l,.duel .k,.xi .ro,.xi .offh,.xi .xh span{font-size:var(--fr-type-label);font-weight:600;font-stretch:100%;text-transform:uppercase;letter-spacing:.08em}
 .meta{font-size:var(--fr-type-label);font-weight:500;line-height:1.4}
 .meta-key{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer} /* a referee's or a manager's card */
-.ck{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px} /* a clone's name opens his card */
+.ck{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;padding-block:calc((25px - 1lh) / 2)} /* a clone's name opens his card; its pressable box is 24 px high without moving the row */
+.xi li .ck,.duel .ck{margin-block:calc((1lh - 25px) / 2)} /* the row keeps its height */
 .ck:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .stats .v,.xi .rt,.list li .m{font-family:var(--mono);font-weight:500;font-stretch:100%;font-variant-numeric:tabular-nums}
 /* the game's rows: a 1 px line under each */

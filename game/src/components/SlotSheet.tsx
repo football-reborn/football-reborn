@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 
 import { useCard } from '../app/screens.ts'
 import { cloneNameText } from '../i18n/names.ts'
+import { cloneRowLabel } from '../i18n/row-label.ts'
 import { positionCode, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { CloneRowView, Level } from '../worker/protocol.ts'
@@ -13,7 +14,7 @@ import { CardGlyph } from './CardGlyph.tsx'
 import { CloneName } from './CloneName.tsx'
 import { ConditionBar } from './ConditionBar.tsx'
 import { InjuryTag } from './InjuryTag.tsx'
-import { RoleShirt } from './RoleShirt.tsx'
+import { RoleShirt, roleLabel } from './RoleShirt.tsx'
 import { useStaged } from './staged.ts'
 
 /** The rows the sheet shows before it is scrolled; the rest are drawn a task later. */
@@ -42,11 +43,16 @@ export function SlotSheet({ place, title, rows, placeOf, current, onPick, onClos
           {(full ? rows : rows.slice(0, FIRST_VIEW)).map(({ row, level, learned }) => {
             const at = placeOf(row.cloneId)
             const name = cloneNameText(row.name, mode)
+            const label = `${cloneRowLabel({
+              names: [name], shirt: row.shirt, position: positionCode(row.mainPosition),
+              fit: level !== undefined ? roleLabel(level, learned ?? null) : null, condition: row.condition,
+              marks: [row.injuredFor > 0 && t('injury.out', { count: row.injuredFor }), at && t('tactics.sheet-in', { slot: at })],
+            })}, ${t('tactics.sheet-pick', { name, slot: place })}`
             return (
               <li key={row.cloneId} className="pick-row">
                 <button
                   type="button" className="row-btn squad-row pick-select" data-testid={`cand-${row.cloneId}`} data-level={level ?? 0} aria-pressed={row.cloneId === current}
-                  aria-label={t('tactics.sheet-pick', { name, slot: place })} onClick={() => onPick(row.cloneId)}
+                  aria-label={label} onClick={() => onPick(row.cloneId)}
                 >
                   <span className="flex items-baseline gap-2">
                     <span className="shirt t-data">{row.shirt ?? ''}</span>
@@ -62,7 +68,7 @@ export function SlotSheet({ place, title, rows, placeOf, current, onPick, onClos
                 </button>
                 {/* his card key beside the row, as the lineup's rows hold theirs; the card opens over the sheet */}
                 <button
-                  type="button" className="pick-card" data-testid={`cand-card-${row.cloneId}`} aria-label={t('decisions.open-card', { name })}
+                  type="button" className="pick-card" data-testid={`cand-card-${row.cloneId}`} aria-label={t('squad.open', { name })}
                   onClick={() => openCard(row.cloneId)}
                 >
                   <CardGlyph />

@@ -9,6 +9,7 @@
 import { memo, type CSSProperties } from 'react'
 
 import { cloneNameText } from '../i18n/names.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { positionCode, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { Key } from '../i18n/en.ts'
@@ -114,7 +115,8 @@ const SlotButton = memo(function SlotButton({ s, at, captain, selected, onOpen, 
       </div>
     )
   }
-  const label = t('tactics.slot-label', { slot: positionCode(s.slot), name: cloneNameText(c.name, mode), shirt: c.shirt ?? '', fit: fitText(c.level, c.learned), condition: c.condition })
+  const shownName = cloneNameText(c.name, mode, 'first-code')
+  const label = `${withShown(shownName, t('tactics.slot-label', { slot: positionCode(s.slot), name: cloneNameText(c.name, mode), shirt: c.shirt ?? '', fit: fitText(c.level, c.learned), condition: c.condition }))}${captain ? `, ${t('tactics.captain-mark')} ${t('tactics.captain-label')}` : ''}`
   const Tag = onOpen ? 'button' : 'div'
   return (
     <Tag

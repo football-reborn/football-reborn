@@ -131,3 +131,4 @@ specs/game-ui-career-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.co
 specs/game-ui-fouls.tsv	game/src/*;game/e2e/*;scripts/match-scan.ts;scripts/match-scan-page.ts;game/pages/match/*	1
 specs/almanac-file.tsv	game/src/worker/*;game/src/persistence/*;game/src/stores/*;game/test/*	8
 specs/game-ui-almanac-file.tsv	game/src/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	8
+specs/game-ui-accessibility.tsv	game/src/*;game/pages/*;game/e2e/*;game/index.html;game/vite.config.ts;scripts/game.sh;scripts/e2e-game.sh	10

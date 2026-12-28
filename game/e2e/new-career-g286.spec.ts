@@ -313,7 +313,7 @@ for (const [name, device] of SIZES) {
       const choose = card.getByTestId('btn-choose-coach')
       await expect(choose).toHaveText('Choose this coach')
       expect(await oneLine(choose), 'Choose this coach on one line').toBe(true)
-      await expect(choose).toHaveAccessibleName(`Choose ${knownName}`)
+      await expect(choose).toHaveAccessibleName(`Choose this coach, Choose ${knownName}`)
     } finally {
       await context.close()
     }

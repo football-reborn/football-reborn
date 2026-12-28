@@ -38,7 +38,7 @@ function GoTab() {
     <button
       type="button" className="tab tab-go" data-testid="tab-continue" data-action={pacing?.id ?? ''} data-hold={pacing?.hold ?? ''}
       data-opens={career && opensPreMatch(career) ? 'pre-match' : ''}
-      disabled={!pacing || busy} title={title} aria-label={title} onClick={continueFromTab}
+      disabled={!pacing || busy} title={title} onClick={continueFromTab}
     >
       <TabIcon halves={ICON.go} />
       <span className="t-label">{action}</span>

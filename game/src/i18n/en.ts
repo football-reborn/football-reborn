@@ -119,7 +119,6 @@ export const en = {
   'almanacs.busy': 'Downloading and checking {name}',
   'almanacs.refusal': '{name} cannot be played: {reason}',
   'almanacs.refusal-detail': 'First problem: {message}',
-  'almanacs.choose': 'Select {name}',
   'almanacs.chosen': 'Chosen',
   // page 140's two groups, and the (i) on where the unofficial banks come from, the one place the game's copy names GitHub
   'almanacs.group.official': 'Official DNA bank',
@@ -199,7 +198,6 @@ export const en = {
   'size.area-clubs.other': '{clubs} clubs in the DNA bank',
   'size.foot': '{size}',
   'size.continue': 'Continue',
-  'size.choose': 'Choose {size}',
 
   // page 150: the legendary coach
   'coach.title': 'Choose a legendary coach',
@@ -729,7 +727,7 @@ export const en = {
   'league.head.difference': 'GD',
   'league.head.points': 'Pts',
   'league.head.goals': 'Goals',
-  'league.open-squad': 'Open the squad of {club}',
+  'league.open-squad': '{club}, open the squad',
   'league.you': 'You',
   'league.row-label.one': '{position}. {club}: {played} played, {points} point',
   'league.row-label.other': '{position}. {club}: {played} played, {points} points',
@@ -849,7 +847,7 @@ export const en = {
   'report.loading': 'Reading the match',
   'report.gone': 'This match\'s report is no longer kept.',
   'report.open': 'Match report',
-  'report.open-row': 'Match report: {home} {score} {away}',
+  'report.open-row': '{home}, score {score}, {away}',
   'report.stat.possession': 'Possession',
   'report.stat.goals': 'Goals',
   'report.stat.shots': 'Shots',
@@ -1055,7 +1053,6 @@ export const en = {
   'lineup.leaves.next': 'Leaves next season',
   'lineup.joins.free': 'Joins on a free in the summer window',   // a pre-contract (WM-253)
   'lineup.leaves.free': 'Leaves on a free in the summer window',
-  'lineup.row-label': '{place}: {name}, shirt {shirt}, condition {condition}',
   'lineup.rotation-line': 'Rests clones in poor condition and gives clones aged 21 or under more starts.',
   // the four bands of a slot's proficiency, 0–255 inside (WM-20)
   'lineup.fit.4': 'Natural',
@@ -1070,7 +1067,7 @@ export const en = {
   'tactics.captains': 'Captains',
   'tactics.captain-place': 'Captain {n}',
   'tactics.captain-title': 'Who is captain, place {n}',
-  'tactics.list-place-label': '{list}, {n}: {name}',
+  'tactics.list-place-label': '{name}, {list} {n}',
   'tactics.captain-mark': 'C',
   'tactics.captain-label': 'Captain',
   'tactics.slot-label': '{slot}: {name}, shirt {shirt}, {fit}, condition {condition}',
@@ -1311,7 +1308,6 @@ export const en = {
   // the key ends the talks on the user's turn
   'decisions.walk-away': 'End talks',
   'decisions.decline-bid': 'Decline',
-  'decisions.open-card': '{name}: open the player card',
   // the line an answer to a negotiation decision leaves where its card was
   'decisions.done.sold': '{name} sold to {club} for {fee}',
   'decisions.done.signed': '{name} signed for {fee}',
@@ -1723,7 +1719,7 @@ export const en = {
   'archive.title': 'Archive',
   'archive.story': 'Every issue of this season, newest first, then the review of each earlier season.',
   'archive.none': 'No issue yet.',
-  'archive.row.label': 'Open issue {number}, {dateline}',
+  'archive.row.label': '{number}, {dateline}',
   'issue.title': 'Issue {number}',
   'issue.title.review': 'Season review',
   'transfers.title': 'Transfers',

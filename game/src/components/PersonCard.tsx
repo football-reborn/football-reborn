@@ -11,6 +11,7 @@ import { refereeMatchWhen } from '../app/referee.ts'
 import { useNav } from '../app/screens.ts'
 import { countryName } from '../i18n/countries.ts'
 import { cloneNameText } from '../i18n/names.ts'
+import { withShown } from '../i18n/row-label.ts'
 import { formatFixed, formatStars, t } from '../i18n/t.ts'
 import { useClubName } from './club-name.ts'
 import { useCareer } from '../stores/career.ts'
@@ -27,13 +28,14 @@ import { competitionText } from './competition-names.ts'
 function PersonKey({ name, card, label, testId, data }: { name: CloneNameView; card: PersonCard; label: string; testId: string; data: Record<string, string | number> }) {
   const open = usePeople((s) => s.open)
   const shown = usePeople((s) => s.shown)
+  const mode = useNames((s) => s.mode)
   const ref = useRef<HTMLButtonElement>(null)
   const opened = useRef(false)
   useEffect(() => { if (shown === null && opened.current) { opened.current = false; ref.current?.focus() } }, [shown])
   const attrs = Object.fromEntries(Object.entries(data).map(([k, v]) => [`data-${k}`, String(v)]))
   return (
     <button
-      ref={ref} type="button" className="btn-text name-link person-key" data-testid={testId} aria-label={label} {...attrs}
+      ref={ref} type="button" className="btn-text name-link person-key" data-testid={testId} aria-label={withShown(cloneNameText(name, mode), label)} {...attrs}
       onClick={() => { opened.current = true; open(card) }}
     ><CloneName name={name} /></button>
   )
