@@ -29,15 +29,17 @@ const MAIN_GOLDEN_1 = {
   // the summer window's deals: purchases on matchdays and pre-agreements (WM-109, WM-245), the summer upkeep (WM-42), a sale that waits
   // for the seller's replacement (WM-99, DEC-103), no approach to a clone who would refuse it (WM-97, DEC-106), the answers' draws
   // (WM-93, WM-94, WM-97, WM-109, WM-110, DEC-107), rival talks for one clone (WM-92), withdrawn offers (WM-258), listed clones
-  // approached first (WM-109), open bench bids counted in the bench cover, and asking prices (WM-310)
+  // approached first (WM-109), open bench bids counted in the bench cover, asking prices the sellers hold to
+  // (WM-93, WM-310), and the value a long injury lowers (WM-106)
   // the numbers of arrivals (WM-147), and in the matches the changes made only when play is stopped (WM-160, WM-161, WM-162)
-  matchday1: 'adf3a704c5bf5196b3146a9352be1000',
+  matchday1: 'b03e84005e8dd3e534d574776e1bd298',
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
   // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
-  lastMatchday: '451afa57b83c444b3f240b94732203de',
+  lastMatchday: 'ed9691b82eed00c4d03501e0c8364c8e',
+  // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: '8fbadf54ff10da8add1e6520aa4ff6c5',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'c8e44fa0aaa8ac9e131a865a90d0bbc4',
+  rollover: 'fbc2b9038504ec50aad0a31b392b69f6',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: 'c891554a833134c368ba4be3576b6315',
 }
 
 /**

@@ -41,7 +41,7 @@ async function place(p: Page, c: MovesCareer): Promise<void> {
 }
 
 /** Market › Search narrowed to the clone by his code and generation, his card opened on its Stats tab. */
-async function openStats(p: Page, target: Target): Promise<void> {
+async function openStats(p: Page, target: Pick<Target, 'cloneId' | 'code'>): Promise<void> {
   if (!(await p.getByTestId('market-search').isVisible())) {
     await p.getByTestId('tab-market').tap()
     await p.getByTestId('tab-market-search').tap()
@@ -81,7 +81,9 @@ async function expectMoves(p: Page, target: Target, season: number, tag: string)
   const seasons = [...new Set(target.moves.map((m) => m.season))]
   for (const n of seasons) {
     const own = target.moves.filter((m) => m.season === n)
-    const head = rows.indexOf(n === season ? 'card-season' : `card-past-${n}`)
+    // a season played for two clubs has a row a club, the moves under the last (UI-3464)
+    const id = n === season ? 'card-season' : `card-past-${n}`
+    const head = rows.indexOf(id) + rows.filter((r) => r.startsWith(`${id}-club-`)).length
     expect.soft(rows.slice(head + 1, head + 1 + own.length), `${tag}: season ${n}'s moves under its row`).toEqual(own.map((_, i) => `card-move-${n}-${i}`))
     for (const [i, m] of own.entries()) {
       const row = p.getByTestId(`card-move-${n}-${i}`)
@@ -139,6 +141,34 @@ test.describe('the player card\'s Stats table shows each move in its season\'s r
       await expect.soft(p.getByTestId('card-stats').locator('[data-testid^="card-move-"]'), `${s.tag}: a clone who never moved`).toHaveCount(0)
       await expect.soft(p.getByTestId('card-past-1'), `${s.tag}: his season 1`).toBeVisible()
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/none-${s.tag}.png` })
+      await closeCard(p)
+    }
+    await resize(p, PHONE.viewport)
+  })
+
+  test('UI-3464: a season played for two clubs has one row a club on the card, each with the starts and goals he had there, the season written once and its moves under the last', async () => {
+    test.setTimeout(300_000)
+    const { split } = career
+    expect(split.clubs.reduce((n, c) => n + c.starts, 0), 'the starts of the clubs sum to the season').toBe(split.starts)
+    expect(split.clubs.reduce((n, c) => n + c.goals, 0), 'the goals of the clubs sum to the season').toBe(split.goals)
+    for (const s of SIZES) {
+      await resize(p, s.size)
+      await openStats(p, split)
+      const ids = split.clubs.map((c, i) => (i === 0 ? 'card-past-1' : `card-past-1-club-${c.clubId}`))
+      const all = await bodyRows(p), at = all.indexOf('card-past-1')
+      expect.soft(all.slice(at, at + ids.length), `${s.tag}: a row a club, together`).toEqual(ids)
+      expect.soft(all[at + ids.length] ?? '', `${s.tag}: the season's moves under the last`).toMatch(/^card-move-1-0$/)
+      const names = new Set<string>()
+      for (const [i, c] of split.clubs.entries()) {
+        const row = p.getByTestId(ids[i])
+        await expect.soft(row, `${s.tag}, row ${i}: the club`).toHaveAttribute('data-club', String(c.clubId))
+        names.add((await row.locator('.stats-club').innerText()).trim())
+        await expect.soft(row.locator('td').nth(1), `${s.tag}, row ${i}: the starts`).toHaveText(String(c.starts))
+        await expect.soft(row.locator('td').nth(2), `${s.tag}, row ${i}: the goals`).toHaveText(String(c.goals))
+        if (i > 0) await expect.soft(row.locator('th'), `${s.tag}, row ${i}: the season written once`).toHaveText('')
+      }
+      expect.soft(names.size, `${s.tag}: each row names its own club`).toBe(split.clubs.length)
+      if (SHOTS) { await p.getByTestId('card-past-1').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/split-${s.tag}.png` }) }
       await closeCard(p)
     }
     await resize(p, PHONE.viewport)

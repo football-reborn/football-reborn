@@ -246,6 +246,9 @@ test.describe.serial('the sheets on the tablet', () => {
     await page.getByTestId('tab-market').tap()
     await expect(page.getByTestId('screen-market')).toBeVisible()
     await expect(page.getByTestId('market-counters')).toBeVisible()
+    // the first clone within reach may be on the loan list, whose sheet opens on Loan: the whole list starts with a transfer
+    const all = page.getByTestId('btn-market-reach-all')
+    if ((await all.getAttribute('aria-pressed')) !== 'true') { await all.tap(); await expect(all).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(600) }
     const offer = page.locator('[data-testid="market-list"] [data-testid^="btn-market-offer-"]').first()
     await expect(offer).toBeVisible({ timeout: 30_000 })
     await offer.tap()

@@ -12,7 +12,7 @@ import type { CloneId, ClubId } from './ids.ts'
 import type { CloneJson, WorldJson } from './codec.ts'
 import type { DraftState } from './draft.ts'
 import type {
-  AlmanacRecord, AnswerNews, Board, BoardObjectives, BoardReview, BoardTerms, CardCount, Delegation, CloneName, CoachClone, CoachRecord, CoachSeasonRow, Contract, CupGroup, CupId, CupResult, CupRound, CupState, CupTie,
+  AlmanacRecord, AnswerNews, Board, BoardObjectives, BoardReview, BoardTerms, CardCount, ClubSeason, Delegation, CloneName, CoachClone, CoachRecord, CoachSeasonRow, Contract, CupGroup, CupId, CupResult, CupRound, CupState, CupTie,
   Development, DivisionSeason, Finance, Friendly, History, IssueKey, IssueRecord, JobOffer, Ledger, Lineup, Loan, ManagerReport, ManagerReportLine, MarketNeed, MarketState,
   MatchResult, Negotiation, NewsItem, NoClub, PendingTransfer, PendingWindow, Phase, PressState, RefereeClone, RetiredClone, SaleOrder, SackReason, SackingRecord,
   SeasonEndStage, SeasonRecord, SeasonRow, SeasonState, SeasonStats, Slot, SponsorDeal, Tactics, Takers, TransferMove, TransferNews, TrophyRow, UserManager,
@@ -153,11 +153,20 @@ const SECTIONS = [
 ] as const
 
 const cloneName = obj<CloneName>({ firstName: str, dnaCode: str, generation: int })
-const seasonRowFields = obj<SeasonRow>({ season: int, clubId: nullable(nat), starts: nat, goals: nat, ratingTenths: opt(nat) })
+const clubSeason = obj<ClubSeason>({ clubId: nat, starts: nat, goals: nat, ratingTenths: opt(nat) })
+const seasonRowFields = obj<SeasonRow>({ season: int, clubId: nullable(nat), starts: nat, goals: nat, ratingTenths: opt(nat), clubs: opt(arr(clubSeason)) })
 /** a row with no start holds no average (a row with starts in a save from an older version holds none either). */
 const seasonRow: Check = (v, p, r) => {
   seasonRowFields(v, p, r)
-  if (isObj(v) && v.starts === 0 && v.ratingTenths !== undefined) r.add('shape', p, 'an average on a season with no start')
+  if (!isObj(v)) return
+  if (v.starts === 0 && v.ratingTenths !== undefined) r.add('shape', p, 'an average on a season with no start')
+  if (Array.isArray(v.clubs)) {
+    const clubs = v.clubs.filter(isObj)
+    const starts = clubs.reduce((n, c) => n + (typeof c.starts === 'number' ? c.starts : 0), 0)
+    const goals = clubs.reduce((n, c) => n + (typeof c.goals === 'number' ? c.goals : 0), 0)
+    if (starts !== v.starts) r.add('shape', at(p, 'clubs'), `starts ${starts} do not sum to ${v.starts}`)
+    if (goals !== v.goals) r.add('shape', at(p, 'clubs'), `goals ${goals} do not sum to ${v.goals}`)
+  }
 }
 const trophyRow = obj<TrophyRow>({ season: int, competition: int })
 const coachSeasonRow = obj<CoachSeasonRow>({ season: int, clubId: nullable(nat), place: opt(pos), division: opt(nat) })

@@ -32,19 +32,17 @@ export function byFit<R extends CloneRowView>(rows: readonly R[]): R[] {
   withAt.sort((a, b) => a.main - b.main || b.band - a.band || a.i - b.i)
   return [...withAt.map((x) => x.r), ...without]
 }
-/** the Market's opening order. Rows within `roomK` (a value equal to it counts as within) first, then those over it; a row with `at`
- *  whose main position is not `at.slot` after every row in position; each group keeps the order the rows came in (the store's: value
- *  from the highest). */
-export function affordableFirst<R extends CloneRowView>(rows: readonly R[], roomK: number): R[] {
-  const tier = (r: R): number => (r.at && r.mainPosition !== r.at.slot ? 2 : 0) + (r.marketValueK <= roomK ? 0 : 1)
-  return rows.map((r, i) => ({ r, i, t: tier(r) })).sort((a, b) => a.t - b.t || a.i - b.i).map((x) => x.r)
+/** the Market's Within your reach: a free agent or a loan-listed clone needs no fee; a club's clone stays when his asking price (or
+ *  his market value, with none) is within `roomK` (a value equal to it counts as within); a clone in `always` stays. Input order kept. */
+export function withinReach<R extends CloneRowView>(rows: readonly R[], roomK: number, always?: ReadonlySet<number>): R[] {
+  return rows.filter((r) => always?.has(r.cloneId) || r.clubId === null || r.loanListed === true || (r.askingK ?? r.marketValueK) <= roomK)
 }
-/** rows within `roomK` (a value equal to it counts as within) first, then those over it; each group keeps the input order. */
-export function withinFirst<R extends CloneRowView>(rows: readonly R[], roomK: number): R[] {
-  const within: R[] = []
-  const over: R[] = []
-  for (const r of rows) (r.marketValueK <= roomK ? within : over).push(r)
-  return [...within, ...over]
+/** rows with `at` whose main position is not `at.slot` after every other row; each group keeps the input order. */
+export function inPositionFirst<R extends CloneRowView>(rows: readonly R[]): R[] {
+  const first: R[] = []
+  const out: R[] = []
+  for (const r of rows) (r.at && r.mainPosition !== r.at.slot ? out : first).push(r)
+  return [...first, ...out]
 }
 /** the fit's rank in the ascending position sort: main-position rows first, then band 4 down to 1. */
 const fitRank = (r: CloneRowView): number => (r.at ? (r.mainPosition === r.at.slot ? 0 : 5 - r.at.band) : 5)

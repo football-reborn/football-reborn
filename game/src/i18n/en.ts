@@ -1022,6 +1022,7 @@ export const en = {
   'lineup.best-line': 'The strongest eleven and bench for the next match.',
   'lineup.swap-hint': 'Tap a clone, then another or a slot: the two swap places.',
   'lineup.swap-hint-delegated': 'Tap a clone or a slot to take the lineup back.',   // while the manager picks the lineup
+  'lineup.closed': 'The season is over: the lineup and tactics open again with the next one.',   // at the season's end
   'lineup.suspended-tap.one': '{name} is suspended for the next match and cannot be picked.',
   'lineup.suspended-tap.other': '{name} is suspended for the next {count} matches and cannot be picked.',
   'lineup.view.ratings': 'Ratings',
@@ -1136,7 +1137,7 @@ export const en = {
   'lineup.problem.injured': '{name} is injured',
   'lineup.problem.suspended': '{name} is suspended',
   'lineup.problem.duplicate': '{name} is in the eleven twice',
-  'lineup.problem.not-in-club': '{name} is not in the squad',
+  'lineup.problem.not-in-club': '{name} is no longer in the squad: his place is filled when the new season starts',
   'lineup.problem.academy': '{name} is in the academy and no place is open for him',
   'lineup.problem.captain': '{name} is listed as captain but is not in the eleven, or is listed twice',
   'lineup.problem.size.one': 'The eleven holds {count} clone',
@@ -1148,7 +1149,7 @@ export const en = {
   'lineup.problem.bench.suspended': '{name} is on the bench but suspended',
   'lineup.problem.bench.duplicate': '{name} is on the bench twice',
   'lineup.problem.bench.starter': '{name} is on the bench and in the eleven',
-  'lineup.problem.bench.not-in-club': '{name} is on the bench but not in the squad',
+  'lineup.problem.bench.not-in-club': '{name} was on the bench and is no longer in the squad: his place is filled when the new season starts',
   'lineup.problem.bench.academy': '{name} is on the bench but in the academy',
   'lineup.someone': 'A clone',
   'home.auto-sign': 'Auto-sign a free agent among the {role} ({count} short)',
@@ -1949,7 +1950,7 @@ export const en = {
   'market.tab.negotiations': 'Negotiations',
   'market.tab.negotiations-waiting': 'Negotiations ({count} waiting)',
   'market.tab.finances': 'Finances',
-  // a Market row's one status line, the affordable order, the count line, the free agents' list and the closed window
+  // a Market row's one status line, the reach filter, the count line, the free agents' list and the closed window
   'market.status.waiting': 'Offered {fee} · waiting for their answer',
   'market.status.counter': 'Their counter: {fee}',
   'market.status.waiting-loan': 'Loan asked · waiting for their answer',
@@ -1964,7 +1965,8 @@ export const en = {
   'market.status.refused': 'Refused: {reason}',
   'market.status.refused-offer': 'Refused: the offer was turned down',
   'market.status.ended': 'Ended: {reason}',
-  'market.order.affordable': 'Affordable first',
+  'market.reach': 'Within your reach',
+  'market.reach.all': 'All',
   'market.count-free.one': '1 free agent',
   'market.count-free.other': '{count} free agents',
   'market.filters-show.one': 'Show 1 clone',

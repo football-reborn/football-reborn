@@ -11,7 +11,7 @@ import { MARK, withNode } from '../DealFacts.tsx'
 import { MillionsInput } from '../MillionsInput.tsx'
 import { Credits, Money } from '../Money.tsx'
 import { PlayerTable, type HeadExtra } from '../PlayerTable.tsx'
-import { affordableFirst, nextSort, sortRows, withinFirst, type TableSortKey } from '../player-table.ts'
+import { inPositionFirst, nextSort, sortRows, withinReach, type TableSortKey } from '../player-table.ts'
 import { FilterFold } from '../FilterFold.tsx'
 import { Icon } from '../Icon.tsx'
 import { useStaged } from '../staged.ts'
@@ -46,14 +46,14 @@ const keepFold = (fold: boolean) => useKept.getState().keep(KEPT, { fold })
 /** The search's state, held by the Market so that the filters and the table, drawn apart, read the same rows. */
 export function useMarketSearch(active: boolean) {
   const mode = useNames((s) => s.mode)
-  const { view, filter, shown, name } = useMarket()
+  const { view, negotiations, filter, shown, name } = useMarket()
   const kept = useKept((k) => k.lists[KEPT])
   // the rows drawn when the Market was left, read once as it is drawn again
   const [shownAt] = useState(() => kept?.shown ?? 0)
   // null is the market value's order the store gives, with no head marked
   const sort = kept?.sort ?? null
-  // the Market's tick: clones within the room first; absent is on
-  const affordable = kept?.affordable ?? true
+  // the Market's filter: Within your reach leaves out the clones the budget cannot pay; absent is on
+  const reach = kept?.reach ?? true
   // the first tap on a head sorts as the draft's first tap on it does
   const onSort = useCallback((key: TableSortKey) => {
     const s = useKept.getState().lists[KEPT]?.sort ?? null
@@ -66,28 +66,32 @@ export function useMarketSearch(active: boolean) {
   const q = nameKey(name.trim())
   const searching = q !== ''
   const keys = useMemo(() => (searching ? rows.map((r) => nameKey(cloneNameText(r.name, mode))) : null), [rows, mode, searching])
-  const named = useMemo(() => (keys ? rows.filter((_, i) => keys[i].includes(q)) : rows), [rows, keys, q])
-  // with the counters read and the tick on, the clones within the budget less the fees committed come first, then the others:
-  // the store's order (value, highest first) with no head sort, a clone out of position after those in it, and each group in the
-  // head's order when one is marked, with no split on the main position
-  const sorted = useMemo(() => {
-    const base = sort ? sortRows(named, sort, mode) : named
-    if (!c || !affordable) return base
-    const room = c.budgetK - c.committedK
-    if (!sort) return affordableFirst(named, room)
-    return withinFirst(base, room)
-  }, [named, sort, mode, c, affordable])
-  // the count of rows drawn follows what the user chose (the sort, the tick, the name typed, the filter the rows were read with),
-  // not the rows, so the rows read again after an offer keep the rows drawn and the row offered for stays in view with its status
-  const pageKey = `${JSON.stringify(sort)}|${affordable}|${mode}|${q}|${shown ? JSON.stringify(shown) : ''}`
+  const matching = useMemo(() => (keys ? rows.filter((_, i) => keys[i].includes(q)) : rows), [rows, keys, q])
   // the rows drawn are free agents only when they were read with Free agents set, so the rows of the filter before keep their clubs
   // until the new rows come
   const freeRows = shown?.freeOnly === true
+  // the search holds free agents alone, who need no fee: it offers no choice of reach
+  const freeAlone = freeRows && !shown?.listedOnly && !shown?.loanOnly && !shown?.expiringOnly
+  // the clones of the user's own talks as the buyer, open or ended this window, whose rows say how they stand
+  const talked = useMemo(() => new Set([...(negotiations?.items ?? []), ...(negotiations?.ended ?? [])].filter((n) => n.side === 'buyer').map((n) => n.cloneId)), [negotiations])
+  // Within your reach leaves out the clones the budget cannot pay, never one of the user's talks; a name typed, All or no counters
+  // read keep every matching row
+  const named = useMemo(
+    () => (searching || !reach || !c ? matching : withinReach(matching, c.budgetK - c.committedK, talked)),
+    [matching, searching, reach, c, talked],
+  )
+  // the head's order when one is marked, the store's order (value, highest first) otherwise, with a clone out of position after those
+  // in it and each group in the input order
+  const sorted = useMemo(() => (sort ? sortRows(named, sort, mode) : inPositionFirst(named)), [named, sort, mode])
+  // the count of rows drawn follows what the user chose (the sort, the reach filter, the name typed, the filter the rows were read
+  // with), not the rows, so the rows read again after an offer keep the rows drawn and the row offered for stays in view with its
+  // status
+  const pageKey = `${JSON.stringify(sort)}|${reach}|${mode}|${q}|${shown ? JSON.stringify(shown) : ''}`
   const atShown = filter.position !== null && named[0]?.at?.slot === filter.position   // the rows read for the position chosen, not the list before it
   const atMain = atShown ? named.filter((r) => r.mainPosition === filter.position).length : 0
   const atOther = named.length - atMain
   const options = useStaged(active ? OPTIONS : null)
-  return { filter, shown, name, fold: kept?.fold ?? false, shownAt, sort, affordable, onSort, searching, named, sorted, pageKey, freeRows, atShown, atMain, atOther, options }
+  return { filter, shown, name, fold: kept?.fold ?? false, shownAt, sort, reach, onSort, searching, named, sorted, pageKey, freeRows, freeAlone, atShown, atMain, atOther, options }
 }
 type Search = ReturnType<typeof useMarketSearch>
 
@@ -217,7 +221,7 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
   closed: boolean
   onOffer: (cloneId: number) => void
 }) {
-  const { filter, shown, shownAt, sort, affordable, onSort, named, sorted, pageKey, freeRows, atShown, atMain, atOther } = search
+  const { filter, shown, shownAt, sort, reach, onSort, searching, named, sorted, pageKey, freeRows, freeAlone, atShown, atMain, atOther } = search
   const { view, negotiations, version: viewVersion, negotiationsVersion } = useMarket()
   const version = career.version
   const clubName = useClubName()
@@ -271,10 +275,18 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
               <>
                 <p className="t-label m-0 flex flex-wrap items-center gap-x-3 py-1 text-muted" data-testid="market-count" data-count={named.length}>
                   <span>{t(freeRows ? 'market.count-free' : 'squad.count', { count: named.length })}</span>
-                  <label className="flex min-h-11 items-center gap-2">
-                    <input type="checkbox" className="h-5 w-5" data-testid="check-market-affordable" checked={affordable} onChange={(e) => useKept.getState().keep(KEPT, { affordable: e.target.checked })} />
-                    <span>{t('market.order.affordable')}</span>
-                  </label>
+                  {!searching && !freeAlone && (
+                    <span role="group" className="flex flex-wrap items-center" aria-label={t('market.tab.search')}>
+                      <button
+                        type="button" className={reach ? 'text-key min-h-11 cursor-pointer px-2 text-text' : 'btn-text underline'}
+                        data-testid="btn-market-reach" aria-pressed={reach} onClick={() => useKept.getState().keep(KEPT, { reach: true })}
+                      >{t('market.reach')}</button>
+                      <button
+                        type="button" className={!reach ? 'text-key min-h-11 cursor-pointer px-2 text-text' : 'btn-text underline'}
+                        data-testid="btn-market-reach-all" aria-pressed={!reach} onClick={() => useKept.getState().keep(KEPT, { reach: false })}
+                      >{t('market.reach.all')}</button>
+                    </span>
+                  )}
                 </p>
                 {atShown && (
                   <p className="t-label m-0 py-1 text-muted" data-testid="market-at-count" data-main={atMain} data-other={atOther}>

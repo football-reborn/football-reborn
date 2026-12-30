@@ -716,15 +716,15 @@ export function nxt008(): void {
   // the row's own seed g292, with the borrower and his loanee built by WM-109's and WM-110's own conditions on the loan (loanFits),
   // not looked for among the clones a club happens to try before the loan. That search also met an injured clone: his club prices him
   // as a reserve, his owner as a starter once he is lent (WM-94), and the fee went over the borrower's limit.
-  // g292's career changed and holds no pair now; re-pinned to g292-2, the first seed after it with one.
-  const base = atMatchday('g292-2', 25)
+  // g292's career changed and holds no pair now; re-pinned to g292-4, the first seed after it with one.
+  const base = atMatchday('g292-4', 25)
   settle(base)
   const w0 = base.world, user = w0.userClubId!
   assert.deepEqual(w0.phase, { kind: 'matchday', next: 25 })
   rich(w0, [user, ...aiClubs(w0)])
   const day0 = marketDay(w0, base.derived)
   // the same career on summer-window day 2 and on matchday 10
-  const early = career('g292-2')
+  const early = career('g292-4')
   step(early)
   assert.deepEqual(early.world.phase, { kind: 'summer-window', day: 2 })
   settle(early)

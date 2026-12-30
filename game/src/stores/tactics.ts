@@ -216,8 +216,10 @@ export const useTactics = create<TacticsStore>((set, get) => {
         return
       }
       // a new career version reads the saved lineup again; a draft still on screen is kept, read again at this version
+      // a refusal shown at the version on screen stays until the career moves on
+      const changed = version !== get().version
       const draft = held?.draft ? lineupOf(held) : null
-      set({ version, candidates: version === get().version ? get().candidates : new Map() })
+      set({ version, candidates: changed ? new Map() : get().candidates, ...(changed ? { error: null } : {}) })
       const [view] = await Promise.all([lineupQuery(draft ?? undefined), readAhead ? null : readRows()])
       if (get().version === version) {
         shown(view)

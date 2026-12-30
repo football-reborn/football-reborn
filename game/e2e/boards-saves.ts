@@ -282,7 +282,7 @@ async function playReview(): Promise<ReviewSaves> {
     (candidate) => {
       const { s, start, fingerprint, userClubId } = aiOn(candidate)
       const view = runQuery(s, { type: 'career' }) as CareerView
-      if (s.world.userClubId === null || !view.board || view.board.review?.season !== 1) return false
+      if (s.world.userClubId !== userClubId || !view.board || view.board.review?.season !== 1) return false
       found = { seed: candidate, userClubId, start, fingerprint, s }
       return true
     },

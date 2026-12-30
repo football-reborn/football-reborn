@@ -1,6 +1,6 @@
-// UI-2878, the Market's opening order, affordableFirst, and the split of a head's order, withinFirst.
+// UI-2878, the Market's Within your reach filter, withinReach, and the split of a head's order, inPositionFirst.
 import test from 'node:test'
 
 import { ui2878 } from './market-order-rows.ts'
 
-test('UI-2878: the Market opens with the clones within the room first, each group in its order, and withinFirst splits a head\'s order the same way', ui2878)
+test('UI-2878: withinReach leaves out the clones over the room but keeps a clone of the user\'s talks, and inPositionFirst puts out-of-position rows last', ui2878)

@@ -21,7 +21,7 @@ import { learnedLevel, listedAt, proficiency, proficiencyBand, proficiencyValue 
 import type { SquadSort, SquadSortKey, ViewOf } from '../queries.ts'
 import { slotValue } from '../strength.ts'
 import type { Clone, FormationId, Lineup, PendingTransfer, Session, Slot, World } from '../types.ts'
-import { byName, cardView, coachNameView, nameView, rowView, type CloneRowView, type QueryRejectedView, type ViewContext } from '../views.ts'
+import { byName, cardView, coachNameView, lineupLeft, nameView, rowView, type CloneRowView, type QueryRejectedView, type ViewContext } from '../views.ts'
 import { managerOf } from '../world.ts'
 import { isInt, isObject, isRole, isSlot, optional, reject, SQUAD_SORT_KEYS, type Answers, type Ask, type Asked } from './ask.ts'
 
@@ -122,9 +122,10 @@ function lineupQuery(q: Asked<'lineup'>, { session, world, user, ctx }: Ask): Vi
       condition: Math.round(c.condition), injuredFor: c.injuredFor,
     }]
   })
+  const problems = lineup ? validateLineup(world, user, lineup, lineupCompetition(world, user), ruleOf(session)) : []
   return {
     kind: 'lineup', formation: lineup?.formation ?? null, auto: club.lineup === null, starters, captains: [...(lineup?.captains ?? [])],
-    problems: lineup ? structuredClone(validateLineup(world, user, lineup, lineupCompetition(world, user), ruleOf(session))) : [], tactics: { ...club.tactics },
+    problems: structuredClone(problems), left: lineupLeft(ctx, problems), tactics: { ...club.tactics },
     slots: [...slots], formations: [...FORMATION_IDS], known: [...(world.userManager?.formations ?? [])], draft,
     familiarity: FORMATION_IDS.map((f) => familiarityOf(club, f)),   // WM-254
     bench: (lineup?.bench ?? []).flatMap((cloneId, benchIndex) => {

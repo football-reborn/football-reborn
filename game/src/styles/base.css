@@ -95,7 +95,7 @@ body {
 *:focus-visible { outline: none; }
 .btn:focus-visible::before { background: var(--color-own); }
 .btn:focus-visible { color: var(--color-on-accent); }
-.btn-text:focus-visible, .tab:focus-visible { color: var(--color-own); background: var(--color-raised); }
+.btn-text:focus-visible, .text-key:focus-visible, .tab:focus-visible { color: var(--color-own); background: var(--color-raised); }
 .field:focus-visible { border-color: var(--color-own); }
 .row-btn:focus-visible { background: var(--color-raised); }
 .row-btn[aria-pressed='true']:focus-visible { background: var(--color-own); color: var(--color-on-accent); }

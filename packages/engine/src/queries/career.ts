@@ -20,7 +20,7 @@ import { hasReport } from '../report.ts'
 import type { Session, World } from '../types.ts'
 import { freeCoaches, retireChanceAt, userCoachFirstName } from '../user-manager.ts'
 import {
-  coachNameView, confidenceOutOf100, phaseView, realNameOf, type QueryRejectedView, type UserBoardView, type UserManagerView, type UserSackingView,
+  coachNameView, confidenceOutOf100, lineupLeft, phaseView, realNameOf, type DecisionView, type QueryRejectedView, type UserBoardView, type UserManagerView, type UserSackingView,
 } from '../views.ts'
 import { isInt, reject, type Answers, type Ask, type Asked } from './ask.ts'
 import { squadStars } from './squad.ts'
@@ -98,7 +98,7 @@ function clubsQuery(_q: Asked<'clubs'>, { session, world }: Ask): ViewOf['clubs'
   return { kind: 'club-list', clubs }
 }
 
-function careerQuery(_q: Asked<'career'>, { session, world, user }: Ask): ViewOf['career'] | QueryRejectedView {
+function careerQuery(_q: Asked<'career'>, { session, world, user, ctx }: Ask): ViewOf['career'] | QueryRejectedView {
   const md = nextLeagueMatchday(world)
   const f = user === null || md === null ? undefined
     : fixtureList(world, userDivision(world)).find((x) => x.matchday === md && (x.homeId === user || x.awayId === user))
@@ -109,7 +109,8 @@ function careerQuery(_q: Asked<'career'>, { session, world, user }: Ask): ViewOf
     nextFixture: f ? { matchday: f.matchday, opponentId: f.homeId === user ? f.awayId : f.homeId, home: f.homeId === user, referee: refereeAt(world, session.pack, userDivision(world), f.index) } : null,
     nextCup: user === null || cupFrom === null ? null : nextCupDate(world, user, cupFrom),
     lastCup: user === null ? null : lastCupDate(world, user),
-    decisions: structuredClone(pendingDecisions(session)),
+    decisions: pendingDecisions(session).map((d): DecisionView => d.kind === 'lineup-invalid'
+      ? { ...structuredClone(d), left: lineupLeft(ctx, d.problems) } : structuredClone(d)),
     offers: (world.noClub?.offers ?? []).map((o) => ({
       offerId: o.offerId, clubId: o.clubId, division: divisionOf(world, o.clubId), budgetK: world.clubs[o.clubId].finance.budgetK,
       squadStars: squadStars(session, o.clubId), bench: o.bench === true,

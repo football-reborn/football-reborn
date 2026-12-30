@@ -746,7 +746,7 @@ test.describe('an offer from the card and from the search on an Android phone at
 
   // Search is the draft's table: sortable, each row's values on one line
   const CATS = ['technical', 'physical', 'mental', 'tactical', 'goalkeeping'] as const
-  test('UI-237: Search lists the clones in the draft\'s table: it opens in the market value\'s order with no head marked; with Affordable first unticked, a tap on a head sorts the whole search and a second the other way; each row leads with the position, the name and the age, the five values on one line under their heads, the club and the value on the line under it, For sale on the name\'s line, no condition, and Offer at the row\'s end; the head line shows the clones\' count and the budget', async () => {
+  test('UI-237: Search lists the clones in the draft\'s table: it opens in the market value\'s order, highest first, with no head marked and every row within reach; with All chosen, a tap on a head sorts the whole search and a second the other way; each row leads with the position, the name and the age, the five values on one line under their heads, the club and the value on the line under it, For sale on the name\'s line, no condition, and Offer at the row\'s end; the head line shows the clones\' count and the budget', async () => {
     await toMarket(p)
     await openFilters(p, 'market')
     if (await p.getByTestId('check-market-listed').isChecked()) await listedOnly(p, false)
@@ -756,16 +756,25 @@ test.describe('an offer from the card and from the search on an Android phone at
     await expect(list()).toHaveAttribute('data-sort', '')
     const rowsOf = () => list().locator('[data-testid^="row-clone-"]')
     const read = (attr: string) => rowsOf().evaluateAll((els, a) => els.map((e) => Number(e.getAttribute(a))), attr)
+    const readRows = () => rowsOf().evaluateAll((els) => els.map((e) => {
+      const asking = e.querySelector('[data-testid="row-asking"]')?.getAttribute('data-k')
+      const value = Number(e.getAttribute('data-value'))
+      return {
+        value,
+        price: Number(asking ?? value),
+        loanListed: e.querySelector('[data-testid="row-loan-listed"]') !== null,
+      }
+    }))
     await expect.poll(async () => (await read('data-value')).length).toBeGreaterThanOrEqual(20)
-    // Search opens in the affordable order: within the budget less the fees committed, then the rest, each by value
+    // Search opens in the market value's order, highest first, with Within your reach on: every row is within the budget less the
+    // fees committed (his asking price, or his value with none) or one on the loan list
     const budget = Number(await p.getByTestId('market-budget').getAttribute('data-k'))
     const committed = await p.getByTestId('market-committed').count() ? Number(await p.getByTestId('market-committed').getAttribute('data-k')) : 0
-    const affordable = budget - committed
-    const values = await read('data-value')
-    const within = values.filter((v) => v <= affordable), over = values.filter((v) => v > affordable)
-    expect(values).toEqual([...within, ...over])
-    expect(within).toEqual([...within].sort((x, y) => y - x))
-    expect(over).toEqual([...over].sort((x, y) => y - x))
+    const room = budget - committed
+    const opening = await readRows()
+    const values = opening.map((r) => r.value)
+    expect(values).toEqual([...values].sort((x, y) => y - x))
+    expect(opening.every((r) => r.loanListed || r.price <= room), 'each row is within reach or loan-listed').toBe(true)
     // the budget is in the summary above the tabs, named "Your transfer budget"
     await expect(p.getByTestId('market-budget')).toBeVisible()
     await expect(p.getByTestId('market-state')).toContainText(en['market.budget'])
@@ -794,14 +803,16 @@ test.describe('an offer from the card and from the search on an Android phone at
     expect(await labelsInRows(list().locator('li'), (['technical', 'physical', 'mental', 'tactical'] as const).map((c) => en[`cat.short.${c}`]))).toEqual([])
     const key = (await li.locator('[data-testid^="btn-market-"]').first().boundingBox())!
     expect(key.x).toBeGreaterThanOrEqual((await row.boundingBox())!.x + (await row.boundingBox())!.width - 1)
-    // with Affordable first unticked, a tap on Age sorts the whole search, not the page: the first row is the youngest (then the
+    // with All chosen, a tap on Age sorts the whole search, not the page: the first row is the youngest (then the
     // oldest) of every clone, at least as young (as old) as any on the value order's first page, and the order runs on past the page
     // into the next
     const ages = await read('data-age')
-    const tick = p.getByTestId('check-market-affordable')
-    await expect(tick).toBeChecked()
-    await tick.uncheck()
-    await expect(tick).not.toBeChecked()
+    const reach = p.getByTestId('btn-market-reach')
+    const all = p.getByTestId('btn-market-reach-all')
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await all.tap()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await expect(reach).toHaveAttribute('aria-pressed', 'false')
     let first: boolean | null = null
     for (let pass = 0; pass < 2; pass++) {
       await head.getByTestId('sort-age').tap()
@@ -964,34 +975,38 @@ test.describe('an offer from the card and from the search on an Android phone at
     await q.context().close()
   })
 
-  test('UI-257: at the phone, Search\'s first frame marks no head and ticks Affordable first on the count line; a tap on Age marks Age and keeps the tick, and unticking clears it with Age still marked', async () => {
+  test('UI-257: at the phone, Search\'s first frame marks no head and shows Within your reach pressed on the count line; a tap on Age marks Age and keeps it, All clears it with Age still marked, and Within your reach presses it again with Age still marked', async () => {
     await p.getByTestId('tab-home').tap()
     await expect(p.getByTestId('screen-home')).toBeVisible()
     // the head's state on the first frame that draws it, read before that frame paints
     await p.evaluate(() => {
       const w = window as unknown as { g13rMark?: string | null }
       delete w.g13rMark
-      const tick = () => {
+      const read = () => {
         const head = document.querySelector('[data-testid="market-head"]')
-        if (!head) { requestAnimationFrame(tick); return }
+        if (!head) { requestAnimationFrame(read); return }
         w.g13rMark = head.querySelector('[data-testid^="sort-"][aria-pressed="true"]')?.getAttribute('data-testid') ?? null
       }
-      requestAnimationFrame(tick)
+      requestAnimationFrame(read)
     })
     await p.getByTestId('tab-market').tap()
     await expect.poll(() => p.evaluate(() => (window as unknown as { g13rMark?: string | null }).g13rMark)).toBeNull()
     const head = p.getByTestId('market-head')
-    const box = p.getByTestId('check-market-affordable')
-    await expect(box).toBeChecked()
-    await expect(p.getByTestId('market-count')).toContainText('Affordable first')
+    const reach = p.getByTestId('btn-market-reach')
+    const all = p.getByTestId('btn-market-reach-all')
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
+    await expect(p.getByTestId('market-count')).toContainText('Within your reach')
     await head.getByTestId('sort-age').tap()
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
-    await expect(box).toBeChecked()
-    await box.uncheck()
-    await expect(box).not.toBeChecked()
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await all.tap()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await expect(reach).toHaveAttribute('aria-pressed', 'false')
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
-    await box.check()
-    await expect(box).toBeChecked()
+    await reach.tap()
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
   })
 

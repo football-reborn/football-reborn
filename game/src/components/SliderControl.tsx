@@ -9,8 +9,8 @@ const LEVELS: readonly SliderLevel[] = [1, 2, 3, 4, 5]
 export const bandOf = (level: number): 'low' | 'mid' | 'high' => (level < 3 ? 'low' : level > 3 ? 'high' : 'mid')
 export const effectKey = (key: keyof Tactics, level: number): Key => `tactics.effect.${key}.${bandOf(level)}` as Key
 
-export function SliderControl({ id, value, onChange, effect = true, onTap }: {
-  id: keyof Tactics; value: SliderLevel; onChange: (level: SliderLevel) => void; effect?: boolean; onTap?: () => void
+export function SliderControl({ id, value, onChange, effect = true, onTap, disabled = false }: {
+  id: keyof Tactics; value: SliderLevel; onChange: (level: SliderLevel) => void; effect?: boolean; onTap?: () => void; disabled?: boolean
 }) {
   const name = t(`tactics.slider.${id}` as Key)
   return (
@@ -19,7 +19,7 @@ export function SliderControl({ id, value, onChange, effect = true, onTap }: {
       <div className="slider" role="group" aria-labelledby={`slider-${id}-name`}>
         {LEVELS.map((l) => (
           <button
-            key={l} type="button" className="btn chip slider-step" data-testid={`btn-slider-${id}-${l}`} aria-pressed={value === l}
+            key={l} type="button" className="btn chip slider-step" data-testid={`btn-slider-${id}-${l}`} aria-pressed={value === l} disabled={disabled}
             aria-label={t('tactics.slider-step', { slider: name, level: l })} onClick={() => { onTap?.(); if (l !== value) onChange(l) }}
           >{l}</button>
         ))}

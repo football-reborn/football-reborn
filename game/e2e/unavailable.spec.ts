@@ -39,7 +39,7 @@ async function atCentre(p: Page, section: string): Promise<void> {
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 
-test.describe('the lineup lists the unavailable clones in a section of their own, before the academy, on the phone and the MatePad', () => {
+test.describe('the lineup lists the unavailable clones in a section of their own, after the academy, on the phone and the MatePad', () => {
   test.describe.configure({ mode: 'serial' })
   let p: Page
   test.beforeAll(async ({ browser }) => {
@@ -62,7 +62,7 @@ test.describe('the lineup lists the unavailable clones in a section of their own
     await resize(p, PHONE.viewport)
   })
 
-  test('UI-541: an injured academy clone, an injured clone and a suspended one out of the eleven and the bench are listed under Unavailable, between the stands and the academy, and in neither; their rows select nothing; its head orders it with the stands and the academy, at the phone and the MatePad in landscape and in portrait', async ({ browser }) => {
+  test('UI-541: an injured academy clone, an injured clone and a suspended one out of the eleven and the bench are listed under Unavailable, after the academy, and in neither it nor the stands; their rows select nothing; its head orders it with the stands and the academy, at the phone and the MatePad in landscape and in portrait', async ({ browser }) => {
     test.fail(RED, 'red on main\'s code')
     test.setTimeout(900_000)
     const un = await unavailableSave()
@@ -77,7 +77,7 @@ test.describe('the lineup lists the unavailable clones in a section of their own
     for (const s of SIZES) {
       await resize(p, s.size)
       await openOwnSquad(p)
-      expect(await sectionsShown(p), `${s.tag}: the sections`).toEqual(['starter', 'bench', 'stands', 'unavailable', 'academy'])
+      expect(await sectionsShown(p), `${s.tag}: the sections`).toEqual(['starter', 'bench', 'stands', 'academy', 'unavailable'])
       await expect(p.getByTestId('section-unavailable').locator('.pick-head')).toHaveText(new RegExp(`^${en['lineup.section.unavailable']}\\s*${out.length}$`))
       expect([...await clonesOf(p, 'unavailable')].sort((a, b) => a - b), `${s.tag}: the Unavailable section's clones`).toEqual(out)
       expect(await outInStandsOrAcademy(p), `${s.tag}: injured or suspended rows in the stands or the academy`).toBe(0)

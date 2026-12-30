@@ -19,9 +19,10 @@ const AGE: Readonly<Record<number, number>> = WM106.age
 export const valueAgeMult = (age: number): number => (age <= WM106.ageTo ? 1 : age >= WM106.ageFrom ? WM106.ageFloor : AGE[age])
 
 /**
- * WM-106: V* = min(99,900, max(80, 4,000 × (draftScore / 150)^7.25 × role × ageMult × form × contract)) k, unrounded; role the
+ * WM-106: V* = min(99,900, max(80, 4,000 × (draftScore / 150)^7.25 × role × ageMult × form × contract × injury × pop)) k, unrounded; role the
  * factor of the main position's line; form from the league ratings of this season and the last, shrunk toward 6.1 by
- * 10 starts; contract 0.70 in its last season, 0.85 with two left, 1.00 with three or more and for a free agent.
+ * 10 starts; contract 0.70 in its last season, 0.85 with two left, 1.00 with three or more and for a free agent; injury 0.8% less for
+ * each matchday still to miss, at most 30%.
  */
 export function fundamentalValue(world: World, d: Derived, cloneId: CloneId): number {
   const c = world.clones[cloneId]
@@ -30,6 +31,7 @@ export function fundamentalValue(world: World, d: Derived, cloneId: CloneId): nu
   const form = clamp(1 + per * (r - mean), lo, hi)
   const contract = c.contract ? WM106.contract[clamp(c.contract.untilSeason - world.season + 1, 1, 3) - 1] : 1
   const v = WM106.base * pow(draftScore(world, d, cloneId) / WM106.ref, WM106.exp) * roleFactor(c) * valueAgeMult(ageOf(c, world.season)) * form * contract
+    * Math.max(WM106.injury.lo, 1 - WM106.injury.per * c.injuredFor)
     * popularityFactor(c.popularity)   // WM-244 
   return Math.min(WM106.max, Math.max(WM106.min, v))
 }

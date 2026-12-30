@@ -39,6 +39,8 @@ async function listedSearch(p: Page): Promise<void> {
   if (!(await p.getByTestId('screen-market').isVisible())) await p.getByTestId('tab-market').tap()
   await p.getByTestId('tab-market-search').tap()
   await expect(p.getByTestId('market-list').locator('.dt-row').first()).toBeVisible({ timeout: 30_000 })
+  // every clone whatever his price, so the filter by value below changes the count
+  if ((await p.getByTestId('btn-market-reach-all').getAttribute('aria-pressed')) !== 'true') await p.getByTestId('btn-market-reach-all').tap()
   await openFilters(p, 'market')
   const count = p.getByTestId('market-count'), check = p.getByTestId('check-market-listed')
   if (!(await check.isChecked())) {

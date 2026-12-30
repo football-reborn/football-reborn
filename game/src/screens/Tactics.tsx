@@ -17,6 +17,7 @@ import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { GROUP_LABEL, formationGroups } from '../components/formations.ts'
 import { Pitch, type PitchSlot } from '../components/Pitch.tsx'
 import { useNav } from '../app/screens.ts'
+import { lineupOpen } from '../app/offer.ts'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { SliderControl } from '../components/SliderControl.tsx'
 import { TabBar } from '../components/TabBar.tsx'
@@ -29,6 +30,7 @@ const SLIDERS: readonly (keyof Sliders)[] = ['tempo', 'width', 'pressing', 'line
 
 export function Tactics() {
   const version = useCareer((s) => s.career?.version ?? 0)
+  const closed = !lineupOpen(useCareer((s) => s.career?.phase))
   // opened from the pre-match, Back returns to it with the change shown
   const overPreMatch = useNav((n) => n.stack.length > 1 && n.stack[n.stack.length - 2].name === 'pre-match')
   const st = useTactics(useShallow((s) => ({ view: s.view, pending: s.formation, busy: s.busy, error: s.error, open: s.open, setFormation: s.setFormation, setSlider: s.setSlider })))
@@ -45,11 +47,12 @@ export function Tactics() {
   // while the manager chooses the tactics, their controls ask before anything changes
   const delegated = view?.delegation.tactics ?? false
   const [asking, setAsking] = useState(false)
-  const chooseFormation = (f: FormationId) => { if (delegated) setAsking(true); else void st.setFormation(f) }
+  const chooseFormation = (f: FormationId) => { if (closed) return; if (delegated) setAsking(true); else void st.setFormation(f) }
   return (
     <ScreenFrame name="tactics" title={t('tactics.title')} onBack={overPreMatch ? () => useNav.getState().back() : undefined} tabs={<TabBar current="tactics" />} wide>
       <div className="flex flex-col gap-4" data-testid="tactics" data-ready={view ? 'true' : 'false'} data-busy={st.busy > 0}>
         <ErrorPanel error={st.error} />
+        {closed && <p className="m-0 t-note text-muted" data-testid="tactics-closed" role="status">{t('lineup.closed')}</p>}
         <div className="two-cols tactics-cols">
           {/* the formation's keys above the pitch, which shows the shape at half height */}
           <div className="flex flex-col gap-3 tactics-shape">
@@ -65,7 +68,7 @@ export function Tactics() {
                     <div className="chips" role="group" aria-label={t(GROUP_LABEL[group])}>
                       {fs.map((f) => (
                         <button
-                          key={f} type="button" className="btn chip" data-testid={`btn-formation-${f}`} data-formation={f} aria-pressed={f === current}
+                          key={f} type="button" className="btn chip" data-testid={`btn-formation-${f}`} data-formation={f} aria-pressed={f === current} disabled={closed}
                           aria-label={group === 'preferred' ? t('tactics.formation.preferred-label', { formation: f }) : undefined}
                           onClick={() => chooseFormation(f)}
                         >{f}</button>
@@ -78,9 +81,9 @@ export function Tactics() {
                 <label className="flex flex-col gap-2" data-testid="formations-other">
                   <span className="t-label text-muted" data-testid="formations-other-caption">{t(known.length > 0 ? GROUP_LABEL.other : 'tactics.formation')}</span>
                   <select
-                    className="field w-full min-h-[44px]" data-testid="select-formation" value={current && !known.includes(current) ? current : ''}
-                    onMouseDown={(e) => { if (delegated) { e.preventDefault(); setAsking(true) } }}
-                    onChange={(e) => { if (e.target.value) chooseFormation(e.target.value as FormationId) }}
+                    className="field w-full min-h-[44px]" data-testid="select-formation" value={current && !known.includes(current) ? current : ''} disabled={closed}
+                    onMouseDown={(e) => { if (closed) return; if (delegated) { e.preventDefault(); setAsking(true) } }}
+                    onChange={(e) => { if (!closed && e.target.value) chooseFormation(e.target.value as FormationId) }}
                   >
                     <option value="">{t('tactics.formation.choose')}</option>
                     {others.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -119,8 +122,9 @@ export function Tactics() {
                 <h2 className="t-heading m-0">{t('tactics.sliders')}</h2>
                 {SLIDERS.map((k) => (
                   <SliderControl
-                    key={k} id={k} value={view.tactics[k]} effect={k === tapped}
-                    onTap={() => { if (delegated) setAsking(true); else setTapped(k) }} onChange={(l) => { if (!delegated) void st.setSlider(k, l) }}
+                    key={k} id={k} value={view.tactics[k]} effect={k === tapped} disabled={closed}
+                    onTap={() => { if (closed) return; if (delegated) setAsking(true); else setTapped(k) }}
+                    onChange={(l) => { if (!closed && !delegated) void st.setSlider(k, l) }}
                   />
                 ))}
               </section>

@@ -1329,17 +1329,26 @@ export const rows: RowExecutors = {
     const w = s.world
     const atSummaryCard = new Map<number, CloneCardView['season']>(), rowAt = new Map<number, SeasonRow>()
     let rated = 0, idle = 0
+    /** The row without its split by club, checked here: his club first, and the parts add up to the row. */
+    const alone = ({ clubs, ...row }: SeasonRow): Omit<SeasonRow, 'clubs'> => {
+      if (clubs) {
+        const sum = (k: 'starts' | 'goals') => clubs.reduce((n, x) => n + x[k], 0)
+        assert.ok(clubs.length > 1 && (row.clubId === null || clubs[0].clubId === row.clubId), 'a split names his club first, then another')
+        assert.deepEqual([sum('starts'), sum('goals')], [row.starts, row.goals], 'the split adds up to the row')
+      }
+      return row
+    }
     for (const c of Object.values(w.clones)) {
       const st = c.seasonStats, row = c.seasons[c.seasons.length - 1]
       const card = (runQuery(s, { type: 'clone', cloneId: c.id }) as CloneCardView).season
       assert.equal(row.season, 1, `clone ${c.id}`)
       if (st.starts === 0) {
-        assert.deepEqual(row, { season: 1, clubId: c.clubId, starts: 0, goals: st.goals }, `clone ${c.id}: no start, no average`)
+        assert.deepEqual(alone(row), { season: 1, clubId: c.clubId, starts: 0, goals: st.goals }, `clone ${c.id}: no start, no average`)
         assert.equal(card.averageRating, null, `clone ${c.id}: the card's season row`)
         idle++
       } else {
         const tenths = Math.round((st.ratingHalves / st.starts) * 5)
-        assert.deepEqual(row, { season: 1, clubId: c.clubId, starts: st.starts, goals: st.goals, ratingTenths: tenths }, `clone ${c.id}`)
+        assert.deepEqual(alone(row), { season: 1, clubId: c.clubId, starts: st.starts, goals: st.goals, ratingTenths: tenths }, `clone ${c.id}`)
         assert.equal(row.ratingTenths! / 10, card.averageRating, `clone ${c.id}: the card's season row`)
         rated++
       }
@@ -1356,7 +1365,8 @@ export const rows: RowExecutors = {
       if (living) {
         assert.equal(living.seasonStats.starts, 0)
         const past = (runQuery(s, { type: 'clone', cloneId: id as CloneId }) as CloneCardView).seasons.find((r) => r.season === 1)!
-        assert.deepEqual(past, { season: 1, clubId: rowAt.get(id)!.clubId, starts: was.starts, goals: was.goals, averageRating: was.averageRating }, `clone ${id}: season 1's past row`)
+        assert.deepEqual(past, { season: 1, clubId: rowAt.get(id)!.clubId, starts: was.starts, goals: was.goals, averageRating: was.averageRating,
+          clubs: was.clubs.map(({ clubId, starts, goals, averageRating }) => ({ clubId, starts, goals, averageRating })) }, `clone ${id}: season 1's past row`)
         shown++
       } else if (retired.has(id)) {
         const record = w.history.retired[id as CloneId]!

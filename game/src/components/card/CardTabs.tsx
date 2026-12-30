@@ -126,6 +126,7 @@ function Stats({ card, season }: { card: CloneCardView; season: number }) {
   const bySeason = new Map<number, CloneCardView['transfers']>()
   for (const m of card.transfers) bySeason.set(m.season, [...(bySeason.get(m.season) ?? []), m])
   const moved = (n: number) => (bySeason.has(n) ? ' stats-moved' : '')
+  const splitClass = (n: number, i: number, count: number) => (i < count - 1 || bySeason.has(n) ? ' stats-moved' : '')
   const moves = (n: number) => (bySeason.get(n) ?? []).map((m, i, all) => (
     <tr key={`move-${i}`} className={`stats-move${i === all.length - 1 ? ' stats-move-last' : ''}`} data-testid={`card-move-${n}-${i}`}
       data-from={m.fromClubId ?? ''} data-to={m.toClubId ?? ''} data-fee={m.feeK} data-loan={m.loan}>
@@ -138,6 +139,28 @@ function Stats({ card, season }: { card: CloneCardView; season: number }) {
       </div></td>
     </tr>
   ))
+  const seasonRow = s.clubs.length
+    ? s.clubs.map((c, i) => (
+        <tr key={c.clubId} className={`stats-now${splitClass(season, i, s.clubs.length)}`}
+          data-testid={i === 0 ? 'card-season' : `card-season-club-${c.clubId}`} data-club={c.clubId}>
+          {i === 0 ? <th scope="row">{seasonYears(season)}</th> : <th scope="row" aria-label={seasonYears(season)} />}
+          <td className="stats-club">{clubOf(c.clubId)}</td>
+          <td data-testid={i === 0 ? 'card-season-starts' : undefined}>{num(c.starts)}</td>
+          <td data-testid={i === 0 ? 'card-season-goals' : undefined}>{num(c.goals)}</td>
+          <td data-testid={i === 0 ? 'card-season-average' : undefined}>{rating(c.averageRating)}</td>
+          <td data-testid={i === 0 ? 'card-season-won' : undefined}>{num(c.won)}</td>
+          <td data-testid={i === 0 ? 'card-season-drawn' : undefined}>{num(c.drawn)}</td>
+          <td data-testid={i === 0 ? 'card-season-lost' : undefined}>{num(c.lost)}</td>
+        </tr>
+      ))
+    : (
+        <tr className={`stats-now${moved(season)}`} data-testid="card-season">
+          <th scope="row">{seasonYears(season)}</th><td className="stats-club">{clubOf(card.row.clubId)}</td>
+          <td data-testid="card-season-starts">{num(s.starts)}</td><td data-testid="card-season-goals">{num(s.goals)}</td>
+          <td data-testid="card-season-average">{rating(s.averageRating)}</td>
+          <td data-testid="card-season-won">{num(s.won)}</td><td data-testid="card-season-drawn">{num(s.drawn)}</td><td data-testid="card-season-lost">{num(s.lost)}</td>
+        </tr>
+      )
   return (
     <div className="stats-scroll -mx-1" data-testid="card-stats">
         <table className="stats-table t-data">
@@ -151,20 +174,28 @@ function Stats({ card, season }: { card: CloneCardView; season: number }) {
             </tr>
           </thead>
           <tbody>
-            <tr className={`stats-now${moved(season)}`} data-testid="card-season">
-              <th scope="row">{seasonYears(season)}</th><td className="stats-club">{clubOf(card.row.clubId)}</td>
-              <td data-testid="card-season-starts">{num(s.starts)}</td><td data-testid="card-season-goals">{num(s.goals)}</td>
-              <td data-testid="card-season-average">{rating(s.averageRating)}</td>
-              <td data-testid="card-season-won">{num(s.won)}</td><td data-testid="card-season-drawn">{num(s.drawn)}</td><td data-testid="card-season-lost">{num(s.lost)}</td>
-            </tr>
+            {seasonRow}
             {moves(season)}
             {[...card.seasons].reverse().map((r) => (
               <Fragment key={r.season}>
-                <tr className={moved(r.season).trim() || undefined} data-testid={`card-past-${r.season}`}>
-                  <th scope="row">{seasonYears(r.season)}</th><td className="stats-club">{clubOf(r.clubId)}</td>
-                  <td>{num(r.starts)}</td><td>{num(r.goals)}</td>
-                  <td data-testid={`card-past-${r.season}-average`}>{rating(r.averageRating)}</td><td>{dash}</td><td>{dash}</td><td>{dash}</td>
-                </tr>
+                {r.clubs.length
+                  ? r.clubs.map((c, i) => (
+                      <tr key={c.clubId} className={splitClass(r.season, i, r.clubs.length).trim() || undefined}
+                        data-testid={i === 0 ? `card-past-${r.season}` : `card-past-${r.season}-club-${c.clubId}`} data-club={c.clubId}>
+                        {i === 0 ? <th scope="row">{seasonYears(r.season)}</th> : <th scope="row" aria-label={seasonYears(r.season)} />}
+                        <td className="stats-club">{clubOf(c.clubId)}</td>
+                        <td>{num(c.starts)}</td><td>{num(c.goals)}</td>
+                        <td data-testid={i === 0 ? `card-past-${r.season}-average` : undefined}>{rating(c.averageRating)}</td>
+                        <td>{dash}</td><td>{dash}</td><td>{dash}</td>
+                      </tr>
+                    ))
+                  : (
+                      <tr className={moved(r.season).trim() || undefined} data-testid={`card-past-${r.season}`}>
+                        <th scope="row">{seasonYears(r.season)}</th><td className="stats-club">{clubOf(r.clubId)}</td>
+                        <td>{num(r.starts)}</td><td>{num(r.goals)}</td>
+                        <td data-testid={`card-past-${r.season}-average`}>{rating(r.averageRating)}</td><td>{dash}</td><td>{dash}</td><td>{dash}</td>
+                      </tr>
+                    )}
                 {moves(r.season)}
               </Fragment>
             ))}

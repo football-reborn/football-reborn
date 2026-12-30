@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import {
   ATTR_INDEX, WM98, applyCommand, buildDerived, demand, harnessAnswer, nextStep, passDeadline, todaysFriendly, unsettled,
-  type ClubId, type Command, type Session,
+  type ClubId, type Clone, type Command, type Session,
 } from '../../packages/engine/src/index.ts'
 import { en } from '../src/i18n/en.ts'
 import { contractEnd, formatDate, summerDayDate } from '../src/i18n/t.ts'
@@ -86,16 +86,22 @@ async function play(): Promise<RenewalSaves> {
   const kidDemand = demand(academy.s.world, academy.s.derived, kid.id)
   const academySave = await save(academy.s, 'career-3458', academy.start, academy.fingerprint)
 
-  // a last-season clone, aged 20 or more, who refuses a renewal for his place on winter-window day 2
+  // a clone made ambitious and in his last season, aged 20 or more and with few starts, who refuses a renewal for his place on winter-window day 2
   const place = careerOn(SEED)
   must(place.s, { type: 'auto-complete-draft' })
   toWinterDay1(place.s)
   const placeUser = place.s.world.userClubId as ClubId
+  const few = (c: Clone): boolean => {
+    const potential = c.potential.slice()
+    potential[ATTR_INDEX.ambition] = 250
+    return unsettled(place.s.world, { ...c, potential })
+  }
   const unsettledClone = Object.values(place.s.world.clones)
-    .filter((c) => c.clubId === placeUser && c.contract && c.contract.untilSeason === place.s.world.season && c.contract.renewalWageK === undefined)
-    .sort((a, b) => a.id - b.id)[0]
+    .filter((c) => c.clubId === placeUser && c.contract && !c.contract.academy && !c.loan && c.contract.renewalWageK === undefined && few(c))
+    .sort((a, b) => a.contract!.untilSeason - b.contract!.untilSeason || a.id - b.id)[0]
   if (!unsettledClone) throw new Error(`${SEED}: no last-season clone to refuse a renewal on winter-window day 1`)
   unsettledClone.potential[ATTR_INDEX.ambition] = 250
+  unsettledClone.contract!.untilSeason = place.s.world.season
   place.s.derived = buildDerived(place.s.world)
   if (!unsettled(place.s.world, unsettledClone)) throw new Error(`${SEED}: the clone is not unsettled`)
   const placeDemand = demand(place.s.world, place.s.derived, unsettledClone.id)

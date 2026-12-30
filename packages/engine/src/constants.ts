@@ -388,15 +388,16 @@ export const WM104 = {
 /** WM-105: capacity = perSqrt × √heritage seats, rounded to the nearest `round`. */
 export const WM105 = { perSqrt: 5500, round: 100 } as const
 /**
- * WM-106: V* = min(max, max(min, base × (draftScore / ref)^exp × role × ageMult × form × contract)) k: ageMult 1.00 up to `ageTo`, the table,
+ * WM-106: V* = min(max, max(min, base × (draftScore / ref)^exp × role × ageMult × form × contract × injury × pop)) k: ageMult 1.00 up to `ageTo`, the table,
  * `ageFloor` from `ageFrom`; form = clamp(1 + per × (r − mean), lo, hi) with r = (ratings this and last season + mean × prior) /
  * (starts + prior); contract by seasons left 1, 2, 3 or more (free agents as 3). `exp` 7.25 and the Cr 99.9M ceiling `max`.
- * role is `line` at the line of the main position (slotLine): GK, DF, DM, MF, AM, FW; WM-84 reads it too.
+ * injury = max(`lo`, 1 − `per` × matchdays still to miss). role is `line` at the line of the main position (slotLine): GK, DF, DM, MF, AM, FW; WM-84 reads it too.
  */
 export const WM106 = {
   min: 80, max: 99900, base: 4000, ref: 150, exp: 7.25, ageTo: 27, age: { 28: 0.90, 29: 0.80, 30: 0.65, 31: 0.50, 32: 0.40, 33: 0.30 }, ageFrom: 34, ageFloor: 0.20,
   form: { mean: 6.1, prior: 10, per: 0.15, lo: 0.85, hi: 1.15 }, contract: [0.70, 0.85, 1.00],
   line: [0.70, 0.80, 0.90, 0.90, 0.90, 1],
+  injury: { per: 0.008, lo: 0.70 },
 } as const
 /** WM-107: ln M ← ln M + theta × (ln V* − ln M) + sigma × N(0,1), rounded to the k, at least `min` and at most WM-106's `max`. */
 export const WM107 = { theta: 0.1, sigma: 0.04, min: 8 } as const
@@ -743,9 +744,12 @@ export const WM309 = { pct: 50, power: 2 } as const
  * role or an old clone, and the share of his market value the cut stops at (`floor`, the 10th percentile of fee over value of the
  * listed players sold in [S71] [S72]); the margin over the club's estimate (`marginMid`, spread `marginSpread` of the
  * normal draw, clamped at `marginMin` and `marginMax`); the first bid's factor (`bidMid`, fall `bidPerWindow` a window and
- * `bidNoise` of the draw); the bargain's daily chance at price ratio `bargainMid`, maximum `bargainMax` and slope `bargainSlope`.
+ * `bidNoise` of the draw); the bargain's daily chance at price ratio `bargainMid`, maximum `bargainMax` and slope `bargainSlope`;
+ * the least share of the announced price the seller reads the buyer's 1st, 2nd and later offers against (`hold`), and the slope of its
+ * chance of a yes on a listed clone (`holdSlope`, WM-93).
  */
 export const WM310 = {
+  hold: [0.95, 0.88, 0.80], holdSlope: 0.15,
   cut: 0.10, cutStep: 0.05, floor: 0.34, marginMid: 1.3, marginSpread: 0.3, marginMin: 1.05, marginMax: 2.2,
   bidMid: 9, bidPerWindow: 0.3, bidNoise: 0.5, bargainMax: 0.25, bargainMid: 0.5, bargainSlope: 0.08,
 } as const

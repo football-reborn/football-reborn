@@ -26,7 +26,7 @@ const passedLabel = (passed: PhaseView | undefined): string =>
 export async function car066(): Promise<void> {
   const h = fixtureHost()
   // seeds car-066 and car-066-1 before; a bid for a clone of the user's stops those runs now
-  resultOf(await h.session({ type: 'new-career', clubId: club(), seed: 'car-066-2', coachId: coach() }))
+  resultOf(await h.session({ type: 'new-career', clubId: club(), seed: 'car-066-3', coachId: coach() }))
   resultOf(await h.command({ type: 'auto-complete-draft' }))
   const s = h.host.session()!
   assert.deepEqual(s.world.phase, { kind: 'summer-window', day: 1 }, 'the draft leaves the career on summer-window day 1')

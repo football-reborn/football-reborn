@@ -19,6 +19,8 @@ export type OfferBlock = 'no-club' | 'window-closed' | 'academy' | NonNullable<T
 export const inWindow = (phase: PhaseView | null | undefined): boolean => phase?.name === 'summer-window' || phase?.name === 'winter-window'
 /** a phase of the season's matchdays: a league matchday or the cup day after it. */
 export const inSeason = (phase: PhaseView | null | undefined): boolean => phase?.name === 'matchday' || phase?.name === 'cup-day'
+/** the lineup and tactics are open in exactly these phases; at the season's end the engine refuses every lineup and tactics command. */
+export const lineupOpen = (phase: PhaseView | null | undefined): boolean => inWindow(phase) || inSeason(phase)
 /** WM-91: the window's deadline day, on which the other side answers at once. */
 export const deadlineDay = (phase: PhaseView | null | undefined): boolean =>
   inWindow(phase) && phase!.day === (phase!.name === 'summer-window' ? WINDOW_DAYS.summer : WINDOW_DAYS.winter)

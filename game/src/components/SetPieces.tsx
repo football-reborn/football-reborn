@@ -11,8 +11,8 @@ import type { CloneNameView, TakerKind, TakerList } from '../worker/protocol.ts'
 import { CloneName } from './CloneName.tsx'
 
 /** One ordered list: its label and a button for each place. */
-export function ListPlaces({ id, label, clones, onOpen }: {
-  id: string; label: string; clones: { cloneId: number; name: CloneNameView }[]; onOpen: (index: number) => void
+export function ListPlaces({ id, label, clones, onOpen, disabled = false }: {
+  id: string; label: string; clones: { cloneId: number; name: CloneNameView }[]; onOpen: (index: number) => void; disabled?: boolean
 }) {
   const mode = useNames((s) => s.mode)
   return (
@@ -22,7 +22,7 @@ export function ListPlaces({ id, label, clones, onOpen }: {
         {clones.map((c, i) => (
           <li key={c.cloneId}>
             <button
-              type="button" className="btn chip" data-testid={`${id}-${i}`} data-clone={c.cloneId}
+              type="button" className="btn chip" data-testid={`${id}-${i}`} data-clone={c.cloneId} disabled={disabled}
               aria-label={t('tactics.list-place-label', { list: label, n: i + 1, name: cloneNameText(c.name, mode) })} onClick={() => onOpen(i)}
             ><span className="t-data text-muted">{i + 1}</span> <CloneName name={c.name} /></button>
           </li>
@@ -32,18 +32,18 @@ export function ListPlaces({ id, label, clones, onOpen }: {
   )
 }
 
-export function SetPieces({ captains, lists, onCaptain, onOpen }: {
+export function SetPieces({ captains, lists, onCaptain, onOpen, disabled = false }: {
   captains: { cloneId: number; name: CloneNameView }[]; lists: TakerList[]
-  onCaptain: (index: number) => void; onOpen: (kind: TakerKind, index: number) => void
+  onCaptain: (index: number) => void; onOpen: (kind: TakerKind, index: number) => void; disabled?: boolean
 }) {
   return (
     <section className="flex flex-col gap-3" aria-label={t('tactics.set-pieces')} data-testid="set-pieces">
       <h2 className="t-heading m-0">{t('tactics.set-pieces')}</h2>
       <DelegateSwitch part="captains" />
       <DelegateLine part="captains" />
-      <ListPlaces id="captain" label={t('tactics.captains')} clones={captains} onOpen={onCaptain} />
+      <ListPlaces id="captain" label={t('tactics.captains')} clones={captains} onOpen={onCaptain} disabled={disabled} />
       {lists.map(({ kind, clones }) => (
-        <ListPlaces key={kind} id={`taker-${kind}`} label={t(`tactics.taker.${kind}` as const)} clones={clones} onOpen={(i) => onOpen(kind, i)} />
+        <ListPlaces key={kind} id={`taker-${kind}`} label={t(`tactics.taker.${kind}` as const)} clones={clones} onOpen={(i) => onOpen(kind, i)} disabled={disabled} />
       ))}
     </section>
   )

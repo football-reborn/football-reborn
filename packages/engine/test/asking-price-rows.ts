@@ -6,9 +6,9 @@ import assert from 'node:assert/strict'
 import {
   WM15, WM34, WM39, WM91, WM93, WM94, WM99, WM106, WM108, WM109, WM310,
   ageOf, aiOpen, managersOf, aiOpenFor, applyCommand, askingBidFactor, askingCut, askingPrice, askEstimate, askingBase, bargainChance, bargainRatio, buildPackIndex,
-  committedK, completeDeal, createCareer, dayBargains, demand, fundamentalValue, isListed, listingRefusal, marketAgeFactor, marketDay, newScan, negotiationDraws,
-  openNegotiation, pendingDecisions, reservationPrice, runQuery, setClub, unsettled, windowDay, worldHash,
-  type Clone, type CloneCardView, type CloneRowView, type ClubId, type Command, type MarketDay, type MarketNeed, type MarketView,
+  committedK, completeDeal, createCareer, dayBargains, demand, feeAnswer, fundamentalValue, isListed, listingRefusal, marketAgeFactor, marketDay, newScan, negotiationDraws,
+  openNegotiation, pendingDecisions, reservationPrice, runQuery, setClub, unsettled, windowDay, worldHash, yesChance,
+  type Clone, type CloneCardView, type CloneId, type CloneRowView, type ClubId, type Command, type MarketDay, type MarketNeed, type MarketView,
   type Negotiation, type OpenOptions, type Session, type SquadView, type World,
 } from '../src/index.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
@@ -939,4 +939,64 @@ export function mkt066(): void {
     assert.equal(nU.fee?.counterK, expected, `${seed}: the counter above the agreed fee G stays`)
     assert.ok(expected > G && expected > A1, `${seed}: the counter ${expected} stays above G ${G} and the new asking price ${A1}`)
   }
+}
+
+/**
+ * MKT-080 (WM-93, WM-310): on a listed clone with asking price A and reservation price R below A, the seller reads an offer
+ * against P = max(hold × A, min(R, A)): the chance of a yes rises smoothly with the offer, a counter is ceil(max(P, 1.1 × F))
+ * capped at A, an offer at A is agreed with no draw, and a clone with no asking price answers against R alone.
+ */
+export function mkt080(): void {
+  const A = 50_000, R = 28_000
+  const neg = (round: number, offerK: number, reservationK = R): Negotiation => ({
+    id: 1, kind: 'purchase', buyerId: 1 as ClubId, sellerId: 2 as ClubId, cloneId: 1 as CloneId, openedDay: 1,
+    status: 'open', end: null, stage: 'fee', turn: 'seller',
+    fee: { round, offerK, counterK: null, agreedK: null, rivalK: null },
+    terms: null,
+    hidden: { reservationK, reservationWageK: null, limitK: null, need: null },
+  })
+  const yesAt = (n: Negotiation, askingK: number | null): number => {
+    let lo = 0, hi = 1
+    for (let i = 0; i < 80; i++) {
+      const mid = (lo + hi) / 2
+      if ('agree' in feeAnswer(n, false, mid, null, askingK)) lo = mid
+      else hi = mid
+    }
+    return (lo + hi) / 2
+  }
+  const P = (round: number, reservationK = R): number =>
+    Math.max(WM310.hold[Math.min(round, 3) - 1] * A, Math.min(reservationK, A))
+  for (const round of [1, 2, 3]) {
+    let prev: number | null = null
+    for (let f = 0.3 * A; f <= 0.99 * A + 1e-9; f += 0.01 * A) {
+      const n = neg(round, f)
+      const chance = yesAt(n, A)
+      assert.ok(chance > 0, `round ${round} offer ${f}: chance ${chance} above 0`)
+      close(chance, yesChance(f / P(round), WM310.holdSlope), `round ${round} offer ${f}: chance of a yes`)
+      assert.ok('agree' in feeAnswer(n, false, chance - 1e-6, null, A), `round ${round} offer ${f}: agree below the chance`)
+      assert.ok(!('agree' in feeAnswer(n, false, chance + 1e-6, null, A)), `round ${round} offer ${f}: not agree above the chance`)
+      if (prev !== null) {
+        assert.ok(chance > prev, `round ${round} offer ${f}: chance rises`)
+        assert.ok(chance - prev <= 0.05, `round ${round} offer ${f}: step ${chance - prev}`)
+      }
+      prev = chance
+    }
+  }
+  const at30 = [1, 2, 3].map((round) => yesAt(neg(round, 30_000), A))
+  assert.ok(at30[0] < 0.10, `round 1 at 30,000k: ${at30[0]}`)
+  assert.ok(at30[1] > at30[0] && at30[2] > at30[1], `chance at 30,000k rises by round: ${at30.join(', ')}`)
+  assert.deepEqual(feeAnswer(neg(1, A), false, 0.999999, null, A), { agree: A }, 'an offer at A is agreed with no draw')
+  assert.deepEqual([1, 2, 3].map((round) => feeAnswer(neg(round, 30_000), false, 0.999999, null, A)),
+    [{ counter: 47_500 }, { counter: 44_000 }, { counter: 40_000 }], 'a counter at 30,000k by round')
+  assert.deepEqual(feeAnswer(neg(7, 30_000), false, 0.999999, null, A), { counter: 40_000 }, 'round 7 counters as round 3')
+  close(yesAt(neg(7, 30_000), A), at30[2], 'round 7 chance as round 3')
+  const highR = 49_000
+  close(yesAt(neg(1, 30_000, highR), A), yesChance(30_000 / highR, WM310.holdSlope), 'an R above hold × A is used as it is')
+  assert.deepEqual(feeAnswer(neg(1, 30_000, highR), false, 0.999999, null, A), { counter: 49_000 }, 'a counter at an R above hold × A')
+  close(yesAt(neg(1, 30_000, 60_000), A), yesChance(30_000 / A, WM310.holdSlope), 'an R above A is capped at A')
+  const unlisted = neg(1, 30_000)
+  close(yesAt(unlisted, null), yesChance(30_000 / R, WM93.yesSlope), 'with askingK null the chance is against R alone')
+  assert.deepEqual(feeAnswer(unlisted, false, 0.999999, null, null), { counter: 33_000 }, 'with askingK null the counter is max(R, 1.1 × F)')
+  assert.deepEqual(feeAnswer(neg(1, A), false, 0.999999, null, null), { counter: 55_000 }, 'with askingK null an offer at A is not agreed with no draw')
+  close(yesAt(neg(1, A), null), yesChance(A / R, WM93.yesSlope), 'with askingK null the chance at A is against R alone')
 }

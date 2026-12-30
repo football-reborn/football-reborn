@@ -80,6 +80,9 @@ async function openTalks(p: Page, b: PlanBid): Promise<void> {
   await p.getByTestId('tab-market').tap()
   await expect(p.getByTestId('screen-market')).toBeVisible()
   // each filter's search settled (the count changed) before the next is set and the row is looked for
+  // the Search opens on the clones within reach; the plan's bids go over the whole list
+  const all = p.getByTestId('btn-market-reach-all')
+  if ((await all.getAttribute('aria-pressed')) !== 'true') { await all.tap(); await expect(all).toHaveAttribute('aria-pressed', 'true'); await p.waitForTimeout(600) }
   const count = p.getByTestId('market-count'), role = p.getByTestId(`btn-market-role-${b.role}`)
   // the role chips stand outside the sheet, so tap the chip before opening it
   if ((await role.getAttribute('aria-pressed')) !== 'true') {

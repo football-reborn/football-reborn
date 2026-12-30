@@ -92,10 +92,21 @@ export function AlmanacClone({ cloneId }: { cloneId: number }) {
                 </thead>
                 <tbody>
                   {r.seasons.map((s) => (
-                    <tr key={s.season} data-testid="record-season" data-season={s.season}>
-                      <th scope="row">{seasonYears(s.season)}</th><td className="stats-club">{clubText(clubs, s.clubId, mode)}</td><td>{s.starts}</td><td>{s.goals}</td>
-                      <td data-testid="record-season-average">{rating(s.averageRating)}</td>
-                    </tr>
+                    s.clubs.length
+                      ? s.clubs.map((c, i) => (
+                          <tr key={`${s.season}-${c.clubId}`} className={i < s.clubs.length - 1 ? 'stats-moved' : undefined}
+                            data-testid={i === 0 ? 'record-season' : `card-past-${s.season}-club-${c.clubId}`} data-season={i === 0 ? s.season : undefined} data-club={c.clubId}>
+                            {i === 0 ? <th scope="row">{seasonYears(s.season)}</th> : <th scope="row" aria-label={seasonYears(s.season)} />}
+                            <td className="stats-club">{clubText(clubs, c.clubId, mode)}</td><td>{c.starts}</td><td>{c.goals}</td>
+                            <td data-testid={i === 0 ? 'record-season-average' : undefined}>{rating(c.averageRating)}</td>
+                          </tr>
+                        ))
+                      : (
+                          <tr key={s.season} data-testid="record-season" data-season={s.season}>
+                            <th scope="row">{seasonYears(s.season)}</th><td className="stats-club">{clubText(clubs, s.clubId, mode)}</td><td>{s.starts}</td><td>{s.goals}</td>
+                            <td data-testid="record-season-average">{rating(s.averageRating)}</td>
+                          </tr>
+                        )
                   ))}
                 </tbody>
                 <tfoot>

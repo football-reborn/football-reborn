@@ -201,17 +201,26 @@ test.describe.serial('the Market\'s list on the window', () => {
     await size(p, PHONE_SIZE)
   })
 
-  test('UI-2873: Search opens with the affordable clones first, highest value first; a head\'s sort keeps the split while the tick is on, and unticking sorts the whole search', async () => {
+  test('UI-2873: Search opens with Within your reach pressed and no head marked, its first 60 rows within reach by value highest first; Age sorts the rows within reach, All sorts the whole search, and Within your reach again restores the count; a typed name hides both buttons', async () => {
     await toSearch(p)   // each row starts on Search, so it runs alone too
     await size(p, PHONE_SIZE)
     const budget = await budgetK(p)
-    const box = p.getByTestId('check-market-affordable')
+    const count = p.getByTestId('market-count')
+    const reach = p.getByTestId('btn-market-reach')
+    const all = p.getByTestId('btn-market-reach-all')
     const head = p.getByTestId('market-head')
     const more = p.getByTestId('btn-market-more')
-    const readRows = () => p.locator('[data-testid="market-list"] [data-testid^="row-clone-"]').evaluateAll((els) => els.map((e) => ({
-      value: Number(e.getAttribute('data-value')),
-      age: Number(e.getAttribute('data-age')),
-    })))
+    // a row's asking price when he has one, else his market value; a loan-listed clone needs no fee
+    const readRows = () => p.locator('[data-testid="market-list"] [data-testid^="row-clone-"]').evaluateAll((els) => els.map((e) => {
+      const asking = e.querySelector('[data-testid="row-asking"]')?.getAttribute('data-k')
+      const value = Number(e.getAttribute('data-value'))
+      return {
+        value,
+        price: Number(asking ?? value),
+        loanListed: e.querySelector('[data-testid="row-loan-listed"]') !== null,
+        age: Number(e.getAttribute('data-age')),
+      }
+    }))
     const read60 = async () => {
       let rows = await readRows()
       for (let n = 0; n < 20 && rows.length < 60 && await more.isVisible(); n++) {
@@ -222,84 +231,98 @@ test.describe.serial('the Market\'s list on the window', () => {
       }
       return rows
     }
-    // a change to the tick or the head's sort starts the pages again, so the rows read are the new order's
+    // a change to the reach filter or the head's sort starts the pages again, so the rows read are the new order's
     const readNew60 = async () => {
       await expect.poll(async () => (await readRows()).length, { timeout: 5_000 }).toBeLessThanOrEqual(20)
       return read60()
     }
-    const firstGroup = (rows: { value: number; age: number }[]) => {
-      const at = rows.findIndex((r) => r.value > budget)
-      return at < 0 ? rows : rows.slice(0, at)
-    }
+    const withinReach = (r: { price: number; loanListed: boolean }): boolean => r.loanListed || r.price <= budget
     const asc = (xs: number[]): boolean => xs.every((v, i) => i === 0 || v >= xs[i - 1])
     const desc = (xs: number[]): boolean => xs.every((v, i) => i === 0 || v <= xs[i - 1])
 
-    await expect(box).toBeChecked()
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
     await expect(head.locator('[data-testid^="sort-"][aria-pressed="true"]')).toHaveCount(0)
+    const nReach = Number(await count.getAttribute('data-count'))
     const opening = await read60()
-    expect.soft(opening.length, 'phone: at least 60 rows were read').toBeGreaterThanOrEqual(60)
-    const values = opening.map((r) => r.value)
-    expect.soft(values.every((v) => v <= budget), 'phone: the first 60 rows are within the budget').toBe(true)
-    expect.soft(desc(values), 'phone: the affordable rows by value, highest first').toBe(true)
+    const first60 = opening.slice(0, 60)
+    expect.soft(first60.length, 'phone: the first 60 rows, or all when fewer').toBeGreaterThanOrEqual(Math.min(60, nReach))
+    expect.soft(first60.every(withinReach), 'phone: the first 60 rows are each within reach or loan-listed').toBe(true)
+    expect.soft(desc(first60.map((r) => r.value)), 'phone: the rows are by value, highest first').toBe(true)
 
-    // a tap on Age marks Age and keeps the tick: the clones within the room come first, sorted by age, then the others
+    // a tap on Age marks Age and keeps Within your reach pressed: the rows within reach sorted by age
     await head.getByTestId('sort-age').tap()
     await expect(p.getByTestId('market-list')).toHaveAttribute('data-sort', 'age')
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
-    await expect(box).toBeChecked()
-    const split = await readNew60()
-    const within = firstGroup(split)
-    expect.soft(within.length, 'phone: the first group holds clones').toBeGreaterThan(0)
-    expect.soft(within.every((r) => r.value <= budget), 'phone: the first group holds only clones within the room').toBe(true)
-    expect.soft(asc(within.map((r) => r.age)), 'phone: the first group is sorted by age').toBe(true)
-    const overAt = split.findIndex((r) => r.value > budget)
-    if (overAt >= 0) expect.soft(split.slice(overAt).every((r) => r.value > budget), 'phone: the clones over the room come after the first group').toBe(true)
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    const byAge = await readNew60()
+    expect.soft(byAge.every(withinReach), 'phone: with Within your reach pressed, every row read is within reach').toBe(true)
+    expect.soft(asc(byAge.map((r) => r.age)), 'phone: with Within your reach pressed, the rows are sorted by age').toBe(true)
 
-    // unticking sorts the whole search by age, Age still marked
-    await box.uncheck()
-    await expect(box).not.toBeChecked()
+    // All keeps Age marked, shows more rows and sorts the whole search by age
+    await all.tap()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await expect(reach).toHaveAttribute('aria-pressed', 'false')
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(async () => Number(await count.getAttribute('data-count')), { timeout: 5_000 }).toBeGreaterThan(nReach)
     const whole = await readNew60()
-    expect.soft(asc(whole.map((r) => r.age)), 'phone: unticked, the whole search is sorted by age').toBe(true)
+    const whole60 = whole.slice(0, 60)
+    expect.soft(whole60.length, 'phone: the first 60 rows with All').toBeGreaterThanOrEqual(60)
+    expect.soft(asc(whole60.map((r) => r.age)), 'phone: with All chosen, the first 60 rows are sorted by age').toBe(true)
 
-    // ticking again restores the split
-    await box.check()
-    await expect(box).toBeChecked()
+    // Within your reach again restores the count with Age still marked
+    await reach.tap()
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
-    const restored = await readNew60()
-    const restoredWithin = firstGroup(restored)
-    expect.soft(restoredWithin.length, 'phone: the restored first group holds clones').toBeGreaterThan(0)
-    expect.soft(restoredWithin.every((r) => r.value <= budget), 'phone: the restored first group holds only clones within the room').toBe(true)
-    expect.soft(asc(restoredWithin.map((r) => r.age)), 'phone: the restored first group is sorted by age').toBe(true)
-    const restoredOverAt = restored.findIndex((r) => r.value > budget)
-    if (restoredOverAt >= 0) expect.soft(restored.slice(restoredOverAt).every((r) => r.value > budget), 'phone: the restored over-room rows come after the first group').toBe(true)
+    await expect.poll(async () => Number(await count.getAttribute('data-count')), { timeout: 5_000 }).toBe(nReach)
 
     for (const [tag, viewport] of SIZES) {
       await size(p, viewport)
-      await expect.soft(p.getByTestId('market-count'), `${tag}: the count line names the order`).toContainText('Affordable first')
-      await expect.soft(box, `${tag}: the tick is checked`).toBeChecked()
+      await expect.soft(count, `${tag}: the count line names Within your reach`).toContainText('Within your reach')
+      for (const [id, btn] of [['btn-market-reach', reach], ['btn-market-reach-all', all]] as const) {
+        const box = await btn.boundingBox()
+        expect.soft(box?.height ?? 0, `${tag}: ${id} is at least 44 px high`).toBeGreaterThanOrEqual(44)
+      }
       await shot(p, 'market-order', tag)
     }
     await size(p, PHONE_SIZE)
+
+    // a typed name hides both buttons, and clearing it brings them back
+    const name = ((await p.locator('[data-testid="market-list"] > li').first().getByTestId('row-name').textContent()) ?? '').trim()
+    const field = p.getByTestId('input-market-name')
+    await field.fill(name)
+    await expect(reach).toHaveCount(0)
+    await expect(all).toHaveCount(0)
+    await field.fill('')
+    await expect(reach).toHaveCount(1)
+    await expect(all).toHaveCount(1)
+    await size(p, PHONE_SIZE)
   })
 
-  test('UI-3165: Price on Search sorts the whole list by asking price when a clone has one and by his market value otherwise, cheapest then dearest first, and stands over the value column on the one-line head', async () => {
+  test('UI-3165: with All chosen, Price sorts the whole search by asking price when a clone has one and by his market value otherwise, cheapest then dearest first; with Within your reach chosen, every row read is within reach and sorted dearest then cheapest first; Price stands over the value column on the one-line head', async () => {
     await toSearch(p)   // each row starts on Search, so it runs alone too
     await size(p, PHONE_SIZE)
     const head = p.getByTestId('market-head')
     const priceBtn = head.getByTestId('sort-price')
     await expect(priceBtn).toBeVisible()
-    const box = p.getByTestId('check-market-affordable')
+    const reach = p.getByTestId('btn-market-reach')
+    const all = p.getByTestId('btn-market-reach-all')
     const readRows = () => p.locator('[data-testid="market-list"] > li').evaluateAll((lis) => lis.map((li) => {
       const asking = li.querySelector('[data-testid="row-asking"]')?.getAttribute('data-k')
       const value = li.querySelector('[data-testid="row-value"]')?.getAttribute('data-k')
         ?? li.querySelector('[data-testid^="row-clone-"]')?.getAttribute('data-value')
       const clone = li.querySelector('[data-testid^="row-clone-"]')
-      return { price: Number(asking ?? value), value: Number(clone?.getAttribute('data-value')) }
+      return {
+        price: Number(asking ?? value),
+        value: Number(clone?.getAttribute('data-value')),
+        loanListed: li.querySelector('[data-testid="row-loan-listed"]') !== null,
+        free: li.querySelector('[data-testid="row-club"]') === null,
+      }
     }))
     const more = p.getByTestId('btn-market-more')
-    const first40 = async (): Promise<{ price: number; value: number }[]> => {
-      // a change to the tick or the head's sort starts the pages again, so the rows read are the new order's
+    const first40 = async (): Promise<{ price: number; value: number; loanListed: boolean; free: boolean }[]> => {
+      // a change to the reach filter or the head's sort starts the pages again, so the rows read are the new order's
       await expect.poll(async () => (await readRows()).length, { timeout: 5_000 }).toBeLessThanOrEqual(20)
       let rows = await readRows()
       for (let n = 0; n < 20 && rows.length < 40 && await more.isVisible(); n++) {
@@ -314,41 +337,38 @@ test.describe.serial('the Market\'s list on the window', () => {
     const nonDecreasing = (xs: number[]): boolean => xs.every((v, i) => i === 0 || v >= xs[i - 1])
     const nonIncreasing = (xs: number[]): boolean => xs.every((v, i) => i === 0 || v <= xs[i - 1])
     const room = await budgetK(p)
-    const firstGroup = (rows: { price: number; value: number }[]) => {
-      const at = rows.findIndex((r) => r.value > room)
-      return at < 0 ? rows : rows.slice(0, at)
-    }
+    const withinReach = (r: { price: number; loanListed: boolean; free: boolean }): boolean => r.loanListed || r.free || r.price <= room
 
-    // unticked, Price's two taps sort the whole search
-    if (await box.isChecked()) await box.uncheck()
-    await expect(box).not.toBeChecked()
+    // with All chosen, Price's two taps sort the whole search
+    if (await all.getAttribute('aria-pressed') !== 'true') await all.tap()
+    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    await expect(reach).toHaveAttribute('aria-pressed', 'false')
     await priceBtn.tap()
     await expect(p.getByTestId('market-list')).toHaveAttribute('data-sort', 'price')
     await expect(priceBtn).toHaveAttribute('aria-pressed', 'true')
     await expect(head).toHaveAttribute('data-desc', 'false')
     const asc = await first40()
-    expect.soft(nonDecreasing(asc.map((r) => r.price)), 'phone: a tap on Price puts the cheapest first').toBe(true)
+    expect.soft(nonDecreasing(asc.map((r) => r.price)), 'phone: with All chosen, a tap on Price puts the cheapest first').toBe(true)
 
     await priceBtn.tap()
     await expect(head).toHaveAttribute('data-desc', 'true')
     const desc = await first40()
-    expect.soft(nonIncreasing(desc.map((r) => r.price)), 'phone: a second tap on Price puts the dearest first').toBe(true)
+    expect.soft(nonIncreasing(desc.map((r) => r.price)), 'phone: with All chosen, a second tap on Price puts the dearest first').toBe(true)
 
-    // ticked, the clones within the room come first, each group in Price's order
-    await box.check()
-    await expect(box).toBeChecked()
+    // with Within your reach chosen, every row read is within reach and sorted by price
+    await reach.tap()
+    await expect(reach).toHaveAttribute('aria-pressed', 'true')
+    await expect(all).toHaveAttribute('aria-pressed', 'false')
     await expect(head).toHaveAttribute('data-desc', 'true')
-    const splitDesc = firstGroup(await first40())
-    expect.soft(splitDesc.length, 'phone: the first group holds clones').toBeGreaterThan(0)
-    expect.soft(splitDesc.every((r) => r.value <= room), 'phone: the first group holds only clones within the room').toBe(true)
-    expect.soft(nonIncreasing(splitDesc.map((r) => r.price)), 'phone: with the tick on, the first group is sorted by price, dearest first').toBe(true)
+    const reachDesc = await first40()
+    expect.soft(reachDesc.every(withinReach), 'phone: with Within your reach chosen, every row read is within reach').toBe(true)
+    expect.soft(nonIncreasing(reachDesc.map((r) => r.price)), 'phone: with Within your reach chosen, the rows are sorted by price, dearest first').toBe(true)
 
     await priceBtn.tap()
     await expect(head).toHaveAttribute('data-desc', 'false')
-    const splitAsc = firstGroup(await first40())
-    expect.soft(splitAsc.length, 'phone: the first group holds clones').toBeGreaterThan(0)
-    expect.soft(splitAsc.every((r) => r.value <= room), 'phone: the first group holds only clones within the room').toBe(true)
-    expect.soft(nonDecreasing(splitAsc.map((r) => r.price)), 'phone: with the tick on, the first group is sorted by price, cheapest first').toBe(true)
+    const reachAsc = await first40()
+    expect.soft(reachAsc.every(withinReach), 'phone: with Within your reach chosen, every row read is within reach').toBe(true)
+    expect.soft(nonDecreasing(reachAsc.map((r) => r.price)), 'phone: with Within your reach chosen, the rows are sorted by price, cheapest first').toBe(true)
     await expect(head.getByTestId('sort-price')).toHaveAttribute('aria-pressed', 'true')
 
     await size(p, PHONE_SIZE)
@@ -413,7 +433,7 @@ test.describe.serial('the Market\'s list on the window', () => {
       expect.soft(await p.getByTestId('screen-market').innerText(), `${tag}: no text on the Market reads Wage room`).not.toMatch(/wage room/i)
       const count = p.getByTestId('market-count')
       const text = ((await count.textContent()) ?? '').replace(/\s+/g, ' ').trim()
-      expect.soft(text, `${tag}: the count line reads the clones and the order`).toMatch(/^\d[\d,]* clones\s*Affordable first$/)
+      expect.soft(text, `${tag}: the count line reads the clones and the reach filter`).toMatch(/^\d[\d,]* clones\s*Within your reach\s*All$/)
       await expect.soft(count.locator('[data-k]'), `${tag}: the count line holds no figure`).toHaveCount(0)
       if (tag === 'phone') {
         // the head keeps POS and NAME over the rows' first line and the figures' labels over the second (UI-306), with no third line
@@ -542,8 +562,8 @@ test.describe.serial('the Market\'s list on the window', () => {
     }
 
     await size(p, PHONE_SIZE)
-    // the first free agent's name, searched with the filter off: free agents are worth little, so in the affordable order
-    // they stand far down the whole search
+    // the first free agent's name, searched with the filter off: free agents are worth little, so in the market value's order
+    // they stand far down the whole search (a typed name keeps every matching clone, whatever the reach)
     const agent = p.locator('[data-testid="market-list"] > li').first()
     const agentId = (await agent.locator('[data-testid^="row-clone-"]').getAttribute('data-testid'))!
     const agentName = ((await agent.getByTestId('row-name').textContent()) ?? '').trim()
@@ -720,6 +740,8 @@ test.describe.serial('the Market\'s list on a closed window', () => {
     await size(p, PHONE_SIZE)
     await p.getByTestId('tab-market-search').tap()
     await expect(p.getByTestId('market-list')).toHaveAttribute('data-current', 'true')
+    // every clone, so the list opens with the dearest one's row and not a loan-listed one's, whose marks take more lines
+    await p.getByTestId('btn-market-reach-all').tap()
     await p.evaluate(() => window.scrollTo(0, 0))
     await p.waitForTimeout(300)
     const [first, tabs] = await Promise.all([

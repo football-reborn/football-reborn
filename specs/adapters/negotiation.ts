@@ -382,15 +382,16 @@ export const rows: RowExecutors = {
         openBuy(s, t1, f1)
         openBuy(s, t2, Math.ceil(R2))
         let offer = Math.ceil(0.6 * t3.marketValueK)
-        // WM-93: a listed clone's R counts at most its asking price A and its counter is at most A
-        const expectedCounter = (offerK: number): number => {
+        // WM-93: a listed clone's R counts at most its asking price A, at least the share of A the seller holds to at this offer, and
+        // its counter is at most A
+        const expectedCounter = (offerK: number, round: number): number => {
           const day = marketDay(s.world, s.derived, s.harness?.userAi === true, managersOf(s.world, s.pack), s.exPlayers)
           const A = askingPrice(s.world, s.derived, t3, day)
-          const R = A === null ? R3 : Math.min(R3, A)
+          const R = A === null ? R3 : Math.max([0.95, 0.88, 0.8][Math.min(round, 3) - 1] * A, Math.min(R3, A))
           const counter = Math.ceil(Math.max(R, (offerK * 110) / 100))
           return A === null ? counter : Math.min(A, counter)
         }
-        let expected = expectedCounter(offer)
+        let expected = expectedCounter(offer, 1)
         openBuy(s, t3, offer)
         const events = advance(s)
         // an AI club's bid for one of the user's clones may open the same day; the row reads the answers to the user's bids
@@ -403,7 +404,7 @@ export const rows: RowExecutors = {
           offer += 1
           assert.ok(offer < R3)
           ok(s, { type: 'counter', negotiationId: 3, feeK: offer })
-          expected = expectedCounter(offer)
+          expected = expectedCounter(offer, round + 1)
           if (round === 1) {   // day 2: a fourth purchase, its counter accepted on day 3
             const t4 = dearCalm(s).find((c) => !pins.has(c.id) && !negs(s).some((x) => x.status === 'open' && x.cloneId === c.id))!   // no other club in talks for him
             pins.set(t4.id, () => 1 - 1e-12)

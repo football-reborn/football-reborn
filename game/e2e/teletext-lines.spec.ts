@@ -285,7 +285,13 @@ for (const [name, device] of SIZES) {
       for (let i = at + 1; i < rows.length; i++) {
         if (rows[i].bar || texts[i] === '') { end = i; break }
       }
-      const block = texts.slice(at + 1, end)
+      // a long club name carries its line onto a second row: a line's rows, `<key>:<n>`, read as one
+      const lines = new Map<string, string>()
+      for (let i = at + 1; i < end; i++) {
+        const key = (rows[i].key ?? String(i)).replace(/:\d+$/, '')
+        lines.set(key, `${lines.get(key) ?? ''} ${texts[i]}`.trim())
+      }
+      const block = [...lines.values()]
       const alt = namePattern(saves.clubs)
       const placeRe = new RegExp(`^(${alt}) is \\d+(st|nd|rd|th) with \\d+ points?$`)
       const places = block.map((t, i) => ({ t, i, m: placeRe.exec(t) })).filter((x) => x.m)

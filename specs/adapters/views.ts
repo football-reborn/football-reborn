@@ -499,7 +499,9 @@ export const rows: RowExecutors = {
       }
       for (const card of cardsOf(ran.result)) {
         const c = w.clones[(card.row as Obj).cloneId as CloneId], st = c.seasonStats
-        assert.deepEqual(card.season, {
+        const { clubs, ...season } = card.season as Obj   // the split by club: LIF-037, VIS-042
+        assert.ok(Array.isArray(clubs))
+        assert.deepEqual(season, {
           starts: st.starts, goals: st.goals, averageRating: st.starts ? Math.round(st.ratingHalves / st.starts * 5) / 10 : null, won: st.won, drawn: st.drawn, lost: st.lost,
         })
         const career = card.career as Obj, seasons = card.seasons as Obj[]   // The average: VIS-042
@@ -970,7 +972,11 @@ export const rows: RowExecutors = {
   'VIS-042'() {
     // WM-148: the average of a finished season on the card and in a retired clone's record, and the career's, through season
     // 2's summary and the rollover to season 3, where a clone holds two finished seasons
-    const pastRow = (r: SeasonRow): Obj => ({ season: r.season, clubId: r.clubId, starts: r.starts, goals: r.goals, averageRating: r.starts ? r.ratingTenths! / 10 : null })
+    const averageOf = (r: { starts: number; ratingTenths?: number }) => (r.starts ? r.ratingTenths! / 10 : null)
+    const pastRow = (r: SeasonRow): Obj => ({
+      season: r.season, clubId: r.clubId, starts: r.starts, goals: r.goals, averageRating: averageOf(r),
+      clubs: (r.clubs ?? []).map((x) => ({ clubId: x.clubId, starts: x.starts, goals: x.goals, averageRating: averageOf(x) })),
+    })
     /** Each season's average in tenths weighted by its starts, to one decimal, the season in play's included; null with no start. */
     const average = (rows: readonly SeasonRow[], st: SeasonStats | null): number | null => {
       const rated = rows.filter((r) => r.starts > 0)

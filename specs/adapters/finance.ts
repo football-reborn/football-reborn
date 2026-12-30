@@ -379,7 +379,7 @@ function vstar(w: World, d: Derived, c: Clone, score = draftScore(w, d, c.id)): 
   const form = Math.min(1.15, Math.max(0.85, 1 + 0.15 * (r - 6.1)))
   const left = c.contract ? c.contract.untilSeason - w.season + 1 : 3
   const contract = left <= 1 ? 0.7 : left === 2 ? 0.85 : 1
-  return Math.min(99900, Math.max(80, 4000 * (score / 150) ** 7.25 * roleFactor(c.mainPosition) * mult * form * contract * popFactor(c)))
+  return Math.min(99900, Math.max(80, 4000 * (score / 150) ** 7.25 * roleFactor(c.mainPosition) * mult * form * contract * Math.max(0.7, 1 - 0.008 * c.injuredFor) * popFactor(c)))
 }
 /** WM-107's step from M with V* and the keyed draw of `step`. */
 const walked = (w: World, c: Clone, m: number, v: number, step: number) =>
@@ -1545,5 +1545,20 @@ export const rows: RowExecutors = {
     for (const [label, { got, want, n }] of tiers) {
       assert.ok(Math.abs(got - want) <= 0.01 * want, `${label}: mean revenue ${got / n} against the estimate at the unscaled figures ${want / n}`)
     }
+  },
+  'FIN-030'() {
+    const { w, d, c } = roleClone('fin-030', 200)
+    c.mainPosition = 'CFW'
+    d.scores.delete(c.id)
+    const base = fundamentalValue(w, d, c.id)
+    assert.ok(base > 160 && base < 49950, `the clone's value ${base} is far from the floor and the ceiling`)
+    const cases: [number, number][] = [[0, 1], [1, 0.992], [4, 0.968], [30, 0.76], [37, 0.704], [60, 0.70]]
+    for (const [injuredFor, want] of cases) {
+      c.injuredFor = injuredFor
+      const ratio = fundamentalValue(w, d, c.id) / base
+      assert.ok(Math.abs(ratio - want) <= 1e-9, `injuredFor ${injuredFor}: ${ratio} against ${want}`)
+    }
+    c.injuredFor = 0
+    assert.equal(fundamentalValue(w, d, c.id), base, 'back at injuredFor 0')
   },
 }

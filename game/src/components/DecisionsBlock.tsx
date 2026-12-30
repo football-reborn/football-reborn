@@ -122,7 +122,8 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
     sheetAt.current = { negotiationId, cloneId, index, version: career.version }
     setDeal(negotiationId)
   }
-  const nameOf = (cloneId: number) => squad?.rows.find((r) => r.cloneId === cloneId)?.name ?? null
+  const left = career.decisions.flatMap((d) => (d.kind === 'lineup-invalid' ? d.left ?? [] : []))
+  const nameOf = (cloneId: number) => squad?.rows.find((r) => r.cloneId === cloneId)?.name ?? left.find((l) => l.cloneId === cloneId)?.name ?? null
   const send = (body: CommandBody) => void command(body)
   // a negotiation answer leaves the line of what it did where the card was; the next command takes it away
   const answerCommand = async (body: CommandBody, answer: DecisionAnswer, n: NegotiationView | null, target?: AnsweredDecision): Promise<boolean> => {

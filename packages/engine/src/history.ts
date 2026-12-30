@@ -9,7 +9,9 @@ import { cupCompetition, cupWinner } from './cups.ts'
 import { userDivision } from './fixtures.ts'
 import type { CloneId, ClubId, Season } from './ids.ts'
 import { scorers, standings } from './standings.ts'
-import type { Clone, CloneName, CloneRecord, CoachClone, CoachRecord, Competition, DivisionId, SeasonRecord, Session, UserManager, World } from './types.ts'
+import { seasonByClub, splitSeasonClubs } from './season-clubs.ts'
+import { MOVE_KINDS } from './transfer-record.ts'
+import type { Clone, CloneName, CloneRecord, CoachClone, CoachRecord, ClubSeason, Competition, DivisionId, SeasonRecord, Session, UserManager, World } from './types.ts'
 
 /**
  * The record of the season in play: the final table and top scorers of the user's division, the Liga Prima of the user's
@@ -55,11 +57,21 @@ export function addSeasonRows(world: World): void {
   const add = (k: ClubId, competition: Competition) => won.set(k, [...(won.get(k) ?? []), competition])
   tables.forEach((table, k) => add(table[0].clubId, k))
   for (const st of world.seasonState.cups ?? []) { const w = cupWinner(st); if (w !== null) add(w, cupCompetition(st.cup)) }
+  const candidates = new Set<CloneId>()
+  for (const m of world.transfers ?? []) if (m[0] === season) candidates.add(m[3])
+  for (const n of world.news ?? []) if (n.season === season && MOVE_KINDS.has(n.kind)) candidates.add(n.cloneId)
+  for (const c of Object.values(world.clones)) if (c.seasonStats.starts > 0 || c.seasonStats.goals > 0) candidates.add(c.id)
+  const split = seasonByClub(world, candidates)
   for (const c of Object.values(world.clones)) {
     const st = c.seasonStats
+    const byClub = split.get(c.id)
+    const clubs: ClubSeason[] | undefined = byClub && splitSeasonClubs(byClub, c.clubId).map(({ clubId, stats }) => ({
+      clubId, starts: stats.starts, goals: stats.goals,
+      ...(stats.starts > 0 ? { ratingTenths: averageTenths(stats.ratingHalves, stats.starts) } : {}),
+    }))
     c.seasons.push(st.starts
-      ? { season, clubId: c.clubId, starts: st.starts, goals: st.goals, ratingTenths: averageTenths(st.ratingHalves, st.starts) }
-      : { season, clubId: c.clubId, starts: 0, goals: st.goals })
+      ? { season, clubId: c.clubId, starts: st.starts, goals: st.goals, ratingTenths: averageTenths(st.ratingHalves, st.starts), ...(clubs?.length ? { clubs } : {}) }
+      : { season, clubId: c.clubId, starts: 0, goals: st.goals, ...(clubs?.length ? { clubs } : {}) })
     const competitions = c.clubId === null ? undefined : won.get(c.clubId)
     if (competitions && ageOf(c, world.season) >= WM39.eligibleAge) for (const competition of competitions) c.trophies.push({ season, competition })
   }

@@ -25,6 +25,7 @@ import { SLOTS, learnedLevel, proficiency } from './positions.ts'
 import { checkNegotiationCommand, closedTalk, lastDay, placeFree, renewalEnding, windowPhase } from './negotiation.ts'
 import { committedK, pendingOf } from './pending.ts'
 import { cyrb128 } from './rng.ts'
+import { seasonByClub, splitSeasonClubs } from './season-clubs.ts'
 import { slotValue } from './strength.ts'
 import { movesOf, type CloneMove } from './transfer-record.ts'
 import type {
@@ -53,12 +54,19 @@ export interface CloneRowView {
   // the position the query's filter names and the band (WM-20) he plays it at; absent with no position in the filter
   at?: { slot: Slot; band: 1 | 2 | 3 | 4 }
 }
-export interface SeasonStatsView { starts: number; goals: number; averageRating: number | null; won: number; drawn: number; lost: number }
+export interface SeasonStatsView {
+  starts: number; goals: number; averageRating: number | null; won: number; drawn: number; lost: number
+  clubs: { clubId: number; starts: number; goals: number; averageRating: number | null; won: number; drawn: number; lost: number }[]
+}
 /**
  * A finished season on the card and in a retired clone's record (WM-148). Its average rating to one decimal, null for a
- * season with no start and for a season with starts whose row is in a save from an older version.
+ * season with no start and for a season with starts whose row is in a save from an older version. `clubs` splits the row
+ * by club when he played league matches for more than one; empty otherwise.
  */
-export interface CardSeasonView { season: number; clubId: number | null; starts: number; goals: number; averageRating: number | null }
+export interface CardSeasonView {
+  season: number; clubId: number | null; starts: number; goals: number; averageRating: number | null
+  clubs: { clubId: number; starts: number; goals: number; averageRating: number | null }[]
+}
 /** A career's starts and goals; its average rating to one decimal, null with no start or with a row of CardSeasonView's null. */
 export interface CareerStatsView { starts: number; goals: number; averageRating: number | null }
 export interface CardMoveView {
@@ -214,12 +222,16 @@ export interface UserBoardView {
 export interface BoardReviewView { season: number; reached: LevelReached; delta: number; cup: 'met' | 'missed' | null; budget: boolean; wages: boolean }
 /** WM-282, WM-283: the user's last sacking while he has no club, confidence out of 100. */
 export interface UserSackingView { season: number; matchday: number | null; clubId: number; confidenceOutOf100: number; place: number; reasons: SackReason[] }
+/** the Home's decisions: a lineup-invalid one also names the clones who left, so it need not find them among the club's rows. */
+export type DecisionView =
+  | Exclude<Decision, { kind: 'lineup-invalid' }>
+  | (Extract<Decision, { kind: 'lineup-invalid' }> & { left: LineupLeftView[] })
 export interface CareerView {
   kind: 'career'; season: number; phase: PhaseView; userClubId: number | null; league: number; division: number; budgetK: number | null
   nextFixture: { matchday: number; opponentId: number; home: boolean; referee: CloneNameView | null } | null   // the referee WM-236 gives the match
   nextCup: NextCupView | null   // the user's next cup date, played after league matchday `date`
   lastCup: number | null   // the date of the last cup match the user's club played this season; null before its first
-  decisions: Decision[]; offers: { offerId: number; clubId: number; division: number; budgetK: number; squadStars: number; bench: boolean }[]; version: number   // WM-285: bench, an empty-bench offer
+  decisions: DecisionView[]; offers: { offerId: number; clubId: number; division: number; budgetK: number; squadStars: number; bench: boolean }[]; version: number   // WM-285: bench, an empty-bench offer
   squadProblems: SquadProblem[]   // WM-41, GQ-3: the user's squad against the rules through the summer window, before the deadline day raises it
   followed: boolean   // a followed match is open, and every other change waits until it ends
   friendlies: UserFriendlyView[]   // WM-214: the user's friendlies of the season in day order; none without a club or in a one-league world
@@ -250,10 +262,12 @@ export interface LineupStarterView {
 }
 /** WM-24: one place the user's lineup fill gave, with the next league matchday, the reason and both clones' names. */
 export interface LineupFillView { season: number; matchday: number; outId: CloneId; inId: CloneId; reason: 'injured' | 'suspended' | 'left'; outName: CloneNameView | null; inName: CloneNameView | null }
+/** a clone a lineup's `not-in-club` problem names, with the name the world or its retired record holds. */
+export interface LineupLeftView { cloneId: number; name: CloneNameView }
 export interface LineupView {
   kind: 'lineup'; formation: FormationId | null; auto: boolean; starters: LineupStarterView[]
   captains: number[]          // WM-194: the user's listed captains in order, up to 3 starters
-  problems: LineupProblem[]; tactics: Tactics
+  problems: LineupProblem[]; left: LineupLeftView[]; tactics: Tactics
   slots: Slot[]               // the formation's 11 slots, GK first (WM-18); none while the lineup is automatic
   formations: FormationId[]   // WM-18's, in FORMATION_IDS order 
   known: FormationId[]        // the formations the user's manager knows, his preferred first (WM-227); empty with no manager
@@ -740,9 +754,11 @@ const SHAPES = {
   // nested objects
   'clone-name': { firstName: 'str', dnaCode: 'str', generation: 'int', dnaName: 'str?', dnaPrimeYear: 'int?' },
   category: { category: 'str', stars: 'stars' },
-  'season-stats': { starts: 'int', goals: 'int', averageRating: 'num?', won: 'int', drawn: 'int', lost: 'int' },
+  'season-stats': { starts: 'int', goals: 'int', averageRating: 'num?', won: 'int', drawn: 'int', lost: 'int', clubs: '[]@season-stats-club' },
+  'season-stats-club': { clubId: 'int', starts: 'int', goals: 'int', averageRating: 'num?', won: 'int', drawn: 'int', lost: 'int' },
   'career-stats': { starts: 'int', goals: 'int', averageRating: 'num?' },
-  'card-season': { season: 'int', clubId: 'int?', starts: 'int', goals: 'int', averageRating: 'num?' },
+  'card-season': { season: 'int', clubId: 'int?', starts: 'int', goals: 'int', averageRating: 'num?', clubs: '[]@card-season-club' },
+  'card-season-club': { clubId: 'int', starts: 'int', goals: 'int', averageRating: 'num?' },
   'card-move': { season: 'int', window: 'str', day: 'int', fromClubId: 'int?', toClubId: 'int?', feeK: 'int', loan: '?str?' },
   'sub-attribute': { key: 'str', stars: 'stars' },
   'slot-level': { slot: 'str', level: 'int', learned: 'int?' },
@@ -777,7 +793,7 @@ const SHAPES = {
   },
   offer: { offerId: 'int', clubId: 'int', division: 'int', budgetK: 'int', squadStars: 'stars', bench: 'bool' },   // bench (WM-285)
   'decision:draft-pick': { kind: 'str', round: 'int', role: 'str', pick: 'int' },
-  'decision:lineup-invalid': { kind: 'str', problems: '[]|lineup-problem' },
+  'decision:lineup-invalid': { kind: 'str', problems: '[]|lineup-problem', left: '[]@lineup-left' },
   'decision:squad-illegal': { kind: 'str', problems: '[]|squad-problem' },
   'decision:youth-pick': { kind: 'str', round: 'int', pick: 'int' },
   'decision:job-offer': { kind: 'str', offerId: 'int' },
@@ -801,6 +817,7 @@ const SHAPES = {
   'sack-reason:wages': { kind: 'str' },
   tactics: { tempo: 'int', width: 'int', pressing: 'int', lineHeight: 'int', passingStyle: 'int', mentality: 'int' },
   'lineup-starter': { slotIndex: 'int', slot: 'str', cloneId: 'int', name: '@clone-name', shirt: 'int?', level: 'int', learned: 'int?', condition: 'int', injuredFor: 'int' },
+  'lineup-left': { cloneId: 'int', name: '@clone-name' },
   'slot-candidate': { row: '@clone-row', level: 'int', learned: 'int?' },
   'probable-starter': { slotIndex: 'int', slot: 'str', cloneId: 'int', name: '@clone-name', shirt: 'int?' },
   'probable-bench': { benchIndex: 'int', pos: 'str', cloneId: 'int', name: '@clone-name', shirt: 'int?' },
@@ -946,7 +963,7 @@ const SHAPES = {
   listing: { allowed: 'bool', reason: 'str?', nextSeason: 'bool' },
   lineup: {
     familiarity: '[]int',
-    kind: 'str', formation: 'str?', auto: 'bool', starters: '[]@lineup-starter', captains: '[]int', problems: '[]|lineup-problem', tactics: '@tactics',
+    kind: 'str', formation: 'str?', auto: 'bool', starters: '[]@lineup-starter', captains: '[]int', problems: '[]|lineup-problem', left: '[]@lineup-left', tactics: '@tactics',
     slots: '[]str', formations: '[]str', known: '[]str', draft: 'bool', bench: '[]@bench-row', takers: '[]@taker-list', delegation: '@delegation', fills: '[]@lineup-fill',   // WM-24
   },
   delegation: { lineup: 'bool', captains: 'bool', tactics: 'bool' },
@@ -1251,7 +1268,7 @@ export const FORBIDDEN_KEYS: readonly string[] = [
  * match and a season. No view carries stature (DEC-88).
  */
 const ALLOWED_HERE: Record<string, readonly string[]> = {
-  reveal: ['event:draft-picked', 'event:transfer-news', 'event:negotiation-updated'], rating: ['rating-row', 'match-rating', 'stop-clone'], averageRating: ['season-stats', 'card-season', 'career-stats'],   // a past season's and the career's average too; rating-row: a match's ratings, and the user-match item's
+  reveal: ['event:draft-picked', 'event:transfer-news', 'event:negotiation-updated'], rating: ['rating-row', 'match-rating', 'stop-clone'], averageRating: ['season-stats', 'season-stats-club', 'card-season', 'card-season-club', 'career-stats'],   // a past season's and the career's average too; rating-row: a match's ratings, and the user-match item's
 }
 for (const [shape, fields] of Object.entries(SHAPES)) {
   for (const key of Object.keys(fields)) {
@@ -1355,6 +1372,17 @@ export function nameById(ctx: ViewContext, cloneId: CloneId): CloneNameView | nu
   const c = ctx.world.clones[cloneId] ?? ctx.world.history.retired[cloneId]
   return c ? nameView(ctx.pack, c.name, c.dnaId) : null
 }
+/** the clones a lineup's `not-in-club` problems name (starter or bench), once each, in the problems' order, named by nameById. */
+export function lineupLeft(ctx: ViewContext, problems: readonly LineupProblem[]): LineupLeftView[] {
+  const out: LineupLeftView[] = [], seen = new Set<CloneId>()
+  for (const p of problems) {
+    if (!(p.code === 'not-in-club' || (p.code === 'bench' && p.reason === 'not-in-club')) || seen.has(p.cloneId)) continue
+    seen.add(p.cloneId)
+    const name = nameById(ctx, p.cloneId)
+    if (name) out.push({ cloneId: p.cloneId, name })
+  }
+  return out
+}
 /** Lists sort by the clone's name: first name, then code, then generation (§10.1). */
 export function byName(a: CloneName, b: CloneName): number {
   if (a.firstName !== b.firstName) return a.firstName < b.firstName ? -1 : 1
@@ -1401,7 +1429,12 @@ const VISIBLE_ATTRS = ATTRS.map((a, k) => [a, k] as const).filter(([a]) => CATEG
 
 /** a finished season as the card shows it, its average from the row's tenths; see CardSeasonView. */
 export function cardSeason(r: SeasonRow): CardSeasonView {
-  return { season: r.season, clubId: r.clubId, starts: r.starts, goals: r.goals, averageRating: r.ratingTenths === undefined ? null : r.ratingTenths / 10 }
+  return {
+    season: r.season, clubId: r.clubId, starts: r.starts, goals: r.goals, averageRating: r.ratingTenths === undefined ? null : r.ratingTenths / 10,
+    clubs: (r.clubs ?? []).map((c) => ({
+      clubId: c.clubId, starts: c.starts, goals: c.goals, averageRating: c.ratingTenths === undefined ? null : c.ratingTenths / 10,
+    })),
+  }
 }
 /**
  * a career's average over the rows of the seasons before `before` and `current`, the stats of the season in play (none for a
@@ -1446,6 +1479,15 @@ export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView 
   const st = c.seasonStats
   const ownLoan = c.loan !== undefined && c.clubId !== null && c.clubId === world.userClubId
   const endCheck = ownLoan ? validateCommand(ctx.session, { type: 'end-loan', cloneId: c.id }) : null
+  const moves = movesOf(world, c.id)
+  const byClub = moves.some((m) => m.season === world.season) ? seasonByClub(world, new Set([c.id])).get(c.id) : undefined
+  const clubs = byClub
+    ? splitSeasonClubs(byClub, c.clubId).map(({ clubId, stats }) => ({
+        clubId, starts: stats.starts, goals: stats.goals,
+        averageRating: stats.starts ? averageTenths(stats.ratingHalves, stats.starts) / 10 : null,
+        won: stats.won, drawn: stats.drawn, lost: stats.lost,
+      }))
+    : []
   return {
     kind: 'clone-card', row: rowView(ctx, c),
     subAttributes: VISIBLE_ATTRS.map(([key, k]) => ({ key, stars: toStars(current[k]) })),
@@ -1453,10 +1495,10 @@ export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView 
     proficiency: SLOTS.map((slot) => ({ slot, level: proficiency(c, slot), learned: learnedLevel(c, slot) })),
     season: {
       starts: st.starts, goals: st.goals, averageRating: st.starts ? averageTenths(st.ratingHalves, st.starts) / 10 : null,
-      won: st.won, drawn: st.drawn, lost: st.lost,
+      won: st.won, drawn: st.drawn, lost: st.lost, clubs,
     },
     career: { starts: c.careerStats.starts, goals: c.careerStats.goals, averageRating: careerAverage(c.seasons, st, world.season) },
-    seasons: c.seasons.map(cardSeason), transfers: movesOf(world, c.id).map(cardMove),
+    seasons: c.seasons.map(cardSeason), transfers: moves.map(cardMove),
     dnaId: c.dnaId, look: cyrb128(`${world.seed}\u0000look\u0000${c.id}`)[0] >>> 0, nationality: ctx.pack.personById.get(c.dnaId)?.nationality ?? null,
     renewal, release, signing, listing: listingView(ctx, c), pending: pendingMark(ctx, c), talks: talksMarks(ctx.world, [c]).get(c.id) ?? null, preContract,
     loan: c.loan ? {

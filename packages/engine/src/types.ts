@@ -212,11 +212,14 @@ export type Competition = number
 export type DivisionId = number
 /** A league: 0 Mare Nostrum, 1 Oceanus, 2 Septentrio, 3 Novus Orbis (WM-124); the 20-club fixture is league 0 alone. */
 export type LeagueId = number
+/** One club's share of a season row when the clone played league matches for more than one club. */
+export interface ClubSeason { clubId: ClubId; starts: number; goals: number; ratingTenths?: number }
 /**
  * WM-148: a finished season of a clone. A row with starts also keeps the season's average rating as the card shows it, in
- * tenths; a row with no start holds none, nor does a row in a save from an older version.
+ * tenths; a row with no start holds none, nor does a row in a save from an older version. `clubs` is written only when the
+ * clone has starts or goals at a club other than the row's `clubId`.
  */
-export interface SeasonRow { season: Season; clubId: ClubId | null; starts: number; goals: number; ratingTenths?: number }
+export interface SeasonRow { season: Season; clubId: ClubId | null; starts: number; goals: number; ratingTenths?: number; clubs?: ClubSeason[] }
 export interface TrophyRow { season: Season; competition: Competition }                             // WM-148
 export interface CoachSeasonRow { season: Season; clubId: ClubId | null; place?: number; division?: DivisionId }   // WM-238; G366: final place and division
 

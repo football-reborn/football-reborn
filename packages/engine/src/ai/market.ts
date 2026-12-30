@@ -418,7 +418,7 @@ export function talksAllow(
 }
 
 /** WM-93: the seller's chance of a yes to an offer `x` times its price, rising: about one half at 1. */
-export const yesChance = (x: number): number => 1 / (1 + exp(-ln(x / WM93.yesMid) / WM93.yesSlope))
+export const yesChance = (x: number, slope: number = WM93.yesSlope): number => 1 / (1 + exp(-ln(x / WM93.yesMid) / slope))
 /** WM-93: the seller's chance of ending the talks, when it says no, to an offer `x` times its price: falling, never certain. */
 export const endChance = (x: number): number => WM93.endMax / (1 + exp(ln(x / WM93.endMid) / WM93.endSlope))
 
@@ -429,15 +429,17 @@ export const endChance = (x: number): number => WM93.endMax / (1 + exp(ln(x / WM
  * above the larger of F and A, rounded up. P is R, or the larger of R and `agreedK`, the fee A another club agreed and
  * whose personal terms are open. No offer is refused on its size alone. WM-310: for a clone on his club's transfer list
  * with asking price `askingK` A, when no agreed fee is above A, an offer at A or above is agreed with no draw, R is at most A,
- * and every counter is at most A (P = max(R, agreedK) with R capped at A, and the counter capped at A); when `agreedK` is above
+ * and at least the share of A the seller holds to at this offer (WM310.hold), the chance of a yes falls faster under it
+ * (WM310.holdSlope), and every counter is at most A (P = max(R, agreedK) with R so bounded, and the counter capped at A); when `agreedK` is above
  * A the answer is as today, P = max(R, agreedK), even above A. A clone with no asking price (`askingK` null) is unchanged.
  */
 export function feeAnswer(n: Negotiation, deadline: boolean, u: number, agreedK: number | null = null, askingK: number | null = null): Answer {
   const fee = n.fee!, drawnR = n.hidden.reservationK!
   const listed = askingK !== null && (agreedK === null || agreedK <= askingK)
   if (listed && fee.offerK >= askingK) return { agree: fee.offerK }
-  const R = listed ? Math.min(drawnR, askingK) : drawnR, P = Math.max(R, agreedK ?? 0)
-  const x = deadline ? (100 * fee.offerK) / (WM93.deadlineAcceptPct * P) : fee.offerK / P, yes = yesChance(x)
+  const hold = listed ? WM310.hold[Math.min(fee.round, WM310.hold.length) - 1] * askingK : 0
+  const R = listed ? Math.max(hold, Math.min(drawnR, askingK)) : drawnR, P = Math.max(R, agreedK ?? 0)
+  const x = deadline ? (100 * fee.offerK) / (WM93.deadlineAcceptPct * P) : fee.offerK / P, yes = yesChance(x, listed ? WM310.holdSlope : WM93.yesSlope)
   if (u < yes) return { agree: fee.offerK }
   if (u < yes + (1 - yes) * endChance(x)) return { close: 'rejected' }
   const counter = Math.ceil(Math.max(R, (Math.max(fee.offerK, agreedK ?? 0) * (100 + WM93.counterPct)) / 100))

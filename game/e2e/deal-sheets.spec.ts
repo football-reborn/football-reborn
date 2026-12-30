@@ -127,6 +127,9 @@ test.describe('UI-3050: the fee sheet opened from a purchase counter decision (a
   async function openTalks(page: Page, b: PlanBid): Promise<void> {
     await page.getByTestId('tab-market').tap()
     await expect(page.getByTestId('screen-market')).toBeVisible()
+    // the Search opens on the clones within reach; the plan's bids go over the whole list
+    const all = page.getByTestId('btn-market-reach-all')
+    if ((await all.getAttribute('aria-pressed')) !== 'true') { await all.tap(); await expect(all).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(600) }
     const count = page.getByTestId('market-count'), role = page.getByTestId(`btn-market-role-${b.role}`)
     if ((await role.getAttribute('aria-pressed')) !== 'true') {
       const before = await count.getAttribute('data-count')

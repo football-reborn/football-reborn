@@ -2,7 +2,7 @@
 // several bids on one window day (one-sale.ts). The accepted bid agrees the fee and the other bids for him keep their Accept, so
 // the clone has one sale in progress; when that sale falls through in personal terms, Home's page 100 says so in one line, the
 // buyer and the reason named, and the clone stays at the user's club. WM-97, WM-109: no AI club bids for a clone who would refuse
-// it. The career is the first seed of SEEDS whose summer window holds one, e2e-4 today.
+// it. The career is the first seed of SEEDS whose summer window holds one, e2e-14 today.
 import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
@@ -11,7 +11,7 @@ import { oneSale, type OneSale } from './one-sale.ts'
 import { newChosenContext } from './context.ts'
 
 /** The seeds tried in order, the one that held the sale last first. */
-const SEEDS = ['e2e-4', 'e2e-1', 'e2e-2', 'e2e-3', 'e2e-5', 'e2e-6']
+const SEEDS = ['e2e-14', 'e2e-4', 'e2e-1', 'e2e-2', 'e2e-3', 'e2e-5', 'e2e-6']
 let seed = SEEDS[0]
 const ANDROID = {
   viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,

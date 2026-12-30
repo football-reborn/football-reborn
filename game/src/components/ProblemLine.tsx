@@ -9,7 +9,8 @@ import { lineWithKeys } from './NameKey.tsx'
 
 export function ProblemLine({ p, nameOf }: { p: LineupProblem; nameOf: (cloneId: number) => CloneNameView | null }) {
   const mode = useNames((s) => s.mode)
-  if (!('cloneId' in p)) return problemText(p, nameOf, mode)
+  // a clone who left the club may have no card (a retired clone has none), so both not-in-club problems show plain text
+  if (p.code === 'not-in-club' || (p.code === 'bench' && p.reason === 'not-in-club') || !('cloneId' in p)) return problemText(p, nameOf, mode)
   const name = nameOf(p.cloneId)
   if (!name) return problemText(p, nameOf, mode)
   const key = p.code === 'bench' ? `lineup.problem.bench.${p.reason}` : `lineup.problem.${p.code}`

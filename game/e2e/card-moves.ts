@@ -28,6 +28,8 @@ const MOVES = new Set<TransferNews['kind']>(['purchase', 'free-agent', 'upkeep',
 export interface Move { season: number; from: number | null; to: number | null; feeK: number }
 /** A clone to open by Market › Search's Name field, his code and generation, with the moves his card shows. */
 export interface Target { cloneId: number; code: string; moves: Move[] }
+/** A clone whose season 1 was played for two clubs or more, with the club rows his card shows, the row's club first. */
+export interface SplitTarget { cloneId: number; code: string; starts: number; goals: number; clubs: { clubId: number; starts: number; goals: number }[] }
 export interface MovesCareer {
   careerId: string
   snapshotKey: string
@@ -41,6 +43,8 @@ export interface MovesCareer {
   two: Target
   /** A clone at an AI club who never moved, with a row of season 1 at the club he is at. */
   none: Target
+  /** A clone at an AI club who started league matches of season 1 for two clubs (WM-148). */
+  split: SplitTarget
 }
 
 /** The clones of the rollover's moves that publish no item: those the clubs leaving the world freed and the entry-draft picks. */
@@ -119,6 +123,11 @@ export async function movesCareer(careerId = 'career-900'): Promise<MovesCareer>
   const past = living.find((c) => { const m = by.get(c.id) ?? []; return m.some((x) => x.season === 1 && x.feeK > 0) && m.every((x) => x.season === 1) })
   const none = living.find((c) => !by.has(c.id) && c.seasons.some((r) => r.season === 1 && r.clubId === c.clubId))
   if (!past || !none) throw new Error('no clone with a purchase in season 1 alone, or none who never moved')
+  const row1 = (id: number) => w.clones[id as never].seasons.find((r) => r.season === 1)
+  const split = Object.values(w.clones).filter((c) => c.clubId !== null && c.clubId !== w.userClubId && listed.has(c.id))
+    .sort((a, b) => b.birthSeason - a.birthSeason || a.id - b.id).find((c) => (row1(c.id)?.clubs ?? []).filter((x) => x.starts > 0).length >= 2)
+  if (!split) throw new Error('no clone started league matches of season 1 for two clubs')
+  const splitRow = row1(split.id)!
   const store = new MemoryStore()
   const meta = saveMeta(s, new Date().toISOString())
   const saved = await writeSave(store, careerId, envelopeText(s, meta, start), { meta, fingerprint: pin.fingerprint }, async () => {})
@@ -129,5 +138,9 @@ export async function movesCareer(careerId = 'career-900'): Promise<MovesCareer>
     snapshot: { ...snap, bytes: Buffer.from(snap.bytes).toString('base64') },
     pointer: store.data.careers.get(careerId) as CareerPointer, counters: [...store.data.counters],
     past: target(past.id), two: target(two()![0]), none: target(none.id),
+    split: {
+      cloneId: split.id, code: target(split.id).code, starts: splitRow.starts, goals: splitRow.goals,
+      clubs: splitRow.clubs!.map(({ clubId, starts, goals }) => ({ clubId, starts, goals })),
+    },
   }
 }

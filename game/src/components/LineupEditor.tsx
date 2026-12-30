@@ -26,6 +26,7 @@ import { CardGlyph } from './CardGlyph.tsx'
 import { DelegateLine, TakeBack } from './Delegation.tsx'
 import { useStaged } from './staged.ts'
 import { useCard } from '../app/screens.ts'
+import { lineupOpen } from '../app/offer.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
 import { useClubName } from './club-name.ts'
@@ -73,7 +74,7 @@ const writeListMode = (mode: TableMode): void => {
 export const writeSquadView = (mode: TableMode): void => writeListMode(mode)
 
 type Section = 'starter' | 'bench' | 'stands' | 'unavailable' | 'academy' | 'arrivals' | 'loaned'
-const SECTIONS: readonly Section[] = ['starter', 'bench', 'stands', 'unavailable', 'academy', 'arrivals', 'loaned']
+const SECTIONS: readonly Section[] = ['starter', 'bench', 'stands', 'academy', 'unavailable', 'arrivals', 'loaned']
 /** The sections whose head orders their rows, and those not shown with no clone in them. */
 const SORTED: ReadonlySet<Section> = new Set(['stands', 'unavailable', 'academy'])
 const HIDDEN_EMPTY: ReadonlySet<Section> = new Set(['unavailable', 'academy', 'arrivals', 'loaned'])
@@ -206,6 +207,7 @@ const Row = memo(function Row({ r, section, selected, slotFit, listMode, onTap, 
 /** `pitchHead`: a line over the pitch: the user's manager. */
 export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   const version = useCareer((s) => s.career?.version ?? 0)
+  const closed = !lineupOpen(useCareer((s) => s.career?.phase))
   const mode = useNames((s) => s.mode)
   const openCard = useCard((s) => s.open)
   const st = useTactics(useShallow((s) => ({
@@ -217,7 +219,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   useEffect(() => { void open(version) }, [open, version])
   // an old save may hold no eleven yet: Auto-pick fills it once (WM-24, always full)
   const noEleven = view !== null && !view.formation && !view.draft
-  useEffect(() => { if (noEleven) void autoPick(false) }, [noEleven, autoPick])
+  useEffect(() => { if (noEleven && !closed) void autoPick(false) }, [noEleven, closed, autoPick])
   const lineup = view ? lineupOf(view) : null
   const slots = useMemo(() => (view && lineup ? pitchSlots(view) : []), [view, lineup])
   const [sel, setSel] = useState<number | null>(null)
@@ -238,6 +240,8 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
     addEventListener('popstate', onPop)
     return () => removeEventListener('popstate', onPop)
   }, [auto])
+  // the season's end closes an open Auto-pick sheet
+  useEffect(() => { if (closed && auto) closeAuto() }, [closed, auto, closeAuto])
   // the part whose take-back question is open; a control of a part the manager chooses opens it instead of acting
   const [asking, setAsking] = useState<DelegationPart | null>(null)
   const pickAuto = useCallback((rotation: boolean) => {
@@ -263,7 +267,15 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   // the reason the last tap was refused, shown in the hint line until the next tap. His id, name and matches, so the hint names him
   // with a key to his card.
   const [refused, setRefused] = useState<{ cloneId: number; name: CloneNameView; matches: number } | null>(null)
+  // the season's end lets go of any selection or refusal
+  useEffect(() => {
+    if (!closed) return
+    selRef.current = null
+    setSel(null)
+    setRefused(null)
+  }, [closed])
   const tap = useCallback((cloneId: number, onPitch = false) => {
+    if (closed) return
     if (delegated('lineup')) {
       if (!onPitch) hold(cloneId)
       select(null)
@@ -285,7 +297,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
     if (!placed(held) && !placed(cloneId)) return select(cloneId)   // two clones in the stands: the selection moves
     select(null)
     void swap(held, cloneId)
-  }, [swap, hold])
+  }, [closed, swap, hold])
   const onSlot = useCallback((i: number) => {
     const id = useTactics.getState().view?.starters.find((s) => s.slotIndex === i)?.cloneId
     if (id !== undefined) tap(id, true)
@@ -344,7 +356,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   }, [fitCandidates, sel])
   const nameOf = useCallback((cloneId: number): CloneNameView | null =>
     view?.starters.find((s) => s.cloneId === cloneId)?.name ?? view?.bench.find((b) => b.row.cloneId === cloneId)?.row.name
-    ?? rows.find((r) => r.cloneId === cloneId)?.name ?? null, [view, rows])
+    ?? view?.left.find((l) => l.cloneId === cloneId)?.name ?? rows.find((r) => r.cloneId === cloneId)?.name ?? null, [view, rows])
   // the lists' sheet: the place of a list it picks for; the captains' rows are the eleven, the takers' every clone of the club
   const [listSheet, setListSheet] = useState<{ kind: TakerKind | 'captain'; index: number } | null>(null)
   const captains = useMemo(() => (view?.captains ?? []).flatMap((cloneId) => { const name = nameOf(cloneId); return name ? [{ cloneId, name }] : [] }), [view, nameOf])
@@ -369,24 +381,28 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   }, [listSheet, view, rows, byId])
   const headExtra = [{ key: 'condition', label: t('lineup.col.condition'), cell: true }]
   const listPlace = (kind: TakerKind | 'captain', n: number) => (kind === 'captain' ? t('tactics.captain-place', { n }) : t('tactics.taker-place', { n }))
+  // at the season's end only the clones who left are named: their places are filled when the new season starts (WM-24)
+  const problems = (view?.problems ?? []).filter((p) => !closed || p.code === 'not-in-club' || (p.code === 'bench' && p.reason === 'not-in-club'))
   return (
     <section className="flex flex-col gap-4" aria-label={t('lineup.title')} data-testid="lineup" data-ready={view?.formation ? 'true' : 'false'} data-busy={st.busy > 0}>
       <ErrorPanel error={st.error} />
       {view && lineup && sections && (
         <>
-          {view.draft && <p className="m-0 t-label text-warning" data-testid="tactics-unsaved">{t('tactics.unsaved')}</p>}
-          {view.problems.length > 0 && (
+          {!closed && view.draft && <p className="m-0 t-label text-warning" data-testid="tactics-unsaved">{t('tactics.unsaved')}</p>}
+          {problems.length > 0 && (
             <ul className="panel panel-need m-0 list-none" data-testid="tactics-problems">
-              {view.problems.map((p, i) => <li key={i} data-code={p.code}><ProblemLine p={p} nameOf={nameOf} /></li>)}
+              {problems.map((p, i) => <li key={i} data-code={p.code}><ProblemLine p={p} nameOf={nameOf} /></li>)}
             </ul>
           )}
           <div className={pitchHead ? 'lineup-grid lineup-grid-headed' : 'lineup-grid'}>
             <DelegateLine part="lineup" />
             <div className="lineup-list dt-list dt-x1" data-testid="lineup-list" data-current={st.at === version}>
-              <p className={`m-0 t-note ${refused ? 'suspension-hint' : 'text-muted'}`} data-testid="swap-hint" data-refused={refused ? 'true' : 'false'} role="status">
-                {refused
-                  ? lineWithKeys((name) => t('lineup.suspended-tap', { name, count: refused.matches }), [{ cloneId: refused.cloneId, name: refused.name }])
-                  : t(view.delegation.lineup ? 'lineup.swap-hint-delegated' : 'lineup.swap-hint')}
+              <p className={`m-0 t-note ${refused && !closed ? 'suspension-hint' : 'text-muted'}`} data-testid="swap-hint" data-refused={refused && !closed ? 'true' : 'false'} role="status">
+                {closed
+                  ? t('lineup.closed')
+                  : refused
+                    ? lineWithKeys((name) => t('lineup.suspended-tap', { name, count: refused.matches }), [{ cloneId: refused.cloneId, name: refused.name }])
+                    : t(view.delegation.lineup ? 'lineup.swap-hint-delegated' : 'lineup.swap-hint')}
               </p>
               {SECTIONS.map((section) => {
                 const all = sections[section]
@@ -411,7 +427,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
                 label={t('tactics.pitch', { formation: lineup.formation })}
               />
               <div className="auto-row">
-                <button type="button" className="btn auto-open" data-testid="btn-auto-open" aria-haspopup="dialog" aria-expanded={auto} onClick={openAuto}>
+                <button type="button" className="btn auto-open" data-testid="btn-auto-open" aria-haspopup="dialog" aria-expanded={auto} disabled={closed} onClick={openAuto}>
                   {t('tactics.auto-pick')}
                 </button>
                 <button
@@ -427,7 +443,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
             </div>
           </div>
           {full && <SetPieces
-            captains={captains} lists={view.takers}
+            captains={captains} lists={view.takers} disabled={closed}
             onCaptain={(index) => (delegated('captains') ? setAsking('captains') : setListSheet({ kind: 'captain', index }))}
             onOpen={(kind, index) => (delegated('captains') ? setAsking('captains') : setListSheet({ kind, index }))}
           />}

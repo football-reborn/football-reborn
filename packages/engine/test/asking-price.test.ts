@@ -2,7 +2,7 @@
 // The rows live in asking-price-rows.ts, shared with specs/adapters/asking-price.ts.
 import { test } from 'node:test'
 
-import { mkt050, mkt051, mkt052, mkt053, mkt054, mkt055, mkt056, mkt057, mkt058, mkt059, mkt060, mkt061, mkt062, mkt063, mkt064, mkt065, mkt066 } from './asking-price-rows.ts'
+import { mkt050, mkt051, mkt052, mkt053, mkt054, mkt055, mkt056, mkt057, mkt058, mkt059, mkt060, mkt061, mkt062, mkt063, mkt064, mkt065, mkt066, mkt080 } from './asking-price-rows.ts'
 
 test('MKT-050: set-listed takes, keeps, defaults and refuses an asking price', mkt050)
 test('MKT-051: a move or an unlisting clears the asking price and unsold windows', mkt051)
@@ -21,3 +21,4 @@ test('MKT-063: a listed clone\'s seller counters at most A and agrees an offer a
 test('MKT-064: another club\'s agreed fee above A still draws a counter above it, and an unlisted clone is unchanged', mkt064)
 test('MKT-065: an AI listed clone\'s price is its estimate raised by the window\'s margin', mkt065)
 test('MKT-066: a waiting counter above the new price comes down to it, unless another club agreed more', mkt066)
+test('MKT-080: a listed clone\'s seller reads an offer against the held share of A and counters at most A', mkt080)

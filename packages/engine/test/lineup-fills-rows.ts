@@ -256,7 +256,7 @@ export function car071(): void {
  * newspaper on the cup day and on matchday 4 while the taker is in the eleven, and none of matchday 4 once matchday 4 is played.
  */
 export function car072(before3: () => Session, decline: (s: Session) => void): void {
-  const s = before3()
+  let s = before3()
   assert.deepEqual(s.world.phase, { kind: 'matchday', next: 3 }, 'the career before matchday 3')
   const club = s.world.userClubId!
   const cups = s.world.seasonState.cups ?? []
@@ -268,11 +268,16 @@ export function car072(before3: () => Session, decline: (s: Session) => void): v
   const captains = new Set(before.captains ?? [])
   const outfield = before.starters.map((id, i) => ({ id, i })).filter((x) => x.i > 0 && !captains.has(x.id))
   assert.ok(outfield.length > 0, 'an outfield starter who is no captain')
-  const banned = outfield[0].id, slot = outfield[0].i
-  s.world.clones[banned].cards[k] = { yellows: 0, bans: 1 }
-
-  decline(s)
-  ok(s, { type: 'play-matchday' })
+  // the first of them whom the league match leaves fit: a hurt starter's place is filled for the injury
+  let banned = outfield[0].id, slot = outfield[0].i
+  for (const x of outfield) {
+    s = before3()
+    ;({ id: banned, i: slot } = x)
+    s.world.clones[banned].cards[k] = { yellows: 0, bans: 1 }
+    decline(s)
+    ok(s, { type: 'play-matchday' })
+    if (!s.world.clones[banned].injuredFor) break
+  }
   assert.deepEqual(s.world.phase, { kind: 'cup-day', date: 3 }, 'the cup day of date 3')
   assert.ok(!held(s).starters.includes(banned), 'the banned starter left the eleven')
   const taker = held(s).starters[slot]

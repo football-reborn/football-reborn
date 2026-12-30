@@ -78,6 +78,7 @@ async function nextDay(p: Page): Promise<void> {
 async function openTalks(page: Page, b: PlanBid): Promise<void> {
   await page.getByTestId('tab-market').tap()
   await expect(page.getByTestId('screen-market')).toBeVisible()
+  await page.getByTestId('btn-market-reach-all').tap()
   const count = page.getByTestId('market-count'), role = page.getByTestId(`btn-market-role-${b.role}`)
   if ((await role.getAttribute('aria-pressed')) !== 'true') {
     const before = await count.getAttribute('data-count')

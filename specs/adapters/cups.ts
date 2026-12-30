@@ -610,12 +610,14 @@ export const rows: RowExecutors = {
     // WM-24: the user's held lineup is always full, so each one the row stores carries keptLineup's bench and captains
     const full = (l: Lineup): Lineup => keptLineup(base, probe.derived, user, l, division)
     let stored: Lineup = full({ formation: auto.formation, starters: [...auto.starters].reverse() })
+    const everHurt = new Set<CloneId>()   // a clone the date injured once is not put back
     for (let round = 0; ; round++) {
       const { cup, hurt } = play(stored, false)
       // the cup may complete the bench with a clone the league match left out; the eleven is the stored one
       if (!hurt.length) { assert.deepEqual([cup.formation, cup.starters], [stored.formation, stored.starters], 'the stored lineup plays the group match'); break }
-      assert.ok(round < 5, 'a stored lineup whose starters stay fit for the group match')
-      const out = new Set(hurt), used = new Set(stored.starters)
+      assert.ok(round < 12, 'a stored lineup whose starters stay fit for the group match')
+      for (const c of hurt) everHurt.add(c)
+      const out = new Set(hurt), used = new Set([...stored.starters, ...everHurt])
       const spare = Object.values(base.clones).filter((c) => c.clubId === user && !used.has(c.id)).map((c) => c.id).sort((x, y) => x - y)
       const starters = [...stored.starters]
       for (let i = 0; i < starters.length; i++) {
