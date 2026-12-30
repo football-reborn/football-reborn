@@ -165,11 +165,11 @@ const floorOf = (age: number, z: number, place: 'starter' | 'reserve' | null): n
   if (z > ambitious) cut /= 2
   return 1 - cut / 100
 }
-/** WM-97: the floor for an offered length: 5% a season off the preferred one, or 6% a season beyond when the preferred is 2 or less, at most 12%. */
+/** WM-97: the floor for an offered length: 5% more a season short of the preferred one, `long.pct`% less a season beyond it, at most 12%. */
 const lengthFloor = (rw: number, years: number, pref: number): number =>
-  pref <= WM97.long.preferredMax && years > pref
-    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (years - pref)) / 100)
-    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(years - pref))
+  years > pref
+    ? rw * (1 - Math.min(12, (pref <= 2 ? 6 : pref === 3 ? 3 : 0) * (years - pref)) / 100)
+    : rw * (1 + 0.05 * (pref - years))
 /** WM-97: the clone's ask for an offered length, in whole k, at least WM-96's minimum. */
 const lengthAskOf = (demandK: number, years: number, pref: number): number =>
   Math.max(WM96.min, Math.round(lengthFloor(demandK, years, pref)))

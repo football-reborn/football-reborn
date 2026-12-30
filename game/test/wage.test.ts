@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { WM34, WM96, WM99, lengthAsk as engineLengthAsk } from '@football-reborn/engine'
+import { WM34, WM96, WM99 } from '@football-reborn/engine'
 
-import { followsLength, matchdayK, openingWageK, seasonK, wageStep, wageText } from '../src/components/wage.ts'
-import { CONTRACT_YEARS, MATCHDAYS, WAGE_K, lengthAsk } from '../src/worker/protocol.ts'
+import { matchdayK, openingWageK, seasonK, wageStep, wageText } from '../src/components/wage.ts'
+import { CONTRACT_YEARS, MATCHDAYS, WAGE_K } from '../src/worker/protocol.ts'
 
 test('the protocol\'s matchdays, wage range and contract length equal WM-34\'s and WM-99\'s', () => {
   assert.equal(MATCHDAYS, WM34.matchdays)
@@ -46,20 +46,9 @@ test('wageStep is max(1, round(2% of the demand a matchday)) k a matchday × 38,
   }
 })
 
-test('lengthAsk matches the engine for every demand, length and preferred length', () => {
+test('the terms sheet opens at his demand, and at his own ask on the deadline day and after a counter', () => {
   assert.equal(WAGE_K.min, WM96.min)
-  for (let demand = 3; demand <= 400; demand++) for (let years = 1; years <= 5; years++) for (let preferred = 1; preferred <= 4; preferred++) {
-    assert.equal(lengthAsk(demand, years, preferred), engineLengthAsk(demand, years, preferred), `${demand}k, ${years} years, preferred ${preferred}`)
-  }
-})
-
-test('the terms sheet opens at the ask for the length, and at his own ask on the deadline day and after a counter', () => {
-  assert.equal(openingWageK(null, false, 100, 3, 1), 88)                                      // no talks yet: his ask for 3 years
-  assert.equal(openingWageK({ offerWageK: null, askWageK: 100 }, false, 100, 1, 1), 100)      // a fee agreed, no offer yet
-  assert.equal(openingWageK({ offerWageK: null, askWageK: 82 }, true, 100, 1, 1), 82)         // the deadline day's lower ask
-  assert.equal(openingWageK({ offerWageK: 75, askWageK: 87 }, true, 100, 3, 1), 87)           // his counter
-  assert.equal(openingWageK({ offerWageK: 75, askWageK: 100 }, false, 100, 3, 1), 100)        // his answer awaited
-  assert.equal(followsLength(null, false), true)
-  assert.equal(followsLength({ offerWageK: null, askWageK: 82 }, true), false)
-  assert.equal(followsLength({ offerWageK: 75, askWageK: 87 }, true), false)
+  assert.equal(openingWageK(null, false, 100), 100)                   // no talks yet, or his answer awaited
+  assert.equal(openingWageK({ askWageK: 100 }, false, 100), 100)      // a fee agreed, no offer yet
+  assert.equal(openingWageK({ askWageK: 82 }, true, 100), 82)         // the deadline day's lower ask, or his counter
 })

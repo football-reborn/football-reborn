@@ -44,7 +44,7 @@ test('halveGap, lengthReservation, floorFactor and reservationWage follow WM-93 
   assert.equal(halveGap(119, 105, 110), 112)
   near(lengthReservation(100, 4, 4), 100)
   near(lengthReservation(100, 2, 4), 110)
-  near(lengthReservation(100, 5, 4), 105)
+  near(lengthReservation(100, 5, 4), 100)
   // WM-97: an offer longer than a short preferred length takes 6% a season off, at most 12%; shorter still pays 5%
   near(lengthReservation(100, 3, 2), 94)
   near(lengthReservation(100, 4, 2), 88)
@@ -54,10 +54,13 @@ test('halveGap, lengthReservation, floorFactor and reservationWage follow WM-93 
   near(lengthReservation(100, 3, 1), 88)
   near(lengthReservation(100, 4, 1), 88)
   near(lengthReservation(100, 1, 1), 100)
-  near(lengthReservation(100, 4, 3), 105)
-  near(lengthReservation(100, 5, 3), 110)
+  near(lengthReservation(100, 4, 3), 97)
+  near(lengthReservation(100, 5, 3), 94)
   // WM-97: the ask for a length is the demand's reservation rounded, at least WM-96's minimum
   assert.equal(lengthAsk(100, 4, 2), 88)
+  for (let preferred = 1; preferred <= 4; preferred++) for (let years = preferred; years < 5; years++) {
+    assert.ok(lengthAsk(100, years + 1, preferred) <= lengthAsk(100, years, preferred), `${years + 1} seasons, preferred ${preferred}: no more than for ${years}`)
+  }
   assert.equal(lengthAsk(5, 3, 3), 5)
   assert.equal(lengthAsk(3, 3, 3), 3)
   // WM-97: the age floor is 2% a season from age 30, capped at 10%, plus place in a renewal, halved when z(ambition) > 0.5
@@ -109,7 +112,8 @@ test('termsAnswer weighs the length, closes below 60% of the demand or at the 3r
       hidden: { reservationK: null, reservationWageK, limitK: null, need: null, ...hidden },
     })
   assert.deepEqual(termsAnswer(at(90, 3), false), { agree: 90 })
-  assert.deepEqual(termsAnswer(at(90, 4), false), { counter: 95 })   // 94.5 for one season off the preferred length
+  assert.deepEqual(termsAnswer(at(90, 2), false), { counter: 95 })   // 94.5 for one season short of the preferred length
+  assert.deepEqual(termsAnswer(at(87, 4), false), { agree: 87 })     // 87.3 for one season beyond it: a longer contract asks no more
   // a short preferred length: 4 seasons takes 12% off the reservation wage (90 × 0.88 = 79.2)
   assert.deepEqual(termsAnswer(at(79, 4, 1, 100, 2), false), { agree: 79 })
   assert.deepEqual(termsAnswer(at(80, 4, 1, 100, 2), false), { agree: 80 })

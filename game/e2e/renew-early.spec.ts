@@ -13,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { contractEnd } from '../src/i18n/t.ts'
-import { MATCHDAYS, lengthAsk } from '../src/worker/protocol.ts'
+import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
 import { homeOnSeed, homeSettled, nextWindowDay, openOwnSquad } from './flow.ts'
 import { oneRenewal, type OneRenewal } from './one-renewal.ts'
@@ -67,25 +67,25 @@ async function termsAt(p: Page, one: OneRenewal, s: (typeof SIZES)[number], min:
     else await expect(chip, `${s.tag}: ${n} seasons`).toBeEnabled()
   }
   const start = Math.max(min, one.demandYears)
-  const askK = (years: number) => String(lengthAsk(one.demandWageK, years, one.demandYears) * MATCHDAYS)
+  const demandK = String(one.demandWageK * MATCHDAYS), preferred = String(one.demandYears)
   await expect(p.getByTestId(`btn-terms-years-${start}`)).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByTestId('btn-terms-offer')).toHaveAttribute('data-years', String(start))
-  await expect(p.getByTestId('btn-terms-offer')).toHaveAttribute('data-k', askK(start))
+  await expect(p.getByTestId('btn-terms-offer')).toHaveAttribute('data-k', demandK)
   await expect(p.getByTestId('btn-terms-offer')).toBeEnabled()
-  await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-years', String(start))
-  await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-k', askK(start))
-  await expect(p.getByTestId('input-terms-wage')).toHaveValue(askK(start))
+  await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-years', preferred)
+  await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-k', demandK)
+  await expect(p.getByTestId('input-terms-wage')).toHaveValue(demandK)
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${shot}-${s.tag}.png` })
   const offer = p.getByTestId('btn-terms-offer'), demand = p.getByTestId('terms-demand'), input = p.getByTestId('input-terms-wage')
-  // WM-97: choosing another length while the user has not edited the wage follows the clone's ask for it
+  // WM-97: choosing another length moves neither his demand nor the wage field; it weighs in his answer
   const other = [1, 2, 3, 4, 5].find((n) => n >= min && n !== start)
   if (other !== undefined) {
     await p.getByTestId(`btn-terms-years-${other}`).tap()
-    await expect(demand).toHaveAttribute('data-years', String(other))
-    await expect(demand).toHaveAttribute('data-k', askK(other))
-    await expect(input).toHaveValue(askK(other))
     await expect(offer).toHaveAttribute('data-years', String(other))
-    await expect(offer).toHaveAttribute('data-k', askK(other))
+    await expect(offer).toHaveAttribute('data-k', demandK)
+    await expect(demand).toHaveAttribute('data-years', preferred)
+    await expect(demand).toHaveAttribute('data-k', demandK)
+    await expect(input).toHaveValue(demandK)
   }
   // one tap of − lowers Offer's data-k, and the stepped wage stays when another length is chosen
   const before = Number(await offer.getAttribute('data-k'))
@@ -95,8 +95,8 @@ async function termsAt(p: Page, one: OneRenewal, s: (typeof SIZES)[number], min:
   expect(before - stepped, `${s.tag}: the offer falls by at least 1k`).toBeGreaterThanOrEqual(1)
   if (other !== undefined) {
     await p.getByTestId(`btn-terms-years-${start}`).tap()
-    await expect(demand).toHaveAttribute('data-years', String(start))
-    await expect(demand).toHaveAttribute('data-k', askK(start))
+    await expect(demand).toHaveAttribute('data-years', preferred)
+    await expect(demand).toHaveAttribute('data-k', demandK)
     await expect(input).toHaveValue(String(stepped))
     await expect(offer).toHaveAttribute('data-years', String(start))
     await expect(offer).toHaveAttribute('data-k', String(stepped))
@@ -173,11 +173,12 @@ test.describe('the user renews a clone before his contract\'s last season, on th
     for (let n = 1; n <= 3; n++) await expect(p.getByTestId(`btn-terms-years-${n}`)).toBeDisabled()
     for (const n of [4, 5]) await expect(p.getByTestId(`btn-terms-years-${n}`)).toBeEnabled()
     await expect(p.getByTestId(`btn-terms-years-${Math.max(4, one.demandYears)}`)).toHaveAttribute('aria-pressed', 'true')
-    const ask5 = String(lengthAsk(one.demandWageK, 5, one.demandYears) * MATCHDAYS)
+    const demandSeason = String(one.demandWageK * MATCHDAYS)
     await p.getByTestId('btn-terms-years-5').tap()
-    await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-years', '5')
-    await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-k', ask5)
-    await expect(p.getByTestId('input-terms-wage')).toHaveValue(ask5)
+    await expect(p.getByTestId('btn-terms-offer')).toHaveAttribute('data-years', '5')
+    await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-years', String(one.demandYears))
+    await expect(p.getByTestId('terms-demand')).toHaveAttribute('data-k', demandSeason)
+    await expect(p.getByTestId('input-terms-wage')).toHaveValue(demandSeason)
     await p.getByTestId('btn-terms-back').tap()
     await p.getByTestId('btn-card-close').tap()
   })
@@ -199,14 +200,14 @@ test.describe('the user renews a clone before his contract\'s last season, on th
     await openCard(p, one.cloneId)
     await expect(p.getByTestId('btn-card-renew'), 'Renew contract').toBeVisible()
     await p.getByTestId('btn-card-renew').tap()
-    // the sheet opens at his demand for 5 seasons; WM-97: the field shows lengthAsk, and he accepts at or above the whole floor
+    // the sheet opens at his demand; WM-97: he accepts at or above the whole floor for the length offered
     const demandK = one.demandWageK
-    await expect(p.getByTestId('input-terms-wage')).toHaveValue(String(lengthAsk(demandK, 5, one.demandYears) * MATCHDAYS))
+    await expect(p.getByTestId('input-terms-wage')).toHaveValue(String(demandK * MATCHDAYS))
     await p.getByTestId('btn-terms-back').tap()
     await p.getByTestId('btn-card-close').tap()
     const cut = Math.min(10, 2 * Math.max(0, one.age - 30 + 1)) + (one.starter ? 5 : one.age >= 30 ? 5 : 0)
     const factor = 1 - (one.ambition > 0.5 ? cut / 2 : cut) / 100
-    const length = one.demandYears <= 2 && 5 > one.demandYears ? 1 - Math.min(12, 6 * (5 - one.demandYears)) / 100 : 1 + 0.05 * Math.abs(5 - one.demandYears)
+    const length = 1 - Math.min(12, (one.demandYears <= 2 ? 6 : one.demandYears === 3 ? 3 : 0) * (5 - one.demandYears)) / 100
     const rw0 = demandK * 0.95 * factor
     const W = raised, until = one.season + 5
     const raisedDemand = demandK > W && rw0 > W

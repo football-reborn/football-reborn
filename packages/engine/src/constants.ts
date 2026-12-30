@@ -331,8 +331,8 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
  * season and the last, and refuses to renew. `floor`: floorFactor = 1 − cut / 100, cut =
  * min(`ageMax`, `agePct` × max(0, age − `ageFrom` + 1))% plus `starterPct`% for a starter of his club's current auto-lineup in a
  * renewal, or `reservePct`% for a reserve there aged `ageFrom` or more, the whole cut halved when z(ambition) > `ambitious`.
- * `long`: length is 1 + `lengthPct`% per season between the offered and preferred lengths, except when the preferred length is
- * `preferredMax` or less and the offer is longer, when each season beyond it takes `pct`% off, at most `max`%. `raise`: a
+ * `long`: length is 1 + `lengthPct`% per season by which the offer is shorter than the preferred length; each season beyond it
+ * takes `pct`% off, by the preferred length from 1 to 4, at most `max`%. `raise`: a
  * renewal asking more than the present wage `W` brings rw down by `share` × (rw − W), `lastSeason` when the contract ends this
  * season and `later` when it runs later, halved when z(ambition) > `ambZ`, and then the floor's limit is `walkPct`% in place of
  * `leastPct`%; a youth agreement has no present wage. `idle`: a clone's
@@ -343,7 +343,7 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
 export const WM97 = {
   rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, leastPct: 70, offers: 3, ambZ: 0.5, playPct: 30, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
   floor: { ageFrom: 30, agePct: 2, ageMax: 10, starterPct: 5, reservePct: 5, ambitious: 0.5 },
-  long: { preferredMax: 2, pct: 6, max: 12 },
+  long: { pct: { 1: 6, 2: 6, 3: 3, 4: 0 } as Readonly<Record<number, number>>, max: 12 },
   raise: { lastSeason: 0.25, later: 0.5 },
   // the clone's score of a move, S = place + level + wage + move + past + taste; he refuses below `refuseBelow`, and his
   // reservation wage moves × clamp(1 − `rwPer` × S, `rwMin`, `rwMax`). Place: `weight` × clamp(1 + z(ambition), 0, 2) × its age

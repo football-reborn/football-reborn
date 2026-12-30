@@ -634,10 +634,10 @@ function maxWageOf(s: Session, n: Negotiation): number {
 type TermsState = { offerWageK: number; offerYears: number; askWageK: number; round: number; demandWageK: number; demandYears: number }
 /** WM-97 then WM-110: the clone answers the AI buyer's wage offer, and the buyer its counter in the same move. */
 function termsNext(t: TermsState, rw: number, max: number, deadline: boolean, leastPct: number) {
-  // WM-97: 5% a season off the preferred length, or 6% a season beyond when the preferred is 2 or less, at most 12%; whole floor at least leastPct% of the demand and WM-96's minimum
-  const length = t.demandYears <= WM97.long.preferredMax && t.offerYears > t.demandYears
-    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (t.offerYears - t.demandYears)) / 100)
-    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(t.offerYears - t.demandYears))
+  // WM-97: 5% more a season short of the preferred length, 6% (preferred 1 or 2), 3% (3) or 0 (4) less a season beyond it, at most 12%; whole floor at least leastPct% of the demand and WM-96's minimum
+  const length = t.offerYears > t.demandYears
+    ? rw * (1 - Math.min(12, (t.demandYears <= 2 ? 6 : t.demandYears === 3 ? 3 : 0) * (t.offerYears - t.demandYears)) / 100)
+    : rw * (1 + 0.05 * (t.demandYears - t.offerYears))
   const floor = Math.max(Math.floor(length), Math.ceil((leastPct / 100) * t.demandWageK), WM96.min)
   if (t.offerWageK >= floor) return { completed: t.offerWageK }
   if (t.offerWageK < (WM97.walkPct / 100) * t.demandWageK || t.round >= WM97.offers) return { close: 'terms' as const }

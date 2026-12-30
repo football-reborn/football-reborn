@@ -181,14 +181,13 @@ export function floorFactor(age: number, z: number, place: 'starter' | 'reserve'
   return 1 - cut / 100
 }
 /**
- * WM-97: the reservation wage for an offered length: 5% more for each season off the preferred one, except when the preferred
- * length is `long.preferredMax` or less and the offer is longer, when each season beyond it takes `long.pct`% off, at most
- * `long.max`%.
+ * WM-97: the reservation wage for an offered length: 5% more for each season short of the preferred one; each season beyond it
+ * takes `long.pct`% off, by the preferred length, at most `long.max`%. A longer contract never raises it.
  */
 export const lengthReservation = (rw: number, years: number, preferred: number): number =>
-  preferred <= WM97.long.preferredMax && years > preferred
-    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct * (years - preferred)) / 100)
-    : rw * (1 + (WM97.lengthPct / 100) * Math.abs(years - preferred))
+  years > preferred
+    ? rw * (1 - Math.min(WM97.long.max, WM97.long.pct[preferred] * (years - preferred)) / 100)
+    : rw * (1 + (WM97.lengthPct / 100) * (preferred - years))
 /** WM-97: the clone's ask for an offered length, in whole k a matchday: `lengthReservation` of the demand, rounded, at least WM-96's minimum. */
 export const lengthAsk = (demandK: number, years: number, preferred: number): number =>
   Math.max(WM96.min, Math.round(lengthReservation(demandK, years, preferred)))
