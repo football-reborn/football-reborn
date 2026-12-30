@@ -165,6 +165,7 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
     : lineWithName((x) => t(key, { club: other, name: x }), n.cloneId, name)
   const row = f.row
   const own = f.own
+  const marks = [row.listed && t('squad.listed'), row.loanListed && t('squad.loan-listed'), row.notForSale && t('squad.not-for-sale')].filter((x) => x !== false && x !== undefined)
   const ownSlot = own?.slot ?? null
   const ownCover = own?.cover ?? null
   const terms = n.stage === 'terms' ? n.terms : null
@@ -212,6 +213,13 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
           {!ownSlot ? t('deal.not-starter')
             : ownCover ? lineWithKeys((cover) => t('deal.starter', { slot: positionCode(ownSlot), cover }), [{ cloneId: ownCover.cloneId, name: ownCover.name }])
               : t('deal.starter-alone', { slot: positionCode(ownSlot) })}
+        </p>
+      )}
+      {/* the user's clone's marks as his card words them; the talks' sheets show them in their own head */}
+      {!head && own && (
+        <p className="m-0" data-testid="deal-status">
+          <span className="text-muted">{t('card.transfer-status')}: </span>
+          {marks.length ? <span className="text-accent">{marks.join(' · ')}</span> : t('card.not-listed')}
         </p>
       )}
       {/* WM-310: the asking price of a listed clone, on the user's sale and on his purchase talks */}

@@ -43,4 +43,5 @@ export const rows: RowExecutors = {
   'BRD-035': () => boardRows.brd035(),
   'BRD-036': () => boardRows.brd036(),
   'BRD-037': () => boardRows.brd037(),
+  'BRD-038': () => boardRows.brd038(),
 }

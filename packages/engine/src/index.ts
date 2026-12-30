@@ -64,7 +64,7 @@ export { advanceWatched, drawFriendlies, endSummerDay, friendliesDue, friendlyDa
 export { drawOffers, offerDecisions } from './offers.ts'
 export {
   arrive, benchAcceptChance, boardOf, boardsAfterMatchday, clubManager, cupObjective, expectedPoints, leagueObjective, levelReached, managerReputation,
-  objectivePlace, reviewBoards, reviewChance, reviewDelta, sack, sackChance, sackThreshold, setObjectives, startReputation, updateReputations,
+  objectivePlace, reviewBoards, reviewChance, reviewDelta, sack, sackChance, recentShare, sackThreshold, setObjectives, startReputation, updateReputations,
 } from './board.ts'
 export { benchRound } from './bench.ts'
 export { goalsOver, orderTable, scorers, standings, tieOf, type TableMatch, type TieBreak, type TieOf } from './standings.ts'

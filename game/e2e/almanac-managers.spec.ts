@@ -175,12 +175,14 @@ test.describe('the Almanac\'s managers at work', () => {
     await expect.poll(() => y(page)).toBe(0)
 
     const rows = page.locator('[data-testid^="manager-row-"]')
+    // the list is drawn again after Back: its last rows make the page long enough to scroll
+    await expect(rows).toHaveCount(working.size)
     const further = rows.nth(Math.min(20, (await rows.count()) - 1))
     const clubId = Number(await further.getAttribute('data-club'))
     const stored = working.get(clubId)!
     await further.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await expect.poll(() => y(page)).toBeGreaterThan(0)
     const at = await y(page)
-    expect(at).toBeGreaterThan(0)
     await further.tap()
     await expectManagerPage(page, { name: stored.name, clubId, clubName: clubNameOf(clubId), user: false, seasons: stored.seasons, clubs: stored.clubs, trophies: stored.trophies })
     await page.getByTestId('btn-back').tap()

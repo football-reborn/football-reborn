@@ -156,3 +156,5 @@
 .card-art .card-number { position: absolute; right: 12px; bottom: 4px; display: flex; align-items: baseline; gap: 4px; color: var(--color-ochre); }
 .card-art .card-shirt { font-size: 34px; font-weight: 800; font-stretch: 62.5%; line-height: 1; }
 .card-art .card-shirt-no { font-size: var(--text-label); font-weight: 600; letter-spacing: 0.04em; }
+/* the club in the card's line, a link to its squad: 44 px high, its margins folding the extra height so the line keeps its place */
+.card-club-link { padding: 0; min-width: 0; text-transform: inherit; letter-spacing: inherit; margin-block: calc((1lh - var(--touch-min)) / 2); }

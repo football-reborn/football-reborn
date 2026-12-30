@@ -593,8 +593,10 @@ export const rows: RowExecutors = {
     // on this seed the rollover gives a retired clone's number again at his club
     const s = atSummary('lif-015-1')
     const w = s.world
-    const before = new Map(Object.values(w.clones).map((c) => [c.id, { clubId: c.clubId, shirt: c.shirt }]))
+    const before = new Map<CloneId, { clubId: number | null; shirt: number | null }>(Object.values(w.clones).map((c) => [c.id, { clubId: c.clubId, shirt: c.shirt }]))
     finishYouthDraft(s)
+    // a clone whose contract ended at this rollover left his club: signed again by it, he arrives like any other
+    for (const n of w.news ?? []) if (n.season === w.season && n.window === 'rollover' && n.kind === 'expiry') before.get(n.cloneId)!.clubId = null
     const retired = w.history.lastRollover!.retired
     // WM-245: the pending transfers move as the summer window opens, after the rollover's numbers: their clones keep their
     // numbers at the seller through the rollover, and on the window's day 1 each of them, and each WM-90 replacement signed with

@@ -50,7 +50,7 @@ function Act({ id, label, run, primary = false, off = false, describedBy }: { id
   )
 }
 
-/** Set by a link that leaves the Home (Fix the lineup); the Home's next mount moves the focus back to the block. */
+/** Set by a link that leaves the Home (Fix the lineup, a job offer's club); the Home's next mount moves the focus back to the block. */
 export const returnFocus = { pending: false }
 
 export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView[] }) {
@@ -187,7 +187,12 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
               const offer = career.offers.find((o) => o.offerId === d.offerId)
               return (
                 <li key={key} tabIndex={-1} data-testid="decision" data-kind={d.kind} data-club={offer?.clubId} data-bench={offer?.bench ? 'true' : undefined}>
-                  {offer ? t(offer.bench ? 'decisions.offer-bench' : 'decisions.offer', { club: club(offer.clubId) }) : decisionText(d)}
+                  {offer ? withNode(t(offer.bench ? 'decisions.offer-bench' : 'decisions.offer', { club: MARK }), (
+                    <button
+                      type="button" className="btn-text name-link -ml-1" data-testid={`btn-offer-club-${offer.clubId}`}
+                      aria-label={t('league.open-squad', { club: club(offer.clubId) })} onClick={() => { returnFocus.pending = true; useNav.getState().push({ name: 'squad', clubId: offer.clubId }) }}
+                    >{club(offer.clubId)}</button>
+                  )) : decisionText(d)}
                   {offer && <p className="m-0 text-muted wrap-anywhere" data-testid="offer-facts" data-stars={offer.squadStars}>{offerFacts(offer)}</p>}
                   <div className="mt-2 flex flex-wrap justify-end gap-2">
                     <Act id={`decline-offer-${d.offerId}`} label={t('decisions.decline-offer')} run={() => send({ type: 'decline-offer', offerId: d.offerId })} />

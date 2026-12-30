@@ -37,7 +37,7 @@ import { TableRow } from '../components/TableRow.tsx'
 
 const NO_ROWS: CloneRowView[] = []
 
-export function Squad({ clubId }: { clubId: number | null }) {
+export function Squad({ clubId, fromCard }: { clubId: number | null; fromCard?: number }) {
   const nav = useNav()
   // opened from the Home's decisions block (Fix the lineup), Back returns to the Home; from the pre-match, to it
   const fromHome = useNav((n) => n.stack.length > 1 && (n.stack[n.stack.length - 2].name === 'home' || n.stack[n.stack.length - 2].name === 'pre-match'))
@@ -60,6 +60,11 @@ export function Squad({ clubId }: { clubId: number | null }) {
   const keepShown = useCallback((n: number) => useKept.getState().keep(keptId, { shown: n }), [keptId])
   const keepFold = useCallback((fold: boolean) => useKept.getState().keep(keptId, { fold }), [keptId])
   const own = id !== null && id === career?.userClubId
+  const back = () => {
+    nav.back()
+    // the card again over the screen it was opened on, as the legend's page does
+    if (fromCard !== undefined) useCard.getState().open(fromCard, useNav.getState().move.y)
+  }
   useEffect(() => { if (id !== null) void open(id, seed, career?.version ?? 0) }, [id, open, seed, career?.version])
   const openCard = useCard((s) => s.open)
   const club = clubs?.clubs.find((c) => c.clubId === id) ?? null
@@ -78,7 +83,7 @@ export function Squad({ clubId }: { clubId: number | null }) {
   const atOther = rows.length - atMain
   return (
     <ScreenFrame
-      name="squad" title={club ? clubNameText(club, mode) : t('squad.title')} onBack={own && !fromHome ? undefined : () => nav.back()}
+      name="squad" title={club ? clubNameText(club, mode) : t('squad.title')} onBack={own && !fromHome && fromCard === undefined ? undefined : back}
       tabs={own ? <TabBar current="squad" /> : undefined} wide
     >
       {/* the club's manager, a key to his card: on the user's own Squad over the pitch, at its right, with no age; on another

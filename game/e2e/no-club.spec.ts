@@ -110,6 +110,18 @@ test.describe('a career without a club: sacked, offers declined, a matchday play
       await expect(offers(page)).toHaveCount(3)
     }
     await expect(page.getByTestId('btn-follow-match')).toHaveCount(0)
+    // an offer's club opens its squad, and Back returns to the offers
+    const offer = offers(page).first()
+    const club = page.getByTestId(`btn-offer-club-${await offer.getAttribute('data-club')}`)
+    expect((await club.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const name = (await club.textContent())!
+    await club.tap()
+    await expect(page.getByTestId('screen-squad')).toBeVisible()
+    await expect(page.getByTestId('screen-squad')).toContainText(name, { ignoreCase: true })
+    await expect(page.getByTestId('no-club')).toHaveCount(0)
+    await expect(page.getByTestId('squad-count')).toHaveText(/^\D*[1-9]\d/)   // ten clones or more
+    await page.getByTestId('btn-back').tap()
+    await expect(offers(page)).toHaveCount(3)
   })
 
   test('P6: the club tabs without a club answer within 100 ms and show within 200 ms at 4× CPU throttling, at 390 px and on the tablet', async ({}, info) => {

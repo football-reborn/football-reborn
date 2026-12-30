@@ -1,5 +1,7 @@
 // The player card's body: who he is, his marks, his value line, the transfer boxes and the tabs.
-import { useCard, useNav } from '../../app/screens.ts'
+import type { ReactNode } from 'react'
+
+import { currentScreen, useCard, useNav } from '../../app/screens.ts'
 import { CloneName } from '../CloneName.tsx'
 import { ConditionBar } from '../ConditionBar.tsx'
 import { InjuryTag } from '../InjuryTag.tsx'
@@ -17,6 +19,7 @@ import { useAlmanac } from '../../stores/almanac.ts'
 import { useCareer } from '../../stores/career.ts'
 import { useNews } from '../../stores/news.ts'
 import type { CloneCardView } from '../../worker/protocol.ts'
+import { MARK, withNode } from '../DealFacts.tsx'
 import { Section, Details, Positions } from './CardTabs.tsx'
 import { TransferBoxes, LoanStatus, type CardLists } from './TransferBoxes.tsx'
 
@@ -56,7 +59,7 @@ function WaitsMark({ cloneId }: { cloneId: number }) {
   )
 }
 
-export function Card({ card, lists }: { card: CloneCardView; lists: CardLists | null }) {
+export function Card({ card, lists, talks = null }: { card: CloneCardView; lists: CardLists | null; talks?: ReactNode }) {
   const clubs = useCareer((s) => s.clubs)
   const clubNameOf = useClubName()
   const season = useCareer((s) => s.career?.season ?? 1)
@@ -69,7 +72,7 @@ export function Card({ card, lists }: { card: CloneCardView; lists: CardLists | 
   const nation = card.nationality === null ? null : countryName(card.nationality)
   const at = { position: positionCode(row.mainPosition), age: row.age, ...(nation === null ? {} : { nation }) }
   const sub = club
-    ? t(nation === null ? 'card.sub-no-nation' : 'card.sub', { ...at, club: clubNameOf(row.clubId) })
+    ? withNode(t(nation === null ? 'card.sub-no-nation' : 'card.sub', { ...at, club: MARK }), <ClubLink cloneId={row.cloneId} clubId={club.clubId} name={clubNameOf(club.clubId)} />)
     : t(nation === null ? 'card.sub-free-no-nation' : 'card.sub-free', at)
   // the figure, the name and the radar fill the first view; the second column follows a task later (P6)
   const full = useStaged(card)
@@ -124,6 +127,7 @@ export function Card({ card, lists }: { card: CloneCardView; lists: CardLists | 
             </div>
             {card.pending && <PendingMark pending={card.pending} />}
             <WaitsMark cloneId={row.cloneId} />
+            {talks}
             {row.name.dnaName !== null && <LegendLink cloneId={row.cloneId} dnaId={card.dnaId} />}
             <div className="card-facts mt-2">
               <div className="card-fact" data-testid="card-condition">
@@ -150,6 +154,23 @@ export function Card({ card, lists }: { card: CloneCardView; lists: CardLists | 
         </div>
       )}
     </div>
+  )
+}
+
+/** the clone's club in the card's line, a link to its squad; the card closes, and the squad's Back opens it again. Plain text over
+ *  that very squad, and, as the legend's link, while a followed match is open. */
+function ClubLink({ cloneId, clubId, name }: { cloneId: number; clubId: number; name: string }) {
+  const push = useNav((n) => n.push)
+  const close = useCard((s) => s.close)
+  const user = useCareer((s) => s.career?.userClubId ?? null)
+  const followed = useCareer((s) => s.career?.followed ?? false)
+  const here = useNav((n) => { const at = currentScreen(n); return at.name === 'squad' && (at.clubId ?? user) === clubId })
+  if (followed || here) return name
+  return (
+    <button
+      type="button" className="btn-text name-link card-club-link" data-testid="btn-card-club" data-club={clubId}
+      aria-label={t('league.open-squad', { club: name })} onClick={() => { close(); push({ name: 'squad', clubId, fromCard: cloneId }) }}
+    >{name}</button>
   )
 }
 

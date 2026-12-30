@@ -13,5 +13,5 @@ export const rows: RowExecutors = {
   // one test of game/e2e/next-match.spec.ts a screen carries the six rows
   ...Object.fromEntries(['UI-442', 'UI-443', 'UI-444', 'UI-474', 'UI-475', 'UI-1270'].map((id) => [id, passedEach])),
   // the Market's search and another club's Squad kept across a card's legend page (game/e2e/market-kept.spec.ts)
-  'UI-813': passed, 'UI-814': passed,
+  'UI-813': passed, 'UI-814': passed, 'UI-3460': passed,
 }

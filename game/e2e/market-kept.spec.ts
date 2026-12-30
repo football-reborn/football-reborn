@@ -1,4 +1,4 @@
-// specs/game-ui-nav.tsv UI-813, UI-814: back from a card's legend page in the Almanac, the Market shows its search as the user left
+// specs/game-ui-nav.tsv UI-813, UI-814, UI-3460: back from a card's legend page in the Almanac, the Market shows its search as the user left
 // it: the role chip, the panel's filters, the Name field, the sort, the panel unfolded, the rows drawn with Show more and the
 // scroll; another club's Squad keeps its sort, its panel and its scroll the same way. The search starts plain again in a career
 // resumed from Start. Seed e2e-1 at the phone size, one career from the draft. Each part is checked on its own; E2E_RED=1 marks
@@ -96,6 +96,30 @@ test.describe.serial('a list keeps its search across the Almanac', () => {
     await expect(page.getByTestId('market-head')).toHaveAttribute('data-sort', '')
     await expect(page.getByTestId('market-filters')).toHaveAttribute('data-open', 'false')
     await expect(list.locator('[data-testid^="row-clone-"]')).toHaveCount(20)
+  })
+
+  test('UI-3460: the club on a card opens its squad and Back returns to the card; over that squad the club is plain text', async () => {
+    await page.getByTestId('tab-market').tap()
+    const row = page.getByTestId('market-list').locator('[data-testid^="row-clone-"]').first()
+    await expect(row).toBeVisible({ timeout: 30_000 })
+    await row.tap()
+    const link = page.getByTestId('btn-card-club')
+    await expect(link).toBeVisible()
+    const name = (await page.getByTestId('card-name').textContent())!, club = (await link.textContent())!
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await link.tap()
+    await expect(page.getByTestId('screen-squad').locator('h1')).toHaveText(club)
+    await expect(page.getByTestId('card-name')).toHaveCount(0)
+    await page.getByTestId('screen-squad').locator('[data-testid^="row-clone-"]').first().tap()
+    await expect(page.getByTestId('card-sub')).toContainText(club)
+    await expect(link).toHaveCount(0)
+    await page.getByTestId('btn-card-close').tap()
+    await expect(page.getByTestId('card-name')).toHaveCount(0)
+    await page.getByTestId('btn-back').tap()
+    await expect(page.getByTestId('screen-market')).toBeVisible()
+    await expect(page.getByTestId('card-name')).toHaveText(name)
+    await page.getByTestId('btn-card-close').tap()
+    await expect(page.getByTestId('card-name')).toHaveCount(0)
   })
 
   test('UI-814: back from a card\'s legend page, another club\'s Squad shows its list as it was left: sort, panel and scroll', async () => {

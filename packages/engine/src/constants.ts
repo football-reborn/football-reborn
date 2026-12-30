@@ -1155,9 +1155,10 @@ export const WM280 = { popularityPerPlace: 25, title: 1.5, top3: 3.5, cupSemi: 2
 export const WM281 = { start: 160, carry: 0.5, formDecay: 0.8, results: 12, placeBelow: 3, placeAbove: 2, placeAboveCap: 5, fans: 100, budget: 20, wages: 10, slope: 1.5 } as const
 /**
  * WM-282: sacking during the season. A manager is protected for `protect` league matches; the threshold is `threshold`
- * less (reputation − popularity) / `patience`, clamped `low`…`high`; the sacking chance is `peak` × ((T − C) / T)² below it.
+ * less (reputation − popularity) / `patience`, clamped `low`…`high`; the sacking chance is `peak` × ((T − C) / T)² below it, times
+ * 1 − points / `safePoints` over the club's last `recent` league matches, and 0 after a league win.
  */
-export const WM282 = { protect: 10, threshold: 130, patience: 4, low: 90, high: 160, peak: 2.5 } as const
+export const WM282 = { protect: 10, threshold: 130, patience: 4, low: 90, high: 160, peak: 2.5, recent: 5, safePoints: 10 } as const
 /**
  * WM-283: the season-end review. Confidence moves `met` for an objective met, `met` + `beaten` a level beaten and −`missed`
  * a level missed, or `titleClose` for a miss of 1 against the title; `cupMet` for a cup objective met, −`cupMissed` for one missed, −`money` for each money objective missed. The

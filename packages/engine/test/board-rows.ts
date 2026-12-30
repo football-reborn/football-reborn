@@ -11,7 +11,7 @@ import {
   careerWorld, clubManager, clubStrength, createCareer, decodeWorld, divisionOf, divisionTier, drawOffers, encodeWorld, enterSummary,
   expectedPoints, fixtureList, freeCoaches, generateWorld, hasSecunda, harnessUserClub, leagueDivisions, leagueObjective, leagueOf, levelReached,
   managerReputation, managersOf, matchdayLineups, nextMatchday, objectivePlace, openSession, openingLineups, payMerit, paySponsorBonuses, pendingDecisions,
-  finalTables, recordSeason, reviewBoards, reviewChance, reviewDelta, rollover, runQuery, sack, sackChance, sackThreshold, seasonEndPopularity, setObjectives, standings,
+  finalTables, recordSeason, reviewBoards, reviewChance, reviewDelta, rollover, runQuery, sack, sackChance, recentShare, sackThreshold, seasonEndPopularity, setObjectives, standings,
   startReputation, startSeason, startYouthDraft, stream, teamPhases, ticketForm, trophyPopularity, wageRoomK,
   worldHash, cupObjective, cupStage,
   type BoardReview, type ClubId, type CoachId, type Command, type DnaId, type EngineEvent, type FixtureIndex, type MatchResult, type PackIndex, type SeasonRecord, type Session, type World,
@@ -584,6 +584,30 @@ export function brd006(): void {
     }
   }
   assert.ok(sacked, 'the target club is sacked within 37 matchdays')
+}
+
+/** BRD-038: the last league results in WM-282's chance: none after a win, less with every point of the last five. */
+export function brd038(): void {
+  for (const [recent, want] of [[[0, 0, 0, 0, 0], 1], [[0], 1], [[3, 1, 1, 0, 0], 0.5], [[3, 3, 3, 1, 0], 0], [[3, 3, 3, 3, 1], 0], [[0, 0, 0, 0, 3], 0], [[1, 1, 1, 1, 1], 0.5]] as const) {
+    assert.equal(recentShare(recent), want, `points ${recent.join(' ')}`)
+  }
+  // one AI club at confidence 0 throughout: it loses, but wins every matchday from 10 to 20, and is judged again from 21
+  const s = fourCareer()
+  const { world } = s
+  const target = clubsOf(world).find((k) => k !== world.userClubId && managerAt(world, k) !== null)!
+  const manager = managerAt(world, target)!.id
+  const orderOf = (d: number): ClubId[] => [...world.divisions[d].clubIds]
+  let left: number | null = null
+  for (let md = 1; md <= 37 && left === null; md++) {
+    const b = boardOf(world, target)!
+    b.confidence = 0
+    b.base = 0
+    b.form = -1000
+    setMatchday(s, md, orderOf, { club: target, lose: md < 10 || md > 20 })
+    if (boardsAfterMatchday(s, md).some((e) => e.type === 'manager-sacked' && e.clubId === target)) left = md
+    if (md <= 20) assert.equal(managerAt(world, target)!.id, manager, `matchday ${md}: the manager stays`)
+  }
+  assert.ok(left !== null && left > 21, `sacked once the points of the wins are behind him, on matchday ${left}`)
 }
 
 export function brd007(): void {
@@ -1821,6 +1845,12 @@ export function brd026(): void {
       b.confidence = 0
       b.base = 0
       b.matches = WM282.protect
+      // WM-282 weighs the last league results: his club's become defeats
+      const d = divisionOf(s.world, club), results = s.world.seasonState.divisions[d].results
+      for (const f of fixtureList(s.world, d)) {
+        const r = results[f.index]
+        if (r && (f.homeId === club || f.awayId === club)) results[f.index] = { ...r, homeGoals: f.homeId === club ? 0 : 1, awayGoals: f.homeId === club ? 1 : 0 }
+      }
       date = p.date
       const events = ok(s, { type: 'play-cup-day' })
       if (events.some((e) => e.type === 'manager-sacked' && e.clubId === club && e.coachId === null)) { sacked = true; break }
@@ -2316,4 +2346,4 @@ export function brd037(): void {
   assert.equal(boardOf(world, other)!.review?.confidence, 75)
 }
 
-export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031, brd032, brd033, brd034, brd035, brd036, brd037 }
+export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031, brd032, brd033, brd034, brd035, brd036, brd037, brd038 }

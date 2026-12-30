@@ -1834,7 +1834,7 @@ export const pl: Partial<Record<Key | FewKey, string>> = {
   'terms.offer': 'Oferta',
   'terms.counter': 'Kontroferta',
   'terms.accept': 'Przyjmij {terms}',
-  'terms.walk-away': 'Zakończ',
+  'terms.walk-away': 'Zerwij rozmowy',
   'terms.withdraw': 'Wycofaj ofertę',
   'terms.waiting': 'Odpowie w następnym dniu okna.',
   'terms.waiting-matchday': 'Odpowie, gdy zostanie rozegrana następna kolejka.',

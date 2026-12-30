@@ -19,7 +19,7 @@ export type Screen =
   | { name: 'draft' }
   | { name: 'home' }
   | { name: 'board' }                           // WM-280, WM-281: the user's board, opened from Home's Board confidence row
-  | { name: 'squad'; clubId?: number }          // the user's squad from the tab; another club's from Home's next fixture
+  | { name: 'squad'; clubId?: number; fromCard?: number }   // the user's squad from the tab; another club's from Home's next fixture; from a card, Back reopens it
   | { name: 'tactics' }
   | { name: 'league'; open?: CompetitionOpen }  // Table, Fixtures and Top scorers; Competitions, opened on a section or a cup
   | { name: 'matchday-result'; matchday: number }   // the summary of the user's league match

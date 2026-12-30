@@ -87,6 +87,22 @@ export function sackChance(confidence: number, threshold: number): number {
   return confidence < threshold ? WM282.peak * pow((threshold - confidence) / threshold, 2) : 0
 }
 
+/** WM-282: the share of the sacking chance the club's last league results leave, `recent` their points, the last one last. */
+export function recentShare(recent: readonly number[]): number {
+  if (recent.at(-1) === 3) return 0
+  return Math.max(0, 1 - recent.reduce((t, p) => t + p, 0) / WM282.safePoints)
+}
+
+/** the points of `k`'s last WM282.recent league matches up to `matchday`, the last one last. */
+function recentPoints(world: World, d: number, k: ClubId, matchday: number): number[] {
+  const results = world.seasonState.divisions[d].results
+  return fixtureList(world, d).filter((f) => f.matchday <= matchday && results[f.index] && (f.homeId === k || f.awayId === k))
+    .sort((a, b) => a.matchday - b.matchday).slice(-WM282.recent).map((f) => {
+      const r = results[f.index]!, own = f.homeId === k ? r.homeGoals : r.awayGoals, opp = f.homeId === k ? r.awayGoals : r.homeGoals
+      return own > opp ? 3 : own === opp ? 1 : 0
+    })
+}
+
 /** WM-283: the confidence change at the season review; a miss of 1 against the title costs only `titleClose`. */
 export function reviewDelta(miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: ObjectiveLevel): number {
   let d = miss === 0 ? WM283.met
@@ -277,7 +293,7 @@ export function boardsAfterMatchday(session: Session, matchday: number): EngineE
       if (k === world.userClubId && session.boardKeepsUser) continue   // a test career whose board keeps the user
       const threshold = sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
       const draw = stream(world.seed, 'board-sack', world.season, matchday, k).next()
-      if (draw < sackChance(b.confidence, threshold)) events.push(...sack(session, k, matchday, termReasons(b.terms)))
+      if (draw < sackChance(b.confidence, threshold) * recentShare(recentPoints(world, d, k, matchday))) events.push(...sack(session, k, matchday, termReasons(b.terms)))
     }
   })
   events.push(...benchRound(session, 'm' + matchday, { user: true }))

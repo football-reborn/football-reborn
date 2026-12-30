@@ -1876,7 +1876,7 @@ export const nl: Partial<Record<Key, string>> = {
   'terms.offer': 'Bied',
   'terms.counter': 'Tegenbod',
   'terms.accept': 'Accepteer {terms}',
-  'terms.walk-away': 'Stop',
+  'terms.walk-away': 'Stop gesprekken',
   'terms.withdraw': 'Trek bod in',
   'terms.waiting': 'Hij antwoordt op de volgende transferdag.',
   'terms.waiting-matchday': 'Hij antwoordt als de volgende speelronde is gespeeld.',

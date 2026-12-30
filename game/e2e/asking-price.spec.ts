@@ -409,6 +409,7 @@ test.describe('the asking price of a listed clone, on the phone and the MatePad'
     await expect(p.getByTestId('home-phase')).toContainText(en['phase.summer-window'].split('{day}')[0].trim())
     const card = decision.first()
     await card.scrollIntoViewIfNeeded()
+    await expect(card.getByTestId('deal-status')).toHaveText(`${en['card.transfer-status']}: ${en['squad.listed']}`)
     const asking = card.getByTestId('deal-asking')
     await expect(asking).toHaveAttribute('data-k', String(askingK))
     await expect(asking).toContainText(en['deal.asking'].replace('{price}', '').trim())

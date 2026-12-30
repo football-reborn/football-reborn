@@ -1776,7 +1776,7 @@ export const pt: Partial<Record<Key, string>> = {
   'terms.offer': 'Propor',
   'terms.counter': 'Contrapor',
   'terms.accept': 'Aceitar {terms}',
-  'terms.walk-away': 'Encerrar',
+  'terms.walk-away': 'Encerrar negociação',
   'terms.withdraw': 'Retirar oferta',
   'terms.waiting': 'À espera da resposta dele no próximo dia da janela.',
   'terms.waiting-matchday': 'À espera da resposta dele, que vem com a próxima rodada.',

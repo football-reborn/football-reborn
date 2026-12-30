@@ -10,6 +10,8 @@
 // break; an academy clone's release discards him (WM-40). The boxes that list him for sale (WM-95) and for loan are on the card's
 // facts (TransferBoxes).
 //
+// His open talks (OwnTalks) stand on the card too, each with the key that opens its sheet.
+//
 // Another club's clone or a free agent: the offer, or the reason none can be made (app/offer.ts); Negotiate once talks are open;
 // nothing for a clone with a pending transfer. WM-245: on a matchday the offer stands too, the deal moving him on the next window's
 // first day. WM-253: from the winter window to the last matchday a clone in his last season may be offered a pre-contract, on the
@@ -44,6 +46,7 @@ import { useSquad } from '../stores/squad.ts'
 import { FEE_K, type CloneId, type LoanStandingKind, type LoanStandingView } from '../worker/protocol.ts'
 import { standingText, defaultAsking } from '../components/card/TransferBoxes.tsx'
 import { Card } from '../components/card/CardBody.tsx'
+import { OwnTalks } from '../components/card/OwnTalks.tsx'
 
 export function PlayerCard({ cloneId }: { cloneId: number }) {
   const close = useCard((s) => s.close)
@@ -56,6 +59,8 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const [renewing, setRenewing] = useState(false)
   const [offering, setOffering] = useState(false)
   const [releasing, setReleasing] = useState(false)
+  // the open talks for the user's own clone whose sheet is open, by negotiation
+  const [ownTalk, setOwnTalk] = useState<number | null>(null)
   const [released, setReleased] = useState(false)
   const [releaseTried, setReleaseTried] = useState(false)
   // ending the user's loan of a loanee at his club, the confirmation and the owner he returns to
@@ -85,6 +90,9 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const { busy, error: failed, command } = useCareer()
   const mode = useNames((s) => s.mode)
   const negotiations = useMarket((s) => s.negotiations)
+  // the open talks for the user's own clone: other clubs' bids and loan offers, and his renewal
+  const ownTalks = (negotiations?.items ?? []).filter((n) => n.cloneId === cloneId && n.status === 'open' && (n.side === 'seller' || n.kind === 'renewal'))
+  const ownTalkOpen = ownTalks.find((n) => n.negotiationId === ownTalk) ?? null
   // the tap draws the card's frame, and its body a task later, so the card a screen read ahead does not render whole inside the tap
   // (P6)
   const body = useStaged(cloneId)
@@ -92,7 +100,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   // the career version the card was last read at: until it is the current one, the held card may be a step behind the engine
   const [readAt, setReadAt] = useState(-2)
   const sheetOpen = useRef(false)
-  sheetOpen.current = renewing || offering || releasing || endingLoan
+  sheetOpen.current = renewing || offering || releasing || endingLoan || ownTalkOpen !== null
   const closeKey = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     refresh(cloneId, version).then(() => setReadAt(version), () => { if (!useSquad.getState().cards.has(cloneId)) setError(true) })
@@ -282,7 +290,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
           <button ref={closeKey} type="button" className="btn btn-back" data-testid="btn-card-close" onClick={close}>{t('app.close')}</button>
         </div>
         <div ref={cardBody} className="card-pop-body">
-          {shown && body && <Card card={shown} lists={lists} />}
+          {shown && body && <Card card={shown} lists={lists} talks={!followed && ownTalks.length > 0 ? <OwnTalks talks={ownTalks} onOpen={setOwnTalk} /> : null} />}
           {error && <p className="m-0" data-testid="card-error">{t('rejection.unknown-clone')}</p>}
         </div>
         {released && <p className="m-0 px-4 py-2" role="status" data-testid="card-released">{t('card.released', { name })}</p>}
@@ -340,6 +348,11 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
           </div>
         )}
       </div>
+      {ownTalkOpen && row && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <NegotiationDialog cloneId={cloneId} name={row.name} marketValueK={row.marketValueK} negotiation={ownTalkOpen} over onClose={() => setOwnTalk(null)} />
+        </div>
+      )}
       {offering && row && (
         <div onClick={(e) => e.stopPropagation()}>
           {talks

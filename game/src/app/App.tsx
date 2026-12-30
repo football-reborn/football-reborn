@@ -371,7 +371,7 @@ export function App() {
       {screen.name === 'draft' && <Draft />}
       {screen.name === 'home' && <Home />}
       {screen.name === 'board' && <Board />}
-      {screen.name === 'squad' && (noClub && screen.clubId == null ? <NoClub tab="squad" /> : <Squad clubId={screen.clubId ?? null} />)}
+      {screen.name === 'squad' && (noClub && screen.clubId == null ? <NoClub tab="squad" /> : <Squad key={screen.clubId ?? 'own'} clubId={screen.clubId ?? null} fromCard={screen.fromCard} />)}
       {screen.name === 'tactics' && (noClub ? <NoClub tab="tactics" /> : <Tactics />)}
       {screen.name === 'league' && <League key={JSON.stringify(screen.open ?? null)} open={screen.open} />}
       {screen.name === 'matchday-result' && <MatchdayResult matchday={screen.matchday} />}

@@ -1,4 +1,4 @@
-// UI-356…UI-359, DEC-99, a card of two bids for one keeper with Accept, Decline and Negotiate on each bid and Decline all under
+// UI-356…UI-359, UI-3461, DEC-99, a card of two bids for one keeper with Accept, Decline and Negotiate on each bid and Decline all under
 // them. A career on seed e2e-1 on an Android phone (360×780, DPR 3, touch): the bench clone one-sale.ts' twoBids finds, listed from
 // his card on day 1, draws two bids on one window day. The card's head names no club and no bid; each bid row carries its own
 // Accept, Negotiate and Decline, laid out at the phone and the MatePad in landscape (1200×673) and portrait (789×1084); a row's
@@ -107,6 +107,7 @@ test.describe('two bids for one of the user\'s clones, each answered on its own,
     const bids = await bidsOf(group)
     expect(bids).toHaveLength(2)
     const head = group.getByTestId('deal-facts')
+    await expect(head.getByTestId('deal-status')).toHaveText(`${en['card.transfer-status']}: ${en['squad.listed']}`)
     // the first line says how many clubs want him, no club named
     const first = head.getByTestId('deal-direction')
     await expect(first).toHaveAttribute('data-club', '')
@@ -177,6 +178,35 @@ test.describe('two bids for one of the user\'s clones, each answered on its own,
     await p.getByTestId('btn-fee-back').tap()
     await expect(dialog).toHaveCount(0)
     await expect(group).toHaveAttribute('data-count', '2')
+  })
+
+  test('UI-3461: his card lists both bids under Open negotiations, each with its Negotiate, which opens that club\'s talks over the card; Back returns to the card', async () => {
+    const bids = await bidsOf(card())
+    await openOwnSquad(p)
+    await p.getByTestId(`open-card-${sale.cloneId}`).first().tap()
+    const dialog = p.getByTestId('dialog-card')
+    await expect(dialog).toHaveAttribute('data-current', 'true')
+    const talks = dialog.getByTestId('card-talks')
+    await expect(talks.getByRole('heading')).toHaveText(en['market.open'])
+    await expect(talks.getByTestId('card-talk')).toHaveCount(2)
+    await shots(p, 'card-talks', dialog)
+    await shots(p, 'card-talks-list', talks)
+    for (const bid of bids) {
+      const talk = talks.locator(`[data-negotiation="${bid.id}"]`)
+      await expect(talk).toContainText(bid.name)
+      const key = talk.getByTestId(`btn-card-talk-${bid.id}`)
+      await key.scrollIntoViewIfNeeded()
+      expect((await box(key)).height).toBeGreaterThanOrEqual(TOUCH_MIN)
+      await key.tap()
+      const sheet = p.getByTestId('negotiation-dialog')
+      await expect(sheet).toHaveAttribute('data-negotiation', String(bid.id))
+      await p.getByTestId('btn-fee-back').tap()
+      await expect(sheet).toHaveCount(0)
+      await expect(dialog).toBeVisible()
+    }
+    await p.getByTestId('btn-card-close').tap()
+    await p.getByTestId('tab-home').tap()
+    await expect(card()).toHaveAttribute('data-count', '2')
   })
 
   test('UI-356: Decline on the best bid\'s row ends that bid alone; the other club\'s bid stays as his one decision, its talks open', async () => {

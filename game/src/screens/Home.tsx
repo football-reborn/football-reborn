@@ -272,7 +272,7 @@ export function Home() {
       ['board', t('home.board'), (
         <>
           <button
-            type="button" className="btn-text" data-testid="btn-open-board" data-confidence={board.confidenceOutOf100}
+            type="button" className="btn-text name-link" data-testid="btn-open-board" data-confidence={board.confidenceOutOf100}
             aria-label={confidenceText(board.confidenceOutOf100).label} onClick={() => push({ name: 'board' })}
           >{confidenceText(board.confidenceOutOf100).text}</button>
           {board.worried && <span className="block text-muted" data-testid="home-board-worried">{t('home.board-worried')}</span>}
