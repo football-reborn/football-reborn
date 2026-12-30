@@ -39,6 +39,13 @@ export function affordableFirst<R extends CloneRowView>(rows: readonly R[], room
   const tier = (r: R): number => (r.at && r.mainPosition !== r.at.slot ? 2 : 0) + (r.marketValueK <= roomK ? 0 : 1)
   return rows.map((r, i) => ({ r, i, t: tier(r) })).sort((a, b) => a.t - b.t || a.i - b.i).map((x) => x.r)
 }
+/** rows within `roomK` (a value equal to it counts as within) first, then those over it; each group keeps the input order. */
+export function withinFirst<R extends CloneRowView>(rows: readonly R[], roomK: number): R[] {
+  const within: R[] = []
+  const over: R[] = []
+  for (const r of rows) (r.marketValueK <= roomK ? within : over).push(r)
+  return [...within, ...over]
+}
 /** the fit's rank in the ascending position sort: main-position rows first, then band 4 down to 1. */
 const fitRank = (r: CloneRowView): number => (r.at ? (r.mainPosition === r.at.slot ? 0 : 5 - r.at.band) : 5)
 

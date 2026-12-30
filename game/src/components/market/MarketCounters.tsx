@@ -50,13 +50,13 @@ export function MarketCounters({ view, wageRoomK }: { view: MarketView | null; w
               {c.committedK > 0 && <span className="t-label text-muted" data-testid="market-committed" data-k={c.committedK}> ({t('money.committed')} <Money k={c.committedK} />)</span>}
             </dd>
           </div>
+          <div><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0" data-testid="market-wage-bill" data-k={seasonK(c.wageBillK)}><Money k={seasonK(c.wageBillK)} /></dd></div>
           {/* the row stands from the first frame, its amount empty until the finances are read, so the tabs under it never move */}
           <div>
             <dt className="t-label text-muted">{t('finances.wage-room')}</dt>
             {wageRoomK === null ? <dd className="invisible m-0" aria-hidden="true"><Money k={0} /></dd>
               : <dd className={`m-0${wageRoomK < 0 ? ' text-danger' : ''}`} data-testid="market-wage-room" data-k={wageRoomK}><Money k={wageRoomK} /></dd>}
           </div>
-          <div><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0" data-testid="market-wage-bill" data-k={seasonK(c.wageBillK)}><Money k={seasonK(c.wageBillK)} /></dd></div>
           <div>
             <dt className="t-label text-muted">{t('market.squad')}</dt>
             <dd className="m-0" data-testid="market-squad" data-count={c.squad} data-joining={c.pendingArrivals}>

@@ -33,7 +33,7 @@ function expectedLists(w: World, key: IssueKey | undefined): Map<number, number[
   else if (key.kind === 'matchday' && key.matchday === WM91.winterAfterMatchday) seasons = [w.season, w.season + 1]
   for (const s of seasons) {
     const ids = Object.values(w.clones)
-      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === w.userClubId && c.contract && !c.contract.academy && c.contract.renewalWageK === undefined && c.contract.untilSeason === s)
+      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === w.userClubId && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === s)
       .map((c) => c.id).sort((a, b) => a - b)
     if (ids.length) out.set(s, ids)
   }
@@ -117,7 +117,7 @@ export function auditCareer(
         for (const row of contracts.rows) {
           const c = w.clones[row.row.cloneId as CloneId]
           if (!c) continue
-          const want = !!c.contract && !c.contract.academy && c.contract.untilSeason === w.season
+          const want = !!c.contract && c.contract.untilSeason === w.season
           if (row.lastSeason !== want) fail('d-contracts', `${what} s${w.season} clone ${c.id} lastSeason ${row.lastSeason} want ${want}`)
           const end = c.contract?.untilSeason ?? null
           if (row.row.contractEnd !== end) fail('d-contracts', `${what} s${w.season} clone ${c.id} contractEnd ${row.row.contractEnd} want ${end}`)

@@ -10,7 +10,7 @@ export function openReport(world: World): void {
 }
 
 type ReportLineInput = Pick<ManagerReportLine, 'kind' | 'cloneId'>
-  & Partial<Pick<ManagerReportLine, 'clubId' | 'outcome' | 'offerK' | 'askK' | 'feeK' | 'wageK' | 'years' | 'joins' | 'share'>>
+  & Partial<Pick<ManagerReportLine, 'clubId' | 'outcome' | 'offerK' | 'askK' | 'feeK' | 'wageK' | 'years' | 'joins' | 'share' | 'refusal'>>
 
 /** WM-259: one line of the run's report; nullable fields default to null and the outcome to `done`; a loan's `share` is kept only when given. */
 export function reportLine(session: Session, line: ReportLineInput): void {
@@ -22,6 +22,7 @@ export function reportLine(session: Session, line: ReportLineInput): void {
   }
   if (line.joins) out.joins = { window: line.joins.window, season: line.joins.season }
   if (line.share !== undefined) out.share = line.share
+  if (line.refusal !== undefined) out.refusal = line.refusal
   report.lines.push(out)
 }
 
@@ -83,5 +84,6 @@ export function reportTalks(session: Session, n: Negotiation, agreed?: ReportAgr
   reportLine(session, {
     kind, cloneId: n.cloneId, clubId, outcome, offerK, askK, feeK,
     ...(agreed ? { wageK: agreed.wageK, years: agreed.years } : {}), ...(joins ? { joins } : {}),
+    ...(n.kind === 'renewal' && n.refusal ? { refusal: n.refusal } : {}),
   })
 }

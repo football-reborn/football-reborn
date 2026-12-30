@@ -57,7 +57,7 @@ function expiring(s: Session, n: number) {
   const mine = Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && !c.contract.academy).sort((a, b) => a.id - b.id)
   for (const c of mine.filter((x) => x.contract!.untilSeason > s.world.season).slice(0, Math.max(0, n - ending(s).length))) c.contract!.untilSeason = s.world.season
 }
-const ending = (s: Session) => Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && !c.contract.academy && c.contract.untilSeason === s.world.season)
+const ending = (s: Session) => Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && c.contract.untilSeason === s.world.season)
 
 // a contract in its last season is never a decision; renewal talks open on any window day or matchday.
 test('a contract in its last season is no decision; the window day and the matchday move on, and let-go is no command', () => {
@@ -163,7 +163,7 @@ test('the renewal notice is in the market section of summer day 1 and of the iss
   const s = summer('g16j-notice')
   const notices = () => (s.world.press?.issues ?? []).flatMap((i) => i.sections.flatMap((x) => x.items.map((it) => ({ key: i.key, section: x.id, it }))))
     .filter((x) => x.it.kind === 'contracts-ending')
-  const byRole = (season: number) => ending(s).concat(Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && !c.contract.academy && c.contract.untilSeason === season && season !== s.world.season))
+  const byRole = (season: number) => ending(s).concat(Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && c.contract.untilSeason === season && season !== s.world.season))
     .filter((c) => c.contract!.untilSeason === season && c.contract!.renewalWageK === undefined)
     .sort((a, b) => 'PDMF'.indexOf(a.role) - 'PDMF'.indexOf(b.role) || a.id - b.id).map((c) => c.id)
   const first = notices()

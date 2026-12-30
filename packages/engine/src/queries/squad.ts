@@ -210,7 +210,7 @@ function contractsQuery(_q: Asked<'contracts'>, { world, user, ctx }: Ask): View
   if (user === null) return reject('no-club')
   const clones = clubClones(world, user).sort((a, b) => (a.contract?.untilSeason ?? 0) - (b.contract?.untilSeason ?? 0) || byName(a.name, b.name))
   const rows = clones.map((c) => {
-    const last = !c.contract?.academy && c.contract?.untilSeason === world.season
+    const last = c.contract?.untilSeason === world.season
     const d = last ? ctx.market().demand(c.id) : null
     return { row: rowView(ctx, c), lastSeason: last, demandWageK: d?.wageK ?? null, demandYears: d?.years ?? null, renewalWageK: c.contract?.renewalWageK ?? null }
   })

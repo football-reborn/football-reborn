@@ -9,7 +9,7 @@ import {
 } from './ai/market.ts'
 import { clonesOfClub, clubIdsOf } from './club-index.ts'
 import { managersOf } from './coach.ts'
-import { WM34, WM39, WM41, WM91, WM97, WM99, WM109, WM110, WM253, WM271, WM272, WM273, WM310 } from './constants.ts'
+import { WM34, WM39, WM41, WM91, WM97, WM98, WM99, WM109, WM110, WM253, WM271, WM272, WM273, WM310 } from './constants.ts'
 import { ambitionZ, demand, newsItem, publishNews, releaseKeepsSquad, saleKeepsSquad } from './contracts.ts'
 import type { Derived } from './derived.ts'
 import type { EngineEvent } from './events.ts'
@@ -163,11 +163,29 @@ export function closeRivals(session: Session, n: Negotiation, day: number): Engi
   })
 }
 /**
- * WM-98: club `buyerId`'s renewal with `cloneId` ended without agreement in this period of talks (a window, or one
- * matchday outside the windows), so it is not opened again before the next.
+ * WM-98: a closed renewal `n` bars its club from opening another with its clone now: outside a window it bars until the next
+ * matchday's talks drop it; in a window it bars for WM98.retryDays days after the day it ended, a refusal as unsettled for the
+ * whole window, and a save's closed renewal with no `endedDay` for the whole window.
  */
+export function renewalBlocked(world: World, n: Negotiation): boolean {
+  if (n.kind !== 'renewal' || n.status !== 'closed') return false
+  const p = windowPhase(world)
+  if (!p) return true
+  if (n.end === 'refused' && n.refusal === 'place') return true
+  return n.endedDay === undefined || p.day < n.endedDay + WM98.retryDays
+}
+/** WM-98: club `buyerId`'s highest-id closed renewal with `cloneId` that bars another now, else null. */
+export function renewalEnding(world: World, buyerId: ClubId, cloneId: CloneId): Negotiation | null {
+  let found: Negotiation | null = null
+  for (const n of negotiations(world)) {
+    if (n.kind === 'renewal' && n.status === 'closed' && n.buyerId === buyerId && n.cloneId === cloneId && renewalBlocked(world, n)
+      && (found === null || n.id > found.id)) found = n
+  }
+  return found
+}
+/** WM-98: club `buyerId`'s renewal with `cloneId` ended without agreement and bars another now. */
 export const renewalEnded = (world: World, buyerId: ClubId, cloneId: CloneId): boolean =>
-  negotiations(world).some((n) => n.kind === 'renewal' && n.status === 'closed' && n.buyerId === buyerId && n.cloneId === cloneId)
+  renewalEnding(world, buyerId, cloneId) !== null
 /** WM-253: club `buyerId`'s pre-contract with `cloneId` ended without agreement in this window, or since the last one. */
 export const preContractEnded = (world: World, buyerId: ClubId, cloneId: CloneId): boolean =>
   negotiations(world).some((n) => n.kind === 'pre-contract' && n.status === 'closed' && n.buyerId === buyerId && n.cloneId === cloneId)
@@ -190,7 +208,7 @@ export function renewable(world: World, k: ClubId): Clone[] {
   if (!talksPeriod(world)) return []
   // WM-98, WM-253: another club's pre-contract talks leave his renewal open, none waiting for a place
   const taken = new Set(negotiations(world)
-    .filter((n) => (n.kind === 'renewal' && n.buyerId === k && n.status === 'closed') || (n.status === 'open' && (n.kind !== 'pre-contract' || n.waiting))).map((n) => n.cloneId))
+    .filter((n) => (n.kind === 'renewal' && n.buyerId === k && n.status === 'closed' && renewalBlocked(world, n)) || (n.status === 'open' && (n.kind !== 'pre-contract' || n.waiting))).map((n) => n.cloneId))
   for (const p of pendingTransfers(world)) taken.add(p.cloneId)   // a clone pending out renews no more
   return Object.values(world.clones)
     .filter((c) => ownerOf(c) === k && c.contract && renewableContract(world, c.contract) && !taken.has(c.id))
@@ -358,9 +376,10 @@ const closedTalks = new WeakMap<EngineEvent, Negotiation>()
 /** the talks ended by `e`, undefined on any other event. */
 export const closedTalk = (e: EngineEvent): Negotiation | undefined => closedTalks.get(e)
 
-export function close(n: Negotiation, end: NegotiationEnd): EngineEvent[] {
+export function close(n: Negotiation, end: NegotiationEnd, endedDay?: number): EngineEvent[] {
   n.status = 'closed'
   n.end = end
+  if (n.kind === 'renewal' && endedDay !== undefined) n.endedDay = endedDay
   const event = updated(n, 'closed')
   closedTalks.set(event, n)
   return [event]
@@ -376,7 +395,8 @@ export function close(n: Negotiation, end: NegotiationEnd): EngineEvent[] {
 export function ended(session: Session, n: Negotiation, end: NegotiationEnd, day: number, share?: LoanShare): EngineEvent[] {
   const { world } = session
   if (end === 'refused' && n.kind === 'pre-contract') n.refusal ??= 'place'   // WM-253: the club's signed pre-contracts left him no room
-  const events = close(n, end)
+  if (end === 'refused' && n.kind === 'renewal') n.refusal ??= 'place'   // WM-97: an unsettled clone refuses to renew for his place
+  const events = close(n, end, windowPhase(world) !== null ? day : undefined)
   reportTalks(session, n, undefined, share)   // WM-259, WM-259, WM-276: the user's own talks, listed when they end
   answered(session, n, 'ended', day, undefined, share)   // an end of the user's purchase or signing talks
   const user = world.userClubId
@@ -473,14 +493,17 @@ function openTerms(world: World, d: Derived, n: Negotiation, deadline: boolean, 
   const dem = demand(world, d, n.cloneId), draws = negotiationDraws(world, n.buyerId, n.cloneId), z = ambitionZ(c)
   const place = n.kind === 'renewal' ? (placeAt(d, memo, ownerOf(c)!, c) === 2 ? 'starter' : 'reserve') : null
   let rw = reservationWage(dem.wageK, draws.u) * floorFactor(ageOf(c, world.season), z, place), leastPct: number = WM97.leastPct
-  if (n.kind === 'renewal' && c.contract && !c.contract.academy) {
-    const W = c.contract.wageK
-    if (dem.wageK > W && rw > W) {
-      let share = c.contract.untilSeason === world.season ? WM97.raise.lastSeason : WM97.raise.later
-      if (z > WM97.ambZ) share *= 0.5
-      rw -= share * (rw - W)
-      leastPct = WM97.walkPct
-      n.hidden.leastPct = leastPct
+  if (n.kind === 'renewal' && c.contract) {
+    if (c.contract.academy) rw *= WM97.firstContract   // WM-97: a youth agreement's first contract
+    else {
+      const W = c.contract.wageK
+      if (dem.wageK > W && rw > W) {
+        let share = c.contract.untilSeason === world.season ? WM97.raise.lastSeason : WM97.raise.later
+        if (z > WM97.ambZ) share *= 0.5
+        rw -= share * (rw - W)
+        leastPct = WM97.walkPct
+        n.hidden.leastPct = leastPct
+      }
     }
   }
   if (n.kind !== 'renewal') {
@@ -869,6 +892,8 @@ export function stepNegotiation(session: Session, n: Negotiation, deadline: bool
 export function aiRenewals(session: Session, clubId: ClubId, memo: MarketDay = memoOf(session)): EngineEvent[] {
   // WM-111, WM-253: another club's pre-contract talks leave the clone's renewal open, none waiting for a place
   const talks = new Set(negotiations(session.world).filter((n) => n.status === 'open' && (n.kind !== 'pre-contract' || n.waiting)).map((n) => n.cloneId))
+  // WM-98: a renewal that ended and still bars this club is not opened again
+  for (const n of negotiations(session.world)) if (n.kind === 'renewal' && n.status === 'closed' && n.buyerId === clubId && renewalBlocked(session.world, n)) talks.add(n.cloneId)
   for (const p of pendingTransfers(session.world)) talks.add(p.cloneId)
   return renewalsDue(session.world, session.derived, clubId, memo, talks)
     .flatMap((c) => openNegotiation(session, clubId, c.id, null, { limitK: null, need: { kind: 'renewal' } }, memo))

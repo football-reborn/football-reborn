@@ -165,7 +165,7 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
       return (WM270.shares as readonly unknown[]).includes(share) && (share as number) > loan.offer ? share as LoanShare : null
     }
     if (side === 'seller') {
-      if (cmd.type === 'walk-away') return { plan: () => close(n, 'rejected') }
+      if (cmd.type === 'walk-away') return { plan: () => close(n, 'rejected', p ? period.day : undefined) }
       if (cmd.type === 'accept') return answer(() => agreeLoan(step(), n, loan.offer))
       const share = shareOf()
       if (share === null) return reject('invalid-amount')
@@ -175,7 +175,7 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
         return [updated(n, 'countered')]
       })
     }
-    if (cmd.type === 'walk-away') return { plan: () => close(n, 'walked-away') }
+    if (cmd.type === 'walk-away') return { plan: () => close(n, 'walked-away', p ? period.day : undefined) }
     const share: LoanShare | null = cmd.type === 'accept' ? loan.counter : shareOf()
     if (share === null) return reject('invalid-amount')
     const why = loanCheck(world, n, share)
@@ -189,7 +189,7 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
     })
   }
   if (side === 'seller') {
-    if (cmd.type === 'walk-away') return { plan: () => close(n, 'rejected') }
+    if (cmd.type === 'walk-away') return { plan: () => close(n, 'rejected', p ? period.day : undefined) }
     if (cmd.type === 'accept') return answer(() => agreeFee(step(), n, n.fee!.offerK, true))
     const feeK = cmd.feeK
     if (!inRange(feeK, WM99.fee)) return reject('invalid-amount')
@@ -199,7 +199,7 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
       return [updated(n, 'countered')]
     })
   }
-  if (cmd.type === 'walk-away') return { plan: () => close(n, 'walked-away') }
+  if (cmd.type === 'walk-away') return { plan: () => close(n, 'walked-away', p ? period.day : undefined) }
   const agreedK = n.fee?.agreedK ?? 0
   const checked = (wageK: number | null, feeK: number, plan: () => EngineEvent[]): Rejection | Plan => {
     const why = dealCheck(world, derived, n, wageK, feeK)

@@ -313,7 +313,7 @@ const negotiation = obj<Negotiation>({
   hidden: obj<Negotiation['hidden']>({
     reservationK: nullable(num), reservationWageK: nullable(num), limitK: nullable(num), need: nullable(marketNeed), score: opt(num), leastPct: opt(num), notForSale: opt(yes), floorK: opt(num),
   }),
-  refusal: opt(refusal), deadlineAnswers: opt(obj<NonNullable<Negotiation['deadlineAnswers']>>({ buyer: nat, other: nat })),
+  refusal: opt(refusal), endedDay: opt(nat), deadlineAnswers: opt(obj<NonNullable<Negotiation['deadlineAnswers']>>({ buyer: nat, other: nat })),
   openedOnMatchday: opt(yes), waiting: opt(obj<NonNullable<Negotiation['waiting']>>({ wageK: nnum, years: nat, place: opt(pos), share: opt(loanShare) })),
 })
 const pendingWindow = obj<PendingWindow>({ window: oneOf('winter', 'summer'), season: int })
@@ -414,7 +414,7 @@ const managerReportLine = obj<ManagerReportLine>({
   kind: oneOf('bid', 'renewal', 'purchase', 'signing', 'pre-contract', 'youth', 'squad-signing', 'promoted', 'released', 'forced-sale', 'loan-out', 'loan-in'),
   cloneId: nat, clubId: nullable(nat), outcome: oneOf('done', 'refused', 'no-deal', 'fell-through'),
   offerK: nullable(nnum), askK: nullable(nnum), feeK: nullable(nnum), wageK: nullable(nnum), years: nullable(pos), joins: opt(pendingWindow),
-  share: opt(loanShare),   // WM-259, WM-276: a loan line's share of the wage the borrower pays
+  share: opt(loanShare), refusal: opt(refusal),   // WM-259, WM-276: a loan line's share; a renewal line's refusal reason
 })
 const managerReport = obj<ManagerReport>({ season: pos, matches: nat, lines: arr(managerReportLine) })
 // WM-24: the user's lineup fills; a clone who left may be gone, so none is checked against the world.

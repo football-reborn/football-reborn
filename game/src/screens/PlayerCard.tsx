@@ -5,9 +5,10 @@
 // This file holds the popup, its state and the foot's keys: an even grid at the foot of the card, clear of the phone's system bar,
 // deal keys first and Release last, each refusal under its key.
 //
-// The user's clone: Renew contract when a renewal can extend his contract (the terms sheet); in a window Release, with WM-88's cost
-// and a confirmation, or the minimum it would break; an academy clone's release discards him (WM-40). The boxes that list him for
-// sale (WM-95) and for loan are on the card's facts (TransferBoxes).
+// The user's clone: Renew contract when a renewal can extend his contract (the terms sheet); after a failed renewal a line names why
+// Renew is missing and when it opens again (WM-98). In a window Release, with WM-88's cost and a confirmation, or the minimum it would
+// break; an academy clone's release discards him (WM-40). The boxes that list him for sale (WM-95) and for loan are on the card's
+// facts (TransferBoxes).
 //
 // Another club's clone or a free agent: the offer, or the reason none can be made (app/offer.ts); Negotiate once talks are open;
 // nothing for a clone with a pending transfer. WM-245: on a matchday the offer stands too, the deal moving him on the next window's
@@ -29,7 +30,7 @@ import { MARK, withNode } from '../components/DealFacts.tsx'
 import { Money } from '../components/Money.tsx'
 import { NextSeasonNote } from '../components/NextSeasonNote.tsx'
 import { useStaged } from '../components/staged.ts'
-import { buyerTalks, offerBlock, offerBlockText, signingJoins } from '../app/offer.ts'
+import { buyerTalks, offerBlock, offerBlockText, renewalBlockText, signingJoins } from '../app/offer.ts'
 import { request } from '../app/engine.ts'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
@@ -194,6 +195,10 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const loanOpen = buyable && !inDraft && talks === null && held?.loanOffer?.refusal === null
   const offerKey = canOffer || preContract !== null || (loanOpen && blocked !== null && blocked !== 'no-club')
   const next = other && !inDraft && pending === null && row?.clubId !== null && held?.talks?.nextSeason === true
+  // WM-98: a renewal that ended and still bars, shown when no Renew key and no open talks with him
+  const renewalBlock = held?.renewalBlock ?? null
+  const openWithHim = (negotiations?.items ?? []).some((n) => n.cloneId === cloneId && n.status === 'open')
+  const renewalBlockShown = renewalBlock !== null && renewal === null && !openWithHim
   const name = row ? cloneNameText(row.name, mode) : ''
   // WM-310: the price form, its input's value in millions and the price it would send
   const priceText = priceInput.trim()
@@ -283,7 +288,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
         {released && <p className="m-0 px-4 py-2" role="status" data-testid="card-released">{t('card.released', { name })}</p>}
         {loanEnded !== null && <p className="m-0 px-4 py-2" role="status" data-testid="card-loan-ended">{t('card.loan-ended', { name, owner: loanEnded })}</p>}
         {takenBy !== null && <p className="m-0 px-4 py-2 font-semibold" role="status" data-testid="card-taken">{t('draft.taken-by', { club: takenBy })}</p>}
-        {!followed && (renewal || offerKey || release || endLoanShown || blocked || candidate || next) && (
+        {!followed && (renewal || offerKey || release || endLoanShown || blocked || candidate || next || renewalBlockShown) && (
           <div className="card-pop-foot" data-testid="card-actions">
             {next && <NextSeasonNote testId="card-next-season" loaned={ownLoanee} />}
             {blocked && career && (
@@ -292,6 +297,11 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
             {signingWindow && (
               <p className="m-0" data-testid="card-signing-joins" data-window={signingWindow.window}>
                 {t(`signing.joins.${signingWindow.window}` as Key)}
+              </p>
+            )}
+            {renewalBlockShown && renewalBlock && career && (
+              <p className="m-0 text-muted" data-testid="card-renewal-block" data-reason={renewalBlock.reason} data-opens={renewalBlock.opens.kind}>
+                {renewalBlockText(renewalBlock, career.phase, career.season)}
               </p>
             )}
             {(offerKey || renewal || release || endLoanShown || candidate) && (

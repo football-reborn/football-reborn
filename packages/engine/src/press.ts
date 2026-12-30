@@ -47,8 +47,8 @@ export function issueTag(key: IssueKey): string {
 /**
  * WM-98: the renewal notice. The
  * issue of summer day 1 lists the user's clones whose contracts end this season; the issue that opens the winter window (matchday
- * 19's) lists them again with those whose contracts end next season. A youth agreement and a renewal already agreed are left out;
- * an empty list is no item. The Home reads the same lists live, computed from the world, so a later renewal, release or sale
+ * 19's) lists them again with those whose contracts end next season. A renewal already agreed is left out; youth agreements are
+ * included; an empty list is no item. The Home reads the same lists live, computed from the world, so a later renewal, release or sale
  * leaves them at once. A clone on loan counts for his owner, who holds his contract and may renew him.
  */
 export function contractsEnding(world: World, key: IssueKey): NewsItem[] {
@@ -58,7 +58,7 @@ export function contractsEnding(world: World, key: IssueKey): NewsItem[] {
   if (user === null || (!summer && !winter)) return []
   const ending = (season: number): NewsItem[] => {
     const ids = Object.values(world.clones)
-      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === user && c.contract && !c.contract.academy && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
+      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === user && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
       .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id - b.id).map((c) => c.id)
     return ids.length ? [{ kind: 'contracts-ending', untilSeason: season, cloneIds: ids }] : []
   }

@@ -15,7 +15,7 @@ const card = {
   kind: 'clone-card', row, subAttributes: [{ key: 'passing', stars: 4 }], popularity: 2.5, proficiency: [{ slot: 'CMF', level: 4, learned: null }],
   season: { starts: 2, goals: 1, averageRating: 6.5, won: 1, drawn: 1, lost: 0 }, career: { starts: 32, goals: 5, averageRating: 6.8 },
   seasons: [{ season: 1, clubId: 101, starts: 30, goals: 4, averageRating: 6.8 }], dnaId: 7, look: 123456, nationality: 'ITA', renewal: null, release: null, signing: null, listing: null,
-  pending: null, talks: null, preContract: null, transfers: [{ season: 1, window: 'summer', day: 3, fromClubId: 100, toClubId: 101, feeK: 1200 }],
+  pending: null, talks: null, preContract: null, renewalBlock: null, transfers: [{ season: 1, window: 'summer', day: 3, fromClubId: 100, toClubId: 101, feeK: 1200 }],
 }
 
 test('a well-formed row, card and event pass', () => {

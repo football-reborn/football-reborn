@@ -17,6 +17,8 @@ export type TransfersScope = 'club' | 'league' | 'all'
 
 export interface KeptList {
   sort?: TableSort | null
+  /** The Market's tick: clones within the room first; absent is on. */
+  affordable?: boolean
   pane?: string
   /** the Market's Negotiations switch: open talks, the window's ended talks or the season's completed moves. */
   negotiationsView?: 'open' | 'ended' | 'completed'

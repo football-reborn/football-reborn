@@ -54,6 +54,7 @@ function lineText(line: Line, name: string, club: (id: number | null) => string)
       return t('home.report.loan-in.no-deal', { club: club(line.clubId), name })
     case 'renewal':
       if (line.outcome === 'done') return t('home.report.renewal.done', { name, years, wage: wage(line.wageK) })
+      if (line.refusal === 'place') return t('home.report.renewal.refused-place', { name })
       return line.askK !== null && line.offerK !== null && line.askK > line.offerK
         ? t('home.report.renewal.no-deal', { name, ask: wage(line.askK), offer: wage(line.offerK) })
         : t('home.report.renewal.refused', { name })

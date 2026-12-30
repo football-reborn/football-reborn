@@ -746,7 +746,7 @@ test.describe('an offer from the card and from the search on an Android phone at
 
   // Search is the draft's table: sortable, each row's values on one line
   const CATS = ['technical', 'physical', 'mental', 'tactical', 'goalkeeping'] as const
-  test('UI-237: Search lists the clones in the draft\'s table: it opens in the market value\'s order with no head marked, and a tap on a head sorts the whole search and a second the other way; each row leads with the position, the name and the age, the five values on one line under their heads, the club and the value on the line under it, For sale on the name\'s line, no condition, and Offer at the row\'s end; the head line shows the clones\' count and the budget', async () => {
+  test('UI-237: Search lists the clones in the draft\'s table: it opens in the market value\'s order with no head marked; with Affordable first unticked, a tap on a head sorts the whole search and a second the other way; each row leads with the position, the name and the age, the five values on one line under their heads, the club and the value on the line under it, For sale on the name\'s line, no condition, and Offer at the row\'s end; the head line shows the clones\' count and the budget', async () => {
     await toMarket(p)
     await openFilters(p, 'market')
     if (await p.getByTestId('check-market-listed').isChecked()) await listedOnly(p, false)
@@ -794,9 +794,14 @@ test.describe('an offer from the card and from the search on an Android phone at
     expect(await labelsInRows(list().locator('li'), (['technical', 'physical', 'mental', 'tactical'] as const).map((c) => en[`cat.short.${c}`]))).toEqual([])
     const key = (await li.locator('[data-testid^="btn-market-"]').first().boundingBox())!
     expect(key.x).toBeGreaterThanOrEqual((await row.boundingBox())!.x + (await row.boundingBox())!.width - 1)
-    // a tap on Age sorts the whole search, not the page: the first row is the youngest (then the oldest) of every clone, at least as
-    // young (as old) as any on the value order's first page, and the order runs on past the page into the next
+    // with Affordable first unticked, a tap on Age sorts the whole search, not the page: the first row is the youngest (then the
+    // oldest) of every clone, at least as young (as old) as any on the value order's first page, and the order runs on past the page
+    // into the next
     const ages = await read('data-age')
+    const tick = p.getByTestId('check-market-affordable')
+    await expect(tick).toBeChecked()
+    await tick.uncheck()
+    await expect(tick).not.toBeChecked()
     let first: boolean | null = null
     for (let pass = 0; pass < 2; pass++) {
       await head.getByTestId('sort-age').tap()
@@ -959,7 +964,7 @@ test.describe('an offer from the card and from the search on an Android phone at
     await q.context().close()
   })
 
-  test('UI-257: at the phone, Search\'s first frame marks no head and names the affordable order on the count line; a tap on Age marks Age and the order key brings the affordable order back', async () => {
+  test('UI-257: at the phone, Search\'s first frame marks no head and ticks Affordable first on the count line; a tap on Age marks Age and keeps the tick, and unticking clears it with Age still marked', async () => {
     await p.getByTestId('tab-home').tap()
     await expect(p.getByTestId('screen-home')).toBeVisible()
     // the head's state on the first frame that draws it, read before that frame paints
@@ -976,14 +981,18 @@ test.describe('an offer from the card and from the search on an Android phone at
     await p.getByTestId('tab-market').tap()
     await expect.poll(() => p.evaluate(() => (window as unknown as { g13rMark?: string | null }).g13rMark)).toBeNull()
     const head = p.getByTestId('market-head')
-    const order = p.getByTestId('market-order')
-    await expect(order).toHaveAttribute('data-order', 'affordable')
+    const box = p.getByTestId('check-market-affordable')
+    await expect(box).toBeChecked()
+    await expect(p.getByTestId('market-count')).toContainText('Affordable first')
     await head.getByTestId('sort-age').tap()
     await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
-    await expect(order).toHaveAttribute('data-order', 'age')
-    await p.getByTestId('btn-market-order-affordable').tap()
-    await expect(head.locator('[data-testid^="sort-"][aria-pressed="true"]')).toHaveCount(0)
-    await expect(order).toHaveAttribute('data-order', 'affordable')
+    await expect(box).toBeChecked()
+    await box.uncheck()
+    await expect(box).not.toBeChecked()
+    await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
+    await box.check()
+    await expect(box).toBeChecked()
+    await expect(head.getByTestId('sort-age')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('UI-258: at the phone, another club\'s Squad holds no label in the value\'s cell at the end of the numbers\' line and Finances › Contracts none on the line under a row, each one line high; their heads name its fields once; a signed amount reads its sign before the credits glyph', async () => {

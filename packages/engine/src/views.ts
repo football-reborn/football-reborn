@@ -9,7 +9,7 @@ import { shownForLoan } from './ai/loans.ts'
 import type { LoanStandingKind } from './ai/loan-standing.ts'
 import { askingPrice, listingRefusal, loanListingRefusal, marketDay, type MarketDay, type Refusal } from './ai/market.ts'
 import { managersOf } from './coach.ts'
-import { WM18, WM91 } from './constants.ts'
+import { WM18, WM91, WM98 } from './constants.ts'
 import { cupDayMatch } from './cups.ts'
 import type { EngineEvent, RevealLevel } from './events.ts'
 import type { Moment } from './moments.ts'
@@ -18,11 +18,11 @@ import { wageBillK, wagePartK, wageRoomAtK } from './finance.ts'
 import { matchdayOf } from './fixtures.ts'
 import { averageTenths } from './history.ts'
 import { LEAGUE, cardKey } from './lineup.ts'
-import { endLoanCostK } from './loans.ts'
+import { endLoanCostK, ownerOf } from './loans.ts'
 import type { CloneId, ClubId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { SLOTS, learnedLevel, proficiency } from './positions.ts'
-import { checkNegotiationCommand, closedTalk, placeFree } from './negotiation.ts'
+import { checkNegotiationCommand, closedTalk, lastDay, placeFree, renewalEnding, windowPhase } from './negotiation.ts'
 import { committedK, pendingOf } from './pending.ts'
 import { cyrb128 } from './rng.ts'
 import { slotValue } from './strength.ts'
@@ -92,6 +92,7 @@ export interface CloneCardView {
   // WM-274, WM-275, WM-271: another club's clone: whether he is on his club's loan list, and the refusal a loan ask
   // would get now (the engine's rejection code for open-negotiation with loanShare: 0), null when the ask would open; null otherwise
   loanOffer: { listed: boolean; refusal: string | null } | null
+  renewalBlock: RenewalBlockView | null   // WM-98: the user's clone whose renewal ended and still bars, and when it opens again
 }
 /**
  * WM-92, WM-99: what the user sees of the talks for another club's clone or a free agent before an offer:
@@ -352,7 +353,7 @@ export interface MarketView {
 export interface NegotiationView {
   negotiationId: number; kind: NegotiationKind; cloneId: number; name: CloneNameView | null; buyerId: number; sellerId: number | null
   side: 'buyer' | 'seller'; stage: 'fee' | 'terms'; turn: 'buyer' | 'seller' | 'clone'; status: 'open' | 'completed' | 'closed'; end: NegotiationEnd | null
-  refusal: Refusal | null   // WM-97: the clone's main reason when he refused and the talks keep one (a renewal keeps none); else null
+  refusal: Refusal | null   // WM-97: the clone's main reason when he refused (a renewal's unsettled refusal is `place`); else null
   openedDay: number
   // WM-93: rivalK, the best rival offer above this bid at the seller's last counter, else null
   fee: { round: number; offerK: number; counterK: number | null; agreedK: number | null; rivalK: number | null } | null
@@ -502,6 +503,7 @@ export interface ManagerReportLineView {
   wageK: number | null
   years: number | null
   share: number | null
+  refusal: 'place' | 'level' | 'wage' | 'stay' | null   // a renewal line: the clone's main reason when he refused (WM-97)
   joins: PendingWindowView | null
   name: CloneNameView | null
   inWorld: boolean
@@ -525,6 +527,8 @@ export interface AnswerView {
 export interface RumourView { cloneId: number; name: CloneNameView | null; buyerId: number; sellerId: number }
 /** a clone whose renewal talks may open now, with his demand, which the terms sheet starts from (WM-98). */
 export interface RenewalPromptView { cloneId: number; name: CloneNameView; role: Role; demandWageK: number; demandYears: number }
+/** WM-98: why the user's clone's renewal is barred now, and when it opens again: a window day, the next matchday, or after the window. */
+export interface RenewalBlockView { reason: 'place' | 'terms' | 'walked-away'; opens: { kind: 'day'; day: number } | { kind: 'matchday' } | { kind: 'after-window' }; leaves: boolean /* his contract ends this season and no renewal is agreed */ }
 /** §12.9: one item of an issue, resolved; `key` feeds the variant hash and `case` names the template's case. */
 export type NewsItemView =
   | { kind: 'user-match'; key: string; case: 'win' | 'draw' | 'loss' | 'big-win' | 'big-loss'; homeId: number; awayId: number; homeGoals: number; awayGoals: number
@@ -535,7 +539,7 @@ export type NewsItemView =
   | { kind: 'more'; key: string; section: string; count: number }
   | { kind: 'title'; key: string; clubId: number; points: number; matchdaysLeft: number }
   | { kind: 'draft-open' | 'window-open' | 'window-close'; key: string; count: number }
-  | { kind: 'contracts-ending'; key: string; untilSeason: number; clones: { cloneId: number; name: CloneNameView | null }[] }
+  | { kind: 'contracts-ending'; key: string; untilSeason: number; clones: { cloneId: number; name: CloneNameView | null; academy: boolean }[] }
   | { kind: 'injury'; key: string; case: 'match' | 'training' | 'long'; cloneId: number; name: CloneNameView | null; clubId: number; matchdays: number }
   | { kind: 'stars'; key: string; case: 'up' | 'down'; cloneId: number; name: CloneNameView | null; clubId: number | null; age: number
       changes: { category: VisibleCategory; from: number; to: number }[] }
@@ -927,11 +931,15 @@ const SHAPES = {
   'clone-card': {
     kind: 'str', row: '@clone-row', subAttributes: '[]@sub-attribute', proficiency: '[]@slot-level', season: '@season-stats', career: '@career-stats',
     popularity: 'stars', seasons: '[]@card-season', transfers: '[]@card-move', dnaId: 'int', look: 'int', nationality: 'str?', renewal: '@renewal-prompt?', release: '@release?', signing: '@signing?',
-    listing: '@listing?', pending: '@pending-mark?', talks: '@talks-mark?', preContract: '@signing?', loan: '?@card-loan?', loanListing: '?@listing?', loanOffer: '?@loan-offer?',
+    listing: '@listing?', pending: '@pending-mark?', talks: '@talks-mark?', preContract: '@signing?', loan: '?@card-loan?', loanListing: '?@listing?', loanOffer: '?@loan-offer?', renewalBlock: '@renewal-block?',
   },
   'card-loan': { ownerId: 'int', borrowerId: 'int', share: 'int', untilSeason: 'int', endCostK: 'int?', endRefusal: 'str?' },
   'loan-offer': { listed: 'bool', refusal: 'str?' },
   'talks-mark': { others: 'int', agreed: 'bool', bar: 'str?', nextSeason: 'bool' },
+  'renewal-block': { reason: 'str', opens: '|renewal-opens', leaves: 'bool' },
+  'renewal-opens:day': { kind: 'str', day: 'int' },
+  'renewal-opens:matchday': { kind: 'str' },
+  'renewal-opens:after-window': { kind: 'str' },
   'market-talks': { cloneId: 'int', others: 'int', agreed: 'bool', bar: 'str?', nextSeason: 'bool' },
   signing: { demandWageK: 'int', demandYears: 'int' },
   release: { costK: 'int', blocked: 'str?' },
@@ -1023,7 +1031,7 @@ const SHAPES = {
   'manager-report': { season: 'int', matches: 'int', lines: '[]@manager-report-line' },
   'manager-report-line': {
     kind: 'str', cloneId: 'int', clubId: 'int?', outcome: 'str', offerK: 'int?', askK: 'int?', feeK: 'int?', wageK: 'int?', years: 'int?',
-    share: 'int?', joins: '@pending-window?', name: '@clone-name?', inWorld: 'bool',
+    share: 'int?', refusal: 'str?', joins: '@pending-window?', name: '@clone-name?', inWorld: 'bool',
   },
   answer: {
     negotiationId: 'int', kind: 'str', answer: 'str', end: 'str?', refusal: 'str?', cloneId: 'int', name: '@clone-name?', sellerId: 'int?', feeK: 'int',
@@ -1047,7 +1055,7 @@ const SHAPES = {
   'news-item:title': { kind: 'str', key: 'str', clubId: 'int', points: 'int', matchdaysLeft: 'int' },
   'news-item:count': { kind: 'str', key: 'str', count: 'int' },
   'news-item:contracts-ending': { kind: 'str', key: 'str', untilSeason: 'int', clones: '[]@news-clone' },
-  'news-clone': { cloneId: 'int', name: '@clone-name?' },
+  'news-clone': { cloneId: 'int', name: '@clone-name?', academy: 'bool' },
   'news-item:injury': { kind: 'str', key: 'str', case: 'str', cloneId: 'int', name: '@clone-name?', clubId: 'int', matchdays: 'int' },
   'news-item:stars': { kind: 'str', key: 'str', case: 'str', cloneId: 'int', name: '@clone-name?', clubId: 'int?', age: 'int', changes: '[]@news-star-change' },
   'news-item:youth-pick': { kind: 'str', key: 'str', cloneId: 'int', name: '@clone-name?', clubId: 'int', round: 'int', pick: 'int' },
@@ -1204,6 +1212,7 @@ const UNIONS: Record<string, { key: string; cases: Record<string, string> }> = {
     },
   },
   'cup-id': { key: 'kind', cases: { league: 'cup-id:league', continental: 'cup-id:continental' } },
+  'renewal-opens': { key: 'kind', cases: { day: 'renewal-opens:day', matchday: 'renewal-opens:matchday', 'after-window': 'renewal-opens:after-window' } },
   'news-item': {
     key: 'kind',
     cases: {
@@ -1415,6 +1424,20 @@ const cardMove = (m: CloneMove): CardMoveView => {
   return m.loan === null ? base : { ...base, loan: m.loan }
 }
 
+/** WM-98: why the user's clone's renewal is barred now, and when it opens again; null for any other clone or one not barred. */
+function renewalBlockOf(world: World, c: Clone): RenewalBlockView | null {
+  const user = world.userClubId
+  if (user === null || ownerOf(c) !== user) return null
+  const n = renewalEnding(world, user, c.id)
+  if (!n) return null
+  const reason: RenewalBlockView['reason'] = n.end === 'refused' && n.refusal === 'place' ? 'place' : n.end === 'walked-away' ? 'walked-away' : 'terms'
+  const leaves = c.contract !== null && c.contract.untilSeason === world.season && c.contract.renewalWageK === undefined
+  const p = windowPhase(world)
+  if (!p) return { reason, opens: { kind: 'matchday' }, leaves }
+  if (reason === 'place' || n.endedDay === undefined || n.endedDay + WM98.retryDays > lastDay(p)) return { reason, opens: { kind: 'after-window' }, leaves }
+  return { reason, opens: { kind: 'day', day: n.endedDay + WM98.retryDays }, leaves }
+}
+
 /** CloneCardView (WM-9, WM-19): no stature on any card (DEC-88, superseding DEC-36). */
 export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView | null = null, release: ReleaseView | null = null,
   signing: CloneCardView['signing'] = null, preContract: CloneCardView['preContract'] = null): CloneCardView {
@@ -1441,7 +1464,7 @@ export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView 
       endCostK: ownLoan ? endLoanCostK(world, c) : null,
       endRefusal: endCheck && 'code' in endCheck ? endCheck.code : null,
     } : null,
-    loanListing: loanListingView(ctx, c), loanOffer: loanOfferView(ctx, c),
+    loanListing: loanListingView(ctx, c), loanOffer: loanOfferView(ctx, c), renewalBlock: renewalBlockOf(world, c),
   }
 }
 

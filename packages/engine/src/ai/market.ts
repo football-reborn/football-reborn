@@ -303,10 +303,12 @@ export function marketDay(world: World, d: Derived, userAi = false, managers: Ma
 }
 
 /**
- * WM-97: a clone is unsettled when z(ambition) > 0.5 and it started fewer than 30% of the matchdays of this season and the last.
- * On a matchday (a renewal's answer as matchday n is played) this season's matchdays are 1…n.
+ * WM-97: a clone aged WM97.unsettledFrom or more is unsettled when z(ambition) > 0.5 and it started fewer than 30% of the
+ * matchdays of this season and the last. On a matchday (a renewal's answer as matchday n is played) this season's matchdays
+ * are 1…n. A clone under that age is never unsettled.
  */
 export function unsettled(world: World, c: Clone): boolean {
+  if (ageOf(c, world.season) < WM97.unsettledFrom) return false
   const p = world.phase
   const now = p.kind === 'winter-window' ? WM91.winterAfterMatchday : matchdayOf(p) ?? 0
   const matchdays = now + (world.season > 1 ? WM34.matchdays : 0)

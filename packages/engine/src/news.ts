@@ -219,7 +219,7 @@ export function newspaperView(session: Session): NewspaperView {
       season: world.managerReport.season, matches: world.managerReport.matches,
       lines: world.managerReport.lines.map((l) => ({
         kind: l.kind, cloneId: l.cloneId, clubId: l.clubId, outcome: l.outcome, offerK: l.offerK, askK: l.askK, feeK: l.feeK, wageK: l.wageK, years: l.years,
-        share: l.share ?? null,
+        share: l.share ?? null, refusal: l.refusal ?? null,
         joins: l.joins ? { window: l.joins.window, season: l.joins.season } : null,
         name: nameById(ctx, l.cloneId), inWorld: Object.hasOwn(world.clones, l.cloneId),
       })),
@@ -338,8 +338,9 @@ function resolveItem(ctx: ViewContext, item: NewsItem): NewsItemView | null {
     case 'more': return { kind: 'more', key: `more:${item.section}`, section: item.section, count: item.count }
     case 'title': return { kind: 'title', key: 'title', clubId: item.clubId, points: item.points, matchdaysLeft: item.matchdaysLeft }
     case 'draft-open': case 'window-open': case 'window-close': return { kind: item.kind, key: item.kind, count: item.count }
-    case 'contracts-ending':   // WM-98: the clone's name as it is, or as his record keeps it once he left
-      return { kind: 'contracts-ending', key: `contracts-ending:${item.untilSeason}`, untilSeason: item.untilSeason, clones: item.cloneIds.map((id) => ({ cloneId: id, name: nameById(ctx, id) })) }
+    case 'contracts-ending':   // WM-98: the clone's name as it is, or as his record keeps it once he left; `academy` marks a youth agreement
+      return { kind: 'contracts-ending', key: `contracts-ending:${item.untilSeason}`, untilSeason: item.untilSeason,
+        clones: item.cloneIds.map((id) => ({ cloneId: id, name: nameById(ctx, id), academy: world.clones[id]?.contract?.academy === true })) }
     case 'injury':
       return { kind: 'injury', key: `injury:${item.cloneId}`, case: item.matchdays >= 8 ? 'long' : item.cause, cloneId: item.cloneId, name: nameById(ctx, item.cloneId),
         clubId: item.clubId, matchdays: item.matchdays }

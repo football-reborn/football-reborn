@@ -6,8 +6,9 @@
 // home attendance and the shirt sponsor's contract (WM-239) with the logo and link of the list in force (runtime-design §12.10).
 //
 // Contracts is PlayerTable in the engine's order, the shortest contract first, with no head marked until one is tapped; the line
-// under each row holds the last season, the wage a season and, in the last season, the demand. A name opens the clone's card, where
-// Renew contract opens the talks. Loans lists the club's loans in and out, with the other club and the user's part of the wage.
+// under each row holds the last season, the wage a season and, in the last season, the demand. A youth agreement in its last season
+// reads Academy · its end. A name opens the clone's card, where Renew contract opens the talks; a Renew key on the row opens them
+// there. Loans lists the club's loans in and out, with the other club and the user's part of the wage.
 import { useCallback, useMemo, useState } from 'react'
 
 import { useNav } from '../app/screens.ts'
@@ -90,6 +91,7 @@ export function FinancesPane({ finances, contracts, loans }: { finances: Finance
       <section className="panel m-0" aria-labelledby="fin-club">
         <h2 id="fin-club" className="t-label m-0 mb-2 text-muted">{t('finances.club')}</h2>
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 min-[700px]:grid-cols-3">
+          <div className="col-span-full"><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0"><Money k={seasonK(f.wageBillK)} testId="finances-wage-bill" /></dd></div>
           {f.wageRoomK !== null && (
             <div className="col-span-full">
               <dt className="t-label text-muted">{t('finances.wage-room')}</dt>
@@ -97,7 +99,6 @@ export function FinancesPane({ finances, contracts, loans }: { finances: Finance
               <dd className="t-note m-0 text-muted" data-testid="finances-wage-room-how">{t('finances.wage-room-how')}</dd>
             </div>
           )}
-          <div><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0"><Money k={seasonK(f.wageBillK)} testId="finances-wage-bill" /></dd></div>
           <div><dt className="t-label text-muted">{t('finances.popularity')}</dt><dd className="m-0 t-data" data-testid="finances-popularity" aria-label={`${t('finances.popularity')} ${formatStars(f.popularity).label}`}>{formatFixed(f.popularity, 1)}</dd></div>
           <div><dt className="t-label text-muted">{t('finances.capacity')}</dt><dd className="m-0 t-data" data-testid="finances-capacity">{formatCount(f.capacity)}</dd></div>
           <div>
@@ -160,7 +161,7 @@ function ContractsTable({ contracts, loans }: { contracts: ContractsView | null;
             rows={shown.map((r) => r.row)} sort={sort} onSort={onSort} pageKey={shown} action
             ids={{ section: 'finances-contracts-list', head: 'contracts-head', rows: 'finances-contracts', more: 'btn-contracts-more' }} label={{ by: 'fin-contracts' }}
             extra={sort ? extra : extraByEnd}
-            renderRow={(row) => <ContractLine key={row.cloneId} r={byClone.get(row.cloneId)!} name={cloneNameText(row.name, mode)} canRenew={!openIds.has(row.cloneId)} onRenew={setRenewing} />}
+            renderRow={(row) => <ContractLine key={row.cloneId} r={byClone.get(row.cloneId)!} name={cloneNameText(row.name, mode)} season={season} canRenew={!openIds.has(row.cloneId)} onRenew={setRenewing} />}
           />
         )}
       <button
@@ -177,15 +178,17 @@ function ContractsTable({ contracts, loans }: { contracts: ContractsView | null;
   )
 }
 
-function ContractLine({ r, name, canRenew, onRenew }: { r: ContractRow; name: string; canRenew: boolean; onRenew: (r: ContractRow) => void }) {
+function ContractLine({ r, name, season, canRenew, onRenew }: { r: ContractRow; name: string; season: number; canRenew: boolean; onRenew: (r: ContractRow) => void }) {
   return (
-    <li className="dt-row" data-testid="contract-row" data-clone={r.row.cloneId} data-until={r.row.contractEnd ?? undefined} data-last-season={r.lastSeason}>
+    <li className="dt-row" data-testid="contract-row" data-clone={r.row.cloneId} data-until={r.row.contractEnd ?? undefined} data-last-season={r.lastSeason} data-academy={r.row.academy || undefined}>
       <div className="dt-cells">
         <TableCells
           row={r.row}
           name={<span className="dt-dna font-semibold"><CardName cloneId={r.row.cloneId} name={name} /></span>}
           cols={[
-            { key: 'until', node: <span data-testid="contract-until">{r.row.contractEnd === null ? t('card.academy') : <ContractEndText season={r.row.contractEnd} />}</span> },
+            { key: 'until', node: <span data-testid="contract-until">{r.row.academy && r.lastSeason
+              ? <>{t('card.academy')}{' · '}<ContractEndText season={season} /></>
+              : r.row.contractEnd === null ? t('card.academy') : <ContractEndText season={r.row.contractEnd} />}</span> },
             { key: 'wage', node: r.row.wageK !== null && <Money k={seasonK(r.row.wageK)} testId="contract-wage" /> },
           ]}
           marks={[

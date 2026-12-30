@@ -857,7 +857,7 @@ export const rows: RowExecutors = {
     const user = s.world.userClubId!
     const order = ['P', 'D', 'M', 'F']
     const ending = (w: World, season: number) => Object.values(w.clones)
-      .filter((c) => c.clubId === user && c.contract && !c.contract.academy && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
+      .filter((c) => c.clubId === user && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
       .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.id - b.id).map((c) => c.id)
     const notices = (w: World) => (w.press?.issues ?? []).flatMap((i) => i.sections.flatMap((x) => x.items.flatMap((it) => (it.kind === 'contracts-ending' ? [{ key: i.key, section: x.id, it }] : []))))
     const summer = notices(s.world)

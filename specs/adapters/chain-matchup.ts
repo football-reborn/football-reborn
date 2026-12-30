@@ -51,6 +51,7 @@ const MAIN_GOLDEN_1 = {
  * MAT-109 holds the AI's pre-contracts out (WM-253); the user's career opens none.
  * and WM-255's terms, so an AI club's formation is WM-228's.
  * MAT-109 holds the AI's loans out (WM-275); the user's career opens none.
+ * without the window day a renewal ended and why the clone refused it (WM-97, WM-98), which the world gained and no draw reads here.
  * without each club's mentality (WM-300), a key the world gained, which MAT-109 holds out of the match.
  */
 const hashOf = (w: World): string => {
@@ -59,7 +60,8 @@ const hashOf = (w: World): string => {
   const seasons = history.seasons.map(({ champions: _c, ...s }) => s)
   const bare = Object.fromEntries(Object.entries(clubs).map(([k, { adaptation: _a, familiarity: _f, tactics: { mentality: _m, ...tactics }, ...c }]) => [k, { ...c, tactics }]))
   const plain = Object.fromEntries(Object.entries(clones).map(([k, { popularity: _p, ...c }]) => [k, c]))   // without the clones' popularity (WM-242)
-  return worldHash({ ...rest, clones: plain, clubs: bare, history: { ...history, seasons } } as World)
+  const market = rest.market && { ...rest.market, negotiations: rest.market.negotiations.map(({ endedDay: _d, refusal, ...n }) => (n.kind === 'renewal' || refusal === undefined ? n : { ...n, refusal })) }
+  return worldHash({ ...rest, ...(market ? { market } : {}), clones: plain, clubs: bare, history: { ...history, seasons } } as World)
 }
 
 // golden.test.ts's career on one seed: the hashes after world creation, at matchday 1 and the last matchday of season 1, after the
@@ -198,10 +200,14 @@ export const rows: RowExecutors = {
     Object.assign(W100, { equalPct: 85, popularityPct: 5, meritPct: 10 })   // WM-100's split at 85, 5 and 10
     const W198 = K.WM198 as { score: number }, was198 = W198.score
     W198.score = 0.03   // WM-198's term at 0.03
+    const WY = K.WM97 as unknown as { unsettledFrom: number; firstContract: number }, wasY = { unsettledFrom: WY.unsettledFrom, firstContract: WY.firstContract }
+    Object.assign(WY, { unsettledFrom: 0, firstContract: 1 })   // a clone of any age may refuse for his place, and a first contract asks no less (WM-97)
+    const W98 = K.WM98 as unknown as { retryDays: number }, was98 = W98.retryDays
+    W98.retryDays = Infinity   // a failed renewal opens no more in its window (WM-98)
     const fwMove = K.PRIORS.fwMove as unknown as { centre: readonly number[]; wide: readonly number[] }, wasMove = { ...fwMove }
     Object.assign(fwMove, { centre: K.PRIORS.lineMove[5], wide: K.PRIORS.lineMove[5] })   // WM-153's one FW row for the three zones
     // WM-233: the user's manager reads developing and motivating 0 here, not his legend's
     const before90 = (s: Session) => { s.world.userManager!.develop = 0; s.world.userManager!.motivate = 0 }
-    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198 }
+    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { Object.assign(WY, wasY); W98.retryDays = was98; W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198 }
   },
 }

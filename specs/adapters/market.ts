@@ -169,9 +169,10 @@ export function lineupOf(s: Session, k: ClubId): Lineup {
 const dayOf = (s: Session, userAi = false) => engine.marketDay(s.world, s.derived, userAi, managersOf(s.world, s.pack))
 const squadOf = (s: Session, k: ClubId): Clone[] => keep(s, `s${k}`, () => Object.values(s.world.clones).filter((c) => c.clubId === k && eligible(s, c)).sort(byId))
 const billOf = (s: Session, k: ClubId): number => keep(s, `b${k}`, () => Object.values(s.world.clones).reduce((a, c) => a + (c.clubId === k && c.contract ? c.contract.wageK : 0), 0))
-/** WM-97: z(ambition) > 0.5 and starts below 30% of the matchdays of this season and the last. */
+/** WM-97: aged WM97.unsettledFrom or more, z(ambition) > 0.5 and starts below 30% of the matchdays of this season and the last. */
 function unsettledOf(s: Session, c: Clone): boolean {
   const w = s.world
+  if (ageOf(c, w.season) < WM97.unsettledFrom) return false
   const md = (w.phase.kind === 'winter-window' ? 19 : 0) + (w.season > 1 ? MD : 0)
   return md > 0 && ambitionZ(c) > 0.5 && (c.seasonStats.starts + c.lastSeason.starts) / md < 0.3
 }

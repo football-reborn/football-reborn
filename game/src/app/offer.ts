@@ -4,10 +4,11 @@
 // club's purchase bars none. A full squad and the budget are not in these views; the engine's rejection names them on the dialog.
 // The deadline day opens talks as any window day does. WM-245: on a matchday an offer for another club's clone is open, and the
 // deal agreed moves him on the first day of the next window. WM-92, WM-99, WM-245: a free agent's signing opens there too, and
-// agreed on a matchday or cup day joins as the next window opens.
+// agreed on a matchday or cup day joins as the next window opens. WM-98: a failed renewal's card line names why and when it opens
+// again, and whether he leaves for nothing at the season's end.
 import type { Key } from '../i18n/en.ts'
 import { formatDate, hasCopy, matchdayDate, summerDayDate, t, winterDayDate } from '../i18n/t.ts'
-import { MATCHDAYS, OPEN_NEGOTIATIONS_MAX, WINTER_AFTER_MATCHDAY, WINDOW_DAYS, WM41, type NegotiationView, type PhaseView, type TalksMarkView } from '../worker/protocol.ts'
+import { MATCHDAYS, OPEN_NEGOTIATIONS_MAX, WINTER_AFTER_MATCHDAY, WINDOW_DAYS, WM41, type CloneCardView, type NegotiationView, type PhaseView, type TalksMarkView } from '../worker/protocol.ts'
 
 /**
  * Why no offer can be made: the user has no club, no window is open, an academy clone, the clone's talks or move bar it, or the
@@ -137,3 +138,14 @@ export const waitsParams = (w: NonNullable<NegotiationView['waits']>): { role: s
  */
 export const talksLine = (others: number, agreed: boolean): string =>
   others === 1 ? t(agreed ? 'talks.one-agreed' : 'talks.one') : t(agreed ? 'talks.many-agreed' : 'talks.many', { count: others })
+
+/**
+ * WM-98: why the user's clone's renewal is barred now, when it opens again, and whether he leaves without a new contract: the
+ * reason, the opening sentence (a window day's date in the current window and season) and the leaving sentence, separated by spaces.
+ */
+export function renewalBlockText(block: NonNullable<CloneCardView['renewalBlock']>, phase: PhaseView | null | undefined, season: number): string {
+  const opens = block.opens.kind === 'day'
+    ? t('card.renewal-opens.day', { date: formatDate(phase?.name === 'winter-window' ? winterDayDate(season, block.opens.day) : summerDayDate(season, block.opens.day)) })
+    : t(`card.renewal-opens.${block.opens.kind}` as Key)
+  return [t(`card.renewal-block.${block.reason}` as Key), opens, ...(block.leaves ? [t('card.renewal-leaves')] : [])].join(' ')
+}

@@ -371,6 +371,7 @@ export interface ManagerReportLine {
   years: number | null        // null on loan lines
   joins?: PendingWindow       // a move agreed outside a window: the window it happens in (WM-245)
   share?: LoanShare           // WM-259, WM-276: a loan line's share of the wage the borrower pays: the share agreed, else the last offer; absent on every other kind
+  refusal?: 'place' | 'level' | 'wage' | 'stay'   // a renewal line the clone refused: his main reason (WM-97)
 }
 /** WM-259: the report of a Season end run on autopilot, kept in the world until a new run or the user's own next move. */
 export interface ManagerReport {
@@ -487,6 +488,7 @@ export interface Negotiation {
   }
   // WM-97: on a negotiation the clone refused, the part of his score that weighed most against the move
   refusal?: 'place' | 'level' | 'wage' | 'stay'
+  endedDay?: number                   // WM-98: a renewal that ended in a window, the window day it ended; absent for one ended outside one or in an old save
   deadlineAnswers?: { buyer: number; other: number }   // WM-91: each side's answers on the deadline day, set only that day
   openedOnMatchday?: true             // a purchase opened on a matchday, outside the windows; `openedDay` is then that matchday
   // WM-99: the terms agreed of a purchase that waits for the seller's replacement; the negotiation stays open, turn clone,

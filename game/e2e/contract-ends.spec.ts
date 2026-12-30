@@ -149,7 +149,7 @@ test.describe('contract ends and the Home\'s season, on seed e2e-1', () => {
     await expect(p.getByTestId('dialog-card')).toHaveCount(0)
   })
 
-  test('UI-1301: Finances Contracts heads the end Contract ends, each row writes its last day and season (Academy for a youth agreement) and stays on one line inside its track at the phone and the MatePad in landscape', async () => {
+  test('UI-1301: Finances Contracts heads the end Contract ends, each row writes its last day and season (a youth agreement in his last season reads Academy · the end) and stays on one line inside its track at the phone and the MatePad in landscape', async () => {
     test.fail(RED, 'red on main\'s code')
     test.setTimeout(300_000)
     await toHome(p)
@@ -172,7 +172,7 @@ test.describe('contract ends and the Home\'s season, on seed e2e-1', () => {
       for (const row of await rows.all()) {
         const u = await row.getAttribute('data-until')
         const text = await row.getByTestId('contract-until').innerText()
-        expect(text, `${s.tag}: clone ${await row.getAttribute('data-clone')}`).toBe(u ? contractEnd(Number(u), season) : en['card.academy'])
+        expect(text, `${s.tag}: clone ${await row.getAttribute('data-clone')}`).toBe(!u ? en['card.academy'] : (await row.getAttribute('data-academy')) ? `${en['card.academy']} · ${contractEnd(Number(u), season)}` : contractEnd(Number(u), season))
       }
       expect(await p.evaluate(untilLayout), `${s.tag}: the end on one line inside its track`).toEqual([])
     }

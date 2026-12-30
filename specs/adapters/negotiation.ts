@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 
 import {
-  ATTR_INDEX, WM39, WM92, WM96, WM97, WM147, WM275,
+  ATTR_INDEX, WM39, WM92, WM96, WM97, WM98, WM147, WM275,
   aiOpenFor, ageOf, applyCommand, askingPrice, assertViewShape, buildDerived, buildPackIndex, cloneZ, createCareer, enterSummary, eventViews, freeAgents, managersOf, marketDay, ownerOf, runQuery, schedule,
   pendingDecisions, renewalPrompts, setClub, slotValue, stream, worldHash, wouldStart,
   type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type NegotiationsView, type PackIndex,
@@ -140,9 +140,10 @@ function draws(s: Session, buyer: ClubId, cloneId: CloneId) {
   const n = rng.normal()
   return { n, u: rng.next() }
 }
-/** WM-97: z(ambition) > 0.5 and starts below 30% of the matchdays of this season and the last. */
+/** WM-97: aged WM97.unsettledFrom or more, z(ambition) > 0.5 and starts below 30% of the matchdays of this season and the last. */
 function unsettled(s: Session, c: Clone): boolean {
   const w = s.world
+  if (age(s, c) < WM97.unsettledFrom) return false
   const md = (w.phase.kind === 'winter-window' ? 19 : w.phase.kind === 'matchday' ? w.phase.next : 0) + (w.season > 1 ? MD : 0)
   return md > 0 && zAmb(c) > 0.5 && (c.seasonStats.starts + c.lastSeason.starts) / md < 0.3
 }
@@ -190,13 +191,16 @@ const termsOf = (s: Session, c: Clone, buyer: ClubId = user(s), asFree = false):
   let rw = dem * (0.85 + (0.95 - 0.85) * draws(s, buyer, c.id).u) * floor
     * (renewal ? 1 : Math.min(1.2, Math.max(0.85, 1 - 0.1 * unchanged(() => scoreOf(s, buyer, c, asFree)))))
   let leastPct: number = WM97.leastPct
-  if (renewal && c.contract && !c.contract.academy) {
-    const W = c.contract.wageK
-    if (dem > W && rw > W) {
-      let share = c.contract.untilSeason === s.world.season ? WM97.raise.lastSeason : WM97.raise.later
-      if (zAmb(c) > WM97.ambZ) share *= 0.5
-      rw -= share * (rw - W)
-      leastPct = WM97.walkPct
+  if (renewal && c.contract) {
+    if (c.contract.academy) rw *= WM97.firstContract
+    else {
+      const W = c.contract.wageK
+      if (dem > W && rw > W) {
+        let share = c.contract.untilSeason === s.world.season ? WM97.raise.lastSeason : WM97.raise.later
+        if (zAmb(c) > WM97.ambZ) share *= 0.5
+        rw -= share * (rw - W)
+        leastPct = WM97.walkPct
+      }
     }
   }
   return { rw, leastPct }
@@ -463,7 +467,7 @@ export const rows: RowExecutors = {
       // unsettled: winter window of season 1, an ambitious clone with no start
       const winter = fixture(seed)
       winter.world.phase = { kind: 'winter-window', day: 1 }
-      const amb = others(winter).find((c) => zAmb(c) > 0.5)!
+      const amb = others(winter).find((c) => age(winter, c) >= WM97.unsettledFrom && zAmb(c) > 0.5)!
       amb.seasonStats.starts = 0
       assert.ok(unsettled(winter, amb))
       check(winter, amb, 'unsettled')
@@ -533,7 +537,7 @@ export const rows: RowExecutors = {
       // renewals in the winter window: an unsettled clone refuses, a settled one renews
       const winter = fixture(seed)
       winter.world.phase = { kind: 'winter-window', day: 1 }
-      const [restless, calm] = [own(winter).find((c) => zAmb(c) > 0.5)!, own(winter).find((c) => zAmb(c) <= 0.5)!]
+      const [restless, calm] = [own(winter).find((c) => age(winter, c) >= WM97.unsettledFrom && zAmb(c) > 0.5)!, own(winter).find((c) => zAmb(c) <= 0.5)!]
       for (const c of [restless, calm]) c.contract!.untilSeason = winter.world.season
       restless.seasonStats.starts = 0
       calm.seasonStats.starts = 19
@@ -782,7 +786,7 @@ export const rows: RowExecutors = {
     assert.ok(kid, 'another club\'s academy clone')
     rejected(s, { type: 'open-negotiation', cloneId: kid.id, feeK: -5 }, 'academy')
     rejected(s, big, 'clone-in-talks')
-    // renewal-ended (WM-98): the user's best-paid clone, in his last season, walks away from Cr 3k and is not opened again
+    // renewal-ended (WM-98): the user's best-paid clone, in his last season, walks away from Cr 3k and is not opened again before day 5
     const ren = fixture('neg-013')
     const star = own(ren).sort((x, y) => y.contract!.wageK - x.contract!.wageK || x.id - y.id)[0]
     star.contract = { ...star.contract!, untilSeason: ren.world.season }
@@ -1061,10 +1065,22 @@ export const rows: RowExecutors = {
     assert.deepEqual([nb.status, nb.turn], ['open', 'buyer'], 'the clone offered three quarters counters')
     assert.ok(nb.terms!.askWageK > nb.terms!.offerWageK! && nb.terms!.askWageK <= db.demandWageK, 'his ask lies between the offer and the demand')
     ok(s, { type: 'walk-away', negotiationId: nb.id })
+    assert.deepEqual([na.endedDay, nb.endedDay], [2, 2], 'both renewals ended on window day 2')
     for (const c of [a, b]) {
       assert.equal(renewalPrompts(s).some((r) => r.cloneId === c.id), false, `clone ${c.id}'s prompt is gone`)
       rejected(s, { type: 'open-negotiation', cloneId: c.id, wageK: c.contract!.wageK, years: 2 }, 'renewal-ended')
     }
+    // WM-98: in a window the bar lasts WM98.retryDays days; on day 5 both open again
+    for (const d of [3, 4]) {
+      advance(s)
+      assert.deepEqual(s.world.phase, { kind: 'summer-window', day: d })
+      for (const c of [a, b]) rejected(s, { type: 'open-negotiation', cloneId: c.id, wageK: c.contract!.wageK, years: 2 }, 'renewal-ended')
+    }
+    advance(s)
+    assert.deepEqual(s.world.phase, { kind: 'summer-window', day: 5 })
+    for (const c of [a, b]) assert.ok(renewalPrompts(s).some((r) => r.cloneId === c.id), `clone ${c.id}'s prompt is back on day 5`)
+    ok(s, { type: 'open-negotiation', cloneId: a.id, wageK: a.contract!.wageK, years: 2 })
+    ok(s, { type: 'walk-away', negotiationId: lastNeg(s).id })
     // the contract stays to run down: it ends this season and the clone leaves on a free at rollover (WM-89)
     for (const c of [a, b]) assert.equal(s.world.clones[c.id].contract!.untilSeason, s.world.season)
   },
@@ -1110,7 +1126,7 @@ export const rows: RowExecutors = {
   },
 
   'NEG-021'() {
-    // a renewal that ended outside a window opens again once the next matchday is played; no season lock
+    // WM-98: a renewal that ended outside a window opens again once the next matchday is played; no season lock
     const s = fixture('neg-021')
     dayTo(s, 2)
     const c = own(s).filter((x) => !x.contract!.academy).sort((x, y) => y.contract!.wageK - x.contract!.wageK || x.id - y.id)[0]   // the best-paid, his demand well above the floor

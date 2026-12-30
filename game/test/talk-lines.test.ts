@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { endLine, stageLine, talkLine, talkingLine } from '../src/app/talk-lines.ts'
+import { endLine, refusalWhy, rowStatus, stageLine, talkLine, talkingLine } from '../src/app/talk-lines.ts'
 import { en } from '../src/i18n/en.ts'
 import { formatCredits, formatMoney, t } from '../src/i18n/t.ts'
 import type { NegotiationView } from '../src/worker/protocol.ts'
@@ -98,4 +98,12 @@ test('an offered and an asked wage that differ never read the same', () => {
   assert.equal(line(150, 151), 'Personal terms: ₵5.70M a season offered, he asks ₵5.74M a season')
   assert.equal(line(150, 160), 'Personal terms: ₵5.7M a season offered, he asks ₵6.1M a season')
   assert.equal(line(150, 150), 'Personal terms: ₵5.7M a season offered, he asks ₵5.7M a season')
+})
+
+test('a renewal refused for his place reads its own reason on the row and in refusalWhy, never the purchase wording', () => {
+  const closed = talk('buyer', { kind: 'renewal', status: 'closed', end: 'refused', refusal: 'place' })
+  assert.equal(refusalWhy(closed, clubName), en['negotiations.end.renewal-refused-place'])
+  assert.equal(rowStatus(closed, clubName).text, t('market.status.refused', { reason: en['negotiations.end.renewal-refused-place'] }))
+  const other = talk('buyer', { kind: 'renewal', status: 'closed', end: 'refused', refusal: 'wage' })
+  assert.equal(refusalWhy(other, clubName), en['negotiations.end.refused-why'].replace('{reason}', en['news.answer.refused.wage']))
 })

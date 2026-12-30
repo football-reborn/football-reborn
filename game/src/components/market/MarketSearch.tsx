@@ -11,7 +11,7 @@ import { MARK, withNode } from '../DealFacts.tsx'
 import { MillionsInput } from '../MillionsInput.tsx'
 import { Credits, Money } from '../Money.tsx'
 import { PlayerTable, type HeadExtra } from '../PlayerTable.tsx'
-import { affordableFirst, nextSort, sortRows, type TableSortKey } from '../player-table.ts'
+import { affordableFirst, nextSort, sortRows, withinFirst, type TableSortKey } from '../player-table.ts'
 import { FilterFold } from '../FilterFold.tsx'
 import { Icon } from '../Icon.tsx'
 import { useStaged } from '../staged.ts'
@@ -52,6 +52,8 @@ export function useMarketSearch(active: boolean) {
   const [shownAt] = useState(() => kept?.shown ?? 0)
   // null is the market value's order the store gives, with no head marked
   const sort = kept?.sort ?? null
+  // the Market's tick: clones within the room first; absent is on
+  const affordable = kept?.affordable ?? true
   // the first tap on a head sorts as the draft's first tap on it does
   const onSort = useCallback((key: TableSortKey) => {
     const s = useKept.getState().lists[KEPT]?.sort ?? null
@@ -65,16 +67,19 @@ export function useMarketSearch(active: boolean) {
   const searching = q !== ''
   const keys = useMemo(() => (searching ? rows.map((r) => nameKey(cloneNameText(r.name, mode))) : null), [rows, mode, searching])
   const named = useMemo(() => (keys ? rows.filter((_, i) => keys[i].includes(q)) : rows), [rows, keys, q])
-  // with no head sort and the counters read, the clones within the budget less the fees committed come first, then the others, each
-  // tier by the store's order (value, highest first), a clone out of position after those in it
+  // with the counters read and the tick on, the clones within the budget less the fees committed come first, then the others:
+  // the store's order (value, highest first) with no head sort, a clone out of position after those in it, and each group in the
+  // head's order when one is marked, with no split on the main position
   const sorted = useMemo(() => {
-    if (sort) return sortRows(named, sort, mode)
-    if (!c) return named
-    return affordableFirst(named, c.budgetK - c.committedK)
-  }, [named, sort, mode, c])
-  // the count of rows drawn follows what the user chose (the sort, the name typed, the filter the rows were read with), not the
-  // rows, so the rows read again after an offer keep the rows drawn and the row offered for stays in view with its status
-  const pageKey = `${JSON.stringify(sort)}|${mode}|${q}|${shown ? JSON.stringify(shown) : ''}`
+    const base = sort ? sortRows(named, sort, mode) : named
+    if (!c || !affordable) return base
+    const room = c.budgetK - c.committedK
+    if (!sort) return affordableFirst(named, room)
+    return withinFirst(base, room)
+  }, [named, sort, mode, c, affordable])
+  // the count of rows drawn follows what the user chose (the sort, the tick, the name typed, the filter the rows were read with),
+  // not the rows, so the rows read again after an offer keep the rows drawn and the row offered for stays in view with its status
+  const pageKey = `${JSON.stringify(sort)}|${affordable}|${mode}|${q}|${shown ? JSON.stringify(shown) : ''}`
   // the rows drawn are free agents only when they were read with Free agents set, so the rows of the filter before keep their clubs
   // until the new rows come
   const freeRows = shown?.freeOnly === true
@@ -82,7 +87,7 @@ export function useMarketSearch(active: boolean) {
   const atMain = atShown ? named.filter((r) => r.mainPosition === filter.position).length : 0
   const atOther = named.length - atMain
   const options = useStaged(active ? OPTIONS : null)
-  return { filter, shown, name, fold: kept?.fold ?? false, shownAt, sort, onSort, searching, named, sorted, pageKey, freeRows, atShown, atMain, atOther, options }
+  return { filter, shown, name, fold: kept?.fold ?? false, shownAt, sort, affordable, onSort, searching, named, sorted, pageKey, freeRows, atShown, atMain, atOther, options }
 }
 type Search = ReturnType<typeof useMarketSearch>
 
@@ -212,7 +217,7 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
   closed: boolean
   onOffer: (cloneId: number) => void
 }) {
-  const { filter, shown, shownAt, sort, onSort, named, sorted, pageKey, freeRows, atShown, atMain, atOther } = search
+  const { filter, shown, shownAt, sort, affordable, onSort, named, sorted, pageKey, freeRows, atShown, atMain, atOther } = search
   const { view, negotiations, version: viewVersion, negotiationsVersion } = useMarket()
   const version = career.version
   const clubName = useClubName()
@@ -264,16 +269,12 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
             listData={{ 'data-filter': shown ? JSON.stringify(shown) : '', 'data-version': String(viewVersion), 'data-current': String(view !== null && viewVersion === version) }}
             caption={
               <>
-                <p className="t-label m-0 py-1 text-muted" data-testid="market-count" data-count={named.length}>
-                  {t(freeRows ? 'market.count-free' : 'squad.count', { count: named.length })}
-                  {' · '}
-                  {sort === null
-                    ? <span data-testid="market-order" data-order="affordable">{t('market.order.affordable')}</span>
-                    : (
-                      <span data-testid="market-order" data-order={sort.key}>
-                        <button type="button" className="btn-text" data-testid="btn-market-order-affordable" onClick={() => useKept.getState().keep(KEPT, { sort: null })}>{t('market.order.affordable')}</button>
-                      </span>
-                    )}
+                <p className="t-label m-0 flex flex-wrap items-center gap-x-3 py-1 text-muted" data-testid="market-count" data-count={named.length}>
+                  <span>{t(freeRows ? 'market.count-free' : 'squad.count', { count: named.length })}</span>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="checkbox" className="h-5 w-5" data-testid="check-market-affordable" checked={affordable} onChange={(e) => useKept.getState().keep(KEPT, { affordable: e.target.checked })} />
+                    <span>{t('market.order.affordable')}</span>
+                  </label>
                 </p>
                 {atShown && (
                   <p className="t-label m-0 py-1 text-muted" data-testid="market-at-count" data-main={atMain} data-other={atOther}>

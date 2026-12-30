@@ -826,7 +826,7 @@ export function car062(): void {
     assert.equal(view.report!.lines.length, lines.length)
     view.report!.lines.forEach((vl, i) => {
       const { name, inWorld, ...rest } = vl
-      assert.deepEqual(rest, { ...lines[i], joins: lines[i].joins ?? null, share: lines[i].share ?? null }, `${seed}: view line ${i} is the report line`)
+      assert.deepEqual(rest, { ...lines[i], joins: lines[i].joins ?? null, share: lines[i].share ?? null, refusal: lines[i].refusal ?? null }, `${seed}: view line ${i} is the report line`)
       assert.ok(name, `${seed}: view line ${i} names its clone`)
       assert.equal(inWorld, Object.hasOwn(s.world.clones, vl.cloneId), `${seed}: view line ${i} says whether he is still in the world`)
     })

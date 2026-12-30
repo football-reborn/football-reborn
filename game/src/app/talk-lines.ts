@@ -2,7 +2,8 @@
 // reason. Each line is read from the user's side. On a sale (`side === 'seller'`) the buying club bids and the user asks, so the
 // fee line names the club as the bidder, and a countered fee says who offered and who asked; an ended sale's reason names the
 // buying club where it speaks of the buyer's budget or squad, and says the clone leaves where a purchase says he joins. A loan's
-// lines name the club it is with, its two sides' shares of the wage and its own end (`loan-completed`, `loan-refused`).
+// lines name the club it is with, its two sides' shares of the wage and its own end (`loan-completed`, `loan-refused`). A renewal
+// refused for his place has its own wording, never the purchase's.
 import { seasonK, wageText } from '../components/wage.ts'
 import { en, type Key } from '../i18n/en.ts'
 import { formatCredits, formatCreditsPair, t } from '../i18n/t.ts'
@@ -23,9 +24,10 @@ export interface RowStatus { state: RowState; text: string; moneyK: number | nul
 export function rowStatus(n: NegotiationView, clubName: ClubName, money: (k: number) => string = formatCredits): RowStatus {
   if (n.status !== 'open') {
     const end = endLine(n, clubName)
-    // a clone's refusal names his reason when the talks kept one
+    // a clone's refusal names his reason when the talks kept one; a renewal refused for his place has its own wording
+    const renewal = n.kind === 'renewal' && n.end === 'refused' ? refusalWhy(n, clubName) : null
     const why = n.end === 'refused' && n.refusal ? `news.answer.refused.${n.refusal}` : ''
-    const reason = why in en ? t(why as Key) : t(end.key, { club: end.club, ...(end.feeK !== null ? { fee: money(end.feeK) } : {}) })
+    const reason = renewal ?? (why in en ? t(why as Key) : t(end.key, { club: end.club, ...(end.feeK !== null ? { fee: money(end.feeK) } : {}) }))
     const refused = n.end === 'rejected' || n.end === 'refused' || n.end === 'terms' || n.end === 'not-for-sale'
     return { state: refused ? 'refused' : 'ended', text: n.end === 'rejected' ? t('market.status.refused-offer') : t(refused ? 'market.status.refused' : 'market.status.ended', { reason }), moneyK: end.feeK }
   }
@@ -155,11 +157,12 @@ export function endLine(n: NegotiationView, clubName: ClubName): { key: Key; clu
 
 /**
  * the clone's reason on an ended talk that he refused, in the Ended list's words: `he will not join you: …` (a loan: `he refused
- * the loan: …`) on the buyer's side, or `he would not join {club}: …` on a sale's. Null when the talk has no refusal or the world
- * kept no reason.
+ * the loan: …`) on the buyer's side, or `he would not join {club}: …` on a sale's; a renewal refused for his place says so. Null
+ * when the talk has no refusal or the world kept no reason.
  */
 export function refusalWhy(n: NegotiationView, clubName: ClubName): string | null {
   if (n.end !== 'refused' || !n.refusal) return null
+  if (n.kind === 'renewal' && n.refusal === 'place') return t('negotiations.end.renewal-refused-place')
   if (n.side === 'seller') {
     const why = `news.fell-through.refused.${n.refusal}`
     if (!(why in en)) return null

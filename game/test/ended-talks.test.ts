@@ -148,4 +148,10 @@ test('refusalWhy names the clone\'s reason for a buyer, a loan and a sale, and n
   }
   assert.equal(refusalWhy(talk({ end: 'refused', refusal: null }), clubName), null)
   assert.equal(refusalWhy(talk({ end: 'rejected', refusal: 'level' }), clubName), null)
+  // a renewal refused for his place says he plays too little; every other renewal refusal keeps the buyer's wording
+  assert.equal(refusalWhy(talk({ kind: 'renewal', end: 'refused', refusal: 'place' }), clubName), en['negotiations.end.renewal-refused-place'])
+  for (const refusal of ['level', 'wage', 'stay'] as const) {
+    const reason = en[`news.answer.refused.${refusal}`]
+    assert.equal(refusalWhy(talk({ kind: 'renewal', end: 'refused', refusal }), clubName), fill(en['negotiations.end.refused-why'], { reason }))
+  }
 })

@@ -41,7 +41,10 @@ function lineOf(talk: NegotiationView, end: string, mode: NameMode = 'clone'): R
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`^${esc(cloneNameText(nameOf(talk), mode))}${talk.kind === 'renewal' ? ', renewal' : ' \\([^()]+\\)'} · ${esc(end)}$`)
 }
-const refusalLine = (talk: NegotiationView, mode: NameMode = 'clone'): RegExp => lineOf(talk, `he will not join you: ${reasonOf(talk)}`, mode)
+/** A refused talk's line: a renewal refused for his place says so, every other refusal keeps the buyer's wording. */
+const refusalText = (talk: NegotiationView): string =>
+  talk.kind === 'renewal' && talk.refusal === 'place' ? en['negotiations.end.renewal-refused-place'] : `he will not join you: ${reasonOf(talk)}`
+const refusalLine = (talk: NegotiationView, mode: NameMode = 'clone'): RegExp => lineOf(talk, refusalText(talk), mode)
 
 /** The window day's phase line as Home's facts read it. */
 const phaseLine = (phase: string, day: number): string =>
@@ -300,7 +303,7 @@ for (const [name, device] of SIZES) {
       for (const talk of refused) {
         const row = page.locator(`[data-testid="negotiation-ended"][data-clone="${talk.cloneId}"][data-end="refused"]`).first()
         await expect(row).toBeVisible()
-        await expect(row.getByTestId('negotiation-end')).toHaveText(`he will not join you: ${reasonOf(talk)}`)
+        await expect(row.getByTestId('negotiation-end')).toHaveText(refusalText(talk))
       }
       if (SHOTS) {
         await page.getByTestId('negotiations-ended').scrollIntoViewIfNeeded()

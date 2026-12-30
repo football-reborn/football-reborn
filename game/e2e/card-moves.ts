@@ -4,7 +4,7 @@
 // the balance harness's policy) through season 1, its rollover and summer-window days of season 2 until a clone at an AI club has
 // two moves in season 2. Every transfer-news event of the play is kept, so each clone's moves expected on his card come from the
 // feed as the engine published it, never from the world's own record; every clone with a move the rollover recorded without an item
-// (WM-128), the one who joined a club the rollover then took out of the world included, is never a target. The code of the tree
+// (WM-128), the one who joined a club the rollover then took out of the world included, and every clone who went out on loan or came back (WM-276) is never a target. The code of the tree
 // that runs it plays and saves the career, so the run on main's code places a save main's game opens.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -76,7 +76,8 @@ export async function movesCareer(careerId = 'career-900'): Promise<MovesCareer>
   // a clone Market › Search lists (of eligible age, on no academy contract) at an AI club
   const searchable = () => new Set((runQuery(s, { type: 'market', filter: {} }) as MarketView).rows.map((r) => r.cloneId))
   const wm128: Unpublished = { left: new Set(), picked: new Set() }, touched = new Set<number>()
-  const atAiClub = (id: number, listed = searchable()) => { const c = w.clones[id as never]; return c && c.clubId !== null && listed.has(id) && !touched.has(id) }
+  const lent = (id: number) => feed.some((n) => n.cloneId === id && (n.kind === 'loan' || n.kind === 'loan-return'))
+  const atAiClub = (id: number, listed = searchable()) => { const c = w.clones[id as never]; return c && c.clubId !== null && listed.has(id) && !touched.has(id) && !lent(id) }
   const movesBy = () => {
     const by = new Map<number, Move[]>()
     for (const n of feed) {

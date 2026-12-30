@@ -8,9 +8,9 @@ import test from 'node:test'
 
 import { WM39, WM91, WM92 } from '@football-reborn/engine'
 
-import { answerMoment, buyerTalks, loanRefusalText, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget } from '../src/app/offer.ts'
+import { answerMoment, buyerTalks, loanRefusalText, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget, renewalBlockText } from '../src/app/offer.ts'
 import { en } from '../src/i18n/en.ts'
-import { formatDate, t, winterDayDate } from '../src/i18n/t.ts'
+import { formatDate, summerDayDate, t, winterDayDate } from '../src/i18n/t.ts'
 import { ELIGIBLE_AGE, OPEN_NEGOTIATIONS_MAX, WINDOW_DAYS, WINTER_AFTER_MATCHDAY, type NegotiationView, type PhaseView } from '../src/worker/protocol.ts'
 
 const summer = (day: number): PhaseView => ({ name: 'summer-window', day, matchday: null })
@@ -127,4 +127,15 @@ test('WM-91, WM-99: the other side answers at once on the deadline day, with the
   assert.equal(answerMoment({ name: 'winter-window', day: WINDOW_DAYS.winter, matchday: null }), 'now')
   assert.equal(answerMoment(matchday(3)), 'matchday')
   assert.equal(answerMoment({ name: 'cup-day', day: null, matchday: 3 }), 'cup-day')
+})
+
+test('a failed renewal names its reason, when it opens again and whether he leaves for nothing', () => {
+  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 5 }, leaves: true }, summer(2), 1),
+    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { date: formatDate(summerDayDate(1, 5)) })} ${t('card.renewal-leaves')}`)
+  assert.equal(renewalBlockText({ reason: 'place', opens: { kind: 'after-window' }, leaves: true }, summer(2), 1),
+    `${t('card.renewal-block.place')} ${t('card.renewal-opens.after-window')} ${t('card.renewal-leaves')}`)
+  assert.equal(renewalBlockText({ reason: 'walked-away', opens: { kind: 'matchday' }, leaves: false }, matchday(5), 1),
+    `${t('card.renewal-block.walked-away')} ${t('card.renewal-opens.matchday')}`)
+  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 2 }, leaves: false }, { name: 'winter-window', day: 1, matchday: null }, 3),
+    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { date: formatDate(winterDayDate(3, 2)) })}`)
 })
