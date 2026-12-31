@@ -65,6 +65,20 @@ test('every message type with fields refuses its listed cases', () => {
   }
 })
 
+test('simulate-to carries the parts left to the manager as distinct known parts and talks as a boolean', () => {
+  const body = { type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true }
+  const raw = { v: 1, id: 9, kind: 'session', body }
+  assert.deepEqual(decodeRequest(raw), raw)
+  for (const parts of [['lineup', 'lineup'], ['lineup', 'bench'], ['lineup', 'lineup', 'captains'], 'lineup', null, [1]]) {
+    const r = decodeRequest({ ...raw, body: { ...body, parts } })
+    assert.ok('code' in r && r.code === 'protocol' && r.reason === 'invalid-field', JSON.stringify(parts))
+  }
+  for (const talks of ['true', 1, null, 0]) {
+    const r = decodeRequest({ ...raw, body: { ...body, talks } })
+    assert.ok('code' in r && r.code === 'protocol' && r.reason === 'invalid-field', String(talks))
+  }
+})
+
 test('the decoded request is a new object: changing the message afterwards does not change it', () => {
   const m = sample('command', 'set-lineup') as unknown as { body: { lineup: { starters: number[] } } }
   const r = decodeRequest(m) as unknown as { body: { lineup: { starters: number[] } } }

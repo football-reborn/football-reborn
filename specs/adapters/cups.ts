@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import {
   FIRST_CUP, WM39, WM79, advanceMatch, ageOf, applyCommand, applyMatchLoad, autoLineup, buildDerived, managersOf, buildPackIndex, careerWorld, chainMeans,
-  createCareer, cupGroupTable, cupStage, cupState, cupWinner, divisionOf, momentsAt, runQuery, leagueDivisions, matchKey, matchTactics, nextStep, openMatch, pendingDecisions, pickBench, recoveryRate, schedule, standings, stream, validateLineup,
+  createCareer, cupGroupTable, cupStage, cupState, cupWinner, divisionOf, momentsAt, runQuery, leagueDivisions, matchKey, matchTactics, nextStep, openMatch, pendingDecisions, benchOf, recoveryRate, schedule, standings, stream, validateLineup,
   type CloneId, type ClubId, type Command, type CupId, type CupResult, type CupRound, type CupState, type EngineEvent, type Lineup, type MatchObserver, type MatchResult,
   type Session, type SliderLevel, type World,
 } from '../../packages/engine/src/index.ts'
@@ -189,7 +189,7 @@ function observer(seen: Seen[], date: () => number): MatchObserver {
     for (const [side, c] of [[ctx.home, ctx.fixture.homeId], [ctx.away, ctx.fixture.awayId]] as const) {
       const l = lineupOf(c, c === ctx.fixture.homeId ? ctx.fixture.awayId : ctx.fixture.homeId)
       check(side.lineup, l, `club ${c}'s lineup`)
-      check(side.bench, l.bench ? [...l.bench] : pickBench(w, d, c, l, k), `club ${c}'s bench`)   // a stored lineup's own bench
+      check(side.bench, benchOf(w, d, c, l, k), `club ${c}'s bench`)   // a stored lineup's own bench
       const mine = matchTactics(d, c, l, w.seasonState.divisions[divisionOf(w, c)].sliderMeans, c !== w.userClubId, w.clubs[c].tactics, undefined, managers(c)?.style ?? null) 
       check([side.tactics, side.fit], [mine.tactics, mine.fit], `club ${c}'s sliders`)
     }

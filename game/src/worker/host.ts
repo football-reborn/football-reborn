@@ -26,7 +26,7 @@ import { decodeRequest, requestIdOf } from './decode.ts'
 import { PackLoadError, type PackProgress } from './pack-loader.ts'
 import {
   PROTOCOL_VERSION, isProtocolError,
-  type AlmanacChoice, type AlmanacEntryView, type AlmanacRefusal, type CareerBankView, type CommandBody, type LiveRoundView, type MatchRecordView, type ProtocolError, type Push, type Request, type Response,
+  type AlmanacChoice, type AlmanacEntryView, type AlmanacRefusal, type CareerBankView, type CommandBody, type DelegationPart, type LiveRoundView, type MatchRecordView, type ProtocolError, type Push, type Request, type Response,
   type ResultView, type SavedCareerView, type SessionRequest,
 } from './protocol.ts'
 
@@ -291,6 +291,7 @@ export function createHost(deps: HostDeps): Host {
     }
     if (!worldFits(world, index.pack) || (c.size !== undefined && !sizeFits(index.pack, c.size))) return { error: 'format', detail: 'world.areas' }
     const s = openSession(index, world, envelope.journal)
+    if (s.world.simulation) applyCommand(s, { type: 'simulation-end' })   // WM-259: a career saved during a run gives the user's choices back
     s.keepOwn = true   // the host packs the user's club's matches after each date
     if (envelope.reports?.length) s.reports = envelope.reports.map((r) => ({ ...r }))
     if (c.league !== undefined) s.exPlayers = exPlayerCandidates(index, almanac ?? await clubsLoaded())
@@ -782,7 +783,7 @@ export function createHost(deps: HostDeps): Host {
         return ok(id, { events: [], career: careerView(created), careerId: career?.id ?? null })
       }
       case 'simulate-to':
-        return simulate(id, body.target)
+        return simulate(id, body.target, body.parts, body.talks)
       case 'end-career': {
         // the draft's Restart; the career and its look-ahead copy go, so the next career starts from nothing of this one, and its
         // save with it
@@ -1016,21 +1017,47 @@ export function createHost(deps: HostDeps): Host {
   /**
    * nextStep → applyCommand until a decision, the target or `cancel`, one progress push per matchday and cup day (§11.5). Next
    * decision stops before each match of the user's club, the first step included, so it never plays one; the pre-match plays it.
+   * WM-259: with a user's club a run opens a simulation with the sheet's parts before its first step (none when that is a stop), and
+   * closes it before every answer and the save. Talks on follows autopilotStep; off follows nextStep, stopping at each decision.
    */
-  async function simulate(id: number, target: SimulateTarget): Promise<Response> {
+  async function simulate(id: number, target: SimulateTarget, parts?: DelegationPart[], talks?: boolean): Promise<Response> {
     const s = session
     if (!s) return rejected(id, 'no-session')
     const run = (simulation = { cancelled: false }), at = calendarOf(s.world)
+    const withClub = s.world.userClubId !== null
     let first = true   // WM-259: a Season end run's first marked command opens its report
+    let started = false
+    const endSimulation = (): void => {
+      if (withClub && session === s && s.world.simulation) engine(() => applyCommand(s, { type: 'simulation-end' }))
+    }
+    // a run that stopped while the user had no club (a sacking's job offer) could not close its simulation yet; close it now
+    if (s.world.simulation) endSimulation()
     try {
       for (;;) {
-        if (run.cancelled) return ok(id, { stop: 'cancelled', career: careerView(s) })
-        const step = engine(() => target === 'season-end' ? autopilotStep(s, first) : nextStep(s, target, true))
-        if ('stop' in step) return ok(id, { stop: step.stop, career: careerView(s) })
+        if (run.cancelled) {
+          endSimulation()
+          return ok(id, { stop: 'cancelled', career: careerView(s) })
+        }
+        const step = engine(() => withClub && talks === true ? autopilotStep(s, first, target) : nextStep(s, target, target === 'next-decision'))
+        if ('stop' in step) {
+          endSimulation()
+          return ok(id, { stop: step.stop, career: careerView(s) })
+        }
+        if (withClub && !started) {
+          const r = engine(() => applyCommand(s, { type: 'simulation-start', parts: parts ?? [] }))
+          if (!r.ok) {
+            endSimulation()
+            return rejected(id, r.rejection.code, r.rejection)
+          }
+          started = true
+        }
         const before = s.world.phase
         const md = matchdayOf(before)
         const r = engine(() => applyCommand(s, step))
-        if (!r.ok) return rejected(id, r.rejection.code, r.rejection)
+        if (!r.ok) {
+          endSimulation()
+          return rejected(id, r.rejection.code, r.rejection)
+        }
         packRecords(s)   // pack each date the simulation plays
         if ('autopilot' in step) first = false
         for (const event of engine(() => eventViews(s, r.events))) push({ v: PROTOCOL_VERSION, push: 'event', event })
@@ -1043,6 +1070,7 @@ export function createHost(deps: HostDeps): Host {
       }
     } finally {
       simulation = null
+      endSimulation()
       if (session === s && calendarOf(s.world) !== at) autosaveLater()   // once, where the simulation stopped
     }
   }

@@ -28,7 +28,7 @@ async function sheetFits(p: Page): Promise<void> {
   const fit = await dialog.evaluate((el) => {
     const vw = document.documentElement.clientWidth
     const r = el.getBoundingClientRect()
-    const parts = [...el.querySelectorAll('h2, p, button')].map((k) => {
+    const parts = [...el.querySelectorAll('h2, h3, p, button, .delegate-switch-label')].map((k) => {
       const b = k.getBoundingClientRect()
       return { text: (k.textContent ?? '').trim().slice(0, 60), left: b.left, right: b.right, sw: k.scrollWidth, cw: k.clientWidth }
     })
@@ -217,10 +217,10 @@ for (const [name, device] of SIZES) {
       const DECIDE = ', or sooner when a decision waits.'
       const lines: Record<string, string> = {
         'next-window': `Plays ${20 - m} matchdays; stops on the winter window’s first day${DECIDE}`,
-        'next-decision': `Stops before your next match${DECIDE}`,
-        'season-end': `Plays ${39 - m} matchdays and the winter window; stops at the season review. Your manager picks the lineups and answers the bids and talks; Stop ends the run sooner.`,
+        'season-end': `Plays ${39 - m} matchdays and the winter window; stops at the season review${DECIDE}`,
       }
-      for (const target of ['next-window', 'next-decision', 'season-end'] as const) {
+      await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
+      for (const target of ['next-window', 'season-end'] as const) {
         const line = page.getByTestId(`simulate-line-${target}`)
         const btn = page.getByTestId(`btn-simulate-${target}`)
         await expect(line).toHaveText(lines[target])

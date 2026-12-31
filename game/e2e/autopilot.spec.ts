@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, goKey, homeAfter, nextWindowDay, offlineGitHub, resumeSave, runStarted } from './flow.ts'
+import { answerDecisions, bootReady, goKey, homeAfter, nextWindowDay, offlineGitHub, resumeSave, runStarted, setSimulateSwitches, simulate } from './flow.ts'
 import { autopilotSave, type AutopilotSave } from './prepared-saves.ts'
 import { newChosenContext } from './context.ts'
 
@@ -53,7 +53,7 @@ async function sheetFits(p: Page): Promise<void> {
   const fit = await dialog.evaluate((el) => {
     const vw = document.documentElement.clientWidth
     const r = el.getBoundingClientRect()
-    const parts = [...el.querySelectorAll('h2, p, button')].map((k) => {
+    const parts = [...el.querySelectorAll('h2, h3, p, button, .delegate-switch-label')].map((k) => {
       const b = k.getBoundingClientRect()
       return { text: (k.textContent ?? '').trim().slice(0, 60), left: b.left, right: b.right, sw: k.scrollWidth, cw: k.clientWidth }
     })
@@ -140,20 +140,25 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
   })
   test.afterAll(async () => { await page.context().close() })
 
-  test('UI-910: with nothing waiting the sheet offers the three targets with the manager line under Season end; while a bid waits it opens held with Season end on and focused, and Close leaves the bid and the day as they were', async ({}, info) => {
+  test('UI-910: with nothing waiting the sheet offers the switches and End of the window and Season end; while a bid waits it opens held with both targets off until Bids and talks is on, and Close leaves the bid and the day as they were', async ({}, info) => {
     test.setTimeout(300_000)
     await expect(page.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 1 }))
     await expect(page.getByTestId('btn-simulate')).toBeEnabled()
     expect(await page.getByTestId('btn-simulate').getAttribute('data-held')).toBeNull()
     await page.getByTestId('btn-simulate').tap()
     await expect(page.getByTestId('dialog-simulate')).toBeVisible()
-    for (const target of ['window-end', 'next-decision', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeEnabled()
+    for (const [part, on] of [['lineup', true], ['captains', true], ['tactics', true], ['talks', false]] as const) {
+      await expect(page.getByTestId(`switch-simulate-${part}`)).toHaveAttribute('aria-checked', String(on))
+    }
+    for (const target of ['window-end', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeEnabled()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     await expect(page.getByTestId('btn-simulate-window-end')).toBeFocused()
     await expect(page.getByTestId('simulate-held')).toHaveCount(0)
-    const managerLine = page.getByTestId('simulate-line-season-end')
-    await expect(managerLine).toContainText('Your manager picks the lineups and answers the bids and talks; Stop ends the run sooner.')
+    const endLine = page.getByTestId('simulate-line-season-end')
+    await expect(endLine).toHaveText(fill(en['simulate.line.season-end'], { what: 'the window’s 21 days left, 38 matchdays and the winter window' }))
+    await expect(endLine).not.toContainText('Your manager picks')
     await expect(page.getByTestId('btn-simulate-season-end')).toHaveAttribute('aria-describedby', 'simulate-line-season-end')
-    const [endBox, lineBox] = [(await page.getByTestId('btn-simulate-season-end').boundingBox())!, (await managerLine.boundingBox())!]
+    const [endBox, lineBox] = [(await page.getByTestId('btn-simulate-season-end').boundingBox())!, (await endLine.boundingBox())!]
     expect(lineBox.y).toBeGreaterThanOrEqual(endBox.y + endBox.height - 0.5)
     await sheetFits(page)
     await shot(page, info, 'g149-sheet-free')
@@ -184,10 +189,15 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
     await expect(page.getByTestId('dialog-simulate')).toBeVisible()
     await expect(page.getByTestId('simulate-held')).toHaveText(en['simulate.held'])
     await expect(page.getByTestId('btn-simulate-window-end')).toBeDisabled()
-    await expect(page.getByTestId('btn-simulate-next-decision')).toBeDisabled()
+    await expect(page.getByTestId('btn-simulate-season-end')).toBeDisabled()
+    await expect(page.getByTestId('switch-simulate-talks')).toBeFocused()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
+    await setSimulateSwitches(page, { talks: true })
+    await expect(page.getByTestId('btn-simulate-window-end')).toBeEnabled()
     await expect(page.getByTestId('btn-simulate-season-end')).toBeEnabled()
-    await expect(page.getByTestId('btn-simulate-season-end')).toBeFocused()
-    await expect(managerLine).toContainText('Your manager picks the lineups and answers the bids and talks; Stop ends the run sooner.')
+    await setSimulateSwitches(page, { talks: false })
+    await expect(page.getByTestId('btn-simulate-window-end')).toBeDisabled()
+    await expect(page.getByTestId('btn-simulate-season-end')).toBeDisabled()
     await sheetFits(page)
     await shot(page, info, 'g149-sheet-held')
     await page.setViewportSize(MATEPAD_LANDSCAPE.viewport)
@@ -199,13 +209,10 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
     await expect(page.getByTestId('home-phase')).toHaveText(day)
   })
 
-  test('UI-911: Season end from the waiting bid runs to matchday 38\'s round results with no stop on the way, whose Continue opens Season complete; back on Home the panel says the matches and Sales name a bid for that clone, and no negotiation waits', async () => {
+  test('UI-911: all four switches on, Season end from the waiting bid runs to matchday 38\'s round results with no stop on the way, whose Continue opens Season complete; back on Home the panel says the matches and Sales name a bid for that clone, and no negotiation waits', async () => {
     test.setTimeout(MATCH_MS * 2)
     expect(await bidWaiting(page).count()).toBeGreaterThan(0)
-    await page.getByTestId('btn-simulate').tap()
-    await expect(page.getByTestId('dialog-simulate')).toBeVisible()
-    await page.getByTestId('btn-simulate-season-end').tap()
-    await runStarted(page)
+    await simulate(page, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
     // the run ends on matchday 38's round results
     await expect(page.getByTestId('screen-round-results')).toBeVisible({ timeout: MATCH_MS })
     await expect(page.getByTestId('screen-matchday-result')).toHaveCount(0)
@@ -291,7 +298,7 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
     await expect(homeKey).toHaveAccessibleDescription(en['home.next-season'])
   })
 
-  test('UI-914: from the youth draft Season end is held with Season end on and runs through the picks and season 2 to its round results; the panel\'s Squad names the picks and its longer Contracts shows six and after Show all as many as the key counted; after Next day in season 3 the panel is gone', async ({}, info) => {
+  test('UI-914: from the youth draft Season end with all four switches on runs through the picks and season 2 to its round results; the panel\'s Squad names the picks and its longer Contracts shows six and after Show all as many as the key counted; after Next day in season 3 the panel is gone', async ({}, info) => {
     test.setTimeout(MATCH_MS * 3)
     await goKey(page, 'continue').tap()
     await expect(page.getByTestId('home-phase')).toContainText('Season 2', { timeout: 120_000 })
@@ -305,10 +312,10 @@ test.describe('Season end runs on autopilot and Home lists what the manager deci
     await page.getByTestId('btn-simulate').tap()
     await expect(page.getByTestId('dialog-simulate')).toBeVisible()
     await expect(page.getByTestId('simulate-held')).toHaveText(en['simulate.held'])
-    await expect(page.getByTestId('btn-simulate-next-window')).toBeDisabled()
-    await expect(page.getByTestId('btn-simulate-next-decision')).toBeDisabled()
+    await setSimulateSwitches(page, { lineup: true, captains: true, tactics: true, talks: true })
+    await expect(page.getByTestId('btn-simulate-next-window')).toBeEnabled()
     await expect(page.getByTestId('btn-simulate-season-end')).toBeEnabled()
-    await expect(page.getByTestId('btn-simulate-season-end')).toBeFocused()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     await page.getByTestId('btn-simulate-season-end').tap()
     await runStarted(page)
     // the run passes the user's picks and season 2 and ends on its round results

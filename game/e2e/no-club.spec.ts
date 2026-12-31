@@ -6,7 +6,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
-import { answerDecisions, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, playMatchday, resumeSave, runStarted } from './flow.ts'
+import { answerDecisions, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, playMatchday, resumeSave, runStarted, setSimulateSwitches } from './flow.ts'
 import { expectWithinP6, measureTap, throttle, type Timing } from './p6.ts'
 import { leavingSave } from './prepared-saves.ts'
 import { newChosenContext } from './context.ts'
@@ -17,8 +17,15 @@ const fill = (text: string, params: Record<string, string | number>) => text.rep
 let page: Page
 let clubId = 0
 
-async function simulate(p: Page, target: 'next-window' | 'next-decision' | 'season-end'): Promise<void> {
+async function simulate(p: Page, target: 'next-window' | 'season-end'): Promise<void> {
   await p.getByTestId('btn-simulate').tap()
+  await expect(p.getByTestId('dialog-simulate')).toBeVisible()
+  // Season end hands everything to the manager; Next window keeps the talks off so a bid stops the run
+  if (await p.getByTestId('switch-simulate-talks').count()) {
+    await setSimulateSwitches(p, target === 'season-end'
+      ? { lineup: true, captains: true, tactics: true, talks: true }
+      : { talks: false })
+  }
   await p.getByTestId(`btn-simulate-${target}`).tap()
   await runStarted(p)
 }

@@ -1,8 +1,8 @@
 // the game's phone UX (specs/game-ui-phone-ux.tsv): UI-2780 the decisions block first on Home at the phone and beside page 100 at
 // the MatePad in landscape; UI-2784 a decision card's label and figure pairs two to a row and Wage room after red when negative;
 // UI-2781 the sixth tab held by the decisions, with a line and key that brings them into view; UI-2782 the line of what a
-// decision's answer did, gone after a few seconds or the next command; UI-2783 Simulate to the next decision and its stop line gone
-// once every decision is answered; UI-2787 Statistics in the pitch's place and Commentary back; UI-2788 End reading Skip to… and
+// decision's answer did, gone after a few seconds or the next command; UI-2783 Simulate to… End of the window with talks off and
+// its stop line gone once every decision is answered; UI-2787 Statistics in the pitch's place and Commentary back; UI-2788 End reading Skip to… and
 // its sheet, Zones toggling its pressed state and text, the keys' band whole at both sizes in and out of full screen; UI-2789 the
 // clock reading "…" from the tap of To full time until full time, never a minute before the end; UI-2786 the summary's scorer
 // minutes and each goal and card row's club named as the head writes it. Seed e2e-1 at the phone, the first coach and the suggested
@@ -11,7 +11,7 @@ import { expect, test, type BrowserContext, type Frame, type Page } from '@playw
 
 import { t } from '../src/i18n/t.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, goKey, homeOnSeed, homeSettled, lineupAutoPick, nextWindowDay, watchMatchday } from './flow.ts'
+import { answerDecisions, goKey, homeOnSeed, homeSettled, lineupAutoPick, nextWindowDay, setSimulateSwitches, watchMatchday } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'e2e-8'   // e2e-1 before: no bid waits on its day 3 now
@@ -314,14 +314,16 @@ test.describe.serial('the game\'s phone UX', () => {
     await expect(done).toHaveCount(0, { timeout: 6000 })
   })
 
-  test('UI-2783: Simulate to the next decision stops on the decision, and its stop line goes once every decision is answered', async () => {
+  test('UI-2783: Simulate to… End of the window with talks off stops on the next decision, and its stop line goes once every decision is answered', async () => {
     test.setTimeout(400_000)
     await homeSettled(page, 60_000)
     await page.getByTestId('btn-simulate').tap()
-    await page.getByTestId('btn-simulate-next-decision').tap()
+    await setSimulateSwitches(page, { talks: false })
+    await page.getByTestId('btn-simulate-window-end').tap()
     const stop = page.getByTestId('simulate-stop')
     await expect(stop).toBeVisible({ timeout: 300_000 })
     await expect(stop).toHaveAttribute('data-reason', 'decision')
+    await expect(stop).toContainText(t('home.stopped.decision'))
     await answerDecisions(page)
     await expect(stop).toHaveCount(0, { timeout: 10_000 })
     await expect(page.getByTestId('btn-decisions-waiting')).toHaveCount(0)

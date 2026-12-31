@@ -198,7 +198,7 @@ function probableLineupQuery(q: Asked<'probable-lineup'>, { session, world, user
     const c = Object.hasOwn(world.clones, cloneId) ? world.clones[cloneId] : undefined
     return c ? [{ slotIndex, slot: slots[slotIndex], cloneId, name: nameView(session.pack, c.name, c.dnaId), shirt: c.shirt }] : []
   })
-  // the bench the club takes to the kick-off (chain.ts benchOf: a named bench, else pickBench); no draw. A friendly's
+  // the bench the club takes to the kick-off (chain.ts benchOf: a named bench, else benchChoice); no draw. A friendly's
   // bench as friendlies.ts takes it, under the friendly's competition; WM-262: the cup's on the cup day
   const bench = lineup ? benchOf(world, session.derived, k, lineup, friendly ? FRIENDLY : competition).flatMap((cloneId, benchIndex) => {
     const c = Object.hasOwn(world.clones, cloneId) ? world.clones[cloneId] : undefined

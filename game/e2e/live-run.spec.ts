@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { expectFits, homeAfter, homeOnSeed } from './flow.ts'
+import { expectFits, homeAfter, homeOnSeed, simulate } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'g253-live'
@@ -88,9 +88,7 @@ test.describe('The live panel shows the results and the table moving while a Sim
 
   test('UI-1280: while Season end runs the live panel replaces the Home\'s news and side, names the rising window day, shows no results and the table at 0 played with You on his row', async () => {
     test.setTimeout(300_000)
-    await page.getByTestId('btn-simulate').tap()
-    await expect(page.getByTestId('dialog-simulate')).toBeVisible()
-    await page.getByTestId('btn-simulate-season-end').tap()
+    await simulate(page, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
     await expect(page.getByTestId('live-run')).toBeVisible({ timeout: 60_000 })
     await expect(page.getByTestId('home-news')).toBeHidden()
     await expect(page.getByTestId('home-side')).toBeHidden()

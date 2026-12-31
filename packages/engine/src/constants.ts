@@ -328,7 +328,7 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
  * WM-97: rw = demand × U(rwLo, rwHi) × floorFactor × length, its whole floor rounded down to the k and held at or above
  * `leastPct`% of the demand and WM-96's minimum; the clone walks away from an offer below `walkPct`% of the demand or after the
  * buyer's `offers`th; a clone aged `unsettledFrom` or more with z(ambition) above `ambZ` is unsettled with starts below `playPct`% of the matchdays of this
- * season and the last, and refuses to renew; a youth agreement's first contract multiplies rw by `firstContract`. `floor`: floorFactor = 1 − cut / 100, cut =
+ * season and the last, and refuses each renewal talks with a chance linear in that share, `placeRefusal.most` with no start and `least` at `playPct`%; a youth agreement's first contract multiplies rw by `firstContract`. `floor`: floorFactor = 1 − cut / 100, cut =
  * min(`ageMax`, `agePct` × max(0, age − `ageFrom` + 1))% plus `starterPct`% for a starter of his club's current auto-lineup in a
  * renewal, or `reservePct`% for a reserve there aged `ageFrom` or more, the whole cut halved when z(ambition) > `ambitious`.
  * `long`: length is 1 + `lengthPct`% per season by which the offer is shorter than the preferred length; each season beyond it
@@ -341,7 +341,7 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
  * who joined this season; his place now counts × (1 − idle) and a negative level part × (1 − `level` × idle).
  */
 export const WM97 = {
-  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, leastPct: 70, offers: 3, ambZ: 0.5, playPct: 30, unsettledFrom: 20, firstContract: 0.9, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
+  rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, leastPct: 70, offers: 3, ambZ: 0.5, playPct: 30, unsettledFrom: 20, placeRefusal: { most: 0.9, least: 0.5 }, firstContract: 0.9, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
   floor: { ageFrom: 30, agePct: 2, ageMax: 10, starterPct: 5, reservePct: 5, ambitious: 0.5 },
   long: { pct: { 1: 6, 2: 6, 3: 3, 4: 0 } as Readonly<Record<number, number>>, max: 12 },
   raise: { lastSeason: 0.25, later: 0.5 },

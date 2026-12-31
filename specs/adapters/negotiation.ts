@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   ATTR_INDEX, WM39, WM92, WM96, WM97, WM98, WM147, WM275,
   aiOpenFor, ageOf, applyCommand, askingPrice, assertViewShape, buildDerived, buildPackIndex, cloneZ, createCareer, enterSummary, eventViews, freeAgents, managersOf, marketDay, ownerOf, runQuery, schedule,
-  pendingDecisions, renewalPrompts, setClub, slotValue, stream, worldHash, wouldStart,
+  pendingDecisions, placeRefusal, renewalPrompts, setClub, slotValue, stream, worldHash, wouldStart,
   type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type NegotiationsView, type PackIndex,
   type Rejection, type Session, type World,
 } from '../../packages/engine/src/index.ts'
@@ -514,6 +514,7 @@ export const rows: RowExecutors = {
   },
 
   'NEG-007'() {
+    let placeRefusals = 0
     for (const seed of ['neg-007-a', 'neg-007-b', 'neg-007-c', 'neg-007-d']) {
       const s = fixture(seed), u = user(s)
       // a clone refuses when his score of the move is below −1: a free agent given a talks taste of −10 through the harness,
@@ -546,9 +547,14 @@ export const rows: RowExecutors = {
       openSign(winter, restless, demandOf(winter, restless))
       openSign(winter, calm, demandOf(winter, calm))
       advance(winter)
-      assert.deepEqual([neg(winter, 1).status, neg(winter, 1).end], ['closed', 'refused'], `${seed} unsettled renewal`)
+      // no start: he refuses with the highest chance of WM-97, drawn once for the talks
+      assert.equal(placeRefusal(winter.world, restless), WM97.placeRefusal.most)
+      const refused = stream(winter.world.seed, 'renewal-place', 1).next() < WM97.placeRefusal.most
+      assert.deepEqual([neg(winter, 1).status, neg(winter, 1).end], refused ? ['closed', 'refused'] : ['completed', null], `${seed} unsettled renewal`)
+      placeRefusals += refused ? 1 : 0
       assert.equal(neg(winter, 2).status, 'completed', `${seed} settled renewal`)
     }
+    assert.ok(placeRefusals > 0, 'a refused renewal among the seeds')
   },
 
   'NEG-008'() {

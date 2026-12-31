@@ -98,7 +98,7 @@ football-reborn/
 │       │   ├── clone.ts · ageing.ts · visible.ts · development.ts · derived.ts · popularity.ts      clones, their curves, stars, growth, the season-point cache
 │       │   ├── positions.ts · strength.ts · hungarian.ts · lineup.ts · tactics.ts · familiarity.ts · opponent.ts · delegation.ts      lineups, strength and tactics
 │       │   ├── match.ts · chain.ts · fatigue.ts · moments.ts · match-view.ts · report.ts      the match, its chain, load, the user's moments, the followed match and its record
-│       │   ├── world.ts · generate.ts · new-career.ts · draft.ts · career.ts · autopilot.ts · manager-report.ts      the world, a smaller world's generation, New Career, the draft, the calendar machine, Season end on autopilot
+│       │   ├── world.ts · generate.ts · new-career.ts · draft.ts · career.ts · autopilot.ts · manager-report.ts      the world, a smaller world's generation, New Career, the draft, the calendar machine, the manager's run of Simulate to
 │       │   ├── fixtures.ts · standings.ts · season.ts · cups.ts · friendlies.ts · lifecycle.ts · history.ts · shirts.ts      the season, its competitions and the rollover
 │       │   ├── finance.ts · contracts.ts · valuation.ts · negotiation.ts · pending.ts · offers.ts · accord.ts · sponsors.ts · transfer-record.ts      money, contracts, the market and the Accord's sale order
 │       │   ├── coach.ts · user-manager.ts · people.ts      the managers and the people a screen names
@@ -961,8 +961,16 @@ places gained or lost since the matchday before. The Home shows them in place of
 round rides on the step's own push, built between `applyCommand` and the yield; a query sent on a push would be answered only
 at the next yield, after the next step, so its table would run one step ahead of the results beside it.
 
-The worker host calls `nextStep(session, target, true)`. With `beforeMatch` true, the
-`'next-decision'` target stops with `'match'` before each match of the user's club, on every step, the
+The app's `simulate-to` carries `parts`, the parts of WM-257 the manager chooses during the run, and `talks`, whether he answers
+the bids and the talks too (WM-259). For a career with a club the host opens the run with the command `simulation-start { parts }`,
+which keeps the user's lineup, sliders and takers in `World.simulation`, and closes it before every answer with `simulation-end`,
+which gives each part back; the two are the host's, and the decoder refuses them from the app. A run whose first step already stops
+opens nothing. A save made during a run (the app closed on the way) is closed the same way when it resumes. With `talks` the steps
+are `autopilotStep`'s, otherwise `nextStep`'s, which stop on every decision. The sheet offers the end of the window in play or the
+next window up to matchday 19, and the season's end; after the winter window the season's end alone. It does not offer
+`'next-decision'`, which stays a target of the engine and of the worker.
+
+With `beforeMatch` true, which the host passes for `'next-decision'` alone, that target stops with `'match'` before each match of the user's club, on every step, the
 first included: a league matchday with his fixture, a cup day (§19.2), and a summer window day whose
 friendly of his is unplayed (`userMatchNext`). Next decision therefore never plays a match of his: a run started in front of his
 match applies no command and stops at once. The game opens that match's pre-match on the stop,
@@ -972,7 +980,7 @@ targets, a career without a club, the harness that plays his club (WM-114), the 
 balance` play through his matches; a caller that passes no `beforeMatch` does too. The stop adds no
 command, so the journal and the results are those of the same commands driven by any other target.
 
-The worker host drives Season end with `autopilotStep(session, first): Command | { stop: StopReason }`
+The worker host drives a run with `talks` with `autopilotStep(session, first, target): Command | { stop: StopReason }`
 (`packages/engine/src/autopilot.ts`) in place of `nextStep`. It returns `advance-window-day`, `play-matchday`, `play-cup-day` or, on the user's
 turn in the youth draft, `auto-draft-youth`, each with the mark `autopilot`: `'start'` on the run's first step, `'on'` after it.
 It stops with `decision` on `choose-coach`, `job-offer` and `draft-pick`, and with `target-reached` at the summary; without a club
@@ -2653,7 +2661,7 @@ function createHost(deps: HostDeps): { handle(raw: unknown): Promise<Response>; 
   synthetic pack.
 - After an accepted command the host autosaves when the phase moved past a matchday, a cup day or a window
   step (§13.4), so entering the day of the user's cup match saves and so does closing it (`PRT-043`), then answers with `{ events, career: CareerView }`.
-- `simulate-to`: loop `nextStep` (`autopilotStep` for Season end, §7.4) → `applyCommand`, push `simulate-progress` per matchday and per cup day, with the matchday played (a date
+- `simulate-to`: loop `nextStep` (`autopilotStep` with `talks`, §7.4) → `applyCommand`, push `simulate-progress` per matchday and per cup day, with the matchday played (a date
   with a stop sends two with the same one, `CAR-065`), and `simulate-day` per other step (a window day, a stage of the season's end), await `yieldToLoop()` (a `MessageChannel` round trip) between steps, stop on a decision, the target or
   `cancel`; autosave once when the loop stops. Each of the two pushes carries `passed`, the phase the step played, and
   `round` (`liveRound`): the standings query's view of the user's division, the scores of its last matchday played as the

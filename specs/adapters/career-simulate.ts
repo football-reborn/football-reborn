@@ -6,6 +6,7 @@
 // worker host from game/test/autopilot-rows.ts; CAR-064 (WM-262) from packages/engine/test/cup-day-rows.ts.
 // CAR-066 the live round each step of a run pushes, from game/test/live-run-rows.ts. The rows sit in an area of their own because specs/career.tsv holds the index's 40 rows.
 // CAR-068 and CAR-069: the window-end target passes a window's days and stops at its close, and is reached at once outside one.
+// CAR-074 and CAR-075 (WM-259): a run's own parts and the user's choices given back, from packages/engine/test/simulation-rows.ts.
 import assert from 'node:assert/strict'
 
 import {
@@ -21,6 +22,7 @@ import { car056, car057, car058, car059, car060, car061, car062 } from '../../pa
 import { car073 } from '../../packages/engine/test/offer-rows.ts'
 import { car064 } from '../../packages/engine/test/cup-day-rows.ts'
 import { car051, car052, car055, runOn } from '../../packages/engine/test/next-match-rows.ts'
+import { car074, car075 } from '../../packages/engine/test/simulation-rows.ts'
 import { car050 } from '../../packages/engine/test/simulate-rows.ts'
 import { syntheticRuntimePack, testCoach, testUser } from '../../packages/engine/test/synthetic-pack.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
@@ -249,5 +251,7 @@ export const rows: RowExecutors = {
   'CAR-066': car066,
   'CAR-068': car068,
   'CAR-069': car069,
+  'CAR-074': car074,
+  'CAR-075': car075,
   'CAR-073': car073,
 }

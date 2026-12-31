@@ -26,7 +26,7 @@ export async function car063(): Promise<void> {
     s.boardKeepsUser = true
     assert.deepEqual(s.world.phase, { kind: 'summer-window', day: 1 })
     const pushes = h.pushes.length
-    const r = resultOf<{ stop: string }>(await h.session({ type: 'simulate-to', target: 'season-end' }))
+    const r = resultOf<{ stop: string }>(await h.session({ type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true }))
     assert.equal(r.stop, 'target-reached', 'the one request runs to the summary')
     assert.deepEqual(s.world.phase, { kind: 'season-end', stage: { name: 'summary' } })
     const progress = h.pushes.slice(pushes).flatMap((p) => (p.push === 'simulate-progress' ? [p.matchday] : []))

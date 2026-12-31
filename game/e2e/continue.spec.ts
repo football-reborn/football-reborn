@@ -135,15 +135,24 @@ test.describe.serial('the Continue tab', () => {
     await expect(page.getByTestId('screen-home')).toBeVisible()
   })
 
-  test('UI-218: Simulate to… in Home\'s Next row opens the Simulate to dialog on its three targets within the P6 budgets, and Close leaves the day as it was', async ({}, info) => {
+  test('UI-218: Simulate to… in Home\'s Next row opens the Simulate sheet on its four switches and two targets within the P6 budgets, and Close leaves the day as it was', async ({}, info) => {
     await homeSettled(page, 60_000)
     const phase = await page.getByTestId('home-phase').innerText()
     await throttle(page)
     const timing = await measureTap(page, info, 'Simulate to… on Home', page.getByTestId('home-next-keys').getByTestId('btn-simulate'), '[data-testid="dialog-simulate"]')
     await throttle(page, 1)
-    for (const target of ['next-window', 'next-decision', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeVisible()
+    for (const part of ['lineup', 'captains', 'tactics', 'talks'] as const) {
+      const sw = page.getByTestId(`switch-simulate-${part}`)
+      await expect(sw).toBeVisible()
+      await expect(page.getByTestId(`simulate-part-${part}`)).toContainText(en[`simulate.part.${part}`])
+      await expect(sw).toHaveText(/^(On|Off)$/)
+    }
+    for (const target of ['next-window', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeVisible()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     await expect(page.getByTestId('btn-simulate-matchday')).toHaveCount(0)
     await expect(page.getByTestId('btn-simulate-next-window')).toBeFocused()
+    const [lastSwitch, firstTarget] = [(await page.getByTestId('switch-simulate-talks').boundingBox())!, (await page.getByTestId('btn-simulate-next-window').boundingBox())!]
+    expect(firstTarget.y).toBeGreaterThan(lastSwitch.y + lastSwitch.height - 0.5)
     await page.getByTestId('btn-simulate-close').tap()
     await expect(page.getByTestId('dialog-simulate')).toHaveCount(0)
     await expect(page.getByTestId('home-phase')).toHaveText(phase)
@@ -186,12 +195,13 @@ test.describe.serial('the Continue tab', () => {
     await throttle(page)
     const timing = await measureTap(page, info, 'Simulate to here', here, '[data-testid="dialog-simulate"]')
     await throttle(page, 1)
-    const first = page.getByTestId('dialog-simulate').locator('button').first()
+    const first = page.getByTestId('dialog-simulate').locator('[data-testid^="btn-simulate-"]:not([data-testid="btn-simulate-close"])').first()
     await expect(first).toHaveAttribute('data-testid', 'btn-simulate-matchday')
     await expect(first).toHaveAttribute('data-matchday', String(target))
     await expect(first).toContainText(`Matchday ${target} · `)
     await expect(first).toBeFocused()
-    for (const t of ['next-window', 'next-decision', 'season-end']) await expect(page.getByTestId(`btn-simulate-${t}`)).toBeVisible()
+    for (const t of ['next-window', 'season-end']) await expect(page.getByTestId(`btn-simulate-${t}`)).toBeVisible()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     expectWithinP6(timing)
     await first.tap()
     // the run shows on Home; a decision on the way stops it as it stops every target, and the key runs it on once answered

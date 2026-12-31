@@ -205,7 +205,7 @@ test.describe.serial('the sheets on the tablet', () => {
     const sheet = page.getByTestId('dialog-simulate')
     await expect(sheet).toBeVisible()
     try {
-      await both(page, sheet, '[data-testid^="btn-simulate-"]', 'simulate-sheet', 640)
+      await both(page, sheet, '[data-testid^="btn-simulate-"], [data-testid^="switch-simulate-"]', 'simulate-sheet', 640)
       await tapLayer(sheet.locator('xpath=..'))
       await expect(page.getByTestId('dialog-simulate')).toHaveCount(0)
     } finally {

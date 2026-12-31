@@ -23,16 +23,17 @@ export function MarketCounters({ view, wageRoomK }: { view: MarketView | null; w
         : view.next && (
           <>
             <p className="m-0" data-testid="market-closed" data-next={view.next.window} data-season={view.next.season}>
-              <span>{t(`market.closed-line.${view.next.window}` as Key, { season: view.next.season })}</span>{' '}
-              <button type="button" className="btn-text" data-testid="btn-market-why" aria-expanded={why} aria-controls="market-why" onClick={() => setWhy(!why)}>{t('market.why')}</button>
+              <span>{t(`market.closed-line.${view.next.window}` as Key, { season: view.next.season })}</span>
+              {/* at the season's end no purchase can be agreed, so there is nothing to tell */}
+              {view.joins && <>{' '}<button type="button" className="btn-text" data-testid="btn-market-why" aria-expanded={why} aria-controls="market-why" onClick={() => setWhy(!why)}>{t('market.why')}</button></>}
             </p>
-            <div id="market-why" data-testid="market-why" hidden={!why}>
-              {view.joins && (
+            {view.joins && (
+              <div id="market-why" data-testid="market-why" hidden={!why}>
                 <p className="m-0" data-testid="market-joins" data-window={view.joins.window} data-season={view.joins.season}>
                   {t(`market.joins.${view.joins.window}` as Key, { season: view.joins.season })}
                 </p>
-              )}
-            </div>
+              </div>
+            )}
           </>
         ))}
       {w?.deadline && <p className="t-label m-0 text-muted" data-testid="market-deadline-text">{t('market.deadline-text')}</p>}

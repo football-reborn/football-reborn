@@ -15,7 +15,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, playMatchday, runStarted, savedPhase, takeJobOffer } from './flow.ts'
+import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, playMatchday, savedPhase, simulate, takeJobOffer } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'g145-h'
@@ -26,6 +26,9 @@ let page: Page
 let managerName = ''
 /** The next manager's code on page 151, "CODE-n". */
 let nextCode = ''
+/** Simulate to Season end with the manager taking care of everything (all four switches on). */
+const toSeasonEnd = (p: Page) => simulate(p, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
+
 /** New Career's page 150: the first coach's row (the one chosen), his name as the row shows it, and the list's count. */
 let firstCoach = { testId: '', name: '', count: 0 }
 
@@ -73,12 +76,6 @@ async function toHome(p: Page): Promise<void> {
   await expect(p.getByTestId('btn-auto-complete')).toBeEnabled({ timeout: 60_000 })
   await p.getByTestId('btn-auto-complete').tap()
   await expect(p.getByTestId('home-squad')).toContainText('goalkeepers', { timeout: 60_000 })
-}
-
-async function simulate(p: Page, target: 'next-window' | 'season-end'): Promise<void> {
-  await p.getByTestId('btn-simulate').tap()
-  await p.getByTestId(`btn-simulate-${target}`).tap()
-  await runStarted(p)
 }
 
 const pick = (p: Page) => p.locator('[data-testid="decision"][data-kind="choose-coach"]')
@@ -224,7 +221,7 @@ test.describe('the user\'s manager retires and the next is chosen from Home', ()
       if (await page.getByTestId('screen-season-complete').isVisible()) break
       await answerDecisions(page)
       if (await goKey(page, 'continue').isVisible()) break
-      await simulate(page, 'season-end')
+      await toSeasonEnd(page)
     }
     if (await page.getByTestId('screen-season-complete').isVisible()) {
       // the summary fits the phone's width whatever font draws its stars: a page wider than the phone zooms out and its taps miss

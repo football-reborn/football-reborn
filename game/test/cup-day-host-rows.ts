@@ -140,7 +140,7 @@ export async function car065(): Promise<void> {
     const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: { matchday: md + 1 } }))
     assert.equal(r.stop, 'target-reached')
     assert.deepEqual(h.host.session()!.world.phase, { kind: 'matchday', next: md + 1 })
-    assert.deepEqual(h.host.session()!.journal.slice(from).map((c) => c.type), ['play-matchday', 'play-cup-day'])
+    assert.deepEqual(h.host.session()!.journal.slice(from).map((c) => c.type), ['simulation-start', 'play-matchday', 'play-cup-day', 'simulation-end'])
     const pushes = h.pushes.flatMap((p) => (p.push === 'simulate-progress' ? [{ matchday: p.matchday, phase: p.phase.name }] : []))
     assertAllOutgoing(h)
     assert.deepEqual(pushes, [{ matchday: md, phase: 'cup-day' }, { matchday: md, phase: 'matchday' }])
@@ -191,7 +191,7 @@ export async function car065(): Promise<void> {
   {
     const h = await openOn(before)
     const from = h.host.session()!.journal.length
-    const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: 'season-end' }))
+    const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true }))
     assert.equal(r.stop, 'target-reached')
     const s = h.host.session()!
     assert.deepEqual(s.world.phase, { kind: 'season-end', stage: { name: 'summary' } })
@@ -211,7 +211,7 @@ export async function car065(): Promise<void> {
     h.host.onPush((p: Push) => {
       if (p.push === 'simulate-progress' && p.phase.name === 'cup-day') during.push(h.send({ kind: 'cancel' }))
     })
-    const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: 'season-end' }))
+    const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true }))
     const cancelled = await Promise.all(during)
     assert.ok(cancelled.length > 0, 'cancel sent on the cup-day progress push')
     assert.deepEqual(resultOf(cancelled[0]), { cancelled: true })

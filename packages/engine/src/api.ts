@@ -1,7 +1,7 @@
 // The command entry point (runtime-design §8.1, §8.3, §8.4): validate first, so a rejection returns
 // before any write; an accepted command is applied whole, journaled as a copy and bumps the version.
 // WM-259: a command marked autopilot runs with Session.autopilot set, opens the run's report on `start`,
-// and an unmarked window day, match or followed match of the user's deletes it.
+// and an unmarked window day, match or followed match of the user's deletes it; WM-259: not while a simulation is open.
 import { keepUserLineup, validateCommand } from './commands.ts'
 import { openReport } from './manager-report.ts'
 import { afterCommand } from './press.ts'
@@ -21,7 +21,7 @@ export function applyCommand(session: Session, cmd: Command): CommandResult {
     const v = validateCommand(session, cmd)
     if ('code' in v) return { ok: false, rejection: v }
     if (mark === 'start') openReport(session.world)
-    else if (!marked && USER_PLAYS.has(cmd.type)) delete session.world.managerReport
+    else if (!marked && USER_PLAYS.has(cmd.type) && !session.world.simulation) delete session.world.managerReport
     const before = { ...session.world.phase }
     const events = v.plan()
     keepUserLineup(session)   // WM-24: the user's eleven, bench, captains and takers always full

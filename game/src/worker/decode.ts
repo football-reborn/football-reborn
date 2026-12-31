@@ -5,7 +5,7 @@
 // applies its own rules to what passes (§8.3).
 import {
   ALMANAC_TEXT_MAX, DELEGATION_PARTS, FORMATION_IDS, ROLES, SLOTS, SQUAD_SORT_KEYS, WM34, WM124,
-  type CloneId, type ClubId, type Lineup, type MarketFilter, type Query, type SimulateTarget, type Tactics, type Takers, type TransferNews,
+  type CloneId, type ClubId, type DelegationPart, type Lineup, type MarketFilter, type Query, type SimulateTarget, type Tactics, type Takers, type TransferNews,
 } from '@football-reborn/engine'
 
 import { isRepoName } from './almanac-source.ts'
@@ -54,6 +54,13 @@ function simulateTargetOf(x: unknown): SimulateTarget {
   if (!isPlain(x)) return memberOf(SIMULATE_TARGETS, x, 'target')
   const m = record(x, 'target', ['matchday']).matchday
   return { matchday: Number.isSafeInteger(m) && (m as number) >= 1 && (m as number) <= WM34.matchdays ? (m as number) : fail('invalid-field', 'target.matchday') }
+}
+/** WM-259: the parts left to the manager during a run: distinct known parts. */
+function delegationPartsOf(x: unknown, what: string): DelegationPart[] {
+  if (!Array.isArray(x)) fail('invalid-field', what)
+  const parts = (x as unknown[]).map((p, i) => memberOf(DELEGATION_PARTS, p, `${what}.${i}`))
+  if (new Set(parts).size !== parts.length) fail('invalid-field', what)
+  return parts
 }
 const TRANSFER_WINDOWS: readonly TransferNews['window'][] = ['summer', 'winter', 'season', 'rollover']
 const SLIDER_LEVELS = [1, 2, 3, 4, 5] as const
@@ -200,8 +207,8 @@ const SESSION: Decoders<SessionRequest> = {
   'remove-almanac': (raw) => ({ type: 'remove-almanac', fingerprint: fingerprintOf(record(raw, 'remove-almanac', ['type', 'fingerprint']).fingerprint, 'fingerprint') }),
   'use-almanac': (raw) => ({ type: 'use-almanac', almanac: almanacChoiceOf(record(raw, 'use-almanac', ['type', 'almanac']).almanac) }),
   'simulate-to': (raw) => {
-    const b = record(raw, 'simulate-to', ['type', 'target'])
-    return { type: 'simulate-to', target: simulateTargetOf(b.target) }
+    const b = record(raw, 'simulate-to', ['type', 'target'], ['parts', 'talks'])
+    return { type: 'simulate-to', target: simulateTargetOf(b.target), ...optional(b, 'parts', delegationPartsOf), ...optional(b, 'talks', boolOf) }
   },
 }
 

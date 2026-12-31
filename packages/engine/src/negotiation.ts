@@ -164,14 +164,12 @@ export function closeRivals(session: Session, n: Negotiation, day: number): Engi
 }
 /**
  * WM-98: a closed renewal `n` bars its club from opening another with its clone now: outside a window it bars until the next
- * matchday's talks drop it; in a window it bars for WM98.retryDays days after the day it ended, a refusal as unsettled for the
- * whole window, and a save's closed renewal with no `endedDay` for the whole window.
+ * matchday's talks drop it; in a window it bars for WM98.retryDays days after the day it ended, and a save's closed renewal with no `endedDay` for the whole window.
  */
 export function renewalBlocked(world: World, n: Negotiation): boolean {
   if (n.kind !== 'renewal' || n.status !== 'closed') return false
   const p = windowPhase(world)
   if (!p) return true
-  if (n.end === 'refused' && n.refusal === 'place') return true
   return n.endedDay === undefined || p.day < n.endedDay + WM98.retryDays
 }
 /** WM-98: club `buyerId`'s highest-id closed renewal with `cloneId` that bars another now, else null. */

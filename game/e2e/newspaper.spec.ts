@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { formatCredits, formatMoney } from '../src/i18n/t.ts'
-import { answerDecisions, bootReady, expectGoHold, newCareer, nextWindowDay, openOwnSquad, openTransfers } from './flow.ts'
+import { answerDecisions, bootReady, expectGoHold, newCareer, nextWindowDay, openOwnSquad, openTransfers, setSimulateSwitches } from './flow.ts'
 import { expectWithinP6, measureTap, throttle } from './p6.ts'
 import { newChosenContext } from './context.ts'
 
@@ -314,15 +314,22 @@ test.describe('a renewal countered on a career of its own', () => {
     await answerDecisions(page, keep)
     await expect(reply).toHaveCount(1)
     await expectGoHold(page, 'advance-window-day', 'decisions')
-    // a reply waits, so Simulate to… is on and held; its sheet offers Season end alone
+    // a reply waits, so Simulate to… is on and held; its sheet is held with Bids and talks off
     await expect(page.getByTestId('btn-simulate')).toBeEnabled()
     await expect(page.getByTestId('btn-simulate')).toHaveAttribute('data-held', 'true')
     await page.getByTestId('btn-simulate').tap()
     await expect(page.getByTestId('dialog-simulate')).toBeVisible()
     await expect(page.getByTestId('simulate-held')).toHaveText(en['simulate.held'])
     await expect(page.getByTestId('btn-simulate-window-end')).toBeDisabled()
-    await expect(page.getByTestId('btn-simulate-next-decision')).toBeDisabled()
+    await expect(page.getByTestId('btn-simulate-season-end')).toBeDisabled()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
+    await expect(page.getByTestId('switch-simulate-talks')).toBeFocused()
+    await setSimulateSwitches(page, { talks: true })
+    await expect(page.getByTestId('btn-simulate-window-end')).toBeEnabled()
     await expect(page.getByTestId('btn-simulate-season-end')).toBeEnabled()
+    await setSimulateSwitches(page, { talks: false })
+    await expect(page.getByTestId('btn-simulate-window-end')).toBeDisabled()
+    await expect(page.getByTestId('btn-simulate-season-end')).toBeDisabled()
     await page.getByTestId('btn-simulate-close').tap()
     await expect(page.getByTestId('dialog-simulate')).toHaveCount(0)
     // GQ-9: the one negotiation waiting is named

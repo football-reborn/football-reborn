@@ -2,15 +2,15 @@
 // uses, his picks in the youth draft included. The run stops only at the season's summary and for what the user decides himself: the
 // season-1 draft, the next manager's pick and a job offer. A match left open is finished first, and a user without a club takes
 // nextStep's unmarked step.
-import { nextStep, pendingDecisions } from './career.ts'
-import type { Command, Session, StopReason } from './types.ts'
+import { nextStep, pendingDecisions, targetReached } from './career.ts'
+import type { Command, Session, SimulateTarget, StopReason } from './types.ts'
 
-/** WM-259: the next step toward the season's summary, marked on its first step, or why the autopilot stops. */
-export function autopilotStep(session: Session, first: boolean): Command | { stop: StopReason } {
+/** WM-259: the next step toward `target`, marked on its first step, or why the run stops. */
+export function autopilotStep(session: Session, first: boolean, target: SimulateTarget = 'season-end'): Command | { stop: StopReason } {
   if (session.match) return { type: 'finish-match' }
-  if (session.world.userClubId === null) return nextStep(session, 'season-end')
+  if (session.world.userClubId === null) return nextStep(session, target)
   const phase = session.world.phase
-  if (phase.kind === 'season-end' && phase.stage.name === 'summary') return { stop: 'target-reached' }
+  if (targetReached(session, target)) return { stop: 'target-reached' }
   const decisions = pendingDecisions(session)
   if (phase.kind === 'draft' || decisions.some((d) => d.kind === 'draft-pick' || d.kind === 'choose-coach' || d.kind === 'job-offer')) return { stop: 'decision' }
   const autopilot = first ? 'start' : 'on'
@@ -18,5 +18,5 @@ export function autopilotStep(session: Session, first: boolean): Command | { sto
   if (phase.kind === 'summer-window' || phase.kind === 'winter-window') return { type: 'advance-window-day', autopilot }
   if (phase.kind === 'matchday') return { type: 'play-matchday', autopilot }
   if (phase.kind === 'cup-day') return { type: 'play-cup-day', autopilot }
-  return nextStep(session, 'season-end')
+  return nextStep(session, target)
 }

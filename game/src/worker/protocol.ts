@@ -98,8 +98,9 @@ export const FEE_K = { min: 1, max: 1000000 } as const
 /** WM-270: the shares of a loanee's wage a borrower may pay, in percent. */
 export const LOAN_SHARES = [0, 25, 50, 75, 100] as const
 
-/** A command's body: the engine's Command, the followed-match commands of runtime-design §8.2 included. */
-export type CommandBody = Command
+/** A command's body: the engine's Command, the followed-match commands of runtime-design §8.2 included; the host applies the run's
+ *  own `simulation-start` and `simulation-end`, so the UI cannot send them. */
+export type CommandBody = Exclude<Command, { type: 'simulation-start' | 'simulation-end' }>
 
 /**
  * The session's requests and New Career's before a career exists: the pack's coaches, the first name offered for a coach's clone on
@@ -110,7 +111,8 @@ export type SessionRequest =
   // WM-233: the user's manager, any coach of the pack; `league` plays the four-league world with the user in that league, `redraws`
   // the Redraws of each league at New Career (WM-125)
   | { type: 'new-career'; clubId: number; seed: string | null; coachId: number; firstName?: string; league?: number; redraws?: number[] }
-  | { type: 'simulate-to'; target: SimulateTarget }
+  // WM-259: the parts the user's manager takes during the run, and whether he answers bids and talks (the sheet's switches)
+  | { type: 'simulate-to'; target: SimulateTarget; parts?: DelegationPart[]; talks?: boolean }
   | { type: 'coaches'; seed: string }
   | { type: 'manager-name'; seed: string; coachId: number; n: number }
   | { type: 'world-draw'; seed: string; redraws?: number[] }

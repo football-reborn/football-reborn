@@ -35,6 +35,7 @@ export { solveAssignment } from './hungarian.ts'
 export { clubStrength, offence, resistance, teamPhases } from './strength.ts'
 export { NO_MANAGERS, characteristicZ, coachFormation, coachFormations, coachStyle, coachTerm, eraFormations, formationCount, knowledgeTerm, knownFormations, managerTerms, profileFormations, managersOf, sideCoach, styleTerm, withCoach, youthBonus, type FormationProfile, type ManagerTerms, type Managers, type SideCoach } from './coach.ts'
 export { DELEGATION_PARTS, delegatedParts, managerChooses, managerFormation, type ManagerMatch } from './delegation.ts'
+export { reporting } from './manager-report.ts'
 export { familiarityGain, familiarityOf, familiarityReader, familiarityTerm, familiarityWeight, fallFamiliarity, joinFamiliarity, playFamiliarity, seedFamiliarity, startFamiliarity, type Familiarity, type FamiliarityReader } from './familiarity.ts'
 export { FIRST_CUP, FORMATION_IDS, FRIENDLY, LEAGUE, NEUTRAL_TACTICS, autoLineup, bestCaptains, bestLineup, bestTakers, cardKey, carryLineup, available, formationLineup, formationLineups, isSuspended, lineupMeans, openingLineups, ruleOf, validateLineup, type LineupRule } from './lineup.ts'
 export { againstOpponent, coverTerm, fixtureLineup, matchupWeight, shapeOf } from './opponent.ts'   // WM-255 
@@ -84,7 +85,7 @@ export {
 export { aiUpkeep, emergencyChoice, emergencyNeed, emergencyRole, emergencySign, fieldEleven, marketBlocked, promoteAcademy, signAtDemand } from './ai/transfers.ts'
 export {
   agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingCut, askingPrice, bargainChance, bargainRatio, benchCover, benchGain, benchNeedHolds, buyAge, cloneScore, defaultAskingK, endChance, feeAnswer, firstWageOffer, floorFactor, halveGap, isListed, joinChance, lengthAsk, lengthReservation, limitBase, marketAgeFactor,
-  listingRefusal, loanListingRefusal, marketDay, maxWage, moveParts, newScan, notForSaleFloorK, phi, placeAt, preContractPick, raiseOffer, refuses, renewalsDue, reservationPrice, reservationWage, talksAllow, termsAnswer, unsettled,
+  listingRefusal, loanListingRefusal, marketDay, maxWage, moveParts, newScan, notForSaleFloorK, phi, placeAt, placeRefusal, preContractPick, raiseOffer, refuses, renewalsDue, reservationPrice, reservationWage, talksAllow, termsAnswer, unsettled,
   windowDayOf, windowFactor, wouldStart, yesChance, type BenchCover, type MarketDay, type OpenOptions, type Refusal, type Scan,
 } from './ai/market.ts'
 export { aiEndsLoan, aiLoanList, loanCounter, loanDepthPick, loanJoinChance, loanLevel, loanPick, loanReservePick, loanScore, onLoanList, ownerYes, type LoanPickResult, type LoanProbe } from './ai/loans.ts'   // WM-272…WM-275
@@ -109,7 +110,7 @@ export { afterMatch, popularityFactor, seasonEndPopularity, signingGain, startin
 export { applyDuePopularity, markPopularityStart, matchPopularitySteps, moveClubPopularity, recentrePopularity } from './club-popularity.ts'
 export { poissonOdds, resultOdds } from './odds.ts'
 export { fundamentalValue, matchdayStep, openValue, valueAgeMult, valueStep, windowStep } from './valuation.ts'
-export { careerWorld, createCareer, nextStep, pendingDecisions, squadProblems, userMatchNext } from './career.ts'
+export { careerWorld, createCareer, nextStep, pendingDecisions, squadProblems, targetReached, userMatchNext } from './career.ts'
 export { autopilotStep } from './autopilot.ts'
 export { coachListView, managerNameView, worldDrawView, worldSizesView } from './new-career.ts'
 export { appointUserManager, firstNameError, freeCoaches, nextUserManager, retireChanceAt, retireUserManager, userCoachFirstName, userManagerFor, userManagerFormations } from './user-manager.ts'

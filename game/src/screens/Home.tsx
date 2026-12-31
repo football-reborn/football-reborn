@@ -16,7 +16,6 @@ import { momentKey } from '../app/moments.ts'
 import { nextGames } from '../app/next-games.ts'
 import { focusDecisions, heldFocus, openResult } from '../app/advance.ts'
 import { cupToday, nextOpponentId, opensPreMatch, ownChoice, pacingOf, waitingOf } from '../app/pacing.ts'
-import { inWindow } from '../app/offer.ts'
 import { useNav } from '../app/screens.ts'
 import { reveal } from '../app/scroll.ts'
 import { CompetitionLabel, cupTag } from '../components/CompetitionLabel.tsx'
@@ -419,7 +418,7 @@ export function Home() {
         </div>
       </div>
       {showLive && <LiveRun live={live} />}
-      {sheet && <SimulateDialog season={career.season} phase={career.phase} inWindow={inWindow(career.phase)} held={waiting > 0} club={!noClub} onClose={() => setSheet(false)} />}
+      {sheet && <SimulateDialog season={career.season} phase={career.phase} held={waiting > 0} club={!noClub} onClose={() => setSheet(false)} />}
       {sackingOpen && career.sacking && <SackingSheet sacking={career.sacking} onClose={() => setSackingOpen(false)} />}
     </ScreenFrame>
   )

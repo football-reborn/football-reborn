@@ -313,6 +313,36 @@ export async function runStarted(page: Page): Promise<void> {
   await expect(page.locator('[data-testid="btn-simulate"]:enabled:not([data-held])')).toHaveCount(0)
 }
 
+/** The Simulate sheet's switches: the manager's parts and whether he answers bids and talks (WM-259). */
+export type SimulateSwitch = 'lineup' | 'captains' | 'tactics' | 'talks'
+/** A Simulate to choice on Home's sheet: End of the window, Next window or Season end. */
+export type SimulateChoice = 'window-end' | 'next-window' | 'season-end'
+
+/**
+ * The Simulate sheet's switches set as `set` says: the sheet must be open, and each switch is tapped only when its state differs.
+ */
+export async function setSimulateSwitches(page: Page, set: Partial<Record<SimulateSwitch, boolean>>): Promise<void> {
+  await expect(page.getByTestId('dialog-simulate')).toBeVisible()
+  for (const [part, on] of Object.entries(set) as [SimulateSwitch, boolean][]) {
+    const sw = page.getByTestId(`switch-simulate-${part}`)
+    if ((await sw.getAttribute('aria-checked')) !== String(on)) await sw.tap()
+    await expect(sw).toHaveAttribute('aria-checked', String(on))
+  }
+}
+
+/**
+ * A Simulate to run started from Home's sheet, its switches set first when `set` is given: opens the sheet, sets them, taps
+ * `target` and waits for the run to start. A run's stops are the caller's to walk through.
+ */
+export async function simulate(page: Page, target: SimulateChoice, set?: Partial<Record<SimulateSwitch, boolean>>): Promise<void> {
+  await page.getByTestId('btn-simulate').tap()
+  await expect(page.getByTestId('dialog-simulate')).toBeVisible()
+  // a user without a club has no switches in the sheet: the run has no manager to leave parts to
+  if (set && await page.getByTestId('switch-simulate-talks').count()) await setSimulateSwitches(page, set)
+  await page.getByTestId(`btn-simulate-${target}`).tap()
+  await runStarted(page)
+}
+
 /** What a step ends on, on Home: Simulate enabled or the decisions waiting. */
 // at the season review Simulate to… is hidden, so Home's Season summary key ends the wait.
 const ENDED = '[data-testid="btn-simulate"]:enabled:not([data-held]), [data-testid="btn-decisions-waiting"], [data-testid="btn-home-season-summary"]:enabled'
@@ -577,9 +607,9 @@ export async function homeOnSeed(p: Page, seed: string, coachId?: number, pace =
 /**
  * Tables › Fixtures' Simulate to here on matchday `md`, run again after each decision that stops it, until `md` is next to play. On
  * the pack with the legends' sourced positions a bench clone of the user's draws a bid on every summer-window day, so the run stops
- * up to once a window day before matchday 1.
+ * up to once a window day before matchday 1. `set` sets the sheet's switches at each run; without it the device's choices stand.
  */
-export async function simulateToMatchday(p: Page, md: number): Promise<void> {
+export async function simulateToMatchday(p: Page, md: number, set?: Partial<Record<SimulateSwitch, boolean>>): Promise<void> {
   const fixtures = p.getByTestId('league-fixtures')
   const stop = p.getByTestId('simulate-stop')
   for (let n = 0; n < 40; n++) {
@@ -591,6 +621,7 @@ export async function simulateToMatchday(p: Page, md: number): Promise<void> {
       await expect(fixtures).toHaveAttribute('data-matchday', String(m + 1))
     }
     await p.getByTestId('btn-simulate-here').tap()
+    if (set) await setSimulateSwitches(p, set)
     await p.getByTestId('btn-simulate-matchday').tap()
     await homeAfter(p, 600_000)   // the run's round results, then Home
     await expect(stop).toBeVisible()

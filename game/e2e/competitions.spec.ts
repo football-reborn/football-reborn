@@ -12,7 +12,7 @@ import { cupTag, leagueTag, type CompetitionTag } from '../src/components/compet
 import { en } from '../src/i18n/en.ts'
 import { celebration } from './celebration.ts'
 import { PHONE } from './devices.ts'
-import { answerDecisions, bootReady, expectSection, goKey, homeAfter, homeOnSeed, keepMoments, momentCard, newCareer, openCompetitions, openSection, openWorld, passIntro, resumeSave, runStarted, savedPhase, simulateToMatchday } from './flow.ts'
+import { answerDecisions, bootReady, expectSection, goKey, homeAfter, homeOnSeed, keepMoments, momentCard, newCareer, openCompetitions, openSection, openWorld, passIntro, resumeSave, savedPhase, simulate, simulateToMatchday } from './flow.ts'
 import { leavingSave } from './prepared-saves.ts'
 import { shots } from './shots.ts'
 import { newChosenContext } from './context.ts'
@@ -353,9 +353,7 @@ async function toSummary(p: Page): Promise<void> {
     await homeAfter(p, 900_000, '[data-testid="screen-season-complete"]')
     if (await p.getByTestId('screen-season-complete').isVisible()) return
     await answerDecisions(p)
-    await p.getByTestId('btn-simulate').tap()
-    await p.getByTestId('btn-simulate-season-end').tap()
-    await runStarted(p)
+    await simulate(p, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
   }
   throw new Error('season 1 did not end')
 }

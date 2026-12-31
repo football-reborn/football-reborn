@@ -14,6 +14,7 @@ import { useEndedTalks } from './ended-talks.ts'
 import { useMoments } from './moments.ts'
 import { useLeague } from './league.ts'
 import { firstNameOf, useSession } from './session.ts'
+import { simulatePartsOf, useSimulateParts, type SimulateChoices } from './simulate-parts.ts'
 
 export interface Career {
   career: CareerView | null
@@ -32,7 +33,7 @@ export interface Career {
   /** `then` runs once the engine took the command or the run, before the new career is on screen and `busy` clears, so a summary
    *  opens while the action still holds the Home. */
   command(body: CommandBody, then?: Settle): Promise<boolean>
-  simulate(target: SimulateTarget, then?: Settle): Promise<boolean>
+  simulate(target: SimulateTarget, then?: Settle, choices?: SimulateChoices): Promise<boolean>
   cancel(): Promise<void>
   /** The world's clubs, read while the draft is on screen so Home opens with their names. */
   loadClubs(): Promise<void>
@@ -106,11 +107,15 @@ export const useCareer = create<Career>((set, get) => ({
       return false
     }
   },
-  async simulate(target, then) {
+  async simulate(target, then, choices) {
     set({ busy: true, error: null })
     useLeague.getState().simulating(target)   // the progress pushes and the stop's reason
+    const current = get().career
+    const picked = current !== null && current.userClubId !== null ? choices ?? simulatePartsOf(useSimulateParts.getState()) : undefined
     try {
-      const r = await request<Extract<ResultView, { stop: unknown; career: unknown }>>({ kind: 'session', body: { type: 'simulate-to', target } })
+      const r = await request<Extract<ResultView, { stop: unknown; career: unknown }>>({
+        kind: 'session', body: { type: 'simulate-to', target, ...(picked ?? {}) },
+      })
       const before = get().career
       await settle(then, before, r.career, [])
       // the stop reaches Home after the summary has opened over it, so Home never shows the stop beside the career of before

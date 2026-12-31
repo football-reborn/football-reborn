@@ -7,7 +7,7 @@ import { setObjectives, startReputation } from './board.ts'
 import { fieldEleven } from './ai/transfers.ts'
 import { clubIdsOf } from './club-index.ts'
 import { fillUserLineup } from './commands.ts'
-import { reportMatch } from './manager-report.ts'
+import { reportMatch, reporting } from './manager-report.ts'
 import { advanceMatch, benchOf, chainMeans, takersOf, type MatchContext, type MatchSide, type MatchState } from './chain.ts'
 import { withCoach, knownFormations, managersOf } from './coach.ts'
 import { familiarityOf, familiarityReader, seedFamiliarity } from './familiarity.ts'
@@ -248,7 +248,7 @@ function* leagueSteps(session: Session, follow: boolean): Generator<FollowPoint,
     const { play, means } = matchdayLineups(session, division)
     const fixtures = schedule(ds.positions).filter((f) => f.matchday === md)
     // WM-259: the autopilot's manager picked the side for the user's league match
-    if (session.autopilot === true && world.userClubId !== null && fixtures.some((f) => f.homeId === world.userClubId || f.awayId === world.userClubId)) reportMatch(session)
+    if (reporting(session) && delegatedParts(session).lineup && world.userClubId !== null && fixtures.some((f) => f.homeId === world.userClubId || f.awayId === world.userClubId)) reportMatch(session)
     const chain = chainMeans(d, fixtures.flatMap((f) => [play[f.homeId], play[f.awayId]]))
     const side = (k: ClubId): MatchSide => {
       const ai = k !== world.userClubId || harness?.userAi === true   // WM-57: the AI picks the sliders of every club but the user's (§8.2)

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 import {
   ATTR_INDEX, WM39, WM97, WM98, ageOf, ambitionZ, applyCommand, assertViewShape, buildPackIndex, createCareer, demand, floorFactor,
-  managersOf, marketDay, negotiationDraws, pendingDecisions, placeAt, renewalEnded, renewalPrompts, reservationWage, runQuery, unsettled,
+  managersOf, marketDay, negotiationDraws, pendingDecisions, placeAt, placeRefusal, refuses, renewalEnded, renewalPrompts, reservationWage, runQuery, unsettled,
   worldHash, type Clone, type CloneCardView, type CloneId, type Command, type EngineEvent, type NewspaperView, type Negotiation, type Session, type World,
 } from '../src/index.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
@@ -65,6 +65,11 @@ function restless(s: Session, c: Clone): void {
   c.lastSeason.starts = 0
   s.world.phase = { kind: 'winter-window', day: 1 }
 }
+/** Moves the next talks' id to one whose draw makes `c` refuse for his place (WM-97: 90% of them with no start). */
+function refusingTalks(w: World, c: Clone): void {
+  const market = (w.market ??= { negotiations: [], nextNegotiationId: 1 })
+  while (!refuses(w, { id: market.nextNegotiationId, kind: 'renewal', cloneId: c.id } as Negotiation)) market.nextNegotiationId++
+}
 const lastSeason = (c: Clone, w: World): void => { c.contract = { ...c.contract!, untilSeason: w.season } }
 
 /** NEG-062: a clone under 20 is never unsettled and never refuses to renew; one aged 20 or more with the same record refuses. */
@@ -81,6 +86,7 @@ export function neg062(): void {
   const py = renewalPrompts(s, young.id)[0], po = renewalPrompts(s, older.id)[0]
   assert.ok(py && po, 'both may renew')
   must(s, { type: 'open-negotiation', cloneId: young.id, wageK: py.demandWageK, years: py.demandYears })
+  refusingTalks(w, older)
   must(s, { type: 'open-negotiation', cloneId: older.id, wageK: po.demandWageK, years: po.demandYears })
   day(s)
   const ny = renewal(s, young.id), no = renewal(s, older.id)
@@ -200,26 +206,29 @@ export function neg066(): void {
     assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'terms', opens: { kind: 'matchday' }, leaves: true })
     assert.equal(renewalEnded(w, user(s), c.id), true)
   }
-  // after the window: a renewal refused as unsettled bars for the rest of the window, and a save's closed renewal with no endedDay too
+  // a refusal for his place opens again on the same day as any other; a save's closed renewal with no endedDay after the window
   {
     const s = summer('neg-066-place'), w = s.world
     const c = own(s).find((x) => ageOf(x, w.season) >= WM97.unsettledFrom && !x.contract!.academy)!
     assert.ok(c, 'an own clone aged 20 or more')
     restless(s, c)
     lastSeason(c, w)
+    refusingTalks(w, c)
     const p = renewalPrompts(s, c.id)[0]
     must(s, { type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears })
     day(s)
     const n = renewal(s, c.id)
     assert.deepEqual([n.end, n.refusal, n.endedDay], ['refused', 'place', 2])
-    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'after-window' }, leaves: true })
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
     const again: Command = { type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears }
     refused(s, again, 'renewal-ended')
-    for (let d = 3; d <= 5; d++) day(s)
-    assert.deepEqual(w.phase, { kind: 'winter-window', day: 5 })
+    for (let d = 3; d <= 4; d++) day(s)
     refused(s, again, 'renewal-ended')
-    assert.equal(renewalPrompts(s, c.id).length, 0, 'a place refusal bars the whole window')
-    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'after-window' }, leaves: true })
+    day(s)
+    assert.deepEqual(w.phase, { kind: 'winter-window', day: 5 })
+    assert.equal(cardOf(s, c.id).renewalBlock ?? null, null)
+    assert.equal(renewalPrompts(s, c.id).length, 1, 'day 5 opens again')
+    must(s, again)
   }
   {
     const s = summer('neg-066-old'), w = s.world
@@ -234,5 +243,32 @@ export function neg066(): void {
     for (let d = 3; d <= 5; d++) day(s)
     assert.deepEqual(w.phase, { kind: 'summer-window', day: 5 })
     refused(s, { type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears }, 'renewal-ended')
+  }
+}
+
+/** NEG-067: an unsettled clone's chance to refuse falls with his starts share, each talks draws once, and the draws follow the chance. */
+export function neg067(): void {
+  const s = summer('neg-067'), w = s.world
+  const c = own(s).find((x) => ageOf(x, w.season) >= WM97.unsettledFrom && !x.contract!.academy)!
+  assert.ok(c, 'an own clone aged 20 or more')
+  restless(s, c)
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
+  near(placeRefusal(w, c), 0.9)
+  c.seasonStats.starts = 3   // of 19
+  near(placeRefusal(w, c), 0.9 - 0.4 * (3 / 19) / 0.3)
+  c.seasonStats.starts = 6   // 31.6%, over the bar
+  assert.equal(placeRefusal(w, c), 0)
+  const talks = (id: number) => ({ id, kind: 'renewal', cloneId: c.id, hidden: {} }) as unknown as Negotiation
+  assert.equal(refuses(w, talks(1)), false, 'a settled clone never refuses for his place')
+  for (const starts of [0, 5]) {
+    c.seasonStats.starts = starts
+    const chance = placeRefusal(w, c)
+    let no = 0
+    for (let id = 1; id <= 2000; id++) {
+      const answer = refuses(w, talks(id))
+      if (id <= 20) assert.equal(refuses(w, talks(id)), answer, 'the same talks give the same answer')
+      if (answer) no++
+    }
+    assert.ok(Math.abs(no / 2000 - chance) < 0.04, `${starts} starts: ${no / 2000} refusals against ${chance}`)
   }
 }

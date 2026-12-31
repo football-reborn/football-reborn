@@ -163,6 +163,9 @@ export const ALSO_VALID: [Kind, string, string][] = [
   ['query', 'match-result', 'body.cup={"kind":"continental","cup":1} & body.date=3 & body.homeId=4 & body.awayId=5 & body.division=absent & body.index=absent'],
   ['query', 'transfers', 'body.window="rollover"'],
   ['session', 'simulate-to', 'body.target={"matchday":38}'],   // a league matchday
+  ['session', 'simulate-to', 'body.parts=["lineup","captains","tactics"]'],
+  ['session', 'simulate-to', 'body.parts=[] & body.talks=false'],
+  ['session', 'simulate-to', 'body.talks=true'],
   ['session', 'use-almanac', 'body.almanac={"kind":"official"}'],   // the official almanac and the local almanac name no repository
   ['session', 'use-almanac', 'body.almanac={"kind":"local"}'],
 ]
@@ -202,7 +205,10 @@ export const BODY_CASES: Record<string, (string | [string, Reason])[]> = {
   'manager-record': ['clubId=absent', 'clubId=0', 'clubId=1.5', 'clubId="3"'],
   'referee-card': ['code=absent', 'code="rfa"', 'code="RF"', 'code="RFAA"', 'code=7'],
   'next-manager-name': ['coachId=absent', 'coachId=0', 'coachId="4"', 'n=absent', 'n=-1', 'n=1.5'],
-  'simulate-to': ['target=absent', 'target="next-season"', 'target=null', ['target={}', 'shape'], 'target={"matchday":0}', 'target={"matchday":39}', 'target={"matchday":1.5}', 'target={"matchday":"3"}', ['target={"matchday":3,"day":1}', 'shape']],
+  'simulate-to': [
+    'target=absent', 'target="next-season"', 'target=null', ['target={}', 'shape'], 'target={"matchday":0}', 'target={"matchday":39}', 'target={"matchday":1.5}', 'target={"matchday":"3"}', ['target={"matchday":3,"day":1}', 'shape'],
+    'parts=null', 'parts=5', 'parts="lineup"', 'parts=["bench"]', 'parts=[1]', 'parts=["lineup","lineup"]', 'talks=null', 'talks=1', 'talks="true"',
+  ],
   'draft-pick': ['cloneId=absent', 'cloneId=-1', 'cloneId=NaN', 'cloneId=2^53'],
   'set-lineup': [
     'lineup=absent', ['lineup=5', 'shape'], ['lineup.extra=1', 'shape'], 'lineup.formation="6-3-1"', 'lineup.starters="1,2"', 'lineup.starters=[1,0]',

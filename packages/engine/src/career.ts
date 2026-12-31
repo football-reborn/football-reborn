@@ -214,18 +214,29 @@ export function nextStep(session: Session, target: SimulateTarget, beforeMatch =
   if (session.match) return { type: 'finish-match' }   // simulating from an open followed match plays it to the end as result only
   if (pendingDecisions(session).length) return { stop: 'decision' }
   if (target === 'next-decision' && beforeMatch && userMatchNext(session)) return { stop: 'match' }
+  if (targetReached(session, target)) return { stop: 'target-reached' }
   const phase = session.world.phase
-  // outside a window the window-end target is reached at once
-  if (target === 'window-end' && phase.kind !== 'summer-window' && phase.kind !== 'winter-window') return { stop: 'target-reached' }
-  const matchday = typeof target === 'object' ? target.matchday : null
   switch (phase.kind) {
     case 'draft': return { stop: 'decision' }
     case 'summer-window':
-    case 'winter-window': return target === 'next-window' ? { stop: 'target-reached' } : { type: 'advance-window-day' }
-    case 'matchday': return matchday !== null && phase.next >= matchday ? { stop: 'target-reached' } : { type: 'play-matchday' }
-    case 'cup-day': return matchday !== null && matchdayOf(phase)! >= matchday ? { stop: 'target-reached' } : { type: 'play-cup-day' }
+    case 'winter-window': return { type: 'advance-window-day' }
+    case 'matchday': return { type: 'play-matchday' }
+    case 'cup-day': return { type: 'play-cup-day' }
     case 'season-end':
       if (phase.stage.name === 'summary') return { stop: 'target-reached' }
       return { stop: 'decision' }   // the youth draft stops only on the user's turn
   }
+}
+
+/** WM-259: whether the calendar has reached `target`: the target-reached test nextStep and autopilotStep share. */
+export function targetReached(session: Session, target: SimulateTarget): boolean {
+  const phase = session.world.phase
+  if (phase.kind === 'season-end' && phase.stage.name === 'summary') return true
+  if (target === 'window-end') return phase.kind !== 'summer-window' && phase.kind !== 'winter-window'
+  if (target === 'next-window') return phase.kind === 'summer-window' || phase.kind === 'winter-window'
+  if (typeof target === 'object') {
+    if (phase.kind === 'matchday') return phase.next >= target.matchday
+    if (phase.kind === 'cup-day') return matchdayOf(phase)! >= target.matchday
+  }
+  return false
 }

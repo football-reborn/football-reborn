@@ -980,7 +980,8 @@ test.describe('Simulate to › End of the window', () => {
   test('UI-1272: in a window the sheet\'s first choice is End of the window and runs to the window\'s close; on the matchday it is Next window', async () => {
     test.setTimeout(900_000)
     const dialog = page.getByTestId('dialog-simulate')
-    const first = () => dialog.locator('button').first()
+    // the four switches come first; the choices are the targets after them
+    const first = () => dialog.locator('[data-testid^="btn-simulate-"]:not([data-testid="btn-simulate-close"])').first()
     const stop = page.getByTestId('simulate-stop')
     await expect(page.getByTestId('home-phase')).toContainText(en['phase.summer-window'].replace('{day}', '1'))
     await expect(page.getByTestId('btn-simulate')).toBeEnabled()

@@ -116,7 +116,7 @@ test.describe('the squad\'s familiarity on Tactics, on one career', () => {
     await expect(page.getByTestId('tactics')).toHaveAttribute('data-busy', 'false')
     await expectBar(page, unknown, 30)
     await expect(page.getByTestId('pitch')).toHaveAttribute('data-formation', unknown)
-    await simulateToMatchday(page, 1)
+    await simulateToMatchday(page, 1, { tactics: false })   // the user's formation is played, not the manager's
     await openTactics(page)
     await expect(page.getByTestId('familiarity')).toHaveAttribute('data-formation', unknown)
     expect(Number(await page.getByTestId('familiarity').getAttribute('data-percent'))).toBeGreaterThan(30)

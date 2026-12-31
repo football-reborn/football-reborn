@@ -42,7 +42,7 @@ export async function car066(): Promise<void> {
     recorded.push({ push: structuredClone(p), standings, result })
   })
 
-  const r = resultOf<{ stop: string }>(await h.session({ type: 'simulate-to', target: 'season-end' }))
+  const r = resultOf<{ stop: string }>(await h.session({ type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true }))
   assert.equal(r.stop, 'target-reached', 'the one request runs to the summary')
 
   // a. one push per step, in order: summer-window days 1…21, matchdays 1…19, winter-window days 1…10, matchdays 20…38

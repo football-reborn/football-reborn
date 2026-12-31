@@ -564,7 +564,10 @@ export const rows: RowExecutors = {
     take((c) => c.role === 'P', (c) => slotValue(d, c.id, 'GK') * cf(c))
     for (const r of ['D', 'M', 'F']) take((c) => c.role === r, value)
     while (expected.length < 7 && take(() => true, value));
-    assert.deepEqual(bench, expected)
+    // the club takes them in this order; the bench the manager picks for the user lists them by position, the goalkeeper first
+    assert.deepEqual(C.benchOf(w, d, h, { formation: lineup.formation, starters: lineup.starters }, 0), expected)
+    const at = (id: CloneId) => 100 * 'PDMF'.indexOf(w.clones[id].role) + SLOT_INDEX[w.clones[id].mainPosition]
+    assert.deepEqual(bench, [...expected].sort((x, y) => at(x) - at(y)))
     assert.ok(!bench.includes(injured.id) && !bench.includes(suspended.id))
     const cup = C.pickBench(w, d, h, lineup, FIRST_CUP)
     delete suspended.cards[0]

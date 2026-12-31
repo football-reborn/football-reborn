@@ -32,14 +32,14 @@ const MAIN_GOLDEN_1 = {
   // approached first (WM-109), open bench bids counted in the bench cover, asking prices the sellers hold to
   // (WM-93, WM-310), and the value a long injury lowers (WM-106)
   // the numbers of arrivals (WM-147), and in the matches the changes made only when play is stopped (WM-160, WM-161, WM-162)
-  matchday1: 'b03e84005e8dd3e534d574776e1bd298',
+  matchday1: '90b795d591fc4d007e8ff8b0c0062dfb',
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
   // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
-  lastMatchday: 'ed9691b82eed00c4d03501e0c8364c8e',
+  lastMatchday: '7a17c351715cc3b2721724801cc71711',
   // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: 'fbc2b9038504ec50aad0a31b392b69f6',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'c891554a833134c368ba4be3576b6315',
+  rollover: '65fc26f066c074af039a09c9843fd351',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: 'f490750e93aceae09f0d0ab41e45a645',
 }
 
 /**
@@ -206,10 +206,12 @@ export const rows: RowExecutors = {
     Object.assign(WY, { unsettledFrom: 0, firstContract: 1 })   // a clone of any age may refuse for his place, and a first contract asks no less (WM-97)
     const W98 = K.WM98 as unknown as { retryDays: number }, was98 = W98.retryDays
     W98.retryDays = Infinity   // a failed renewal opens no more in its window (WM-98)
+    const WR = K.WM97 as unknown as { placeRefusal: { most: number; least: number } }, wasR = WR.placeRefusal
+    WR.placeRefusal = { most: 1, least: 1 }   // a clone who plays too little always refuses (WM-97)
     const fwMove = K.PRIORS.fwMove as unknown as { centre: readonly number[]; wide: readonly number[] }, wasMove = { ...fwMove }
     Object.assign(fwMove, { centre: K.PRIORS.lineMove[5], wide: K.PRIORS.lineMove[5] })   // WM-153's one FW row for the three zones
     // WM-233: the user's manager reads developing and motivating 0 here, not his legend's
     const before90 = (s: Session) => { s.world.userManager!.develop = 0; s.world.userManager!.motivate = 0 }
-    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { Object.assign(WY, wasY); W98.retryDays = was98; W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198 }
+    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { Object.assign(WY, wasY); WR.placeRefusal = wasR; W98.retryDays = was98; W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198 }
   },
 }

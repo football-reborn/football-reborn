@@ -166,7 +166,7 @@ export async function prt011(): Promise<void> {
   resultOf(await h.command({ type: 'advance-window-day' }))
   resultOf(await h.session({ type: 'save' }))
   const day2 = worldHash(h.host.session()!.world)
-  const simulation = h.session({ type: 'simulate-to', target: 'season-end' })
+  const simulation = h.session({ type: 'simulate-to', target: 'season-end', parts: ['lineup', 'captains', 'tactics'], talks: true })
   await nextTurn()
   breakWorld(h.host.session()!)
   assert.equal(errorOf(await simulation), 'engine-fault/exception')

@@ -3,6 +3,7 @@
 // buyer: its financial plan, transfer list, targets, bids, terms and renewals. Nothing here draws: a negotiation's two draws
 // come from its own stream and the clubs' order from the day's 'window' stream (negotiation.ts); every choice is a pure
 // function of the world, and every tie goes to the lower clone id (WM-10).
+import { stream } from '../rng.ts'
 import { ageOf } from '../ageing.ts'
 import { clonesLentBy, clonesOfClub, clubIdsOf } from '../club-index.ts'
 import { NO_MANAGERS, type Managers } from '../coach.ts'
@@ -307,12 +308,23 @@ export function marketDay(world: World, d: Derived, userAi = false, managers: Ma
  * matchdays of this season and the last. On a matchday (a renewal's answer as matchday n is played) this season's matchdays
  * are 1…n. A clone under that age is never unsettled.
  */
-export function unsettled(world: World, c: Clone): boolean {
-  if (ageOf(c, world.season) < WM97.unsettledFrom) return false
+export const unsettled = (world: World, c: Clone): boolean => startsShare(world, c) !== null
+/** WM-97: an unsettled clone's starts share over those matchdays, below WM97.playPct%; null for a clone who is not unsettled. */
+function startsShare(world: World, c: Clone): number | null {
+  if (ageOf(c, world.season) < WM97.unsettledFrom) return null
   const p = world.phase
   const now = p.kind === 'winter-window' ? WM91.winterAfterMatchday : matchdayOf(p) ?? 0
   const matchdays = now + (world.season > 1 ? WM34.matchdays : 0)
-  return matchdays > 0 && ambitionZ(c) > WM97.ambZ && (c.seasonStats.starts + c.lastSeason.starts) / matchdays < WM97.playPct / 100
+  if (matchdays <= 0 || ambitionZ(c) <= WM97.ambZ) return null
+  const share = (c.seasonStats.starts + c.lastSeason.starts) / matchdays
+  return share < WM97.playPct / 100 ? share : null
+}
+/** WM-97: the chance that clone `c` refuses renewal talks for his place: 0 when settled, else from `least` at the bar to `most` with no start. */
+export function placeRefusal(world: World, c: Clone): number {
+  const share = startsShare(world, c)
+  if (share === null) return 0
+  const { least, most } = WM97.placeRefusal
+  return most - (most - least) * share / (WM97.playPct / 100)
 }
 
 /** WM-97: some starter of club `k`'s current auto-lineup is worse than clone `c` in that starter's slot (any clone when `k` fields none). */
@@ -461,11 +473,14 @@ export function termsAnswer(n: Negotiation, deadline: boolean): Answer {
 }
 
 /**
- * WM-97: before it answers, an unsettled clone refuses to renew; a clone refuses a buyer when his score of the move, set as
+ * WM-97: before it answers, an unsettled clone refuses to renew by placeRefusal's chance, drawn once for each talks; a clone refuses a buyer when his score of the move, set as
  * personal terms open (`hidden.score`), is below −1; a pre-contract's falls with those the club has signed (WM-253).
  */
 export function refuses(world: World, n: Negotiation): boolean {
-  if (n.kind === 'renewal') return unsettled(world, world.clones[n.cloneId])
+  if (n.kind === 'renewal') {
+    const chance = placeRefusal(world, world.clones[n.cloneId])
+    return chance > 0 && stream(world.seed, 'renewal-place', n.id).next() < chance
+  }
   const crowd = n.kind === 'pre-contract' ? preContractCrowd(world, n.buyerId) : 0
   return n.hidden.score !== undefined && n.hidden.score - crowd < WM97.refuseBelow
 }

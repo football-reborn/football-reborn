@@ -1,4 +1,5 @@
-// the line under each Simulate to choice says what it plays and where it stops, from the phase alone.
+// the choices of Simulate to and the line under each one, which says what it plays and where it stops, from the phase alone.
+import type { Key } from '../i18n/en.ts'
 import { t } from '../i18n/t.ts'
 import { MATCHDAYS, WINDOW_DAYS, WINTER_AFTER_MATCHDAY, type PhaseView, type SimulateTarget } from '../worker/protocol.ts'
 
@@ -34,9 +35,22 @@ function matchdaysWhat(from: number, to: number): string | null {
   return t('simulate.what.matchdays', { count, matchday: from })
 }
 
+/** The choices Simulate to offers in `phase`: their target and the label key of the button. */
+export function simulateChoices(phase: PhaseView, club: boolean): { target: 'window-end' | 'next-window' | 'season-end'; label: Key }[] {
+  const seasonEnd = { target: 'season-end' as const, label: 'simulate.season-end' as const }
+  if (phase.name === 'summer-window' || phase.name === 'winter-window') {
+    return [{ target: 'window-end', label: 'simulate.window-end' }, seasonEnd]
+  }
+  if (nextMatchday(phase) <= WINTER_AFTER_MATCHDAY) {
+    return [{ target: 'next-window', label: 'simulate.next-window' }, seasonEnd]
+  }
+  return [seasonEnd]
+}
+
 /** the line under a Simulate to choice, or null when the choice has none. */
 export function simulateLine(target: SimulateTarget, phase: PhaseView, club: boolean): string | null {
   if (phase.name === 'draft' || phase.name === 'summary') return null
+  if (target === 'next-decision') return null
   const matchdayTarget = typeof target === 'object' ? target.matchday : null
   if (phase.name === 'youth-draft') {
     if (target === 'window-end') return null
@@ -56,17 +70,13 @@ export function simulateLine(target: SimulateTarget, phase: PhaseView, club: boo
     return t('simulate.line.before-matchday', { what: joinWhat([windowWhat()]), matchday: next })
   }
   if (target === 'next-window') {
-    if (inWindow) return null
-    const beforeWinter = next <= WINTER_AFTER_MATCHDAY
+    if (inWindow || next > WINTER_AFTER_MATCHDAY) return null
     const items: string[] = []
     if (cupDay) items.push(cupWhat())
-    const md = matchdaysWhat(next, beforeWinter ? WINTER_AFTER_MATCHDAY : MATCHDAYS)
+    const md = matchdaysWhat(next, WINTER_AFTER_MATCHDAY)
     if (md) items.push(md)
-    return beforeWinter
-      ? t('simulate.line.next-window', { what: joinWhat(items) })
-      : t('simulate.line.next-window-end', { what: joinWhat(items) })
+    return t('simulate.line.next-window', { what: joinWhat(items) })
   }
-  if (target === 'next-decision') return club ? t('simulate.line.next-decision') : t('simulate.line.next-decision-no-club')
   if (target === 'season-end') {
     const items: string[] = []
     if (summer) {
@@ -85,7 +95,7 @@ export function simulateLine(target: SimulateTarget, phase: PhaseView, club: boo
       if (next <= WINTER_AFTER_MATCHDAY) items.push(winterWhat())
     }
     const what = joinWhat(items)
-    return club ? `${t('simulate.line.season-end', { what })} ${t('simulate.line.manager')}` : t('simulate.line.season-end-no-club', { what })
+    return t('simulate.line.season-end', { what })
   }
   if (matchdayTarget !== null) {
     const items: string[] = []

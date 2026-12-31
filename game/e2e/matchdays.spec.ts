@@ -22,7 +22,7 @@ import { WM147 } from '@football-reborn/engine'
 
 import { en } from '../src/i18n/en.ts'
 import { formatCredits, formatMoney } from '../src/i18n/t.ts'
-import { answerDecisions, backHome, bootReady, expectDecisionFits, expectGoHold, flipNames, goalsOn, goKey, homeAfter, homeSettled, inWindow, lineupAutoPick, newCareer, nextWindowDay, openCompetitions, openOwnSquad, openSection, openTransfers, openWorld, pickCompetition, playCupDay, playMatchday, runStarted, throughSummary, transfersToHome } from './flow.ts'
+import { answerDecisions, backHome, bootReady, expectDecisionFits, expectGoHold, flipNames, goalsOn, goKey, homeAfter, homeSettled, inWindow, lineupAutoPick, newCareer, nextWindowDay, openCompetitions, openOwnSquad, openSection, openTransfers, openWorld, pickCompetition, playCupDay, playMatchday, runStarted, setSimulateSwitches, throughSummary, transfersToHome } from './flow.ts'
 import { findFirstCareerSeed } from './career-seed.ts'
 import { expectWithinP6, measureTap, throttle, type Timing } from './p6.ts'
 import { newChosenContext } from './context.ts'
@@ -153,8 +153,16 @@ async function continueHome(page: Page): Promise<void> {
   await expect(page.getByTestId('screen-home')).toBeVisible()
 }
 
-async function simulate(page: Page, target: 'next-window' | 'next-decision' | 'season-end'): Promise<void> {
+async function simulate(page: Page, target: 'next-window' | 'season-end'): Promise<void> {
   await page.getByTestId('btn-simulate').tap()
+  await expect(page.getByTestId('dialog-simulate')).toBeVisible()
+  // Season end hands everything to the manager, so it runs on without stopping on a bid; Next window keeps the talks off, so
+  // a bid stops the run as the caller's loop expects (and the saved switches cannot leak talks on from an earlier Season end)
+  if (await page.getByTestId('switch-simulate-talks').count()) {
+    await setSimulateSwitches(page, target === 'season-end'
+      ? { lineup: true, captains: true, tactics: true, talks: true }
+      : { talks: false })
+  }
   await page.getByTestId(`btn-simulate-${target}`).tap()
   await runStarted(page)
 }
@@ -164,8 +172,8 @@ async function stopped(page: Page): Promise<void> {
   await expect(page.getByTestId('simulate-stop')).toBeVisible()
 }
 /**
- * Simulate to `target` until `reached` shows. Simulate-to stops on a decision (§7.4): the career walks away from each bid, as the
- * Home's plain answer does, and simulates on. Season end runs on autopilot and does not stop on bids.
+ * Simulate to `target` until `reached` shows. Next window stops on a decision (§7.4): the career walks away from each bid, as the
+ * Home's plain answer does, and simulates on. Season end hands everything to the manager and does not stop on bids.
  */
 async function simulateOn(page: Page, target: 'next-window' | 'season-end', reached: Locator, timeout: number): Promise<void> {
   // the decisions block shows only while no run is going, so an answer on it is a stop of this run

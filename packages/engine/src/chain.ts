@@ -2078,17 +2078,26 @@ export function openMatch(ctx: MatchContext): MatchState {
   return m
 }
 
-/** WM-180: the bench a lineup takes to the match: the user's named bench, else pickBench's. */
+/** WM-180: the bench a lineup takes to the match: the user's named bench, else benchChoice's. */
 export const benchOf = (world: World, d: Derived, clubId: ClubId, lineup: Lineup, competition: Competition): CloneId[] =>
-  lineup.bench ? [...lineup.bench] : pickBench(world, d, clubId, lineup, competition)
+  lineup.bench ? [...lineup.bench] : benchChoice(world, d, clubId, lineup, competition)
 /** WM-173: the user's takers for a match side; AI clubs keep none. */
 export const takersOf = (world: World, clubId: ClubId): { takers?: Takers } => {
   const t = world.clubs[clubId].takers
   return t ? { takers: { penalty: [...t.penalty], freeKick: [...t.freeKick], corner: [...t.corner] } } : {}
 }
 
+/** WM-180: `ids` by main position, from the goalkeeper forward; clones of one position keep their order. */
+function byPosition(world: World, ids: readonly CloneId[]): CloneId[] {
+  const at = (id: CloneId) => 100 * 'PDMF'.indexOf(world.clones[id].role) + SLOT_INDEX[world.clones[id].mainPosition]
+  return [...ids].sort((a, b) => at(a) - at(b))
+}
+/** WM-180: the automatic bench, benchChoice's clones listed by position. */
+export const pickBench = (world: World, d: Derived, clubId: ClubId, lineup: Lineup, competition: Competition): CloneId[] =>
+  byPosition(world, benchChoice(world, d, clubId, lineup, competition))
+
 /** WM-180 (DEC-48): a reserve goalkeeper, then the best D, M and F in a slot of the formation, then the 3 best others, by slot value × condition. */
-export function pickBench(world: World, d: Derived, clubId: ClubId, lineup: Lineup, competition: Competition): CloneId[] {
+function benchChoice(world: World, d: Derived, clubId: ClubId, lineup: Lineup, competition: Competition): CloneId[] {
   const used = new Set(lineup.starters), slots = slotsOf(lineup).filter((s) => s !== 'GK')
   const pool = clonesOfClub(world, clubId).filter((c) => c.clubId === clubId && ageOf(c, world.season) >= WM39.eligibleAge
     && c.injuredFor === 0 && !isSuspended(c, competition) && !used.has(c.id)).sort((a, b) => a.id - b.id)
@@ -2109,8 +2118,8 @@ export function pickBench(world: World, d: Derived, clubId: ClubId, lineup: Line
 
 /**
  * WM-24: the user's held lineup made full. A starter who cannot play gives his slot to fillLineup's choice; the bench keeps its
- * clones who can sit there and is completed in pickBench's order to 7; the captains keep the listed starters and are completed in
- * bestCaptains' order to 3.
+ * clones who can sit there and is completed in benchChoice's order to 7, a bench held by position staying so; the captains keep the
+ * listed starters and are completed in bestCaptains' order to 3.
  */
 export function keptLineup(world: World, d: Derived, clubId: ClubId, held: Lineup, competition: Competition): Lineup {
   const lineup = fillLineup(world, d, clubId, held, competition, 'user')   // WM-39: the user's academy clones keep their places
@@ -2118,13 +2127,15 @@ export function keptLineup(world: World, d: Derived, clubId: ClubId, held: Lineu
   const bench = (lineup.bench ?? []).filter((id) => !xi.has(id))
   const bad = new Set(benchProblemsOf(world, clubId, { ...lineup, bench }, competition, 'user'))
   const kept = bench.filter((_, i) => !bad.has(i))
-  for (const id of pickBench(world, d, clubId, { formation: lineup.formation, starters: lineup.starters }, competition)) {
+  for (const id of benchChoice(world, d, clubId, { formation: lineup.formation, starters: lineup.starters }, competition)) {
     if (kept.length >= WM180.bench) break
     if (!kept.includes(id)) kept.push(id)
   }
+  const had = (held.bench ?? []).filter((id) => world.clones[id])
+  const inOrder = byPosition(world, had).every((id, i) => id === had[i])
   const caps = (lineup.captains ?? []).filter((id, i, a) => xi.has(id) && a.indexOf(id) === i).slice(0, WM194.list)
   for (const id of bestCaptains(d, lineup.starters)) if (caps.length < WM194.list && !caps.includes(id)) caps.push(id)
-  return { formation: lineup.formation, starters: lineup.starters, captains: caps, bench: kept }
+  return { formation: lineup.formation, starters: lineup.starters, captains: caps, bench: inOrder ? byPosition(world, kept) : kept }
 }
 
 /** WM-173: each takers' list keeps its clones of the club and is completed in bestTakers' order to 3. */

@@ -4,12 +4,12 @@
 // is signed for one season at Cr 80.0M a season and released at once, which costs half of it (WM-88) and leaves the budget about
 // −Cr 24.0M; the order comes after league matchday 4. The user picks the clone the Accord sells with two taps, within P6 at 390 px
 // and on the tablet, and the Accord sells him when the window ends with the budget still below the line; still below, the club
-// meets its next order 4 matchdays later. Next decision also stops before each match of the user's, so the flow runs it again at
-// each of those stops as it does after a decision answered.
+// meets its next order 4 matchdays later. Season end with Bids and talks off plays the user's matches and stops at each decision,
+// so the flow runs it again after each decision answered until the order stops it.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
-import { answerDecisions, closeFilters, homeAfter, homeSettled, nextWindowDay, openFilters, openOwnSquad, runStarted, throughSummary, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, homeAfter, homeSettled, nextWindowDay, openFilters, openOwnSquad, simulate, toHome } from './flow.ts'
 import { expectWithinP6, measureTap, throttle, type Timing } from './p6.ts'
 import { newChosenContext } from './context.ts'
 
@@ -27,22 +27,11 @@ const moneyK = (text: string): number => {
   return Number(m[1]) * (m[2] === 'M' ? 1000 : 1)
 }
 
-async function simulate(p: Page, target: 'next-window' | 'next-decision'): Promise<void> {
-  await p.getByTestId('btn-simulate').tap()
-  await p.getByTestId(`btn-simulate-${target}`).tap()
-  await runStarted(p)
-}
-
 /**
- * the end of a Next decision run. A run that stops before a match of the user's lands on its pre-match, whose Result only plays it,
- * through its summary and the round's results; then the Home, Simulate enabled or the decisions waiting.
+ * the end of a Season end run: its last match's round results walked through to the Home, Simulate enabled or the decisions
+ * waiting.
  */
 async function afterRun(p: Page): Promise<void> {
-  await expect(p.locator('[data-testid="screen-pre-match"], [data-testid="btn-simulate"]:enabled:not([data-held]), [data-testid="btn-decisions-waiting"]').first()).toBeVisible({ timeout: MATCH_MS })
-  if (await p.getByTestId('screen-pre-match').isVisible()) {
-    await p.getByTestId('btn-result-only').tap()
-    await throughSummary(p, MATCH_MS)
-  }
   await homeAfter(p, MATCH_MS)
 }
 
@@ -112,14 +101,13 @@ test.describe('the Accord\'s sale order', () => {
     await toHome(page, SEED)
     await signAndRelease(page)
     await page.getByTestId('tab-home').tap()
-    // Simulate to the next decision until the order: other decisions are answered the plain way, and the run stops before each
-    // friendly and matchday of the user's (the friendlies left, matchdays 1 to 4), whose pre-match it lands on, where Result only
-    // plays it before the run is started again; a bid can stop it on each window day after the first (20)
+    // Simulate to Season end with Bids and talks off until the order: other decisions are answered the plain way, and the run
+    // stops at each decision (a bid on a window day, the sale order)
     for (let n = 0; n < 40; n++) {
       await afterRun(page)
       if (await order(page).count()) break
       await answerDecisions(page)
-      await simulate(page, 'next-decision')
+      await simulate(page, 'season-end', { talks: false })
     }
     await expect(order(page)).toHaveCount(1)
   })
@@ -198,9 +186,9 @@ test.describe('the Accord\'s sale order', () => {
     await expect(page.getByTestId('dialog-simulate')).toBeVisible()
     await expect(page.getByTestId('simulate-held')).toHaveText(en['simulate.held'])
     await expect(page.getByTestId('btn-simulate-next-window')).toBeDisabled()
-    await expect(page.getByTestId('btn-simulate-next-decision')).toBeDisabled()
-    await expect(page.getByTestId('btn-simulate-season-end')).toBeEnabled()
-    await expect(page.getByTestId('btn-simulate-season-end')).toBeFocused()
+    await expect(page.getByTestId('btn-simulate-season-end')).toBeDisabled()
+    await expect(page.getByTestId('switch-simulate-talks')).toBeFocused()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     await page.getByTestId('btn-simulate-close').tap()
     await expect(page.getByTestId('dialog-simulate')).toHaveCount(0)
     const rows = order(page).getByTestId('sale-candidate')
@@ -237,13 +225,13 @@ test.describe('the Accord\'s sale order', () => {
     // with the order answered Simulate to… is free again, and every target of its sheet is on
     await expect(page.locator('[data-testid="btn-simulate"]:enabled:not([data-held])')).toBeVisible()
     await page.getByTestId('btn-simulate').tap()
-    for (const target of ['next-window', 'next-decision', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeEnabled()
+    for (const target of ['next-window', 'season-end']) await expect(page.getByTestId(`btn-simulate-${target}`)).toBeEnabled()
+    await expect(page.getByTestId('btn-simulate-next-decision')).toHaveCount(0)
     await page.getByTestId('btn-simulate-close').tap()
     // on: at matchday 8 the budget is still below the line and the Accord sells the chosen clone; still below, the club meets its
-    // next order 4 matchdays later, where the simulation stops; each run lands on the pre-match of the user's next matchday, whose
-    // Result only plays it
+    // next order 4 matchdays later, where the simulation stops
     for (let n = 0; n < 40; n++) {
-      await simulate(page, 'next-decision')
+      await simulate(page, 'season-end', { talks: false })
       await afterRun(page)
       if (await order(page).count()) break
       await answerDecisions(page)

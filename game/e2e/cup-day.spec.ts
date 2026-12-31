@@ -1,7 +1,6 @@
 // specs/game-ui-cups.tsv UI-930, UI-931, UI-932, UI-933, UI-934, UI-935, UI-936, UI-937, UI-938, UI-939, UI-941: one career on seed
-// e2e-1, the suggested club, simulated to matchday 3, runs the league match and stops on the cup day: the Home of the day, the stop
-// before the cup match and the run on to matchday 10, the cup match's pre-match and a change made there playing into the match and
-// the league matchday after. UI-933, UI-934, UI-935, UI-936 and UI-939 cover the cup match's own summary and round, and the league
+// e2e-1, the suggested club, simulated to matchday 3, runs the league match and opens the cup match's pre-match on its day: the Home
+// of the day, the cup match's pre-match and a change made there playing into the match and the league matchday after. UI-933, UI-934, UI-935, UI-936 and UI-939 cover the cup match's own summary and round, and the league
 // matchday's summary and round without it. UI-941 checks that the cup match's summary, its Ratings and Commentary and a tie's
 // report from the cup's round name each clone with the key to his card. On the phone (360×780) and the MatePad in landscape
 // (1200×673, 1280×800), UI-941 also in portrait (789×1084), with screenshots kept in FR_SHOTS when it is set. Each test reaches its
@@ -14,7 +13,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { en } from '../src/i18n/en.ts'
 import { cupDate, formatDate } from '../src/i18n/t.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, expectFits, goKey, homeAfter, homeSettled, newCareer, openCompetitions, openSection, runStarted, savedPhase, showSummary, standsIntoEleven, throughSummary } from './flow.ts'
+import { answerDecisions, bootReady, expectFits, goKey, homeAfter, homeSettled, newCareer, openCompetitions, openSection, savedPhase, showSummary, standsIntoEleven, throughSummary } from './flow.ts'
 
 const SEED = 'e2e-1'
 const RUN_MS = 600_000
@@ -24,7 +23,6 @@ const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w
 const text = (k: string) => (en as Record<string, string>)[k]
 const stop = (page: Page) => page.getByTestId('simulate-stop')
 const card = (page: Page) => page.getByTestId('card-next-games')
-const showStop = (page: Page) => stop(page).evaluate((el) => el.scrollIntoView({ block: 'center' }))
 
 type Venue = 'home' | 'away' | 'neutral'
 type Size = { width: number; height: number }
@@ -34,11 +32,6 @@ const SIZES: Record<'phone' | 'tablet', readonly Size[]> = {
 }
 /** UI-941's name keys also at the MatePad in portrait, the third of the house sizes (devices.ts). */
 const KEY_SIZES: Record<'phone' | 'tablet', readonly Size[]> = { phone: SIZES.phone, tablet: [...SIZES.tablet, MATEPAD_PORTRAIT.viewport] }
-
-/** the venue's copy on the stop line. */
-const venueText = (venue: Venue): string => venue === 'neutral'
-  ? text('home.stopped.venue.neutral')
-  : en[venue === 'home' ? 'home.stopped.venue.home' : 'home.stopped.venue.away']
 
 /** the text of a teletext page's rows whose key starts with `prefix`, joined per item (a headline wraps over several rows). */
 async function rowTexts(page: Page, prefix: string, testId: string): Promise<Map<string, string>> {
@@ -75,13 +68,6 @@ async function toHome(page: Page): Promise<number> {
   await expect(page.getByTestId('home-squad')).toContainText('goalkeepers', { timeout: 60_000 })
   await homeSettled(page, 60_000)
   return id
-}
-
-/** Next decision until it lands on a pre-match. */
-async function nextDecision(page: Page): Promise<void> {
-  await page.getByTestId('btn-simulate').tap()
-  await page.getByTestId('btn-simulate-next-decision').tap()
-  await runStarted(page)
 }
 
 /** Tables › Fixtures, Simulate to here on matchday `md`, each decision answered and the run resumed, until Home reads it. */
@@ -360,47 +346,37 @@ for (const [deviceName, device] of [['phone', PHONE], ['tablet', MATEPAD_LANDSCA
     })
     test.afterAll(async () => { await page.close() })
 
-    test(`UI-937: before matchday 3 Next decision stops before the league match, its stop line adding the cup match, then before the cup match on its day (${deviceName})`, async ({}, info) => {
+    test(`UI-937: from the Home before matchday 3 the sixth tab's Play opens the league pre-match, Result only goes to the cup day, and Play again opens the cup match's pre-match with nothing played (${deviceName})`, async () => {
       test.setTimeout(1_200_000)
       await toSunday(page, 3)
       const tie = await cupTie(page, clubId)
       const dateText = formatDate(cupDate(1, 3))
-      await nextDecision(page)
+      await goKey(page, 'play-matchday').tap()
       await expect(page.getByTestId('screen-pre-match')).toBeVisible({ timeout: RUN_MS })
       await expect(page.getByTestId('prematch')).toHaveAttribute('data-matchday', '3')
       await expect(page.getByTestId('prematch')).toHaveAttribute('data-cup', '')
-      await page.getByTestId('btn-back').tap()
-      await expect(page.getByTestId('screen-home')).toBeVisible()
-      const cupSentence = fill(en['home.stopped.cup'], {
-        cup: tie.cup, stage: tie.stage, club: tie.opponentName,
-        venue: en[`home.stopped.cup-venue.${tie.venue}`], date: dateText,
-      })
-      await expect(stop(page)).toContainText(cupSentence)
-      await goKey(page, 'play-matchday').tap()
-      await expect(page.getByTestId('screen-pre-match')).toBeVisible()
       await page.getByTestId('btn-result-only').tap()
       await throughSummary(page, RUN_MS)
       await homeSettled(page, 60_000)
       const phase = page.getByTestId('home-phase')
       await expect(phase).toContainText(en['phase.cup-day'])
       await expect(phase).toContainText(dateText)
-      await nextDecision(page)
+      await expect(card(page).locator('.next-game').first()).toHaveAttribute('data-testid', 'next-cup-3')
+      await expect(page.getByTestId('tab-continue')).toHaveAttribute('data-action', 'play-cup-day')
+      await goKey(page, 'play-cup-day').tap()
       await expect(page.getByTestId('screen-pre-match')).toBeVisible({ timeout: RUN_MS })
       const pm = page.getByTestId('prematch')
       await expect(pm).toHaveAttribute('data-cup', '3')
       await expect(pm).toHaveAttribute('data-ready', 'true')
+      await expect(page.getByTestId('screen-pre-match').getByRole('heading', { level: 1 })).toHaveText(en['phase.cup-day'])
+      await expect(page.getByTestId('prematch-label')).toContainText(tie.cup)
+      await expect(page.getByTestId('prematch-label')).toContainText(tie.round)
       await expect(page.getByTestId('prematch-opponent')).toHaveAttribute('data-club', String(tie.opponentId))
+      await expect(page.getByTestId('prematch-opponent')).toContainText(tie.opponentName)
+      await expect(page.getByTestId('btn-result-only')).toBeEnabled()
+      await expect(page.getByTestId('screen-matchday-result')).toHaveCount(0)
       await page.getByTestId('btn-back').tap()
-      await expect(page.getByTestId('screen-home')).toBeVisible()
-      await expect(phase).toContainText(en['phase.cup-day'])
-      await expect(phase).toContainText(dateText)
-      await expect(card(page).locator('.next-game').first()).toHaveAttribute('data-testid', 'next-cup-3')
-      await expect(stop(page)).toHaveAttribute('data-reason', 'match')
-      const cupMatch = fill(text('home.stopped.cup-match'), { cup: tie.cup, stage: tie.stage, date: dateText })
-      await expect(stop(page)).toHaveText(fill(en['home.stopped.match-at'], {
-        venue: venueText(tie.venue), club: tie.opponentName, competition: cupMatch,
-      }))
-      await atSizes(page, info, deviceName, device.viewport, '[data-testid="simulate-stop"]', [[`stop-cup-day-${deviceName}`, () => showStop(page)]])
+      await homeSettled(page, 60_000)
     })
 
     test(`UI-930: the Home of the cup day names the cup match in its phase line, page 100, Next games, the CUP row, the starters and the sixth tab (${deviceName})`, async ({}, info) => {

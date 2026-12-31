@@ -6,11 +6,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import {
-  ATTR_INDEX, WM98, applyCommand, buildDerived, demand, harnessAnswer, nextStep, passDeadline, todaysFriendly, unsettled,
-  type ClubId, type Clone, type Command, type Session,
+  ATTR_INDEX, WM98, applyCommand, buildDerived, demand, harnessAnswer, nextStep, passDeadline, refuses, todaysFriendly, unsettled,
+  type ClubId, type Clone, type Command, type Negotiation, type Session,
 } from '../../packages/engine/src/index.ts'
 import { en } from '../src/i18n/en.ts'
-import { contractEnd, formatDate, summerDayDate } from '../src/i18n/t.ts'
+import { contractEnd, formatDate, summerDayDate, winterDayDate } from '../src/i18n/t.ts'
 import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { careerOn } from './boards-saves.ts'
 import { newChosenContext } from './context.ts'
@@ -104,6 +104,9 @@ async function play(): Promise<RenewalSaves> {
   unsettledClone.contract!.untilSeason = place.s.world.season
   place.s.derived = buildDerived(place.s.world)
   if (!unsettled(place.s.world, unsettledClone)) throw new Error(`${SEED}: the clone is not unsettled`)
+  // WM-97: he refuses most talks, not all: the next talks are ones he refuses
+  const market = (place.s.world.market ??= { negotiations: [], nextNegotiationId: 1 })
+  while (!refuses(place.s.world, { id: market.nextNegotiationId, kind: 'renewal', cloneId: unsettledClone.id } as Negotiation)) market.nextNegotiationId++
   const placeDemand = demand(place.s.world, place.s.derived, unsettledClone.id)
   const placeSave = await save(place.s, 'career-3459', place.start, place.fingerprint)
 
@@ -251,8 +254,8 @@ test('UI-3459: a renewal refused for his place says why on the card and in the e
       const block = page.getByTestId('card-renewal-block')
       await expect(block, `${name}: the refused renewal line`).toBeVisible()
       await expect(block).toHaveAttribute('data-reason', 'place')
-      await expect(block).toHaveAttribute('data-opens', 'after-window')
-      const expected = `${en['card.renewal-block.place']} ${en['card.renewal-opens.after-window']} ${en['card.renewal-leaves']}`
+      await expect(block).toHaveAttribute('data-opens', 'day')
+      const expected = `${en['card.renewal-block.place']} ${fill(en['card.renewal-opens.day'], { date: formatDate(winterDayDate(s.place.season, 2 + WM98.retryDays)) })} ${en['card.renewal-leaves']}`
       await expect(block).toHaveText(expected)
       await expect(page.getByTestId('btn-card-renew')).toHaveCount(0)
       await expectFits(page, '[data-testid="dialog-card"]')

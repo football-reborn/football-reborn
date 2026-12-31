@@ -15,8 +15,12 @@ import type { Competition, DelegationPart, FormationId, LeagueMeans, Lineup, Ses
 /** WM-257: the three parts the user may leave to his manager, in the order the screens list them. */
 export const DELEGATION_PARTS: readonly DelegationPart[] = ['lineup', 'captains', 'tactics']
 
-/** WM-257: the parts the user's manager chooses; all three under the autopilot, whatever the world's switches say. */
+/** WM-257, WM-259: the parts the user's manager chooses; a simulation's own parts, else all three under the autopilot, else the world's switches. */
 export function delegatedParts(session: Pick<Session, 'world' | 'autopilot'>): Record<DelegationPart, boolean> {
+  const sim = session.world.simulation
+  if (sim && sim.clubId === session.world.userClubId) {
+    return { lineup: sim.parts.lineup === true, captains: sim.parts.captains === true, tactics: sim.parts.tactics === true }
+  }
   if (session.autopilot === true) return { lineup: true, captains: true, tactics: true }
   const d = session.world.delegation
   return { lineup: d?.lineup === true, captains: d?.captains === true, tactics: d?.tactics === true }

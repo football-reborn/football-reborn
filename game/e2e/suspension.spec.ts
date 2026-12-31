@@ -43,7 +43,7 @@ test.describe('a suspended clone is marked in the lineup and cannot be picked, o
     const context = await newChosenContext(browser, { ...PHONE, baseURL: process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
     p = await context.newPage()
     await homeOnSeed(p, seed)
-    await simulateToMatchday(p, sus.matchday)
+    await simulateToMatchday(p, sus.matchday, { lineup: false, captains: false, tactics: false })   // as oneSuspension's walk plays
     await expect(p.getByTestId('home-phase')).toContainText(`Matchday ${sus.matchday}`)
   })
   test.afterAll(async () => { await p.context().close() })

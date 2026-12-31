@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { closeMoments, goKey, homeSettled, openOwnSquad, resumeSave, runStarted } from './flow.ts'
+import { closeMoments, goKey, homeSettled, openOwnSquad, resumeSave, simulate } from './flow.ts'
 import { seasonSaves, type Saved } from './season-saves.ts'
 import { newChosenContext } from './context.ts'
 
@@ -28,11 +28,8 @@ async function toSeasonEnd(page: Page, save: Saved): Promise<void> {
   await expect(page.getByTestId('lineup')).toHaveAttribute('data-ready', 'true')
   await page.getByTestId('tab-home').tap()
   await homeSettled(page, 120_000)
-  // Simulate to… Next window from matchday 37 stops at season 1's review
-  await page.getByTestId('btn-simulate').tap()
-  await expect(page.getByTestId('dialog-simulate')).toBeVisible()
-  await page.getByTestId('btn-simulate-next-window').tap()
-  await runStarted(page)
+  // Simulate to… Season end with all four switches on from matchday 37 runs to season 1's review
+  await simulate(page, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
   const results = page.getByTestId('btn-results-continue')
   const seasonComplete = page.getByTestId('screen-season-complete')
   for (let runs = 0; runs < 10; runs++) {

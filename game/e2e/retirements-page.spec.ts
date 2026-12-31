@@ -11,7 +11,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, goKey, homeAfter, offlineGitHub, openWorld, runStarted, takeJobOffer } from './flow.ts'
+import { answerDecisions, bootReady, goKey, homeAfter, offlineGitHub, openWorld, simulate, takeJobOffer } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'g152-a'
@@ -68,9 +68,7 @@ test.describe('the retirements page', () => {
       await answerDecisions(page)
       if (await takeJobOffer(page)) continue
       if (await goKey(page, 'continue').isVisible()) break
-      await page.getByTestId('btn-simulate').tap()
-      await page.getByTestId('btn-simulate-season-end').tap()
-      await runStarted(page)
+      await simulate(page, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
     }
     if (await page.getByTestId('screen-season-complete').isVisible()) await page.getByTestId('btn-season-home').tap()
     // Retirements stands under the Almanac's World tab; the career goes on to the youth draft, where it opened from Home before

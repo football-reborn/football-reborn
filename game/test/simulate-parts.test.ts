@@ -1,0 +1,36 @@
+// WM-259: the Simulate sheet's four switches, kept under fr-simulate as the four booleans; a storage that throws, holds nothing or
+// holds anything malformed gives the defaults (lineup, captains and tactics on, talks off). Also the request fields they give.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { DEFAULT_SIMULATE_PARTS, SIMULATE_KEY, readSimulateParts, simulatePartsOf, writeSimulateParts } from '../src/stores/simulate-parts.ts'
+
+test('the switches are kept under fr-simulate, defaulting to lineup, captains and tactics on and talks off', () => {
+  const kept = new Map<string, string>()
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }
+  assert.deepEqual(readSimulateParts(storage), { lineup: true, captains: true, tactics: true, talks: false })
+  assert.deepEqual(readSimulateParts(storage), DEFAULT_SIMULATE_PARTS)
+  const chosen = { lineup: false, captains: true, tactics: false, talks: true }
+  writeSimulateParts(storage, chosen)
+  assert.deepEqual(JSON.parse(kept.get(SIMULATE_KEY)!), chosen)
+  assert.deepEqual(readSimulateParts(storage), chosen)
+  for (const bad of [
+    '', 'null', '[]', '{}', 'true', '{bad',
+    '{"lineup":true,"captains":true,"tactics":true}',
+    '{"lineup":true,"captains":true,"tactics":true,"talks":"yes"}',
+    '{"lineup":true,"captains":true,"tactics":true,"talks":false,"extra":true}',
+  ]) {
+    kept.set(SIMULATE_KEY, bad)
+    assert.deepEqual(readSimulateParts(storage), DEFAULT_SIMULATE_PARTS, bad)
+  }
+  const throwing = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('QuotaExceededError') } }
+  assert.deepEqual(readSimulateParts(throwing), DEFAULT_SIMULATE_PARTS)
+  assert.doesNotThrow(() => writeSimulateParts(throwing, chosen))
+  assert.deepEqual(readSimulateParts(undefined), DEFAULT_SIMULATE_PARTS)
+})
+
+test('the switches give the parts left to the manager and whether he answers bids and talks', () => {
+  assert.deepEqual(simulatePartsOf(DEFAULT_SIMULATE_PARTS), { parts: ['lineup', 'captains', 'tactics'], talks: false })
+  assert.deepEqual(simulatePartsOf({ lineup: false, captains: true, tactics: false, talks: true }), { parts: ['captains'], talks: true })
+  assert.deepEqual(simulatePartsOf({ lineup: false, captains: false, tactics: false, talks: false }), { parts: [], talks: false })
+})

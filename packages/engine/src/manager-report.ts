@@ -1,12 +1,20 @@
 // WM-259: the report a Season end run on autopilot keeps in the world: the matches the user's manager picked the side for,
 // the bids he accepted, refused or asked more for, the contracts agreed or not, the loans he lent or borrowed, the youth
 // picks, the signings and the forced sales. Each writer does nothing unless the session runs a marked command and the world holds
-// a report; a new run opens one.
+// a report; a new run opens one. WM-259: a simulation's run opens one too, and its matches count only with the lineup part.
+import { delegatedParts } from './delegation.ts'
 import type { LoanShare, ManagerReportLine, Negotiation, PendingWindow, Session, World } from './types.ts'
 
 /** WM-259: a new run starts its report: the season it runs in, no matches and no lines yet. */
 export function openReport(world: World): void {
   world.managerReport = { season: world.season, matches: 0, lines: [] }
+}
+
+/** WM-259: whether the user's manager is running the club: the autopilot, or a simulation open with at least one part. */
+export function reporting(session: Session): boolean {
+  if (session.autopilot === true) return true
+  const sim = session.world.simulation
+  return sim !== undefined && (sim.parts.lineup === true || sim.parts.captains === true || sim.parts.tactics === true)
 }
 
 type ReportLineInput = Pick<ManagerReportLine, 'kind' | 'cloneId'>
@@ -28,7 +36,7 @@ export function reportLine(session: Session, line: ReportLineInput): void {
 
 /** WM-259: one match the user's manager picked the side for: his friendlies, league and cup matches. */
 export function reportMatch(session: Session): void {
-  if (session.autopilot !== true) return
+  if (!reporting(session) || !delegatedParts(session).lineup) return
   const report = session.world.managerReport
   if (report) report.matches++
 }

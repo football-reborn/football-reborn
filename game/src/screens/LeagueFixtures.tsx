@@ -1,12 +1,11 @@
 // LeagueFixtures (WM-34): the division picked on Tables one matchday at a time, stepped with ‹ and ›, under its display date
 // (§12.9); each fixture with its score once played, the user's lit. It opens on the matchday to play, or the last one at the
 // season's end. A matchday of the user's division later than the next to play, or the first after a window, has Simulate to here,
-// which opens the Simulate to dialog with that matchday first; it is disabled, with the reason as its title, while a decision waits
-// or the game moves on. The user's match leads the matchday's list.
+// which opens the Simulate to dialog with that matchday first; it is disabled, with the reason as its title, while a decision only
+// the user can take waits or the game moves on. The user's match leads the matchday's list.
 import { useEffect, useRef, useState } from 'react'
 
-import { simulateFrom, waitingOf } from '../app/pacing.ts'
-import { inWindow } from '../app/offer.ts'
+import { ownChoice, simulateFrom, waitingOf } from '../app/pacing.ts'
 import { useNav } from '../app/screens.ts'
 import { CompetitionLabel, leagueTag } from '../components/CompetitionLabel.tsx'
 import { ReportOpen } from '../components/ReportOpen.tsx'
@@ -44,7 +43,8 @@ export function LeagueFixtures({ start, division }: { start: number; division: n
   const rows = fixtures?.matchday === matchday && fixtures.division === division ? [...fixtures.fixtures].sort((a, b) => Number(ownOf(b)) - Number(ownOf(a))) : []
   const from = simulateFrom(career)
   const here = division === career.division && from !== null && matchday >= from
-  const held = busy ? t('tab.go.busy') : waitingOf(career).length > 0 ? t('league.simulate-held') : null
+  const waiting = waitingOf(career).length
+  const held = busy ? t('tab.go.busy') : ownChoice(career) ? t('league.simulate-held') : null
   return (
     <section data-testid="league-fixtures" data-matchday={matchday}>
       {/* the matchday on screen on the competition label of a league */}
@@ -65,7 +65,7 @@ export function LeagueFixtures({ start, division }: { start: number; division: n
       {here && (
         <div className="mt-2 flex justify-end">
           <button
-            type="button" className="btn" data-testid="btn-simulate-here" data-matchday={matchday} disabled={held !== null} title={held ?? undefined}
+            type="button" className="btn" data-testid="btn-simulate-here" data-matchday={matchday} disabled={busy || career.followed || ownChoice(career)} title={held ?? undefined}
             onClick={() => setSheet(true)}
           >{t('league.simulate')}</button>
         </div>
@@ -100,7 +100,7 @@ export function LeagueFixtures({ start, division }: { start: number; division: n
           )
         })}
       </ul>
-      {sheet && <SimulateDialog season={career.season} matchday={matchday} phase={career.phase} inWindow={inWindow(career.phase)} club={career.userClubId !== null} onClose={() => setSheet(false)} />}
+      {sheet && <SimulateDialog season={career.season} matchday={matchday} phase={career.phase} held={waiting > 0} club={career.userClubId !== null} onClose={() => setSheet(false)} />}
     </section>
   )
 }

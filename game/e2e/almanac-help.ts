@@ -6,7 +6,7 @@ import path from 'node:path'
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
-import { answerDecisions, bootReady, goKey, homeAfter, offlineGitHub, openWorld, runStarted, takeJobOffer } from './flow.ts'
+import { answerDecisions, bootReady, goKey, homeAfter, offlineGitHub, openWorld, simulate, takeJobOffer } from './flow.ts'
 
 export const fill = (text: string, params: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k]))
 
@@ -58,9 +58,7 @@ export async function toSeason2Summer(p: Page): Promise<void> {
     await answerDecisions(p)
     if (await takeJobOffer(p)) continue
     if (await goKey(p, 'continue').isVisible()) break
-    await p.getByTestId('btn-simulate').tap()
-    await p.getByTestId('btn-simulate-season-end').tap()
-    await runStarted(p)
+    await simulate(p, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
   }
   if (await p.getByTestId('screen-season-complete').isVisible()) await p.getByTestId('btn-season-home').tap()
   await expect(p.getByTestId('screen-home')).toBeVisible()

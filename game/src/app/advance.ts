@@ -10,6 +10,7 @@
 import { useCareer } from '../stores/career.ts'
 import { useHeld } from '../stores/held.ts'
 import { useLeague } from '../stores/league.ts'
+import { simulatePartsOf, useSimulateParts } from '../stores/simulate-parts.ts'
 import type { EventView, SimulateTarget } from '../worker/protocol.ts'
 import { lastPlayed, opensPreMatch, pacingOf } from './pacing.ts'
 import { currentScreen, summaryOf, useNav, type Nav, type Round } from './screens.ts'
@@ -146,6 +147,7 @@ export async function simulateTo(target: SimulateTarget): Promise<boolean> {
   const nav = useNav.getState()
   if (!onHome(nav)) nav.reset({ name: 'home' })
   let opened = false
+  const choices = career.userClubId !== null ? simulatePartsOf(useSimulateParts.getState()) : undefined
   const ran = await simulate(target, async (before, after) => {
     const round = lastPlayed(before, after)
     if (!round) return
@@ -154,7 +156,7 @@ export async function simulateTo(target: SimulateTarget): Promise<boolean> {
     nav.reset({ name: 'home' })
     nav.push({ name: 'round-results', round })
     opened = true
-  })
+  }, choices)
   if (ran && !opened && useCareer.getState().career?.phase.name === 'summary') useNav.getState().reset({ name: 'season-complete' })
   const after = useCareer.getState().career
   if (ran && !opened && useLeague.getState().stop?.reason === 'match' && after && opensPreMatch(after)) overHome('pre-match')

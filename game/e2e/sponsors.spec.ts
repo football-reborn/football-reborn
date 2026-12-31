@@ -13,7 +13,7 @@ import { expect, test, type BrowserContext, type Page, type Request, type Route 
 
 import { TEST_ENV } from '../test/settings.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, goKey, homeAfter, homeSettled, inWindow, newCareer, nextWindowDay, runStarted } from './flow.ts'
+import { answerDecisions, bootReady, goKey, homeAfter, homeSettled, inWindow, newCareer, nextWindowDay, runStarted, setSimulateSwitches } from './flow.ts'
 import { newChosenContext } from './context.ts'
 import { buildLogo, buildSponsors } from './sponsors-list.ts'
 
@@ -485,6 +485,13 @@ test('UI-852: with the list unreachable and nothing kept, a new career shows the
 /** Simulate to `target` from Home's sheet, then its end on Home or on Season complete; a decision that stops the run answered the plain way out. */
 async function simulateTo(page: Page, target: 'next-window' | 'season-end'): Promise<void> {
   await page.getByTestId('btn-simulate').tap()
+  await expect(page.getByTestId('dialog-simulate')).toBeVisible()
+  // Season end hands everything to the manager; Next window keeps the talks off so a bid stops the run and is walked away from
+  if (await page.getByTestId('switch-simulate-talks').count()) {
+    await setSimulateSwitches(page, target === 'season-end'
+      ? { lineup: true, captains: true, tactics: true, talks: true }
+      : { talks: false })
+  }
   await page.getByTestId(`btn-simulate-${target}`).tap()
   await runStarted(page)
   await homeAfter(page, 600_000, '[data-testid="screen-season-complete"]')

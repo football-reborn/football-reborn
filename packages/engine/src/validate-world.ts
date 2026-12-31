@@ -15,7 +15,7 @@ import type {
   AlmanacRecord, AnswerNews, Board, BoardObjectives, BoardReview, BoardTerms, CardCount, ClubSeason, Delegation, CloneName, CoachClone, CoachRecord, CoachSeasonRow, Contract, CupGroup, CupId, CupResult, CupRound, CupState, CupTie,
   Development, DivisionSeason, Finance, Friendly, History, IssueKey, IssueRecord, JobOffer, Ledger, Lineup, Loan, ManagerReport, ManagerReportLine, MarketNeed, MarketState,
   MatchResult, Negotiation, NewsItem, NoClub, PendingTransfer, PendingWindow, Phase, PressState, RefereeClone, RetiredClone, SaleOrder, SackReason, SackingRecord,
-  SeasonEndStage, SeasonRecord, SeasonRow, SeasonState, SeasonStats, Slot, SponsorDeal, Tactics, Takers, TransferMove, TransferNews, TrophyRow, UserManager,
+  SeasonEndStage, SeasonRecord, SeasonRow, SeasonState, SeasonStats, SimulationKeep, Slot, SponsorDeal, Tactics, Takers, TransferMove, TransferNews, TrophyRow, UserManager,
   YouthDraftState, Club, CloneRecord, LineupFill,
 } from './types.ts'
 
@@ -201,9 +201,10 @@ const finance = obj<Finance>({
 })
 const lineup = obj<Lineup>({ formation, starters: ids, captains: opt(ids), bench: opt(ids) })
 const tactics = obj<Tactics>({ tempo: slider, width: slider, pressing: slider, lineHeight: slider, passingStyle: slider, mentality: slider })
+const takers = obj<Takers>({ penalty: ids, freeKick: ids, corner: ids })
 const clubCheck = obj<Club>({
   id: nat, heritage: nat, capacity: nat, popularity: byte, popularityRest: opt(intIn(0, 999)), popularityDue: opt(int), finance, sponsor: obj<SponsorDeal>({ brand: intIn(-1), feeK: nnum, until: int }),
-  lineup: nullable(lineup), tactics, takers: opt(obj<Takers>({ penalty: ids, freeKick: ids, corner: ids })), adaptation: byte,
+  lineup: nullable(lineup), tactics, takers: opt(takers), adaptation: byte,
   familiarity: opt(rec(intIn(1, 255), new Set(Object.keys(WM18.formations)))),   // WM-254: absent only in a save made before it; a value under 38 of a save from an older version reads 38
 })
 
@@ -426,6 +427,9 @@ const managerReportLine = obj<ManagerReportLine>({
   share: opt(loanShare), refusal: opt(refusal),   // WM-259, WM-276: a loan line's share; a renewal line's refusal reason
 })
 const managerReport = obj<ManagerReport>({ season: pos, matches: nat, lines: arr(managerReportLine) })
+const simulation = obj<SimulationKeep>({
+  clubId: nat, parts: obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) }), lineup: nullable(lineup), tactics, takers,
+})
 // WM-24: the user's lineup fills; a clone who left may be gone, so none is checked against the world.
 const lineupFill = obj<LineupFill>({ season: pos, matchday: pos, outId: nat, inId: nat, reason: oneOf('injured', 'suspended', 'left') })
 
@@ -442,6 +446,7 @@ const worldCheck = obj<WorldJson>({
   news: opt(arr(transferNews)), transfers: opt(arr(transferMove)), answers: opt(arr(answerNews)), press: opt(press), almanac: opt(almanacRecord),
   ownAreas: opt(yes),
   delegation: opt(obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) })),   // WM-257: absent in a save made before it
+  simulation: opt(simulation),   // WM-259: absent without a run
   managerReport: opt(managerReport),   // WM-259: absent without a run
   boards: opt(rec(boardCheck)),   // WM-280…WM-285: absent only before the first objectives day
   benchOfferId: opt(intIn(WM285.offerBase)),   // WM-285

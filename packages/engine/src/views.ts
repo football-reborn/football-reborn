@@ -1467,7 +1467,7 @@ function renewalBlockOf(world: World, c: Clone): RenewalBlockView | null {
   const leaves = c.contract !== null && c.contract.untilSeason === world.season && c.contract.renewalWageK === undefined
   const p = windowPhase(world)
   if (!p) return { reason, opens: { kind: 'matchday' }, leaves }
-  if (reason === 'place' || n.endedDay === undefined || n.endedDay + WM98.retryDays > lastDay(p)) return { reason, opens: { kind: 'after-window' }, leaves }
+  if (n.endedDay === undefined || n.endedDay + WM98.retryDays > lastDay(p)) return { reason, opens: { kind: 'after-window' }, leaves }
   return { reason, opens: { kind: 'day', day: n.endedDay + WM98.retryDays }, leaves }
 }
 

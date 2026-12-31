@@ -26,7 +26,7 @@ import { FIRST_CUP, FORMATION_IDS, FRIENDLY, autoLineup, available, bestCaptains
 import { endLoanCostK, endLoanNow } from './loans.ts'
 import { enterSummary, rollover, startYouthDraft, youthDraftAdvance, youthTurn } from './lifecycle.ts'
 import { capWaitingCounters, checkNegotiationCommand, inTalks, matchdayTalks, openWindowTransfers, settlePlaces, windowDay } from './negotiation.ts'
-import { reportLine } from './manager-report.ts'
+import { openReport, reportLine } from './manager-report.ts'
 import { cupDaySteps, matchdaySteps, nextMatchday, playOut, startSeason, type FollowPoint, type MatchdayEnd } from './season.ts'
 import {
   advanceFollowed, finishFollowed, finishHalf, followMatch, lastMinute, matchLineupProblem, matchOver, reached, setMatchLineup, setMatchTactics, stopFollowed, substituteClone, substitutionProblem,
@@ -35,7 +35,7 @@ import {
 import { windowStep, valueStep } from './valuation.ts'
 import { redrawSquad } from './world.ts'
 import { appointUserManager, nextUserManager } from './user-manager.ts'
-import type { Command, DelegationPart, FormationId, Lineup, LineupFill, Phase, Rejection, Session, Slot, Tactics, Takers } from './types.ts'
+import type { Command, Delegation, DelegationPart, FormationId, Lineup, LineupFill, Phase, Rejection, Session, Slot, Tactics, Takers } from './types.ts'
 
 type Plan = () => EngineEvent[]
 type Validate = (session: Session, cmd: Record<string, unknown>) => Rejection | { plan: Plan }
@@ -48,7 +48,7 @@ const CLUB_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
   'draft-pick', 'auto-draft-pick', 'auto-complete-draft', 'redraw-squad', 'set-lineup', 'auto-pick-lineup', 'set-formation', 'set-tactics', 'play-friendly', 'play-cup-day',
   'draft-youth', 'auto-draft-youth', 'release-clone', 'end-loan', 'set-listed', 'set-loan-listed', 'set-not-for-sale', 'open-negotiation', 'counter', 'accept', 'walk-away',
   'open-match', 'advance-match', 'stop-match', 'substitute', 'withdraw-substitution', 'take-back-change', 'set-match-lineup', 'finish-match', 'finish-half', 'set-takers', 'sign-emergency',
-  'auto-sign-emergency', 'choose-forced-sale', 'watch-friendly', 'delegate',
+  'auto-sign-emergency', 'choose-forced-sale', 'watch-friendly', 'delegate', 'simulation-start', 'simulation-end',
 ])
 // the commands of an open followed match; with one open every other mutation is rejected match-open, set-tactics at a stop aside.
 const MATCH_COMMANDS: ReadonlySet<string> = new Set<Command['type']>(['advance-match', 'stop-match', 'substitute', 'withdraw-substitution', 'take-back-change', 'set-match-lineup', 'finish-match', 'finish-half'])
@@ -425,6 +425,59 @@ const HANDLERS: Record<Command['type'], Validate> = {
         else delete next[part]
         if (Object.keys(next).length) world.delegation = next
         else delete world.delegation
+        return []
+      },
+    }
+  },
+
+  // WM-259: a Simulate-to run leaves the chosen parts to the manager and keeps the user's own choices to give back at its end.
+  'simulation-start'(session, cmd) {
+    const list = cmd.parts
+    if (!Array.isArray(list) || !list.every((p) => DELEGATION_PARTS.includes(p as DelegationPart)) || new Set(list).size !== list.length) return reject('invalid-command')
+    if (session.world.simulation) return reject('invalid-command')
+    const k = club(session)
+    const held = session.world.clubs[k].lineup   // null: his club plays its automatic eleven, and there is none to give back
+    const parts: Delegation = {}
+    for (const p of list as DelegationPart[]) parts[p] = true
+    return {
+      plan: () => {
+        const { world } = session, c = world.clubs[k]
+        world.simulation = {
+          clubId: k, parts,
+          lineup: structuredClone(held),
+          tactics: structuredClone(c.tactics),
+          takers: structuredClone(c.takers ?? ({ penalty: [], freeKick: [], corner: [] } as Takers)),
+        }
+        if (list.length > 0) openReport(world)
+        return []
+      },
+    }
+  },
+
+  'simulation-end'(session) {
+    const sim = session.world.simulation
+    if (!sim) return reject('invalid-command')
+    return {
+      plan: () => {
+        const { world } = session
+        delete world.simulation
+        if (world.userClubId !== sim.clubId) return []
+        const c = world.clubs[sim.clubId], d = world.delegation
+        const give = (part: DelegationPart): boolean => sim.parts[part] === true && d?.[part] !== true
+        const giveLineup = give('lineup'), giveCaptains = give('captains'), giveTactics = give('tactics')
+        if (giveTactics) c.tactics = structuredClone(sim.tactics)
+        if (giveCaptains) c.takers = structuredClone(sim.takers)
+        if (!sim.lineup) return []
+        const current = c.lineup ?? sim.lineup
+        const source = giveLineup ? sim.lineup : current
+        const formation = giveTactics ? sim.lineup.formation : current.formation
+        const moved = source.formation !== formation ? carryLineup(source, formation) : copyLineup(source)
+        const captains = giveCaptains ? sim.lineup.captains : current.captains
+        c.lineup = {
+          formation: moved.formation, starters: [...moved.starters],
+          ...(captains ? { captains: [...captains] } : {}),
+          ...(moved.bench ? { bench: [...moved.bench] } : {}),
+        }
         return []
       },
     }
