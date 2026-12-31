@@ -10,12 +10,17 @@ import { PitchFeed, type PageRow } from './record.ts'
 /**
  * The record's rows with their lines, as the page built them minute by minute: the views are cut after each stop, where a followed
  * match's view ended, so the changes made at a stop open the next minute's row as on the page (WM-161).
+ * The user's own stop comes after the page has told the minute, so it is a part of its own and that minute's line does not tell it.
  */
 export function reportRows(v: MatchMinuteView, season: number): PageRow[] {
   const feed = new PitchFeed(createCommentary(`${season}-${v.competition}-${v.fixture}`))
   const parts: MatchMinuteView['events'][] = []
   let from = 0
-  v.events.forEach((e, i) => { if (e.kind === 'stop') { parts.push(v.events.slice(from, i + 1)); from = i + 1 } })
+  v.events.forEach((e, i) => {
+    if (e.kind !== 'stop') return
+    if (e.stop === 'user' && i > from) { parts.push(v.events.slice(from, i)); from = i }
+    parts.push(v.events.slice(from, i + 1)); from = i + 1
+  })
   parts.push(v.events.slice(from))
   parts.forEach((events, k) => feed.add({ ...v, events }, k === parts.length - 1))
   return feed.rows

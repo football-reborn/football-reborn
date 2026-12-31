@@ -102,6 +102,7 @@ export interface AnswerNews {
   answer: 'fee-agreed' | 'waiting' | 'completed' | 'ended'; end: NegotiationEnd | null; refusal?: 'place' | 'level' | 'wage' | 'stay'
   feeK: number; joins?: PendingWindow; share?: LoanShare   // WM-276: the share on a loan's answer
   place?: true   // WM-41: the move waits for a free place in the buyer's squad
+  money?: 'ask' | 'held'   // the move waits for the money, asking the seller or with the seller agreed
   nextSeason?: true   // the completed move of a clone who joined his club this season, next summer
 }
 /** WM-245: a transfer window of a season. */
@@ -175,8 +176,8 @@ export interface BoardObjectives {
 }
 /** WM-281's four terms, as last computed. */
 export interface BoardTerms { results: number; place: number; fans: number; money: number }
-/** WM-283: the last review's outcome; `objective` and `confidence` are the reviewed season's objective and the confidence after it (WM-135, optional for old saves). */
-export interface BoardReview { season: Season; reached: LevelReached; delta: number; objective?: ObjectiveLevel; confidence?: number }
+/** WM-283: the last review's outcome; `objective`, `confidence` and `trophies` (the cups won this season, written only when not empty) are optional for old saves. */
+export interface BoardReview { season: Season; reached: LevelReached; delta: number; objective?: ObjectiveLevel; confidence?: number; trophies?: CupId[] }
 /** WM-280…WM-285: a club's board. */
 export interface Board {
   objectives: BoardObjectives
@@ -500,7 +501,9 @@ export interface Negotiation {
   // WM-99: the terms agreed of a purchase that waits for the seller's replacement; the negotiation stays open, turn clone,
   // until it completes or closes no-replacement, and keeps them once completed. WM-41: a deal agreed at a full buyer's squad
   // waits for a free place (`place`, its order in the queue, and `share` on a loan) until it completes or closes squad-full.
-  waiting?: { wageK: number; years: number; place?: number; share?: LoanShare }
+  // WM-311: a purchase waits for the money, asking the seller (`ask`) or with the seller agreed (`held`).
+  waiting?: { wageK: number; years: number; place?: number; share?: LoanShare; money?: 'ask' | 'held' }
+  held?: true                          // WM-311: the seller agreed to wait for the money of this purchase
 }
 /** WM-109, WM-111: the need an AI buyer's negotiation serves, kept in `hidden` (runtime-design §5.6, §10). */
 export type MarketNeed =
@@ -528,6 +531,7 @@ export interface History {
   retired: Record<CloneId, CloneRecord>                              // every retired clone of the career, never changed (WM-148)
   retiredCoaches: CoachRecord[]                                      // every retired coach clone and user's manager, in retirement order, never changed (WM-238)
   sackings?: SackingRecord[]                                         // WM-286: every sacking, in order
+  cupGoals?: Record<number, Record<CloneId, number>>                 // by cup competition: the goals each clone scored in finished seasons counted since this field exists; absent in a save from an older version
 }
 export interface SeasonRecord {
   season: Season
@@ -537,6 +541,8 @@ export interface SeasonRecord {
   cups?: { cup: CupId; winnerId: ClubId }[]   // WM-131: the winner of each of the season's cups; absent in a one-league world
   champions?: ClubId[]   // each division's champion by DivisionId; absent in a season recorded by an older version
   finances: { clubId: ClubId; ledger: Ledger; budgetK: number; popularity: number }[]   // every club's money and popularity at the season's end 
+  tables?: [clubId: ClubId, points: number, goalDifference: number, goalsFor: number][][]   // by DivisionId, final order; absent in a season recorded by an older version
+  scorers?: { competition: Competition; goals: number; best: { cloneId: CloneId; clubId: ClubId | null }[] }[]   // every clone tied on top of each division and cup, competitions without a goal left out; absent in a season recorded by an older version
 }
 export interface RetiredClone { cloneId: CloneId; dnaId: DnaId; clubId: ClubId | null; age: number; returnsSeason: Season }
 /** What the career keeps of a retired clone (WM-148): no stars, rating or stature. */
@@ -653,6 +659,8 @@ export type Decision =                          // derived from state, never sto
   | { kind: 'youth-pick'; round: number; pick: number }
   | { kind: 'job-offer'; offerId: number }       // WM-134, WM-135: one per open offer
   | { kind: 'negotiation-reply'; negotiationId: number }   // WM-92, GQ-9: one per negotiation waiting for the user, oldest first
+  | { kind: 'purchases-over-budget'; negotiationIds: number[] }   // WM-311: the user's purchases waiting for money, one for the group
+  | { kind: 'wait-request'; negotiationId: number }   // WM-311: an AI buyer's purchase of the user's clone asks him to wait for the money
   | { kind: 'choose-coach' }                     // WM-233: the user's manager retired; the season waits for the next
   | { kind: 'squad-short'; role: Role; short: number }   // WM-185: the user signs a free agent of `role`, `short` places to fill
   | { kind: 'sale-order'; matchdaysLeft: number; cloneIds: CloneId[] }   // WM-241: the user picks the clone the Accord sells, by value
@@ -685,8 +693,10 @@ export type Command =                           // runtime-design §8.2; later m
   | { type: 'counter'; negotiationId: number; feeK?: number; wageK?: number; years?: number; loanShare?: number }   // a fee in the fee stage, a wage and length in terms, a loan share in a loan
   | { type: 'set-loan-listed'; cloneId: CloneId; listed: boolean }
   | { type: 'set-not-for-sale'; cloneId: CloneId; marked: boolean }   // WM-95: marks or unmarks the user's clone Not for sale
-  | { type: 'accept'; negotiationId: number }      // the other party's last counter
+  | { type: 'accept'; negotiationId: number; wait?: boolean }      // the other party's last counter; WM-311: wait asks the seller to wait for the money
   | { type: 'walk-away'; negotiationId: number }
+  | { type: 'settle-purchases'; buy: number[]; wait: number[] }   // WM-311: the user's purchases over the budget
+  | { type: 'answer-wait'; negotiationId: number; yes: boolean }   // WM-311: the user as seller answers an AI buyer's wait request
   | { type: 'choose-coach'; coachId: number; firstName?: string }   // WM-233: the next manager, after the user's retired
   // WM-160, WM-161: the followed match
   | { type: 'open-match' }                        // the date's other matches played, the user's at kick-off

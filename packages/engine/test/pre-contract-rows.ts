@@ -12,8 +12,8 @@ import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 // one namespace, so that on code without pre-contracts each row fails on its own rather than the module failing to link
 const {
-  WM18, WM34, WM39, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, ambitionZ, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
-  demand, inTalks, joinChance, marketDay, maxWage, newScan, openNegotiation, preContractPeriod, preContractPick, preContractTime,
+  WM18, WM34, WM39, WM41, WM91, WM97, WM99, WM108, WM110, WM253, ageOf, ambitionZ, assertViewShape, buildDerived, buildPackIndex, cloneScore, createCareer,
+  demand, inTalks, joinChance, loansOut, marketDay, maxWage, newScan, openNegotiation, pendingArrivals, preContractPeriod, preContractPick, preContractTime,
   preContractable, preContractCrowd, renewable, renewalPrompts, reservationWage, retireProbability, returnLoans, runQuery, saleCandidates, seasonTaste, negotiationDraws, slotValue,
   stream, talksAllow, renewalsDue, stepNegotiation, matchdayTalks, unsettled,
 } = engine
@@ -97,6 +97,15 @@ function barAiPreContracts(w: World, cloneId: Clone['id'], keep: readonly ClubId
     })
   }
 }
+/** G363 isolation: bars `c`'s club from renewing him in this window, as barAiPreContracts bars pre-contracts: a closed renewal with no endedDay bars the whole window (WM-98). */
+function barRenewal(w: World, c: Clone): void {
+  const market = (w.market ??= { negotiations: [], nextNegotiationId: 1 })
+  if (market.negotiations.some((n) => n.kind === 'renewal' && n.buyerId === c.clubId && n.cloneId === c.id)) return
+  market.negotiations.push({
+    id: market.nextNegotiationId++, kind: 'renewal', buyerId: c.clubId!, sellerId: null, cloneId: c.id, openedDay: 1, status: 'closed', end: 'deadline',
+    stage: 'terms', turn: 'clone', fee: null, terms: null, hidden: { reservationK: null, reservationWageK: null, limitK: null, need: null },
+  })
+}
 /** G363: opens a pre-contract directly, with an explicit offer, and pins it to a chosen score and an acceptance. */
 function openPre(s: Session, buyer: ClubId, c: Clone, day: number, wageK: number, years: number): Negotiation {
   openNegotiation(s, buyer, c.id, { wageK, years }, { limitK: null, need: NEED(c.id) }, undefined, day, true)
@@ -113,15 +122,23 @@ function pin(n: Negotiation, score: number, reservationWageK = 1): void {
 }
 const preTalks = (w: World, cloneId: Clone['id']): Negotiation[] =>
   (w.market?.negotiations ?? []).filter((n) => n.kind === 'pre-contract' && n.cloneId === cloneId)
-/** An AI club's expiring clone whose club does not renew him on the winter window's first day. */
+/** An AI club's expiring clone whose club does not renew him on any window day the row advances (its renewal is barred for the window). */
 function expiringNotRenewed(w: World, s: Session): Clone {
   const day = marketDay(w, s.derived)
   const due = (c: Clone) => renewalsDue(w, s.derived, c.clubId!, day, new Set()).some((x) => x.id === c.id)
-  return expiring(w).find((c) => c.joinedSeason !== w.season && !due(c)) ?? expiring(w).find((c) => !due(c))!
+  const all = expiring(w)
+  const x = all.find((c) => c.joinedSeason !== w.season && !due(c)) ?? all.find((c) => !due(c)) ?? all[0]
+  assert.ok(x, 'an AI club clone in his last season')
+  barRenewal(w, x)
+  return x
+}
+/** An AI club (not the clone's) with a free place in its squad (WM41.max places taken by its squad, pending arrivals and loans out). */
+function roomFor(w: World, k: ClubId): boolean {
+  return squad(w, k).length + pendingArrivals(w, k).length + loansOut(w, k).length < WM41.max
 }
 /** An AI club (not the clone's) with room in its squad for a pre-contract. */
 function aiWithRoom(w: World, c: Clone): ClubId {
-  return ais(w).find((k) => k !== c.clubId && squad(w, k).length < 30)!
+  return ais(w).find((k) => k !== c.clubId && roomFor(w, k))!
 }
 
 /**
@@ -507,7 +524,7 @@ export function prc008(): void {
 export function prc010(): void {
   const s = atWinter(), w = s.world, user = w.userClubId!
   const x = expiringNotRenewed(w, s)
-  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && squad(w, k).length < 30)
+  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && roomFor(w, k))
   rich(w, [user, ai1, ai2])
   for (const k of ais(w)) if (k !== ai1 && k !== ai2 && k !== x.clubId) w.clubs[k].finance.budgetK = -1
   const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years
@@ -722,7 +739,7 @@ export function prc013(): void {
 export function prc014(): void {
   const s = atWinter(), w = s.world, user = w.userClubId!
   const x = expiringNotRenewed(w, s)
-  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && squad(w, k).length < 30)
+  const [ai1, ai2] = ais(w).filter((k) => k !== x.clubId && roomFor(w, k))
   rich(w, [user, ai1, ai2])
   for (const k of ais(w)) if (k !== ai1 && k !== ai2 && k !== x.clubId) w.clubs[k].finance.budgetK = -1
   const dem = demand(w, s.derived, x.id), wageK = 2 * dem.wageK, years = dem.years

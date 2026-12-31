@@ -47,6 +47,7 @@ const SQUAD_PHASES: readonly Phase['kind'][] = ['summer-window', 'matchday', 'cu
 const CLUB_COMMANDS: ReadonlySet<string> = new Set<Command['type']>([
   'draft-pick', 'auto-draft-pick', 'auto-complete-draft', 'redraw-squad', 'set-lineup', 'auto-pick-lineup', 'set-formation', 'set-tactics', 'play-friendly', 'play-cup-day',
   'draft-youth', 'auto-draft-youth', 'release-clone', 'end-loan', 'set-listed', 'set-loan-listed', 'set-not-for-sale', 'open-negotiation', 'counter', 'accept', 'walk-away',
+  'settle-purchases', 'answer-wait',
   'open-match', 'advance-match', 'stop-match', 'substitute', 'withdraw-substitution', 'take-back-change', 'set-match-lineup', 'finish-match', 'finish-half', 'set-takers', 'sign-emergency',
   'auto-sign-emergency', 'choose-forced-sale', 'watch-friendly', 'delegate', 'simulation-start', 'simulation-end',
 ])
@@ -242,8 +243,9 @@ const squadShort = (session: Session) => pendingDecisions(session).find((d) => d
 // that runs out is never a decision.
 const OWN_CODE: ReadonlySet<string> = new Set(['lineup-invalid', 'squad-short', 'squad-illegal'])
 // WM-259: under the autopilot the manager answers a negotiation reply and the Accord's sale order, so neither holds the game.
+// WM-311: the purchases-over-budget and wait-request decisions do not hold it either; the step settles them.
 const waiting = (session: Session): boolean => pendingDecisions(session).some((d) =>
-  !OWN_CODE.has(d.kind) && !(session.autopilot === true && (d.kind === 'negotiation-reply' || d.kind === 'sale-order')))
+  !OWN_CODE.has(d.kind) && !(session.autopilot === true && (d.kind === 'negotiation-reply' || d.kind === 'sale-order' || d.kind === 'purchases-over-budget' || d.kind === 'wait-request')))
 // The guards play-matchday, play-cup-day and open-match share. WM-259: the autopilot's kick-off signs WM-185's choice and its
 // manager picks the eleven (fieldEleven, managerChooses), so only the decisions it leaves waiting hold it.
 function matchdayGuards(session: Session): Rejection | null {
@@ -809,6 +811,8 @@ const HANDLERS: Record<Command['type'], Validate> = {
   counter: checkNegotiationCommand,
   accept: checkNegotiationCommand,
   'walk-away': checkNegotiationCommand,
+  'settle-purchases': checkNegotiationCommand,
+  'answer-wait': checkNegotiationCommand,
 
   // WM-241: the clone the Accord sells for the user's club if its order runs out below the line
   'choose-forced-sale'(session, cmd) {

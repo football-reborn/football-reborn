@@ -11,7 +11,7 @@ import { seedFamiliarity } from './familiarity.ts'
 import { WM34, WM39, WM41, WM91 } from './constants.ts'
 import { draftStep, draftTurn, type DraftState } from './draft.ts'
 import { youthTurn } from './lifecycle.ts'
-import { negotiationReplies } from './negotiation.ts'
+import { negotiationReplies, purchaseWaitDecisions } from './negotiation.ts'
 import type { EngineEvent } from './events.ts'
 import { lineupCompetition } from './cups.ts'
 import { fixtureList, matchdayOf, userDivision } from './fixtures.ts'
@@ -165,12 +165,12 @@ function clubDecisions(session: Session, user: ClubId): Decision[] {
     const problems = lineup && !short ? validateLineup(world, user, lineup, competition, ruleOf(session)) : []
     if (problems.length) out.push({ kind: 'lineup-invalid', problems })
     // WM-98: a renewal on a matchday whose clone has countered waits for the user, as in a window (GQ-9)
-    if (!session.harness?.userAi) out.push(...negotiationReplies(world, user))
+    if (!session.harness?.userAi) out.push(...negotiationReplies(world, user), ...purchaseWaitDecisions(world, user))
     return out
   }
   if (phase.kind === 'summer-window' || phase.kind === 'winter-window') {
     // WM-92, GQ-9: each negotiation waiting for the user, oldest first; none when the harness plays the user's club (WM-114)
-    const decisions = session.harness?.userAi ? [] : negotiationReplies(world, user)
+    const decisions = session.harness?.userAi ? [] : [...negotiationReplies(world, user), ...purchaseWaitDecisions(world, user)]
     const problems = phase.kind === 'summer-window' && phase.day === WM91.summer ? squadProblems(world, user) : []
     if (problems.length) decisions.push({ kind: 'squad-illegal', problems })
     return decisions

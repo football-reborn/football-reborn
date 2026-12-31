@@ -653,7 +653,7 @@ export const WM173 = {
   // the auto-pick's class offsets, in the attribute's units (0–255), added to a starter's value of the list's attribute;
   // fitted so that the first clones of the lists over the four-league world's matchday-1 lineups follow `share`
   offset: {
-    penalty: { CB: -58, FB: -40, MF: -27, FW: 0 }, freeKickShot: { CB: 24, FB: 28, MF: 0, FW: 1 }, corner: { CB: -43, FB: -21, MF: 0, FW: -8 },
+    penalty: { CB: -58, FB: -40, MF: -29, FW: 0 }, freeKickShot: { CB: 27, FB: 30, MF: 0, FW: 4 }, corner: { CB: -43, FB: -18, MF: 0, FW: -5 },
   },
 } as const
 /**
@@ -753,6 +753,11 @@ export const WM310 = {
   cut: 0.10, cutStep: 0.05, floor: 0.34, marginMid: 1.3, marginSpread: 0.3, marginMin: 1.05, marginMax: 2.2,
   bidMid: 9, bidPerWindow: 0.3, bidNoise: 0.5, bargainMax: 0.25, bargainMid: 0.5, bargainSlope: 0.08,
 } as const
+/**
+ * WM-311: the seller's chance of waiting for the money: `base` + `listed` when the clone is on the transfer list,
+ * − `rival` when another club has an open purchase for him, − `perDay` × days left, clamped `min`…`max`.
+ */
+export const WM311 = { base: 0.7, listed: 0.2, rival: 0.25, perDay: 0.02, min: 0.1, max: 0.95 } as const
 /**
  * WM-200: the scoreline band of a Liga Prima season, shares of its matches in %: 0-0, 1-1, 2-1, seven goals or more, won by three or more.
  * The limits of 2-1, seven goals or more and won by three or more leave room for the measured spread with the AI's sliders, the managers'
@@ -1165,11 +1170,12 @@ export const WM281 = { start: 160, carry: 0.5, formDecay: 0.8, results: 12, plac
 export const WM282 = { protect: 10, threshold: 130, patience: 4, low: 90, high: 160, peak: 2.5, recent: 5, safePoints: 10 } as const
 /**
  * WM-283: the season-end review. Confidence moves `met` for an objective met, `met` + `beaten` a level beaten and −`missed`
- * a level missed, or `titleClose` for a miss of 1 against the title; `cupMet` for a cup objective met, −`cupMissed` for one missed, −`money` for each money objective missed. The
+ * a level missed, or `titleClose` for a miss of 1 against the title; `cupMet` for a cup objective met, −`cupMissed` for one missed, −`money` for each money objective missed;
+ * `trophy` for a trophy won (the league cup, the first and the second continental cup). The
  * sacking chance is `peak` × (T − C) / T, with floors `missTwo` for a miss of 2, `missThree` for 3 or more and `relegated` for
- * a relegated Liga Prima club against a top-half objective, capped at `cap`.
+ * a relegated Liga Prima club against a top-half objective, capped at `cap`; 0 when the club won a continental cup and was not relegated.
  */
-export const WM283 = { met: 20, beaten: 15, missed: 25, titleClose: -8, cupMet: 5, cupMissed: 10, money: 10, peak: 0.9, missTwo: 0.6, missThree: 0.8, relegated: 0.95, cap: 0.95 } as const
+export const WM283 = { met: 20, beaten: 15, missed: 25, titleClose: -8, cupMet: 5, cupMissed: 10, money: 10, trophy: { league: 15, victorum: 50, bellatorum: 30 }, peak: 0.9, missTwo: 0.6, missThree: 0.8, relegated: 0.95, cap: 0.95 } as const
 /**
  * WM-284: reputation. A league title adds `titlePrima` in the Liga Prima or a league without Liga Secunda, `titleSecunda`
  * in the Liga Secunda; promotion `promotion`; the league cup `leagueCup`; a continental cup `continental`; the league objective

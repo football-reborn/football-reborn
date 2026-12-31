@@ -97,7 +97,9 @@ const acceptFeeOf = (n: NegotiationView): number => (n.stage === 'terms' ? n.fee
  * why the engine refuses the user's Accept of `n` now, under the keys, with the budget, the fees committed and the fee; null when
  * it takes it. `id` names the line for the key's aria-describedby.
  */
-export function AcceptRefused({ n, id, testId = 'deal-accept-refused' }: { n: NegotiationView; id?: string; testId?: string }) {
+export function AcceptRefused({ n, id, testId = 'deal-accept-refused', onAskWait }: { n: NegotiationView; id?: string; testId?: string; onAskWait?: () => void }) {
+  const busy = useCareer((s) => s.busy)
+  const command = useCareer((s) => s.command)
   const f = n.facts
   if (!f?.acceptRefused) return null
   const why = f.acceptRefused
@@ -108,10 +110,17 @@ export function AcceptRefused({ n, id, testId = 'deal-accept-refused' }: { n: Ne
       : withNode(t('deal.accept-refused.insufficient-budget', { fee: MARK, budget: MARK }), <Money k={fee} />, budget)
     : why === 'budget-negative' ? withNode(t(`deal.accept-refused.budget-negative.${n.kind}` as Key, { budget: MARK }), budget)
       : ''
+  const canAskWait = why === 'insufficient-budget' && n.kind === 'purchase' && n.side === 'buyer'
   return (
-    <p id={id} className="m-0 mt-2 font-semibold text-danger" data-testid={testId} data-code={why} data-budget={f.budgetK} data-committed={f.committedK} data-fee={fee}>
-      {text}
-    </p>
+    <>
+      <p id={id} className="m-0 mt-2 font-semibold text-danger" data-testid={testId} data-code={why} data-budget={f.budgetK} data-committed={f.committedK} data-fee={fee}>
+        {text}
+      </p>
+      {canAskWait && (
+        <button type="button" className="btn mt-2" data-testid={`btn-ask-wait-${n.negotiationId}`} disabled={busy}
+          onClick={() => { if (onAskWait) onAskWait(); else void command({ type: 'accept', negotiationId: n.negotiationId, wait: true }) }}>{t('deal.ask-wait')}</button>
+      )}
+    </>
   )
 }
 
@@ -167,7 +176,8 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
   const own = f.own
   const marks = [row.listed && t('squad.listed'), row.loanListed && t('squad.loan-listed'), row.notForSale && t('squad.not-for-sale')].filter((x) => x !== false && x !== undefined)
   const ownSlot = own?.slot ?? null
-  const ownCover = own?.cover ?? null
+  const stays = n.kind === 'renewal'   // his slot stays his, so no one is named for it
+  const ownCover = stays ? null : own?.cover ?? null
   const terms = n.stage === 'terms' ? n.terms : null
   const years = (count: number) => t('news.n-years', { count })
   // a wage in a cell whose label says "a season": the amount and the years
@@ -211,6 +221,7 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
         <p className="m-0" data-testid="deal-own" data-starter={ownSlot ? 'true' : 'false'} data-slot={ownSlot ?? ''} data-cover={ownCover?.cloneId ?? ''}>
           {/* the cover is a key to his card, inline so the line keeps its height */}
           {!ownSlot ? t('deal.not-starter')
+            : stays ? t('deal.starter-stays', { slot: positionCode(ownSlot) })
             : ownCover ? lineWithKeys((cover) => t('deal.starter', { slot: positionCode(ownSlot), cover }), [{ cloneId: ownCover.cloneId, name: ownCover.name }])
               : t('deal.starter-alone', { slot: positionCode(ownSlot) })}
         </p>

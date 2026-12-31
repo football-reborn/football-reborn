@@ -242,7 +242,7 @@ function answerWaits(world: World, a: AnswerNews): NegotiationWaitsView | null {
     : at === null ? null
     : a.answer === 'waiting' ? (at <= WM91.winterAfterMatchday ? 'winter' : null)
     : at <= 1 ? 'summer' : at <= WM91.winterAfterMatchday + 1 ? 'winter' : null
-  return { role: clone.role, window: closes, season: a.season, place: a.place === true }
+  return { role: clone.role, window: closes, season: a.season, place: a.place === true, money: a.money ?? null }
 }
 
 /**

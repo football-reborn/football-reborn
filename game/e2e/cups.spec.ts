@@ -171,11 +171,11 @@ test.describe('the cups through the first half of a season', () => {
     await page.getByTestId('tab-home').tap()
   })
 
-  test('UI-874: after matchday 3 a continental cup has Table, Fixtures and Top scorers, a league cup Fixtures and Top scorers, and the pane chosen stays', async () => {
+  test('UI-874: after matchday 3 a continental cup has Table, Fixtures, Top scorers and Roll of honour, a league cup the last three, and the pane chosen stays', async () => {
     await page.getByTestId('tab-league').tap()
     await openSection(page, 'international')
     const intTabs = page.getByRole('tablist', { name: en['comp.section.international'] })
-    await expect(intTabs.getByRole('tab')).toHaveText([en['league.tab.table'], en['league.tab.fixtures'], en['league.tab.scorers']])
+    await expect(intTabs.getByRole('tab')).toHaveText([en['league.tab.table'], en['league.tab.fixtures'], en['league.tab.scorers'], en['league.tab.honours']])
     await expect(page.getByTestId('tab-cup-table')).toHaveAttribute('aria-selected', 'true')
     const pane = page.getByTestId('league-cups')
     await expect(pane).toHaveAttribute('data-pane', 'table')
@@ -212,7 +212,7 @@ test.describe('the cups through the first half of a season', () => {
     await paneShot(page, 'cup-scorers')
     await openSection(page, 'national')
     const natTabs = page.getByRole('tablist', { name: en['comp.section.national'] })
-    await expect(natTabs.getByRole('tab')).toHaveText([en['league.tab.fixtures'], en['league.tab.scorers']])
+    await expect(natTabs.getByRole('tab')).toHaveText([en['league.tab.fixtures'], en['league.tab.scorers'], en['league.tab.honours']])
     await expect(page.getByTestId('tab-cup-scorers')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('tab-cup-table')).toHaveCount(0)
     await expect(page.getByTestId('league-cups')).toHaveAttribute('data-pane', 'scorers')
@@ -223,7 +223,7 @@ test.describe('the cups through the first half of a season', () => {
     await expect(page.getByTestId('tab-cup-table')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('league-cups')).toHaveAttribute('data-pane', 'table')
     await openSection(page, 'national')
-    await expect(natTabs.getByRole('tab')).toHaveText([en['league.tab.fixtures'], en['league.tab.scorers']])
+    await expect(natTabs.getByRole('tab')).toHaveText([en['league.tab.fixtures'], en['league.tab.scorers'], en['league.tab.honours']])
     await expect(page.getByTestId('tab-cup-fixtures')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('league-cups')).toHaveAttribute('data-pane', 'fixtures')
     await expect(page.getByTestId('btn-cup-previous')).toBeVisible()

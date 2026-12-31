@@ -436,7 +436,8 @@ function sellable(s: Session, k: ClubId, x: Clone, talks: Set<number>, failed: S
   if (x.joinedSeason === s.world.season) return false
   const sq = squadOf(s, x.clubId)
   if (sq.filter((y) => y.role === x.role).length > MIN[x.role] && sq.length > 22) return true
-  return s.world.clubs[x.clubId].finance.budgetK < 0 && free(s).some((y) => y.role === x.role && !talks.has(y.id))
+  // WM-90: an AI seller, or the user's club below 0, sells at its minimum while a free agent of the role can replace the clone
+  return (x.clubId !== user(s) || s.world.clubs[x.clubId].finance.budgetK < 0) && free(s).some((y) => y.role === x.role && !talks.has(y.id))
 }
 /**
  * WM-110: the AI buyer's bid limit W = min(limit × view, the fee limit) for club clone `x` and its first offer min(W, 0.9 ×

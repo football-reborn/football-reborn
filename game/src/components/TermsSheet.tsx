@@ -1,5 +1,5 @@
 // TermsSheet (DEC-89, WM-97): the personal terms of a renewal, a purchase once its fee is agreed, a free agent's signing or a
-// pre-contract. It shows the clone's demand, the user's last offer and the clone's last counter, a wage a season typed in k or
+// pre-contract. It shows the clone's contract now, his demand, the user's last offer and the clone's last counter, a wage a season typed in k or
 // stepped by max(1, round(2% of the demand)) k a matchday, and the length from 1 to 5 years; the demand and the
 // wage field stay as they are whatever length is chosen, which weighs in his answer (WM-97). Offer, Counter, Accept and the walk-away send ordinary commands,
 // so a rejection's copy shows on the sheet; Offer and Counter carry what they send in `data-k` and `data-years`.
@@ -22,14 +22,15 @@ import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { DealFrame } from './DealFrame.tsx'
 import { useClubName } from './club-name.ts'
-import { contractEnd, t } from '../i18n/t.ts'
+import { contractEnd, formatCredits, t } from '../i18n/t.ts'
 import { answerMoment, inSeason, marketSquadFull, signingJoins, waitsParams } from '../app/offer.ts'
 import { useNav } from '../app/screens.ts'
 import { useCareer } from '../stores/career.ts'
 import { useMarket } from '../stores/market.ts'
 import { useNames } from '../stores/names.ts'
-import { CONTRACT_YEARS, WAGE_K, type CloneId, type CloneNameView, type NegotiationView } from '../worker/protocol.ts'
+import { CONTRACT_YEARS, WAGE_K, type CloneId, type CloneNameView, type CloneRowView, type NegotiationView } from '../worker/protocol.ts'
 import { lineWithName } from './CardName.tsx'
+import { ContractEndText } from './ContractEndText.tsx'
 import { AcceptRefused, DealFacts, talksTitle } from './DealFacts.tsx'
 import { errorText } from './ErrorPanel.tsx'
 import { NextSeasonNote } from './NextSeasonNote.tsx'
@@ -48,6 +49,8 @@ export interface TermsSheetProps {
   over?: boolean
   /** a renewal opened from the card, the last season of the contract it extends; an open renewal reads its facts' row. */
   renewsUntil?: number | null
+  /** with no negotiation open, the clone's row, for the contract he has now; an open negotiation reads its facts' row. */
+  row?: Pick<CloneRowView, 'wageK' | 'contractEnd'> | null
   /** with no negotiation open, Offer opens a pre-contract (WM-253) rather than a free agent's signing or a renewal. */
   preContract?: boolean
   /** WM-245: with no negotiation open, Offer opens a free agent's signing (WM-96). */
@@ -59,7 +62,7 @@ export interface TermsSheetProps {
   hidden?: boolean
 }
 
-export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiation, over = false, renewsUntil = null, preContract = false, freeAgent = false, onClose, panel = false, hidden = false }: TermsSheetProps) {
+export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiation, over = false, renewsUntil = null, row = null, preContract = false, freeAgent = false, onClose, panel = false, hidden = false }: TermsSheetProps) {
   const mode = useNames((s) => s.mode)
   const { busy, error, command } = useCareer()
   const push = useNav((n) => n.push)
@@ -86,6 +89,8 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   const now = useCareer.getState().career?.season ?? null
   const until = negotiation ? (negotiation.kind === 'renewal' ? negotiation.facts?.row.contractEnd ?? null : null) : renewsUntil
   const early = until !== null && now !== null && until > now
+  // the contract he has now, beside his demand; a sale's head already gives his wage (DealFacts)
+  const held = sale ? null : negotiation ? negotiation.facts?.row ?? null : row
   const minYears = early ? Math.max(CONTRACT_YEARS.min, until - now) : CONTRACT_YEARS.min
   const initYears = Math.max(terms?.offerYears ?? demandYears, minYears)
   const [season, setSeason] = useState(() => seasonK(openingWageK(terms, asks, demandWageK)))
@@ -135,6 +140,10 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
           )}
         {pre && <p className="m-0 mb-3" data-testid="terms-pre-contract">{t('terms.pre-contract')}</p>}
         <dl className="contract-facts m-0 mb-3">
+          {held !== null && held.wageK !== null && held.contractEnd !== null && <>
+            <dt className="t-label text-muted">{t('terms.current')}</dt>
+            <dd className="m-0" data-testid="terms-current" data-k={seasonK(held.wageK)} data-until={held.contractEnd}>{wageText(held.wageK)}{' · '}<ContractEndText season={held.contractEnd} /></dd>
+          </>}
           <dt className="t-label text-muted">{t('terms.demand')}</dt>
           <dd className="m-0" data-testid="terms-demand" data-k={seasonK(demandWageK)} data-years={demandYears}>{t('terms.wage-for', { wage: wageText(demandWageK), years: yearsText(demandYears) })}</dd>
           {terms?.offerWageK != null && terms.offerYears != null && <>
@@ -148,7 +157,9 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
         </dl>
         {waits && (
           <p className="m-0 mb-3 font-semibold" data-testid="terms-waits" data-role={waits.role} data-window={waits.window ?? 'season'} data-place={waits.place ? 'true' : undefined}>
-            {waits.place
+            {waits.money
+              ? t(negotiation!.side === 'seller' ? 'home.money.line-theirs' : 'home.money.line', { name: who, club: negotiation!.side === 'seller' ? buyer : seller, fee: formatCredits(negotiation!.fee?.agreedK ?? 0), until: waitsParams(waits).until })
+              : waits.place
               ? negotiation!.side === 'seller'
                 ? t('terms.waits-place-theirs', { club: buyer, until: waitsParams(waits).until })
                 : t('terms.waits-place', { name: who, until: waitsParams(waits).until })
@@ -216,7 +227,10 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
                   onClick={() => void send({ type: 'open-negotiation', cloneId: cloneId as CloneId, wageK, years, ...(preContract ? { preContract: true } : {}) }, true)}>{t('terms.offer')}</button>}
           </div>
           {/* why the engine refuses the Accept, under the keys */}
-          {mine && <AcceptRefused n={negotiation} id="terms-accept-refused" testId="terms-accept-refused" />}
+          {mine && (
+            <AcceptRefused n={negotiation} id="terms-accept-refused" testId="terms-accept-refused"
+              onAskWait={() => void send({ type: 'accept', negotiationId: negotiation.negotiationId, wait: true }, true)} />
+          )}
         </div>
     </>
   )

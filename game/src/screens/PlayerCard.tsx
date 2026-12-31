@@ -202,7 +202,8 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const loanListing = held?.loanListing && pending === null ? held.loanListing : null
   const loanOpen = buyable && !inDraft && talks === null && held?.loanOffer?.refusal === null
   const offerKey = canOffer || preContract !== null || (loanOpen && blocked !== null && blocked !== 'no-club')
-  const next = other && !inDraft && pending === null && row?.clubId !== null && held?.talks?.nextSeason === true
+  // WM-92: said only beside the key that opens the offer, so a clone nobody can buy now never reads as one on his way
+  const next = other && offerKey && !inDraft && pending === null && row?.clubId !== null && held?.talks?.nextSeason === true
   // WM-98: a renewal that ended and still bars, shown when no Renew key and no open talks with him
   const renewalBlock = held?.renewalBlock ?? null
   const openWithHim = (negotiations?.items ?? []).some((n) => n.cloneId === cloneId && n.status === 'open')
@@ -386,7 +387,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
         <div onClick={(e) => e.stopPropagation()}>
           <TermsSheet
             cloneId={renewal.cloneId} name={renewal.name} demandWageK={renewal.demandWageK} demandYears={renewal.demandYears} negotiation={null}
-            renewsUntil={row?.contractEnd ?? null} over onClose={() => setRenewing(false)}
+            renewsUntil={row?.contractEnd ?? null} row={row} over onClose={() => setRenewing(false)}
           />
         </div>
       )}

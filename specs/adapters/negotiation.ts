@@ -11,6 +11,7 @@ import {
   type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type NegotiationsView, type PackIndex,
   type Rejection, type Session, type World,
 } from '../../packages/engine/src/index.ts'
+import { clubsChanged } from '../../packages/engine/src/club-index.ts'   // a fixture that moves clones by hand drops the club index
 import { neg023, neg024, neg025, neg026, neg027, neg028 } from '../../packages/engine/test/lively-market-rows.ts'
 import { neg029, neg030 } from '../../packages/engine/test/pre-agreement-rows.ts'
 import { neg031, neg032 } from '../../packages/engine/test/replacement-first-rows.ts'
@@ -903,6 +904,10 @@ export const rows: RowExecutors = {
         if (fault === 'seller-minimum') {
           const k = target.clubId!, gks = gkOf(x, k)
           free(x, gks.filter((c) => c.id !== target.id).slice(1))
+          // with no goalkeeper free the seller has no replacement to sign (WM-90)
+          for (const c of [...freeAgents(x.world)]) if (c.role === 'P') delete x.world.clones[c.id]
+          clubsChanged(x.world)
+          x.derived = buildDerived(x.world)
         }
         const money = Object.fromEntries(Object.values(x.world.clubs).map((c) => [c.id, structuredClone(c.finance)]))
         const where = x.world.clones[target.id].clubId
@@ -911,7 +916,8 @@ export const rows: RowExecutors = {
         // a completion at a full buyer's squad waits for a free place, open, with its place
         if (fault === 'seller-minimum') assert.deepEqual([neg(x, 1).status, neg(x, 1).turn, neg(x, 1).waiting !== undefined], ['open', 'clone', true], `${seed} ${fault}`)
         else if (fault === 'squad-full') assert.deepEqual([neg(x, 1).status, neg(x, 1).turn, neg(x, 1).waiting?.place], ['open', 'clone', 1], `${seed} ${fault}`)
-        else assert.deepEqual([neg(x, 1).status, neg(x, 1).end], ['closed', fault], `${seed} ${fault}`)
+        // WM-311: a completion over the user's budget waits for his choice, open, with no place
+        else assert.deepEqual([neg(x, 1).status, neg(x, 1).turn, neg(x, 1).waiting?.money], ['open', 'buyer', 'ask'], `${seed} ${fault}`)
         assert.deepEqual(news(events).filter((i) => i.toClubId === user(x) || i.fromClubId === user(x) || i.cloneId === target.id), [], `${seed} ${fault}: no news`)
         assert.equal(x.world.clones[target.id].clubId, where)
         // AI clubs buy listed clones from season 1 (WM-109 need (4)); a club's money moves by its fees in the day's news only

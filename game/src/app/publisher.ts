@@ -11,6 +11,7 @@ export const GAME_BUILD: { commit: string; date: string; build: number } = typeo
 
 export const PRIVACY_URL = SETTINGS.privacyUrl
 export const COOKIES_URL = SETTINGS.cookiesUrl
+export const FEEDBACK_URL = SETTINGS.feedbackUrl
 // the address without.html, as the frames ask for theirs (Cloudflare Pages answers /licences.html with a 308 to it). The app opens
 // the page on the website, so the phone's browser shows it instead of replacing the game's only window.
 export const LICENCES_URL = APP ? (SETTINGS.playUrl ? `${SETTINGS.playUrl}licences` : '/licences.html') : ownPage('/licences')

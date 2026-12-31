@@ -174,6 +174,7 @@ function CareerKeys() {
   const keys = [
     ...(summary ? [<button key="season" type="button" className="btn" data-testid="btn-open-season" onClick={() => push({ name: 'season-complete' })}>{t('season.open')}</button>] : []),
     ...(summary || career.season > 1 ? [<button key="history" type="button" className="btn" data-testid="btn-open-history" onClick={() => push({ name: 'history' })}>{t('history.open')}</button>] : []),
+    ...(summary || career.season > 1 ? [<button key="user-seasons" type="button" className="btn" data-testid="btn-open-user-seasons" onClick={() => push({ name: 'user-seasons' })}>{t('seasons.title')}</button>] : []),
     ...(career.phase.name === 'youth-draft' || career.season > 1 ? [<button key="retirements" type="button" className="btn" data-testid="btn-open-retirements" onClick={() => push({ name: 'retirements' })}>{t('retirements.open')}</button>] : []),
   ]
   if (!keys.length) return null

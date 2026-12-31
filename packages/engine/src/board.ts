@@ -19,7 +19,7 @@ import { stream } from './rng.ts'
 import { standings } from './standings.ts'
 import { clubStrength, teamPhases } from './strength.ts'
 import type {
-  Board, BoardObjectives, BoardReview, BoardTerms, CoachClone, CupObjective, LevelReached, ObjectiveLevel, SackReason, SackingRecord, Session, World,
+  Board, BoardObjectives, BoardReview, BoardTerms, CoachClone, CupId, CupObjective, LevelReached, ObjectiveLevel, SackReason, SackingRecord, Session, World,
 } from './types.ts'
 
 const round = Math.round
@@ -103,19 +103,28 @@ function recentPoints(world: World, d: number, k: ClubId, matchday: number): num
     })
 }
 
-/** WM-283: the confidence change at the season review; a miss of 1 against the title costs only `titleClose`. */
-export function reviewDelta(miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: ObjectiveLevel): number {
+/** WM-283: the cups of this season's record won by the club, in the record's order; empty when the last record is not this season's. */
+export function trophiesOf(world: World, clubId: ClubId): CupId[] {
+  const rec = world.history.seasons.at(-1)
+  if (!rec || rec.season !== world.season) return []
+  return (rec.cups ?? []).filter((c) => c.winnerId === clubId).map((c) => c.cup)
+}
+
+/** WM-283: the confidence change at the season review; a miss of 1 against the title costs only `titleClose`, and each trophy won adds its points. */
+export function reviewDelta(miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: ObjectiveLevel, trophies: readonly CupId[] = []): number {
   let d = miss === 0 ? WM283.met
     : miss < 0 ? WM283.met + WM283.beaten * -miss
     : objective === 0 && miss === 1 ? WM283.titleClose
     : -WM283.missed * miss
   if (cup === 'met') d += WM283.cupMet
   else if (cup === 'missed') d -= WM283.cupMissed
+  for (const t of trophies) d += t.kind === 'league' ? WM283.trophy.league : t.cup === 0 ? WM283.trophy.victorum : WM283.trophy.bellatorum
   return d - WM283.money * moneyMissed
 }
 
-/** WM-283: the chance of a season-review sacking after confidence `confidence` against threshold `threshold`. */
-export function reviewChance(confidence: number, threshold: number, miss: number, relegatedAgainstTopHalf: boolean): number {
+/** WM-283: the chance of a season-review sacking after confidence `confidence` against threshold `threshold`; 0 when `safe`. */
+export function reviewChance(confidence: number, threshold: number, miss: number, relegatedAgainstTopHalf: boolean, safe = false): number {
+  if (safe) return 0
   const floor = relegatedAgainstTopHalf ? WM283.relegated : miss >= 3 ? WM283.missThree : miss === 2 ? WM283.missTwo : 0
   return Math.min(WM283.cap, Math.max(floor, confidence < threshold ? WM283.peak * (threshold - confidence) / threshold : 0))
 }
@@ -374,14 +383,16 @@ export function reviewBoards(session: Session): EngineEvent[] {
     const wageNeg = wageRoomK(world, k) < 0
     const moneyMissed = (budgetNeg ? 1 : 0) + (wageNeg ? 1 : 0) as 0 | 1 | 2
     const objective = b.objectives.league
-    const delta = reviewDelta(miss, cup, moneyMissed, objective)
+    const trophies = trophiesOf(world, k)
+    const delta = reviewDelta(miss, cup, moneyMissed, objective, trophies)
     const confidence = clamp(b.confidence + delta, 0, 255)
     b.confidence = confidence
-    b.review = { season: world.season, reached, delta, objective, confidence } satisfies BoardReview
+    b.review = { season: world.season, reached, delta, objective, confidence, ...(trophies.length ? { trophies } : {}) } satisfies BoardReview
     const threshold = sackThreshold(managerReputation(world, k) ?? 0, world.clubs[k].popularity)
     const relegated = hasSecunda(world) && divisionTier(world, d) === 0 && place > n - 3
     const relegatedAgainstTopHalf = relegated && b.objectives.league <= 2
-    const chance = reviewChance(confidence, threshold, miss, relegatedAgainstTopHalf)
+    const safe = !relegated && trophies.some((t) => t.kind === 'continental')
+    const chance = reviewChance(confidence, threshold, miss, relegatedAgainstTopHalf, safe)
     const draw = stream(world.seed, 'board-review', world.season, k).next()
     const keeps = k === world.userClubId && session.boardKeepsUser === true   // a test career whose board keeps the user
     if (b.matches >= WM282.protect && draw < chance && !keeps) {

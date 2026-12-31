@@ -39,6 +39,7 @@ import { Squad } from '../screens/Squad.tsx'
 import { Start } from '../screens/Start.tsx'
 import { Tactics } from '../screens/Tactics.tsx'
 import { Transfers } from '../screens/Transfers.tsx'
+import { UserSeasons } from '../screens/UserSeasons.tsx'
 import { warmCrests } from '../components/Crest.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ConsentNotice } from '../components/ConsentNotice.tsx'
@@ -395,6 +396,7 @@ export function App() {
       {screen.name === 'youth-draft' && <SeasonYouthDraft />}
       {screen.name === 'retirements' && <SeasonRetirements />}
       {screen.name === 'history' && <SeasonHistory />}
+      {screen.name === 'user-seasons' && <UserSeasons />}
       </div>
       <CardHost />
       <PersonCardHost />

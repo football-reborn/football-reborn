@@ -41,3 +41,4 @@ test('BRD-035: a club that changed tier has no rise limit', { timeout: 300_000 }
 test('BRD-036: an old save without finishes reads the last three history tables', { timeout: 300_000 }, rows.brd036)
 test('BRD-037: a title missed by one place costs 8 confidence and other misses 25', rows.brd037)
 test('BRD-038: no sacking after a league win, and the last five results weigh in the chance', { timeout: 300_000 }, rows.brd038)
+test('BRD-039: the season review counts the trophies won and a continental cup makes the manager safe unless relegated', { timeout: 300_000 }, rows.brd039)

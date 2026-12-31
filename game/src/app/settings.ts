@@ -13,6 +13,8 @@ export interface GameSettings {
   privacyUrl: string
   /** the website's Cookie policy; '' hides its link */
   cookiesUrl: string
+  /** the website's section that says where to send feedback; '' hides its link */
+  feedbackUrl: string
   /** the shared cookie's domain; '' keeps the choice in the browser's storage */
   cookieDomain: string
   /** the address that receives the daily count; '' counts nothing */
@@ -26,7 +28,7 @@ export interface GameSettings {
 }
 
 export const EMPTY_SETTINGS: GameSettings = {
-  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
+  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
   cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 

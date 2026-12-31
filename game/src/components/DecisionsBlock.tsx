@@ -13,8 +13,9 @@
 //
 // A loan's reply shows its facts, accepts the other side's share and opens the LoanSheet through the NegotiationDialog; loans never
 // join the bids' grouping.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
+import { waitsParams } from '../app/offer.ts'
 import { useNav } from '../app/screens.ts'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
@@ -27,7 +28,7 @@ import { useNames } from '../stores/names.ts'
 import { useNews } from '../stores/news.ts'
 import type { CommandBody, Decision, NegotiationView } from '../worker/protocol.ts'
 import { lineWithName } from './CardName.tsx'
-import { AcceptRefused, acceptAmount, BidFacts, DealFacts, MARK, withNode } from './DealFacts.tsx'
+import { AcceptRefused, acceptAmount, BidFacts, DealFacts, MARK, Wage, withNode } from './DealFacts.tsx'
 import { decisionDone, type DecisionAnswer } from './decision-done.ts'
 import { Money } from './Money.tsx'
 import { NegotiationDialog } from './NegotiationDialog.tsx'
@@ -47,6 +48,101 @@ function Act({ id, label, run, primary = false, off = false, describedBy }: { id
     <button type="button" className={`btn ${primary ? 'btn-primary' : ''}`} data-testid={`btn-${id}`} disabled={busy || off} aria-describedby={describedBy} onClick={run}>
       {label}
     </button>
+  )
+}
+
+type PurchaseAction = 'buy' | 'wait' | 'drop'
+const PURCHASE_ACTIONS: readonly PurchaseAction[] = ['buy', 'wait', 'drop']
+
+function PurchaseRow({ n, choice, onChange }: { n: NegotiationView; choice: PurchaseAction; onChange: (action: PurchaseAction) => void }) {
+  const mode = useNames((s) => s.mode)
+  const refs = useRef<Partial<Record<PurchaseAction, HTMLButtonElement | null>>>({})
+  const name = n.name ? cloneNameText(n.name, mode) : ''
+  const row = n.facts?.row
+  const fee = n.fee?.agreedK ?? 0
+  const wage = n.terms?.offerWageK ?? n.terms?.askWageK ?? n.facts?.demandWageK ?? 0
+  const move = (action: PurchaseAction) => {
+    onChange(action)
+    refs.current[action]?.focus()
+  }
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, action: PurchaseAction) => {
+    const at = PURCHASE_ACTIONS.indexOf(action)
+    let next: PurchaseAction | null = null
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = PURCHASE_ACTIONS[(at + 1) % PURCHASE_ACTIONS.length]!
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = PURCHASE_ACTIONS[(at + PURCHASE_ACTIONS.length - 1) % PURCHASE_ACTIONS.length]!
+    else if (e.key === 'Home') next = PURCHASE_ACTIONS[0]!
+    else if (e.key === 'End') next = PURCHASE_ACTIONS[PURCHASE_ACTIONS.length - 1]!
+    if (!next) return
+    e.preventDefault()
+    move(next)
+  }
+  return (
+    <li className="py-1" data-testid="purchase-choice" data-clone={n.cloneId} data-negotiation={n.negotiationId}>
+      <p className="m-0">
+        {lineWithName((x) => x, n.cloneId, name)}
+        {row && <span className="text-muted"> · {positionCode(row.mainPosition)}</span>}
+        <span className="text-muted"> · <Money k={fee} /> · <Wage wageK={wage} /></span>
+      </p>
+      <div className="chips mt-1" role="radiogroup" aria-label={t('decision.purchases.choice', { name })}>
+        {PURCHASE_ACTIONS.map((action) => (
+          <button
+            key={action} ref={(el) => { refs.current[action] = el }} type="button" role="radio"
+            aria-checked={choice === action} tabIndex={choice === action ? 0 : -1}
+            className={`btn chip${choice === action ? ' btn-primary' : ''}`}
+            data-testid={`btn-purchase-${action}-${n.negotiationId}`}
+            onClick={() => onChange(action)} onKeyDown={(e) => onKeyDown(e, action)}
+          >
+            {t(`decision.purchases.${action}` as Key)}
+          </button>
+        ))}
+      </div>
+    </li>
+  )
+}
+
+function PurchaseWaitCard({ ids, negotiations, onConfirm }: { ids: number[]; negotiations: NegotiationView[]; onConfirm: (body: CommandBody) => void }) {
+  const rows = ids.map((id) => negotiations.find((n) => n.negotiationId === id)).filter((n): n is NegotiationView => n !== undefined)
+  const facts = rows.find((n) => n.facts)?.facts
+  const budget = facts ? facts.budgetK - facts.committedK : 0
+  // the user's own choices; a row he has not touched is bought while the budget covers it, oldest first, else asked to wait
+  const [choices, setChoices] = useState<Record<number, PurchaseAction>>({})
+  const first: Record<number, PurchaseAction> = {}
+  let covered = 0
+  for (const n of rows) {
+    const fee = n.fee?.agreedK ?? 0, fits = covered + fee <= budget
+    first[n.negotiationId] = fits ? 'buy' : 'wait'
+    if (fits) covered += fee
+  }
+  const choiceOf = (id: number): PurchaseAction => choices[id] ?? first[id] ?? 'wait'
+  if (!facts || rows.length < ids.length) return null   // Home's talks are still loading
+  const total = rows.reduce((sum, n) => (choiceOf(n.negotiationId) === 'buy' ? sum + (n.fee?.agreedK ?? 0) : sum), 0)
+  const over = total > budget
+  const anyWait = rows.some((n) => choiceOf(n.negotiationId) === 'wait')
+  const totalId = `purchase-total-${ids.join('-')}`
+  const buy = rows.filter((n) => choiceOf(n.negotiationId) === 'buy').map((n) => n.negotiationId)
+  const wait = rows.filter((n) => choiceOf(n.negotiationId) === 'wait').map((n) => n.negotiationId)
+  return (
+    <li tabIndex={-1} data-testid="decision" data-kind="purchases-over-budget" data-budget={budget}>
+      <p className="m-0">{withNode(t('decision.purchases-over-budget', { budget: MARK }), <Money k={budget} />)}</p>
+      <ul className="m-0 mt-2 list-none p-0" aria-label={t('decision.purchases.region')}>
+        {rows.map((n) => (
+          <PurchaseRow
+            key={n.negotiationId} n={n} choice={choiceOf(n.negotiationId)}
+            onChange={(action) => setChoices((old) => ({ ...old, [n.negotiationId]: action }))}
+          />
+        ))}
+      </ul>
+      <p id={totalId} className={`m-0 mt-2${over ? ' font-semibold text-danger' : ''}`} data-testid="purchase-total">
+        {withNode(t('decision.purchases.total', { spent: MARK, budget: MARK }), <Money k={total} />, <Money k={budget} />)}
+      </p>
+      {anyWait && <p className="m-0 mt-1 text-muted" data-testid="purchase-note">{t('decision.purchases.note')}</p>}
+      <div className="mt-2 flex justify-end">
+        <Act
+          id="purchases-confirm" label={t('decision.purchases.confirm')} primary off={over} describedBy={over ? totalId : undefined}
+          run={() => onConfirm({ type: 'settle-purchases', buy, wait })}
+        />
+      </div>
+    </li>
   )
 }
 
@@ -274,6 +370,24 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
                     />
                   </div>
                   {n && <AcceptRefused n={n} id={`accept-refused-${d.negotiationId}`} />}
+                </li>
+              )
+            }
+            case 'purchases-over-budget':
+              return <PurchaseWaitCard key={key} ids={d.negotiationIds} negotiations={negotiations} onConfirm={send} />
+            case 'wait-request': {
+              const n = negotiations.find((x) => x.negotiationId === d.negotiationId)
+              const fee = n?.fee?.agreedK ?? n?.fee?.offerK ?? 0
+              const until = n?.waits ? waitsParams(n.waits).until : ''
+              const name = n?.name ? cloneNameText(n.name, mode) : ''
+              const clubName = n ? club(n.buyerId) : ''
+              return (
+                <li key={key} tabIndex={-1} data-testid="decision" data-kind={d.kind} data-negotiation={d.negotiationId}>
+                  <p className="m-0">{withNode(t('decision.wait-request', { club: clubName, fee: MARK, name, until }), <Money k={fee} />)}</p>
+                  <div className="deal-keys mt-2">
+                    <Act id={`wait-no-${d.negotiationId}`} label={t('decision.wait-request.no')} run={() => send({ type: 'answer-wait', negotiationId: d.negotiationId, yes: false })} />
+                    <Act id={`wait-yes-${d.negotiationId}`} label={t('decision.wait-request.yes')} primary run={() => send({ type: 'answer-wait', negotiationId: d.negotiationId, yes: true })} />
+                  </div>
                 </li>
               )
             }

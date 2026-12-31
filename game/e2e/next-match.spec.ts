@@ -21,6 +21,8 @@ import {
 import { newChosenContext } from './context.ts'
 
 const SEED = 'e2e-1'
+/** A career whose first summer brings a bid for one of the user's clones: on e2e-1 none comes. */
+const BID_SEED = 'e2e-3'
 const SERVED = process.env.GAME_URL ?? 'http://127.0.0.1:2101'
 const RUN_MS = 600_000
 const SLIDERS = ['tempo', 'width', 'pressing', 'lineHeight', 'passingStyle', 'mentality'] as const
@@ -46,8 +48,8 @@ async function openDevice(browser: Browser, device: typeof PHONE): Promise<{ con
 }
 
 /** Start → the first coach → Draw all → the suggested club → Start career → Auto-complete → Home on summer-window day 1. */
-async function toHome(page: Page): Promise<void> {
-  await page.goto(`/?seed=${SEED}`)
+async function toHome(page: Page, seed = SEED): Promise<void> {
+  await page.goto(`/?seed=${seed}`)
   await bootReady(page)
   await newCareer(page)
   await page.locator('[data-testid^="row-coach-"]').first().tap()
@@ -417,7 +419,7 @@ test('UI-475: on a window day with a bid waiting Simulate to… opens held, ever
   test.setTimeout(RUN_MS)
   const { context, page } = await openDevice(browser, PHONE)
   try {
-    await toHome(page)
+    await toHome(page, BID_SEED)
     await reachWaitingBid(page)
     const day = await page.getByTestId('home-phase').innerText()
     await expect(bidWaiting(page).first()).toBeVisible()

@@ -1,16 +1,18 @@
-// specs/game-ui-renewals.tsv UI-3457…UI-3459: what the game says after a renewal fails, when a youth agreement is in its last
-// season, and when a renewal is refused for his place. The three careers are played by the engine in Node and saved as the game
-// saves them: `failed` is summer-window day 2 of e2e-1, a renewal of the last-season clone turned down in personal terms; `academy`
-// is summer-window day 1, the only clone whose contract ends this season is on a youth agreement; `place` is winter-window day 1, a
-// last-season clone who is unsettled. Each test resumes its save at the phone (360×780) and the MatePad in landscape (1200×673).
+// specs/game-ui-renewals.tsv UI-3457…UI-3459, UI-3468: what the game says after a renewal fails, when a youth agreement is in
+// its last season, when a renewal is refused for his place, and on a renewal's decision that names no replacement for his place.
+// The four careers are played by the engine in Node and saved as the game saves them: `failed` is summer-window day 2 of e2e-1, a
+// renewal of the last-season clone turned down in personal terms; `academy` is summer-window day 1, the only clone whose contract
+// ends this season is on a youth agreement; `place` is winter-window day 1, a last-season clone who is unsettled; `counter` is
+// summer-window day 2 of e2e-1, a starter's renewal opened at a share of his demand and left waiting for the user. Each test
+// resumes its save at the phone (360×780) and the MatePad in landscape (1200×673).
 import { expect, test, type Page } from '@playwright/test'
 
 import {
-  ATTR_INDEX, WM98, applyCommand, buildDerived, demand, harnessAnswer, nextStep, passDeadline, refuses, todaysFriendly, unsettled,
-  type ClubId, type Clone, type Command, type Negotiation, type Session,
+  ATTR_INDEX, WM98, applyCommand, buildDerived, demand, harnessAnswer, managersOf, marketDay, nextStep, passDeadline, pendingDecisions, refuses, todaysFriendly, unsettled,
+  type ClubId, type Clone, type Command, type Lineup, type Negotiation, type Session,
 } from '../../packages/engine/src/index.ts'
 import { en } from '../src/i18n/en.ts'
-import { contractEnd, formatDate, summerDayDate, winterDayDate } from '../src/i18n/t.ts'
+import { contractEnd, formatDate, positionCode, summerDayDate, winterDayDate } from '../src/i18n/t.ts'
 import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { careerOn } from './boards-saves.ts'
 import { newChosenContext } from './context.ts'
@@ -26,7 +28,8 @@ const fill = (text: string, params: Record<string, string | number>) => text.rep
 interface RenewalSaves {
   failed: { saved: Saved; cloneId: number; season: number; opensDay: number }
   academy: { saved: Saved; cloneId: number; season: number; demandK: number; demandYears: number }
-  place: { saved: Saved; cloneId: number; season: number; demandK: number; demandYears: number }
+  place: { saved: Saved; cloneId: number; season: number; wageK: number; demandK: number; demandYears: number }
+  counter: { saved: Saved; cloneId: number }
 }
 
 function must(s: Session, cmd: Command): void {
@@ -55,6 +58,44 @@ function toWinterDay1(s: Session): void {
   } finally {
     delete s.harness
   }
+}
+
+/** The user's club's effective eleven: his stored lineup, else the auto-picked one the negotiation facts read. */
+function lineupOf(s: Session): Lineup | null {
+  const user = s.world.userClubId as ClubId
+  return s.world.clubs[user].lineup ?? marketDay(s.world, s.derived, false, managersOf(s.world, s.pack)).lineup(user)
+}
+
+/** A fresh career on `SEED` where a starter's renewal at `pct`% of his demand is open in personal terms waiting for the user and he still starts. */
+async function findCounter(): Promise<{ saved: Saved; cloneId: number }> {
+  for (const pct of [80, 85, 90, 75]) {
+    const { s, start, fingerprint } = careerOn(SEED)
+    must(s, { type: 'auto-complete-draft' })
+    const w = s.world, user = w.userClubId as ClubId
+    const lineup = lineupOf(s)
+    if (!lineup) continue
+    const starters = new Set(lineup.starters)
+    const clones = Object.values(w.clones)
+      .filter((c) => c.clubId === user && starters.has(c.id) && c.contract && !c.contract.academy)
+      .sort((a, b) => a.id - b.id)
+    for (const c of clones) {
+      const d = demand(w, s.derived, c.id)
+      const wageK = Math.max(3, Math.round((d.wageK * pct) / 100))
+      applyCommand(s, { type: 'open-negotiation', cloneId: c.id, wageK, years: d.years })
+    }
+    if (todaysFriendly(w)) must(s, { type: 'play-friendly' })
+    must(s, { type: 'advance-window-day' })
+    const after = lineupOf(s)
+    for (const c of clones) {
+      const n = (w.market?.negotiations ?? []).find((x) => x.kind === 'renewal' && x.cloneId === c.id && x.buyerId === user)
+      if (!n || n.status !== 'open' || n.stage !== 'terms' || n.turn !== 'buyer') continue
+      if (!pendingDecisions(s).some((d) => d.kind === 'negotiation-reply' && d.negotiationId === n.id)) continue
+      if (!after || !after.starters.includes(c.id)) continue
+      const saved = await save(s, 'career-3468', start, fingerprint)
+      return { saved, cloneId: c.id }
+    }
+  }
+  throw new Error(`${SEED}: no starter's renewal is open in personal terms waiting for the user at 80, 85, 90 or 75% of his demand`)
 }
 
 async function play(): Promise<RenewalSaves> {
@@ -110,10 +151,13 @@ async function play(): Promise<RenewalSaves> {
   const placeDemand = demand(place.s.world, place.s.derived, unsettledClone.id)
   const placeSave = await save(place.s, 'career-3459', place.start, place.fingerprint)
 
+  const counter = await findCounter()
+
   return {
     failed: { saved: failedSave, cloneId: failedClone.id, season: failed.s.world.season, opensDay: (failedTalk.endedDay ?? 2) + WM98.retryDays },
     academy: { saved: academySave, cloneId: kid.id, season: academy.s.world.season, demandK: kidDemand.wageK, demandYears: kidDemand.years },
-    place: { saved: placeSave, cloneId: unsettledClone.id, season: place.s.world.season, demandK: placeDemand.wageK, demandYears: placeDemand.years },
+    place: { saved: placeSave, cloneId: unsettledClone.id, season: place.s.world.season, wageK: unsettledClone.contract!.wageK, demandK: placeDemand.wageK, demandYears: placeDemand.years },
+    counter,
   }
 }
 
@@ -229,6 +273,13 @@ test('UI-3459: a renewal refused for his place says why on the card and in the e
       await page.getByTestId('btn-card-renew').tap()
       await expect(page.getByTestId('terms-sheet')).toBeVisible()
       await expect(page.getByTestId('terms-demand')).toHaveAttribute('data-k', String(s.place.demandK * MATCHDAYS))
+      const current = page.getByTestId('terms-current')
+      await expect(current, `${name}: the contract he has now`).toHaveAttribute('data-k', String(s.place.wageK * MATCHDAYS))
+      await expect(current).toContainText(contractEnd(s.place.season, s.place.season))
+      if (process.env.G413_SHOTS) {
+        await page.waitForTimeout(1500)
+        await page.screenshot({ path: `${process.env.G413_SHOTS}/terms-${name}.png` })
+      }
       await page.getByTestId('btn-terms-offer').tap()
       await expect(page.getByTestId('terms-sheet')).toHaveCount(0)
       await expect(page.getByTestId('btn-card-renew')).toHaveCount(0)
@@ -259,6 +310,33 @@ test('UI-3459: a renewal refused for his place says why on the card and in the e
       await expect(block).toHaveText(expected)
       await expect(page.getByTestId('btn-card-renew')).toHaveCount(0)
       await expectFits(page, '[data-testid="dialog-card"]')
+    } finally {
+      await context.close()
+    }
+  }
+})
+
+test('UI-3468: a renewal\'s decision says where the clone starts and names no replacement, at the phone and the MatePad in landscape', async ({ browser, baseURL }) => {
+  test.setTimeout(900_000)
+  const s = await saves()
+  for (const [name, device] of SIZES) {
+    const context = await newChosenContext(browser, { ...device, baseURL: BASE(baseURL) })
+    const page = await context.newPage()
+    try {
+      await resumeSave(page, s.counter.saved)
+      const decision = page.locator(`[data-testid="decision"][data-clone="${s.counter.cloneId}"]`)
+      await expect(decision, `${name}: the renewal decision`).toBeVisible({ timeout: 60_000 })
+      const own = decision.getByTestId('deal-own')
+      await expect(own, `${name}: the starter line`).toHaveAttribute('data-starter', 'true')
+      await expect(own).toHaveAttribute('data-cover', '')
+      const slot = await own.getAttribute('data-slot')
+      expect(slot, `${name}: his slot`).toBeTruthy()
+      await expect(own, `${name}: the line names only his slot`).toHaveText(fill(en['deal.starter-stays'], { slot: positionCode(slot!) }))
+      await decision.scrollIntoViewIfNeeded()
+      if (process.env.G414_SHOTS) {
+        await page.waitForTimeout(1500)
+        await page.screenshot({ path: `${process.env.G414_SHOTS}/renewal-${name}.png` })
+      }
     } finally {
       await context.close()
     }

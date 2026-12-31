@@ -24,6 +24,12 @@ export function Intro() {
         return
       }
       if (e.data?.fr !== 'intro-done') return
+      // opened from Home: back there, the key that opened it focused
+      if (useNav.getState().stack.length > 1) {
+        useNav.getState().back()
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="btn-home-intro"]')?.focus({ preventScroll: true }))
+        return
+      }
       void countStep('intro')
       useNav.getState().reset({ name: 'start' })
       requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="btn-new-career"]')?.focus({ preventScroll: true }))

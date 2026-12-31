@@ -200,7 +200,9 @@ export async function car065(): Promise<void> {
     const cupDays = s.journal.slice(from).filter((c) => c.type === 'play-cup-day')
     assert.ok(cupDays.length >= 2, `cup days played: ${cupDays.length}`)
     assert.ok(cupDays.every((c) => 'autopilot' in c && c.autopilot === 'on'), 'each play-cup-day carries autopilot on')
-    assert.equal(s.world.managerReport?.matches, progress.length)
+    // the report counts his matches: none after a sacking on the way
+    const sacked = s.world.history.sackings?.find((x) => x.coachId === null && x.season === s.world.season)
+    assert.equal(s.world.managerReport?.matches, progress.filter((m) => !sacked || m <= (sacked.matchday ?? Infinity)).length)
     assertAllOutgoing(h)
   }
 

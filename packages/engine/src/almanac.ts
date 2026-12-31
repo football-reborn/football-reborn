@@ -8,13 +8,14 @@
 import type { AlmanacLegend, RuntimeCoach, RuntimePlayer } from '@football-reborn/contract'
 
 import { coachStyle } from './coach.ts'
+import { divisionTier } from './fixtures.ts'
 import type { ClubId, CloneId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import type { CloneName, CloneRecord, CoachRecord, CoachSeasonRow, Role, SeasonRow, TrophyRow, World } from './types.ts'
 import {
   byName, cardSeason, careerAverage, coachNameView, nameView, type CoachAlmanacView, type CoachSeasonView, type LegendCareerView, type LegendCloneView, type LegendCoachCloneView, type LegendCoachView,
   type LegendListView, type LegendPageView, type LegendPlayerView, type LegendSpellView, type LegendView, type LegendWho,
-  type ManagerRecordView, type RetiredCloneView, type RetiredCoachView, type ViewContext, type WorldAlmanacView,
+  type ManagerRecordView, type RetiredCloneView, type RetiredCoachView, type UserSeasonsView, type ViewContext, type WorldAlmanacView,
 } from './views.ts'
 
 /** The rows a search of either Almanac lists. */
@@ -317,6 +318,32 @@ export function managerRecordView(ctx: ViewContext, clubId: ClubId): ManagerReco
     clubs: clubsOf(m.seasons), seasons: coachSeasonViews(ctx.world, m.seasons, m.trophies),
     trophies: m.trophies.map((t) => ({ season: t.season, competition: t.competition })),
   }
+}
+
+/**
+ * G418: the user's seasons by the managers he had, the manager at work first (retiredSeason null), then his retired managers
+ * newest first; a manager's stored seasons are the finished ones, newest first; a manager with none is left out. `best` is
+ * the best finish: the lowest division tier first, then the lowest place.
+ */
+export function userSeasonsView(ctx: ViewContext): UserSeasonsView {
+  const { world, pack } = ctx
+  const managers: UserSeasonsView['managers'] = []
+  const add = (m: { dnaId: DnaId; name: CloneName; seasons: readonly CoachSeasonRow[]; trophies: readonly TrophyRow[] }, retiredSeason: number | null) => {
+    const seasons = coachSeasonViews(world, m.seasons, m.trophies).sort((a, b) => b.season - a.season)
+    if (seasons.length === 0) return
+    let best: { place: number; division: number } | null = null
+    for (const s of seasons) {
+      if (s.place === null || s.division === null) continue
+      if (best === null || divisionTier(world, s.division) < divisionTier(world, best.division)
+        || (divisionTier(world, s.division) === divisionTier(world, best.division) && s.place < best.place)) {
+        best = { place: s.place, division: s.division }
+      }
+    }
+    managers.push({ name: coachNameView(pack, m.name, m.dnaId), retiredSeason, trophies: m.trophies.length, best, seasons })
+  }
+  if (world.userManager) add(world.userManager, null)
+  for (const r of world.history.retiredCoaches.filter((x) => x.user).reverse()) add(r, r.retiredSeason)
+  return { kind: 'user-seasons', managers }
 }
 
 const topScorerSeasons = (world: World, cloneId: CloneId): number[] =>

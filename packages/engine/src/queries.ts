@@ -7,11 +7,12 @@ import type { CupId, DivisionId, FormationId, Lineup, Role, Session, Slot, Trans
 import {
   viewContext, type CareerView, type CloneCardView, type ClubListView, type CoachAlmanacView, type CoachListView, type ContractsView, type CupDayResultView,
   type CupView, type DraftPicksView, type DraftView, type FinancesView, type FixturesView, type FriendliesView, type FriendlyResultView, type HistoryView,
+  type HonoursTableView, type HonoursView,
   type LegendListView, type LegendPageView, type LegendWho, type LineupView, type LoanStandingView, type LoansView, type ManagerCardView, type ManagerNameView,
   type ManagerRecordView, type ManagersView, type MarketView, type MatchResultView, type MatchdayResultView, type NegotiationsView, type NewspaperArchiveView,
   type NewspaperIssueView, type NewspaperView, type ProbableLineupView, type QueryRejectedView, type RefereeCardView, type RetiredCloneView,
   type RetiredCoachView, type RetirementsView, type ScorersView, type SeasonSummaryView, type SlotCandidatesView, type SquadView, type StandingsView,
-  type TransfersView, type WorldAlmanacView, type YouthDraftView,
+  type TransfersView, type UserSeasonsView, type WorldAlmanacView, type YouthDraftView,
 } from './views.ts'
 import { isObject, reject, type Answers, type Ask } from './queries/ask.ts'
 import { careerQueries } from './queries/career.ts'
@@ -68,6 +69,9 @@ export type Query =
   | { type: 'retirements' }
   | { type: 'youth-draft' }
   | { type: 'history' }
+  | { type: 'user-seasons' }   // the user's seasons by the managers he had
+  | { type: 'honours'; competition: number }   // the roll of honour of one division or cup
+  | { type: 'honours-table'; season: number; division: number }   // one past season's final table of a division
   | { type: 'cup'; cup: CupId }
   | { type: 'newspaper' }   // the Home's news (news.ts)
   | { type: 'newspaper-archive' }   // this season's issues and each earlier season's review issue
@@ -90,7 +94,7 @@ export type Query =
 export type QueryView =
   | ClubListView | DraftView | DraftPicksView | CareerView | SquadView | CloneCardView | LineupView | SlotCandidatesView | ProbableLineupView | ClubKitsView | FriendliesView | StandingsView | FixturesView | ScorersView
   | MatchdayResultView | CupDayResultView | MatchResultView | FriendlyResultView | MarketView | NegotiationsView | TransfersView | LoansView | LoanStandingView | FinancesView | ContractsView | SeasonSummaryView | RetirementsView
-  | YouthDraftView | HistoryView | CupView | NewspaperView | NewspaperArchiveView | NewspaperIssueView | MatchMinuteView | MatchRecordView | QueryRejectedView
+  | YouthDraftView | HistoryView | UserSeasonsView | HonoursView | HonoursTableView | CupView | NewspaperView | NewspaperArchiveView | NewspaperIssueView | MatchMinuteView | MatchRecordView | QueryRejectedView
   | LegendListView | LegendPageView | WorldAlmanacView | RetiredCloneView | CoachAlmanacView | RetiredCoachView | CoachListView | ManagerNameView
   | ManagersView | ManagerCardView | ManagerRecordView | RefereeCardView
 
@@ -99,7 +103,7 @@ export interface ViewOf {
   clubs: ClubListView; draft: DraftView; 'draft-picks': DraftPicksView; career: CareerView; squad: SquadView; clone: CloneCardView; lineup: LineupView; 'slot-candidates': SlotCandidatesView; 'probable-lineup': ProbableLineupView; 'club-kits': ClubKitsView; friendlies: FriendliesView
   standings: StandingsView; fixtures: FixturesView; scorers: ScorersView; 'matchday-result': MatchdayResultView; 'cup-day-result': CupDayResultView; 'match-result': MatchResultView; 'friendly-result': FriendlyResultView; market: MarketView; negotiations: NegotiationsView
   transfers: TransfersView; loans: LoansView; 'loan-standing': LoanStandingView; finances: FinancesView; contracts: ContractsView; 'season-summary': SeasonSummaryView; retirements: RetirementsView
-  'youth-draft': YouthDraftView; history: HistoryView; cup: CupView; newspaper: NewspaperView
+  'youth-draft': YouthDraftView; history: HistoryView; 'user-seasons': UserSeasonsView; honours: HonoursView; 'honours-table': HonoursTableView; cup: CupView; newspaper: NewspaperView
   'newspaper-archive': NewspaperArchiveView; 'newspaper-issue': NewspaperIssueView; 'match-state': MatchMinuteView; 'match-record': MatchRecordView
   legends: LegendListView; legend: LegendPageView; 'world-almanac': WorldAlmanacView; 'retired-clone': RetiredCloneView
   'coach-almanac': CoachAlmanacView; 'retired-coach': RetiredCoachView; 'pack-coaches': CoachListView; 'next-manager-name': ManagerNameView

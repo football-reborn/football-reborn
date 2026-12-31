@@ -162,7 +162,14 @@ for (const [size, device] of SIZES) {
       await expect(table).toBeVisible()
       // the table stands before its rows arrive, and without them the page is too short to scroll
       await expect(table.getByTestId('contract-row').first()).toBeVisible()
-      expect(await pageMoves(cdp, table, windowScroller(page)), 'the page moved').toBeGreaterThan(50)
+      // the table lists the contracts near their end, as many as the draft gave: on a window 200 px shorter the page scrolls with few
+      const { width, height } = page.viewportSize()!
+      await page.setViewportSize({ width, height: height - 200 })
+      try {
+        expect(await pageMoves(cdp, table, windowScroller(page)), 'the page moved').toBeGreaterThan(50)
+      } finally {
+        await page.setViewportSize({ width, height })
+      }
     })
 
     test(`UI-439: ${size}: a vertical swipe on a legend's career table in the Almanac moves the page`, async () => {

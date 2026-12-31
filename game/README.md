@@ -37,6 +37,7 @@ A build reads these environment variables. All are empty by default, and an empt
 | `SITE_URL` | The website's address, which page 140's guide to unofficial banks names | The guide's line is hidden |
 | `SHARE_IMAGE_URL` | The picture of a shared link, 1200 × 630 | No picture tags in the page |
 | `PRIVACY_URL`, `COOKIES_URL` | The two policies | Their links are hidden |
+| `FEEDBACK_URL` | The page that says where to send feedback, linked from Home's foot | The link is hidden |
 | `COOKIE_DOMAIN` | The domain, `example.org`, whose subdomains share the language and the analytics choice in a cookie | Both are kept in the browser's storage |
 | `COUNT_URL` | The address that receives the daily count of devices, from the web game, the Android app and the desktop app | Nothing is counted. With no `ANALYTICS_TOKEN` either, the game asks for no consent |
 | `ANALYTICS_TOKEN` | The site token of Cloudflare Web Analytics, public in every page | No analytics script |

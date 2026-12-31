@@ -42,6 +42,25 @@
 .kit-chip { flex: 0 0 auto; width: 16px; height: 20px; }
 .scorer-cols { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem; column-gap: 8px; }
 .scorer-cols > :last-child { text-align: right; }
+/* the roll of honour: winners on the left, titles and all-time scorers on the right from 900 px, one under the other on a phone */
+.honours-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.honours-main, .honours-side { min-width: 0; }
+.honours-side { display: flex; flex-direction: column; gap: 16px; }
+.honours-season { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.honours-season-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+@media (min-width: 900px) {
+  /* 48 px: each column's rows reach 16 px past it on both sides */
+  .honours-board { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+}
+/* a past season's final table: position, club, goal difference and points */
+.honours-table-cols { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) 3rem 2.5rem; align-items: center; column-gap: 8px; }
+.honours-title { align-items: center; }
+.honours-table-cols > :nth-child(n + 3) { text-align: right; }
+.honours-table-cols > :first-child { text-align: right; padding-right: 4px; }
+/* the final table sheet: the title and Close stay put, the list scrolls inside the sheet on a phone */
+.sheet.honours-sheet { display: flex; flex-direction: column; overflow: hidden; }
+/* as wide as the sheet, so its full-width rows are not cut */
+.honours-sheet-body { flex: 1 1 auto; min-height: 0; margin: 0 -16px; padding: 0 16px; overflow: auto; overscroll-behavior: contain; }
 /* the pre-match's lists: the position, then the name, which wraps and is never cut. It wraps only between its words; a name with a
    word wider than its column (useWholeNames) is set in narrower letters. The two sides always stand side by side */
 .pm-cols { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); column-gap: 6px; padding: 4px 0; align-items: baseline; }

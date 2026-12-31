@@ -12,7 +12,7 @@ export { buildPackIndex, type PackIndex } from './pack-index.ts'
 export { cloneFirstName, cloneZ, createClone, declineMultOf, fitnessZ, growthZ, longevityShiftOf, nameClone, nameCoach, primeShiftOf, professionalismZ } from './clone.ts'
 export { WISE_ATTR, WISE_CATEGORIES, ageFactor, ageOf, currentAttributes, seasonPoint, spareDecline, wiseOf, type CurveShift } from './ageing.ts'
 export { VISIBLE_CATEGORIES, categoryStars, categoryValue, expectedGrowth, projectedValues, visibleStars } from './visible.ts'
-export { SLOTS, SLOT_INDEX, awkwardAt, awkwardSlots, learnedAfter, learningNeed, learnedLevel, learnsAt, levelValue, listedAt, proficiency, proficiencyBand, proficiencyFactor, proficiencyFactorOf, proficiencyFactorsInto, proficiencyValue, slotLine, slotSide, valueFactor } from './positions.ts'
+export { SLOTS, SLOT_INDEX, awkwardAt, awkwardSlots, learnedAfter, learningNeed, learnedLevel, learnsAt, levelValue, listedAt, proficiency, proficiencyBand, proficiencyFactor, proficiencyFactorOf, proficiencyFactorsInto, proficiencyValue, roleOfSlot, slotLine, slotSide, valueFactor } from './positions.ts'
 export { PHASES, phaseRatings, slotRating, slotValue } from './strength.ts'
 export { buildDerived, deriveClone, type CloneDerived, type Derived } from './derived.ts'
 export { draftOnClock, draftOrder, draftStep, draftTiers, draftTurn, freeOfRole, roundRole, runDraft, startDraft, type DraftChoice, type DraftState } from './draft.ts'
@@ -65,7 +65,7 @@ export { advanceWatched, drawFriendlies, endSummerDay, friendliesDue, friendlyDa
 export { drawOffers, offerDecisions } from './offers.ts'
 export {
   arrive, benchAcceptChance, boardOf, boardsAfterMatchday, clubManager, cupObjective, expectedPoints, leagueObjective, levelReached, managerReputation,
-  objectivePlace, reviewBoards, reviewChance, reviewDelta, sack, sackChance, recentShare, sackThreshold, setObjectives, startReputation, updateReputations,
+  objectivePlace, reviewBoards, reviewChance, reviewDelta, sack, sackChance, recentShare, sackThreshold, setObjectives, startReputation, trophiesOf, updateReputations,
 } from './board.ts'
 export { benchRound } from './bench.ts'
 export { goalsOver, orderTable, scorers, standings, tieOf, type TableMatch, type TieBreak, type TieOf } from './standings.ts'
@@ -76,7 +76,8 @@ export { MOVE_ORDER, PRESS, RECORD_ORDER, SECTION_ORDER, afterCommand, collect, 
 export { CUPS, continentalPlaces, cupCompetition, cupDayMatch, cupGroupFixtures, leagueCupPlan, cupGroupTable, cupMeans, cupMatchesOn, cupOfCompetition, cupOrder, cupScorers, cupState, cupFinal, cupWinner, cupDatesOf, cupDateSteps, cupDateMatches, cupStage, drawCupDate, lastCupDate, lineupCompetition, nextCupDate, openCups, payCupDate, tieWinner, type CupDateMatch, type CupMatch, type NextCup } from './cups.ts'
 export { applyDevelopment, matchExperience } from './development.ts'
 export { matchdaySteps, matchdayLineups, newSeasonState, nextMatchday, openSession, playMatchday, startSeason, type FollowPoint } from './season.ts'
-export { nameOf, recordSeason, retireClone } from './history.ts'
+export { addCupGoals, nameOf, recordSeason, retireClone } from './history.ts'
+export { allTimeScorers, finalTable, honourSeasons, titles, type HonourSeason, type HonourTableRow, type HonourTitle } from './honours.ts'
 export {
   coachRetireProbability, discardUndrafted, enterSummary, entryDraft, fillBenches, intake, leagueIntake, plannedMoves, promoteRelegate, replaceLeavers, retireProbability, rollover, trophyPopularity,
   startYouthDraft, upkeep,
@@ -116,7 +117,7 @@ export { coachListView, managerNameView, worldDrawView, worldSizesView } from '.
 export { appointUserManager, firstNameError, freeCoaches, nextUserManager, retireChanceAt, retireUserManager, userCoachFirstName, userManagerFor, userManagerFormations } from './user-manager.ts'
 export { SQUAD_SORT_KEYS, applyCommand, runQuery, type MarketFilter, type Query, type QueryResult, type QueryView, type SquadFilter, type SquadSort, type SquadSortKey } from './api.ts'
 export { takePacking } from './queries.ts'   // the date's packed reports, as match-record gives them
-export { ALMANAC_ROWS, ALMANAC_TEXT_MAX, foldName, legendCareerView } from './almanac.ts'
+export { ALMANAC_ROWS, ALMANAC_TEXT_MAX, foldName, legendCareerView, userSeasonsView } from './almanac.ts'
 export { FORBIDDEN_KEYS, VIEW_KEYS, assertViewShape, eventView, eventViews, phaseView, type ViewKind } from './views.ts'
 export type * from './views.ts'
 export type * from './match-view.ts'

@@ -672,11 +672,16 @@ export function preContractPick(
   return pick && { x: pick.x, need: pick.need }
 }
 
-/** WM-90 sell-and-replace: for a seller below 0, the free agent of `role` with the lowest demand in no open negotiation, ties to the lower id. */
+/**
+ * WM-90 sell-and-replace: the free agent of `role` in no open negotiation whom seller `k` signs as its sale completes: below 0 the
+ * one with the lowest demand, ties to the lower id; else, for an AI club alone, the one with the highest draft score, ties to the
+ * lower id. The user's club at 0 or above signs its own replacement.
+ */
 export function replacementFor(world: World, day: MarketDay, k: ClubId, role: Role, talks: (id: CloneId) => boolean): Clone | null {
-  if (world.clubs[k].finance.budgetK >= 0) return null
+  const broke = world.clubs[k].finance.budgetK < 0
+  if (!broke && !day.isAi(k)) return null
   // WM-90, WM-245: a free agent with a pending signing is committed to his buyer
-  for (const x of day.freeByWage(role)) if (!talks(x.id) && pendingOf(world, x.id) === undefined) return x
+  for (const x of broke ? day.freeByWage(role) : day.freeByScore(role)) if (!talks(x.id) && pendingOf(world, x.id) === undefined) return x
   return null
 }
 
@@ -831,7 +836,7 @@ export function aiOpen(
   const roleCount = (x: ClubId, r: Role) => countsOf(day, scan, x)[r]
   const squadCount = (x: ClubId) => countsOf(day, scan, x).all
   const replacement = (x: ClubId, r: Role) => {
-    if (world.clubs[x].finance.budgetK >= 0) return null
+    if (world.clubs[x].finance.budgetK >= 0 && !day.isAi(x)) return null
     if (!scan.repl.has(r)) scan.repl.set(r, replacementFor(world, day, x, r, (id) => scan.talks.has(id)))
     return scan.repl.get(r)!
   }
@@ -1066,7 +1071,7 @@ export function aiOpen(
 function replacementGap(
   world: World, day: MarketDay, k: ClubId, scan: Scan, pending: (r: Role | null) => number, covered: (r: Role) => boolean,
 ): Role | null {
-  const sales = (world.market?.negotiations ?? []).filter((n) => n.status === 'open' && n.kind === 'purchase' && n.sellerId === k && n.waiting && n.waiting.place === undefined)
+  const sales = (world.market?.negotiations ?? []).filter((n) => n.status === 'open' && n.kind === 'purchase' && n.sellerId === k && n.waiting && n.waiting.place === undefined && n.waiting.money === undefined)
   if (sales.length === 0) return null
   const arriving = pendingArrivals(world, k).flatMap((p) => (
     Object.hasOwn(world.clones, p.cloneId) && world.clones[p.cloneId].clubId !== k ? [world.clones[p.cloneId]] : []

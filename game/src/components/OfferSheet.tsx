@@ -106,7 +106,7 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
             <TermsSheet
               panel hidden={active !== 'free'} cloneId={cloneId} name={name}
               demandWageK={card.preContract.demandWageK} demandYears={card.preContract.demandYears}
-              negotiation={null} preContract onClose={onClose}
+              negotiation={null} row={card.row} preContract onClose={onClose}
             />
           )}
           {tabs.includes('loan') && loanRefusal !== undefined && (

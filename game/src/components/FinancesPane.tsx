@@ -171,7 +171,7 @@ function ContractsTable({ contracts, loans }: { contracts: ContractsView | null;
       {renewing && renewing.demandWageK !== null && renewing.demandYears !== null && (
         <TermsSheet
           cloneId={renewing.row.cloneId} name={renewing.row.name} demandWageK={renewing.demandWageK} demandYears={renewing.demandYears}
-          negotiation={null} renewsUntil={renewing.row.contractEnd} onClose={() => setRenewing(null)}
+          negotiation={null} renewsUntil={renewing.row.contractEnd} row={renewing.row} onClose={() => setRenewing(null)}
         />
       )}
     </div>

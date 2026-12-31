@@ -32,14 +32,14 @@ const MAIN_GOLDEN_1 = {
   // approached first (WM-109), open bench bids counted in the bench cover, asking prices the sellers hold to
   // (WM-93, WM-310), and the value a long injury lowers (WM-106)
   // the numbers of arrivals (WM-147), and in the matches the changes made only when play is stopped (WM-160, WM-161, WM-162)
-  matchday1: '90b795d591fc4d007e8ff8b0c0062dfb',
+  matchday1: '169aecc575e4f43798afd2a9d69b4351',
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
   // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
-  lastMatchday: '7a17c351715cc3b2721724801cc71711',
+  lastMatchday: '3914171de54f7b4ed069b8951b6b13c8',
   // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: '65fc26f066c074af039a09c9843fd351',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'f490750e93aceae09f0d0ab41e45a645',
+  rollover: '78edcbaf0f4528831675dad3e2a924ae',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: '80e153806a5e21741f950190a8510cd9',
 }
 
 /**

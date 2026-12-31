@@ -56,6 +56,7 @@ function userBoardView(session: Session): UserBoardView | null {
         cup: cupObjectiveMet(world, k),
         budget: world.clubs[k].finance.budgetK < 0,
         wages: wageRoomK(world, k) < 0,
+        trophies: b.review.trophies ?? [],
       }
     : null
   return {

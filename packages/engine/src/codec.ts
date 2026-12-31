@@ -3,6 +3,7 @@
 // integer array; every other value is JSON already. worldHash hashes this same form, so a world decoded from its encoding has
 // the hash of the world it came from (SAV-001). The save holds no current attribute, slot value or other cache: Derived is
 // rebuilt from the decoded world (DEC-15, SAV-003).
+import { roleOfSlot } from './positions.ts'
 import type { Clone, World } from './types.ts'
 import { validateWorld, type WorldError } from './validate-world.ts'
 
@@ -34,6 +35,9 @@ export function decodeWorld(json: unknown): { world: World } | { errors: WorldEr
   if (errors.length) return { errors }
   const w = json as WorldJson
   const clones: Record<number, Clone> = {}
-  for (const c of Object.values(w.clones)) clones[c.id] = { ...c, potential: Uint8Array.from(c.potential) }
+  for (const c of Object.values(w.clones)) {
+    const role = roleOfSlot(c.mainPosition)
+    clones[c.id] = { ...c, potential: Uint8Array.from(c.potential), ...(c.role !== role ? { role } : {}) }
+  }
   return { world: { ...w, clones } as World }
 }

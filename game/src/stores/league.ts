@@ -7,7 +7,7 @@ import { engine, request } from '../app/engine.ts'
 import { cupKey } from '../components/cup-steps.ts'
 import { EngineError } from '../worker/client.ts'
 import type {
-  CupDayResultView, CupId, CupView, EventView, FixturesView, FriendlyResultView, LiveRoundView, MatchdayResultView, PhaseView, ScorersView, SimulateTarget, StandingsView, StopReason,
+  CupDayResultView, CupId, CupView, EventView, FixturesView, FriendlyResultView, HonoursView, LiveRoundView, MatchdayResultView, PhaseView, ScorersView, SimulateTarget, StandingsView, StopReason,
 } from '../worker/protocol.ts'
 
 /** The league matchdays of a season (WM-34). */
@@ -47,6 +47,9 @@ export interface League {
   /** each cup's view by `cupKey`, with the career version it was read at; null before the season's cups are drawn. */
   cups: Record<string, { view: CupView | null; version: number }>
   loadCup(cup: CupId, version: number): Promise<void>
+  /** each competition's roll of honour, with the career version it was read at. */
+  honours: Record<number, { view: HonoursView; version: number }>
+  loadHonours(competition: number, version: number): Promise<void>
   /** After play-matchday: the result of `matchday` in the user's division (or `division` given), the attendance and the news of its events. */
   played(matchday: number, events: EventView[], userClubId: number | null, division?: number): Promise<void>
   /** the cup day's results of `date`, the user's own match in full and the news of its events. */
@@ -75,7 +78,7 @@ const newsOf = (events: EventView[], userClubId: number | null): NewsEvent[] =>
     (e.type === 'injury' && e.clubId === userClubId && e.cause === 'training') || (e.type === 'stars-changed' && e.clubId === userClubId))
 
 export const useLeague = create<League>((set, get) => ({
-  table: null, fixtures: null, scorers: null, result: null, attendance: null, news: [], progress: null, live: null, target: null, stop: null, version: -1, fixturesVersion: -1, scorersVersion: -1, cups: {},
+  table: null, fixtures: null, scorers: null, result: null, attendance: null, news: [], progress: null, live: null, target: null, stop: null, version: -1, fixturesVersion: -1, scorersVersion: -1, cups: {}, honours: {},
   cupDay: null, cupNews: [],
   friendly: null,
 
@@ -107,6 +110,11 @@ export const useLeague = create<League>((set, get) => ({
       view = null
     }
     set({ cups: { ...get().cups, [key]: { view, version } } })
+  },
+  async loadHonours(competition, version) {
+    if (get().honours[competition]?.version === version) return
+    const view = await request<HonoursView>({ kind: 'query', body: { type: 'honours', competition } })
+    set({ honours: { ...get().honours, [competition]: { view, version } } })
   },
   async played(matchday, events, userClubId, division) {
     const event = events.find((e): e is Attendance => e.type === 'attendance') ?? null

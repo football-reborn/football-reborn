@@ -7,12 +7,12 @@ import test from 'node:test'
 import {
   COUNT_KEY, COUNT_URL, countOpen, counting, flush, onSharedDomain, type CountEnv,
 } from '../src/app/count.ts'
-import { ASKS_CONSENT, CONSENT_COOKIE_ATTRS, COOKIES_URL, LICENCES_URL, PRIVACY_URL } from '../src/app/publisher.ts'
+import { ASKS_CONSENT, CONSENT_COOKIE_ATTRS, COOKIES_URL, FEEDBACK_URL, LICENCES_URL, PRIVACY_URL } from '../src/app/publisher.ts'
 import { SETTINGS } from '../src/app/settings.ts'
 import { useNotice } from '../src/stores/notice.ts'
 
 const ALL_EMPTY = {
-  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
+  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
   cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 
@@ -25,6 +25,7 @@ test('with no settings every setting is empty, no links are shown and no consent
   assert.equal(COUNT_URL, '')
   assert.equal(PRIVACY_URL, '')
   assert.equal(COOKIES_URL, '')
+  assert.equal(FEEDBACK_URL, '')
   assert.equal(LICENCES_URL, '/licences')
   assert.equal(ASKS_CONSENT, false)
   assert.equal(CONSENT_COOKIE_ATTRS, 'Path=/; Max-Age=31536000; SameSite=Lax; Secure')

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { COMMENTARY_EN } from '../src/i18n/commentary.en.ts'
 import { createCommentary } from '../src/i18n/commentary.ts'
 import { PitchFeed, exportRows, onName, type PageRow } from '../src/components/match/record.ts'
+import { reportLines, reportRows } from '../src/components/match/report.ts'
 import { atMatchday, exportOfViews, followedViews } from '../../packages/engine/test/followed-rows.ts'
 import { applyCommand, lastMinute, runQuery, WM153, type Command, type MatchMinuteView, type Session } from '@football-reborn/engine'
 import { nextMinute } from '../src/components/match/clock.ts'
@@ -122,6 +123,30 @@ export function stopSubstitution(): void {
     const words = l.split(/\{\w+\}/).map((x) => x.trim()).sort((a, b) => b.length - a.length)[0]
     assert.ok(!row.text.includes(words), `the stop's line is the sheet's: ${words}`)
   }
+}
+
+/** The report of a match the user stopped, built at once from its record, tells the lines the page built minute by minute. */
+export function reportAfterStop(): void {
+  const s: Session = atMatchday('g10k')
+  const ok = (cmd: Command) => { const r = applyCommand(s, cmd); assert.ok(r.ok, cmd.type) }
+  ok({ type: 'open-match' })
+  const f = s.match!.f
+  const view = (from: number, ended = false) => runQuery(s, ended ? { type: 'match-state', from, ended: true } : { type: 'match-state', from }) as MatchMinuteView
+  let v = view(0)
+  const feed = new PitchFeed(createCommentary(`1-${v.competition}-${v.fixture}`))
+  feed.add(v)
+  const stops = [20, 33, 60]
+  while (s.match?.f === f) {
+    if (v.stop) for (const x of [...f.short]) ok({ type: 'substitute', outId: x.app.id, inId: null })
+    if (!v.stop && v.minute >= stops[0]) { stops.shift(); ok({ type: 'stop-match' }); v = view(v.next); feed.add(v) }
+    ok({ type: 'advance-match', toMinute: Math.min(nextMinute(v), lastMinute(f)) })
+    const ended = s.match?.f !== f
+    v = view(v.next, ended); feed.add(v, ended)
+  }
+  assert.equal(stops.length, 0, 'the match is stopped three times')
+  const whole = view(0, true)
+  assert.equal(whole.events.filter((e) => e.kind === 'stop' && e.stop === 'user').length, 3)
+  assert.deepEqual(reportLines(reportRows(whole, 1)), reportLines(feed.rows))
 }
 
 /** a minute a stop of the match's own broke off: the rest of it is a row of its own at the same minute, opening with the change made

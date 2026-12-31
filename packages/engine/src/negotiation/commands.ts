@@ -7,11 +7,12 @@ import type { EngineEvent } from '../events.ts'
 import type { CloneId, ClubId } from '../ids.ts'
 import { ownerOf } from '../loans.ts'
 import {
-  agreeFee, agreeLoan, answersLeft, askingPricesOf, close, completeDeal, dealCheck, inRange, kindOf, lastDay, loanCheck, memoOf, negotiations, openFor, openLoan,
-  openNegotiation, preContractable, preContractEnded, preContractPeriod, reachesContractEnd, reject, renewalEnded, rivalOf, stepNegotiation, talksPeriod,
+  agreeFee, agreeLoan, answersLeft, askingPricesOf, askGroup, askSeller, answerWait, availableK, close, completeDeal, dealCheck, ended, inRange, kindOf, lastDay, loanCheck, memoOf, negotiations, openFor, openLoan,
+  openNegotiation, preContractable, preContractEnded, preContractPeriod, reachesContractEnd, reject, renewalEnded, rivalOf, settlePlaces, stepNegotiation, talksPeriod,
   updated, usersOwn, waitsFor, windowPhase, type Deal, type Plan, type Step,
 } from '../negotiation.ts'
-import { pendingOf } from '../pending.ts'
+import { complete } from '../negotiation/completion.ts'
+import { committedK, pendingOf } from '../pending.ts'
 import type { Clone, LoanShare, Negotiation, Rejection, Session } from '../types.ts'
 
 /**
@@ -114,6 +115,43 @@ function atOnce(session: Session, deadline: boolean, events: EngineEvent[], n?: 
 }
 
 /**
+ * WM-311: settle-purchases: the ids must all be distinct and in the user's current `ask` group, and the sum of `buy`'s fees
+ * within available; the plan completes `buy` in order, asks the seller for each of `wait`, and ends the rest walked-away.
+ */
+function checkSettlePurchases(session: Session, period: { day: number }, deadline: boolean, cmd: Record<string, unknown>): Rejection | Plan {
+  const { world } = session, user = world.userClubId!
+  const buy = cmd.buy, wait = cmd.wait
+  if (!Array.isArray(buy) || !Array.isArray(wait)) return reject('unknown-negotiation')
+  const group = askGroup(world, user)
+  const byId = new Map(group.map((n) => [n.id, n]))
+  const all = [...buy, ...wait]
+  if (!all.every((id) => Number.isInteger(id) && byId.has(id as number)) || new Set(all).size !== all.length) return reject('unknown-negotiation')
+  const buyN = buy.map((id) => byId.get(id as number)!), waitN = wait.map((id) => byId.get(id as number)!)
+  const sum = buyN.reduce((t, n) => t + (n.fee?.agreedK ?? 0), 0)
+  if (sum > world.clubs[user].finance.budgetK - committedK(world, user)) return reject('insufficient-budget')
+  return {
+    plan: () => {
+      const memo = memoOf(session)
+      const st: Step = { session, deadline, day: period.day, memo, asking: askingPricesOf(session, memo), done: new Set() }
+      const events: EngineEvent[] = []
+      for (const n of buyN) if (n.status === 'open' && n.waiting?.money === 'ask') events.push(...complete(st, n, n.waiting.wageK, n.waiting.years, true))
+      for (const n of waitN) if (n.status === 'open' && n.waiting?.money === 'ask') events.push(...askSeller(session, n, period.day, memo).events)
+      const kept = new Set(all as number[])
+      for (const n of group) if (n.status === 'open' && n.waiting?.money === 'ask' && !kept.has(n.id)) events.push(...ended(session, n, 'walked-away', period.day))
+      return events.filter(usersOwn(world))
+    },
+  }
+}
+/** WM-311: answer-wait: the user as seller of an AI buyer's `ask` purchase answers yes (held) or no (rejected). */
+function checkAnswerWait(session: Session, period: { day: number }, cmd: Record<string, unknown>): Rejection | Plan {
+  const { world } = session, user = world.userClubId!
+  if (typeof cmd.yes !== 'boolean') return reject('invalid-command')
+  const n = Number.isInteger(cmd.negotiationId) ? negotiations(world).find((x) => x.id === cmd.negotiationId) : undefined
+  if (!n || n.status !== 'open' || n.kind !== 'purchase' || n.sellerId !== user || n.waiting?.money !== 'ask') return reject('unknown-negotiation')
+  return { plan: () => answerWait(session, n, cmd.yes as boolean, period.day).filter(usersOwn(world)) }
+}
+
+/**
  * WM-99: a negotiation command of the user's club (open-negotiation, counter, accept, walk-away) fails with the first reason
  * that applies, in WM-99's order; otherwise the plan that applies it. walk-away fails only on the first four, and it accepts
  * it on the other side's turn. As the seller
@@ -131,16 +169,21 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
   if (!p && cmd.type === 'open-negotiation' && !known(cmd.cloneId)) return reject('window-closed')
   const deadline = p !== null && p.day === lastDay(p)
   if (cmd.type === 'open-negotiation') return checkOpen(session, user, deadline, cmd)
+  if (cmd.type === 'settle-purchases') return checkSettlePurchases(session, period, deadline, cmd)
+  if (cmd.type === 'answer-wait') return checkAnswerWait(session, period, cmd)
   const n = Number.isInteger(cmd.negotiationId)
     ? negotiations(world).find((x) => x.id === cmd.negotiationId && (x.buyerId === user || x.sellerId === user)) : undefined
   // outside a window only renewal, purchase, free-agent signing and pre-contract talks run: any other id is window-closed, as before
   if (!p && n?.kind !== 'renewal' && n?.kind !== 'purchase' && n?.kind !== 'pre-contract' && n?.kind !== 'free-agent') return reject('window-closed')
   if (!n) return reject('unknown-negotiation')
   const side = n.buyerId === user ? 'buyer' : 'seller'
+  // WM-311: an `ask` money wait is answered by settle-purchases or answer-wait, never by accept, counter or walk-away
+  if (n.status === 'open' && n.waiting?.money === 'ask' && (cmd.type === 'accept' || cmd.type === 'counter' || cmd.type === 'walk-away')) return reject('not-your-turn')
   // WM-99: a walk-away withdraws
   // the offer on the other side's turn too, but not a seller's once the fee is agreed (WM-93) nor a deal waiting for the
   // seller's replacement. WM-41: the buyer may walk away from a deal waiting for a free place in his own squad.
-  const withdraws = cmd.type === 'walk-away' && ((n.waiting?.place !== undefined && side === 'buyer') || (!n.waiting && (side === 'buyer' || n.stage === 'fee')))
+  // WM-311: and from a held money wait.
+  const withdraws = cmd.type === 'walk-away' && ((n.waiting?.place !== undefined && side === 'buyer') || (n.waiting?.money === 'held' && side === 'buyer') || (!n.waiting && (side === 'buyer' || n.stage === 'fee')))
   if (n.status === 'open' && n.turn !== side && !withdraws) return reject('not-your-turn')
   if (n.status !== 'open') return reject('negotiation-closed')
   // WM-91: on the deadline day the user answers a negotiation at most 3 times; a walk-away is always open to him
@@ -190,7 +233,8 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
   }
   if (side === 'seller') {
     if (cmd.type === 'walk-away') return { plan: () => close(n, 'rejected', p ? period.day : undefined) }
-    if (cmd.type === 'accept') return answer(() => agreeFee(step(), n, n.fee!.offerK, true))
+    // WM-311: an accepted sale may bring the user money, so the money waits settle in the same command
+    if (cmd.type === 'accept') return answer(() => [...agreeFee(step(), n, n.fee!.offerK, true), ...settlePlaces(session, period.day)])
     const feeK = cmd.feeK
     if (!inRange(feeK, WM99.fee)) return reject('invalid-amount')
     return answer(() => {
@@ -201,9 +245,25 @@ export function checkNegotiationCommand(session: Session, cmd: Record<string, un
   }
   if (cmd.type === 'walk-away') return { plan: () => close(n, 'walked-away', p ? period.day : undefined) }
   const agreedK = n.fee?.agreedK ?? 0
+  // WM-311: a held deal's later commands skip the insufficient-budget check and the budget-below-0 end
   const checked = (wageK: number | null, feeK: number, plan: () => EngineEvent[]): Rejection | Plan => {
+    if (n.held === true) return answer(plan)
     const why = dealCheck(world, derived, n, wageK, feeK)
     return why ? reject(why) : answer(plan)
+  }
+  // WM-311: accept with wait asks the seller to wait for the money when the fee is over available
+  if (cmd.type === 'accept' && cmd.wait === true) {
+    if (n.kind !== 'purchase') return reject('invalid-amount')
+    const feeK = n.stage === 'fee' ? n.fee?.counterK ?? null : n.fee?.agreedK ?? null
+    if (feeK === null || feeK <= availableK(world, n)) return reject('invalid-amount')
+    return answer(() => {
+      const st = step()
+      const r = askSeller(session, n, period.day, st.memo)
+      if (!r.yes) return r.events
+      if (n.stage === 'fee') return [...r.events, ...agreeFee(st, n, feeK, true)]
+      const t = n.terms!
+      return [...r.events, ...completeDeal(session, n, t.askWageK, t.offerYears ?? t.demandYears, period.day)]
+    })
   }
   if (cmd.type === 'counter') {
     if (n.stage === 'fee') {

@@ -268,8 +268,23 @@ const COMMANDS: Decoders<CommandBody> = {
     const b = record(raw, 'counter', ['type', 'negotiationId'], ['feeK', 'wageK', 'years', 'loanShare'])
     return { type: 'counter', negotiationId: idOf(b.negotiationId, 'negotiationId'), ...amounts(b), ...optional(b, 'loanShare', countOf) }
   },
-  'accept': withNegotiation('accept'),
+  'accept': (raw) => {
+    const b = record(raw, 'accept', ['type', 'negotiationId'], ['wait'])
+    return { type: 'accept', negotiationId: idOf(b.negotiationId, 'negotiationId'), ...optional(b, 'wait', boolOf) }
+  },
   'walk-away': withNegotiation('walk-away'),
+  'settle-purchases': (raw) => {
+    const b = record(raw, 'settle-purchases', ['type', 'buy', 'wait'])
+    const ids = (x: unknown, what: string): number[] => {
+      if (!Array.isArray(x)) fail('invalid-field', what)
+      return (x as unknown[]).map((id, i) => idOf(id, `${what}.${i}`))
+    }
+    return { type: 'settle-purchases', buy: ids(b.buy, 'buy'), wait: ids(b.wait, 'wait') }
+  },
+  'answer-wait': (raw) => {
+    const b = record(raw, 'answer-wait', ['type', 'negotiationId', 'yes'])
+    return { type: 'answer-wait', negotiationId: idOf(b.negotiationId, 'negotiationId'), yes: boolOf(b.yes, 'yes') }
+  },
   'choose-coach': (raw) => {   // WM-233: the next manager after the user's retired
     const b = record(raw, 'choose-coach', ['type', 'coachId'], ['firstName'])
     return { type: 'choose-coach', coachId: idOf(b.coachId, 'coachId'), ...optional(b, 'firstName', firstNameOf) }
@@ -392,6 +407,12 @@ const QUERIES: Decoders<Query> = {
   'retirements': bare('retirements'),
   'youth-draft': bare('youth-draft'),
   'history': bare('history'),
+  'user-seasons': bare('user-seasons'),
+  'honours': (raw) => ({ type: 'honours', competition: countOf(record(raw, 'honours', ['type', 'competition']).competition, 'competition') }),
+  'honours-table': (raw) => {
+    const b = record(raw, 'honours-table', ['type', 'season', 'division'])
+    return { type: 'honours-table', season: idOf(b.season, 'season'), division: countOf(b.division, 'division') }
+  },
   'newspaper': bare('newspaper'),
   'newspaper-archive': bare('newspaper-archive'),
   'newspaper-issue': (raw) => {

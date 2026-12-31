@@ -25,7 +25,7 @@ import { divisionOf, divisionTier, hasSecunda, leagueArea, leagueDivisions, user
 import { openSummerWindow } from './friendlies.ts'
 import { openWindowTransfers } from './negotiation.ts'
 import { pendingOf } from './pending.ts'
-import { addSeasonRows, recordSeason, retireClone, retireCoach } from './history.ts'
+import { addCupGoals, addSeasonRows, recordSeason, retireClone, retireCoach } from './history.ts'
 import type { CloneId, ClubId, CoachId, DnaId, Season } from './ids.ts'
 import { openingLineups } from './lineup.ts'
 import { returnLoans } from './loans.ts'
@@ -78,6 +78,7 @@ export function enterSummary(session: Session): EngineEvent[] {
   const events = [...paySponsorBonuses(session.world), ...payMerit(session, tables)]   // WM-239's bonuses count in the revenue WM-108 expects
   trophyPopularity(session.world, tables)
   session.world.history.seasons.push(recordSeason(session))
+  addCupGoals(session.world)
   addSeasonRows(session.world)
   seasonEndPopularity(session.world)   // WM-242: after the trophy rows, before the rollover resets the season's stats
   events.push(...reviewBoards(session))   // WM-283, WM-284: after popularity has moved

@@ -647,6 +647,7 @@ interface History {
   seasons: SeasonRecord[]
   lastRollover: { season: Season; retired: RetiredClone[] } | null   // shown by the season-end screens
   retired: Record<CloneId, CloneRecord>   // every retired clone of the career, never changed or dropped (WM-148)
+  cupGoals?: Record<Competition, Record<CloneId, number>>   // the goals each clone scored in each cup over the finished seasons (§9.14)
   retiredCoaches: CoachRecord[]           // every retired coach clone and user's manager, in retirement order, never changed (WM-238)
 }
 interface SeasonRecord {
@@ -656,6 +657,8 @@ interface SeasonRecord {
   finances: { clubId: ClubId; ledger: Ledger; budgetK: number; popularity: number }[]   // the season's money and popularity at its end (WM-100…WM-104)
   userClubId: ClubId
   cups?: { cup: CupId; winnerId: ClubId }[]   // each cup's winner (WM-131, §19.1); absent in a one-league world
+  tables?: [ClubId, points: number, goalDifference: number, goalsFor: number][][]   // every division's final table, by DivisionId
+  scorers?: { competition: Competition; goals: number; best: { cloneId: CloneId; clubId: ClubId | null }[] }[]   // the clones tied on top of each division and cup
 }
 interface RetiredClone { cloneId: CloneId; dnaId: DnaId; clubId: ClubId | null; age: number; returnsSeason: Season }
 interface CloneRecord { cloneId: CloneId; dnaId: DnaId; name: CloneName; birthSeason: Season; retiredSeason: Season
@@ -910,6 +913,8 @@ type Decision =
   | { kind: 'draft-pick'; round: number; role: Role; pick: number } // WM-16; season-1 draft, round from 0, pick the turn in the round
   | { kind: 'squad-illegal'; problems: SquadProblem[] }             // WM-41, WM-91; blocks the last summer day
   | { kind: 'squad-short'; role: Role; short: number }              // WM-185: fewer than 11 available for the next match; blocks play-matchday, play-cup-day and open-match
+  | { kind: 'purchases-over-budget'; negotiationIds: NegotiationId[] } // WM-311: the user's agreed purchases his budget does not cover together, one for the group
+  | { kind: 'wait-request'; negotiationId: NegotiationId }           // WM-311: an AI buyer asks the user to wait for the money
   | { kind: 'sale-order'; matchdaysLeft: number; cloneIds: CloneId[] } // WM-241: the Accord's order on the user's club; the clones it may sell, by market value
 function pendingDecisions(session: Session): Decision[]             // derived, never stored
 ```
@@ -917,7 +922,7 @@ function pendingDecisions(session: Session): Decision[]             // derived, 
 `advance-window-day`,
 `play-matchday`, `play-cup-day`, `open-match` and `continue` are rejected `pending-decisions` while any decision waits, except
 `lineup-invalid`, `squad-short` and `squad-illegal`, which keep their own codes. Every decision has an answer the engine always
-accepts: `walk-away` for a negotiation reply, `decline-offer` for a job offer, the auto picks for the
+accepts: `walk-away` for a negotiation reply, `settle-purchases` with nothing to buy, `answer-wait`, `decline-offer` for a job offer, the auto picks for the
 drafts, `auto-pick-lineup` and `auto-sign-emergency`, the next manager's pick, and `choose-forced-sale` with any clone the
 sale order lists (WM-241). AI events keep running inside the advancing
 command. A contract in its last season is no decision and
@@ -1053,7 +1058,7 @@ type Command =
                                                                         // purchase: feeK; free agent or own expiring clone: wageK and years (WM-92, WM-98)
   | { type: 'counter'; negotiationId: NegotiationId; feeK?: number; wageK?: number; years?: number }
                                                                         // a new offer as buyer, or a counter as seller of an AI bid (WM-93, WM-97)
-  | { type: 'accept'; negotiationId: NegotiationId }                    // accept the other party's last offer or counter
+  | { type: 'accept'; negotiationId: NegotiationId; wait?: boolean }    // accept the other party's last offer or counter; WM-311: wait asks the seller to wait for the money
   | { type: 'walk-away'; negotiationId: NegotiationId }                 // close without a deal
   | { type: 'choose-coach'; coachId: number; firstName?: string }      // WM-233: the next manager; wrong-phase, unknown-coach, coach-alive, just-retired, invalid-first-name
   | { type: 'release-clone'; cloneId: CloneId }                         // WM-41 (GQ-2), cost WM-88
@@ -1064,6 +1069,8 @@ type Command =
   | { type: 'set-takers'; takers: Takers }                              // WM-173; takers-invalid with the clone at fault
   | { type: 'sign-emergency'; cloneId: CloneId }                        // WM-185, at the squad-short decision; not-a-free-agent, not-missing-role
   | { type: 'auto-sign-emergency' }                                     // WM-185's choice for one place
+  | { type: 'settle-purchases'; buy: NegotiationId[]; wait: NegotiationId[] } // WM-311: bought now, sellers asked to wait, the rest cancelled; unknown-negotiation, insufficient-budget
+  | { type: 'answer-wait'; negotiationId: NegotiationId; yes: boolean } // WM-311: the user as seller answers a wait request
   | { type: 'choose-forced-sale'; cloneId: CloneId }                    // WM-241: the clone the Accord sells; no-sale-order, not-for-sale
 
 type CommandResult =
@@ -1225,6 +1232,9 @@ type Query =
   | { type: 'retirements' }                            // RetirementsView
   | { type: 'youth-draft' }                            // YouthDraftView
   | { type: 'history' }                                // HistoryView
+  | { type: 'honours'; competition: Competition }      // HonoursView: a division's or cup's winners by season, titles by club and all-time scorers
+  | { type: 'honours-table'; season: Season; division: DivisionId }   // HonoursTableView: a past season's final table
+  | { type: 'user-seasons' }                           // UserSeasonsView: each manager the user had, the one at work first, with his seasons, trophies and best league finish
   | { type: 'legends'; text: string; who: 'players' | 'coaches' }   // LegendListView: search of the Almanac of the legends, those who played or who coached
   | { type: 'legend'; dnaId: DnaId }                   // LegendPageView: a legend and the clones of its DNA, its player and its coach part
   | { type: 'world-almanac'; text: string }            // WorldAlmanacView: search of the retired clones
@@ -1287,7 +1297,8 @@ function nameClone(world: World, pack: PackIndex, dna: RuntimePlayer, id: CloneI
    `primeShift` (WM-188) and `longevityShift` (WM-189) from the DNA's `primeYear`, `careerEnd` and `playing`
    and the legend's `birthYear`, which `addClone` passes from the person; without `birthYear` both are 0.
 6. Copy `role`, `mainPosition`, `otherPositions` (proficiency → `level`), `footedness` from the DNA
-   (DEC-12).
+   (DEC-12). The almanac's reader takes the role from the main position's line (DM, MF and AM are midfielders), the
+   file's own role only when the position is off the list; `decodeWorld` puts right a saved clone whose role disagrees.
 7. `addClone` calls `nameClone` before `createClone`, for the pool, the academy seed and the intake
    alike: `stream(seed, 'clone-name', id).int(0, n − 1)` picks one of the n ids of `PackIndex.dnaIds`,
    whose `firstName` gives the clone its first word, split on whitespace so a hyphenated name stays whole
@@ -1987,7 +1998,7 @@ function matchTactics(d: Derived, clubId: ClubId, lineup: Lineup, means: SliderM
 | `ai/market.ts` | `aiOpen(world, d, clubId, day, scan, open)`: one need per day, minimum fill, then the best affordable upgrade; skips clones that joined a club this season; `negotiation.ts`'s `aiOpenFor(session, clubId)` opens it at WM-110's first offer | WM-92, WM-109 |
 | `ai/market.ts` | `aiBid(n, deadline)`, `feeAnswer()`, `aiTerms(n, max, deadline)`, `termsAnswer()`: limit, offers, counters, acceptance | WM-94, WM-97, WM-110 |
 | `ai/market.ts` | `renewalsDue()` on window day 1, opened by `negotiation.ts`'s `aiRenewals(session, clubId)`; `isListed()`, with the starters paid above the median starter while the wage bill exceeds 68% of revenue | WM-95, WM-111 |
-| `ai/market.ts` | below-zero behaviour: listing, discounted sales, sell-and-replace, minimum-only signings | WM-90, WM-112 |
+| `ai/market.ts` | below-zero behaviour: listing, discounted sales, minimum-only signings; `replacementFor()`, the free agent a seller at a minimum signs as the sale completes | WM-90, WM-112 |
 | `ai/transfers.ts` | `aiUpkeep(session, clubId)` | WM-42 |
 | `ai/sliders.ts` | `aiTactics(fit)` | WM-57 |
 
@@ -2008,7 +2019,12 @@ function matchTactics(d: Derived, clubId: ClubId, lineup: Lineup, means: SliderM
 ### 9.14 `history.ts`
 
 Writes one `SeasonRecord` on entering `summary` and keeps `lastRollover`. Top scorers list every
-clone tied on the highest count (WM-28, GQ-8). No per-clone star history is kept (decision 6, §16).
+clone tied on the highest count (WM-28, GQ-8). The record also holds every division's final table and the
+top scorers of every division and cup, and `history.cupGoals` adds up each clone's cup goals. `honours.ts`
+reads them: the winners by season, the titles by club, a past final table, and the all-time scorers, a
+division's from the clones' season rows at the clubs of its final tables and a cup's from `cupGoals`, the
+season in play added. A record from a version without these fields gives its champions and cup winners, and
+the table and top scorers of the user's division alone. No per-clone star history is kept (decision 6, §16).
 
 The clones' own record (WM-148): on entering `summary`, before the rollover resets
 `seasonStats`, every living clone gains a `SeasonRow`, with its club at that moment, and every clone
@@ -2734,12 +2750,12 @@ Bottom tabs: Home · Squad · Tactics · Tables · Market · Continue (Tables op
   Competitions: three sections on one level, Leagues · National cups · International cups, the tab opening on the
           competition of the user's next match (a cup only when its date comes before his next league matchday, so Leagues
           through the season); route `{ name: 'league', open? }` opens a section and its division or cup
-          Leagues: the league and division pickers, then Table · Fixtures/Results · Top scorers; MatchdayResult (scores, scorers,
+          Leagues: the league and division pickers, then Table · Fixtures/Results · Top scorers · Roll of honour (LeagueHonours: winners, most titles, all-time scorers, a past final table in a sheet); MatchdayResult (scores, scorers,
           ratings) from the issue or Fixtures/Results; Fixtures' Simulate to here on a later matchday of the user's division opens
           Simulate to with that matchday
           National cups: the league cups, the user's first; International cups: Calix Victorum and Calix Bellatorum; a
           continental cup has Table (its two groups' tables), Fixtures (its rounds or groups as the Cups pane) and Top
-          scorers, a league cup Fixtures and Top scorers, the pane chosen kept across sections and cups; a tap anywhere on a scorer's row opens his card; before the
+          scorers, a league cup Fixtures, Top scorers and Roll of honour, the pane chosen kept across sections and cups; a tap anywhere on a scorer's row opens his card; before the
           season starts, when the cups are not yet drawn (WM-131), the section says they start with matchday 1
   The competition label (`components/CompetitionLabel.tsx`, the tag from `components/competition-tag.ts`): the
           competition and its round on one flat slanted label, its kind by colour and glyph: a league's division sand

@@ -243,6 +243,7 @@ export function answerText(c: PageContext, a: AnswerView): [string, string] {
   if (a.answer === 'fee-agreed') return [t('news.answer.fee-agreed', { seller, name }), fee]
   // the role the seller must sign, its minimum (WM-41) and the last day; a full buyer's squad waits for a free place
   if (a.answer === 'waiting') {
+    if (a.waits?.money) return [t('news.answer.waiting-money', { name, until: waitsParams(a.waits).until }), '']
     if (a.waits?.place) return [t('news.answer.waiting-place', { name, ...waitsParams(a.waits) }), '']
     return [a.waits ? t('news.answer.waiting-role', { seller, name, ...waitsParams(a.waits) }) : t('news.answer.waiting', { seller, name }), '']
   }

@@ -24,7 +24,7 @@ import { ContractsNotice } from '../components/ContractsNotice.tsx'
 import { EndedTalks } from '../components/EndedTalks.tsx'
 import { TransfersNotice } from '../components/TransfersNotice.tsx'
 import { SponsorNotice } from '../components/SponsorNotice.tsx'
-import { PlaceNotice, WaitsNotice } from '../components/WaitsNotice.tsx'
+import { MoneyNotice, PlaceNotice, WaitsNotice } from '../components/WaitsNotice.tsx'
 import { DecisionsBlock } from '../components/DecisionsBlock.tsx'
 import { DecisionDone } from '../components/DecisionDone.tsx'
 import { squadProblemText } from '../components/lineup-text.ts'
@@ -47,6 +47,7 @@ import { NewsTerminal } from '../components/NewsTerminal.tsx'
 import { type TtKey } from '../components/Terminal.tsx'
 import { gap, header, title } from '../components/terminal.ts'
 import { cloneNameText, clubNameText } from '../i18n/names.ts'
+import { FEEDBACK_URL } from '../app/publisher.ts'
 import { formatDate, formatStamp, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useHeld } from '../stores/held.ts'
@@ -274,6 +275,17 @@ export function Home() {
             type="button" className="btn-text name-link" data-testid="btn-open-board" data-confidence={board.confidenceOutOf100}
             aria-label={confidenceText(board.confidenceOutOf100).label} onClick={() => push({ name: 'board' })}
           >{confidenceText(board.confidenceOutOf100).text}</button>
+          {career.season > 1 || phase === 'summary' ? (
+            <>
+              {' '}
+              <span className="block min-[600px]:inline">
+                <button
+                  type="button" className="btn-text name-link" data-testid="btn-home-user-seasons"
+                  onClick={() => push({ name: 'user-seasons' })}
+                >{t('seasons.title')}</button>
+              </span>
+            </>
+          ) : null}
           {board.worried && <span className="block text-muted" data-testid="home-board-worried">{t('home.board-worried')}</span>}
         </>
       )] as [string, string, React.ReactNode],
@@ -406,6 +418,7 @@ export function Home() {
             <SponsorNotice issue={news?.issue ?? null} />
             <WaitsNotice negotiations={news?.negotiations ?? []} />
             <PlaceNotice negotiations={news?.negotiations ?? []} />
+            <MoneyNotice negotiations={news?.negotiations ?? []} />
             <NextGamesCard career={career} />
             <HomeStarters />
             {/* the user's club's friendlies played this season, at the Home's foot through the summer window, the only one with
@@ -413,7 +426,12 @@ export function Home() {
             {career.userClubId !== null && phase === 'summer-window' && <ClubFriendlies clubId={career.userClubId} played />}
           </div>
         </div>
-        <div className="mt-4 flex" data-testid="home-language">
+        <div className="mt-4 flex items-center justify-between gap-4" data-testid="home-language">
+          <div className="flex min-w-0 flex-wrap gap-x-4">
+            {/* the intro again; its Continue comes back here */}
+            <button type="button" className="btn-text name-link" data-testid="btn-home-intro" onClick={() => push({ name: 'intro' })}>{t('home.intro')}</button>
+            {FEEDBACK_URL !== '' && <a className="btn-text name-link" href={FEEDBACK_URL} target="_blank" rel="noopener" data-testid="link-feedback">{t('home.feedback')}</a>}
+          </div>
           <LanguageKey />
         </div>
       </div>

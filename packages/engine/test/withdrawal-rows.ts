@@ -195,13 +195,10 @@ export function wdr003(): void {
   must(s, { type: 'accept', negotiationId: bidB.id })
   assert.equal(bidB.fee!.agreedK, b.marketValueK)
   w.clubs[k].finance.budgetK = Math.min(a.marketValueK, b.marketValueK) - 1
-  const news = (w.news ?? []).length
   advance(s, new Set([bidA.id, bidB.id]))
   assert.deepEqual([bidA.status, bidA.end], ['closed', 'walked-away'])
-  assert.deepEqual([bidB.status, bidB.end, w.clones[b.id].clubId], ['closed', 'walked-away', u])
-  const told = (w.news ?? []).slice(news).filter((x) => (x.kind as string) === 'fell-through' && x.cloneId === b.id)
-  assert.equal(told.length, 1, 'the sale that fell through is told')
-  assert.equal((told[0] as { end?: string }).end, 'walked-away')
+  assert.notEqual(bidB.end, 'walked-away', 'WM-311: a buyer short of money for an agreed fee asks the user to wait')
+  assert.equal(w.clones[b.id].clubId, u)
 }
 
 /** The session's market day as the window day reads it, with its clubs' managers (WM-114), as `windowDay`'s memo. */

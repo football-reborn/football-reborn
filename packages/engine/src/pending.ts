@@ -35,12 +35,13 @@ export const preContractCrowd = (world: World, k: ClubId): number =>
 export const pendingDepartures = (world: World, k: ClubId): PendingTransfer[] => pendingTransfers(world).filter((p) => p.sellerId === k)
 /**
  * The fees club `k` committed to its pending arrivals, in k: its budget less them is what a fee is checked against. WM-41:
- * the fee of an agreed purchase of `k`'s waiting for a free place counts too, unless it is `except`.
+ * the fee of an agreed purchase of `k`'s waiting for a free place counts too, unless it is `except`. WM-311: a purchase
+ * waiting for the money is not committed.
  */
 export const committedK = (world: World, k: ClubId, except?: number): number =>
   pendingArrivals(world, k).reduce((t, p) => t + p.feeK, 0)
   + (world.market?.negotiations ?? []).reduce((t, n) =>
-    n.status === 'open' && n.buyerId === k && n.waiting?.place !== undefined && n.id !== except ? t + (n.fee?.agreedK ?? 0) : t, 0)
+    n.status === 'open' && n.buyerId === k && n.waiting?.place !== undefined && n.waiting.money === undefined && n.id !== except ? t + (n.fee?.agreedK ?? 0) : t, 0)
 /**
  * The agreed wages a matchday of club `k`'s pending arrivals, in k; WM-253: with `nextSeason` false, for this season's wage
  * bill, a pre-contract's is left out, since his wage starts with the next season; WM-270: so is an arrival already at club

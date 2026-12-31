@@ -38,6 +38,11 @@ export function rowStatus(n: NegotiationView, clubName: ClubName, money: (k: num
     return { state: 'waiting', text: t('market.status.waiting-loan'), moneyK: null }
   }
   if (n.waits) {
+    if (n.waits.money) {
+      return { state: 'agreed', text: n.side === 'seller'
+        ? t('market.status.waits-money-theirs', { club: clubName(n.buyerId) })
+        : t('market.status.waits-money'), moneyK: null }
+    }
     if (n.waits.place) {
       return { state: 'agreed', text: n.side === 'seller'
         ? t('market.status.waits-place-theirs', { club: clubName(n.buyerId) })
@@ -101,6 +106,7 @@ export function stageLine(n: NegotiationView, clubName: ClubName): string {
       : t('negotiations.loan-offered', { offer })
   }
   if (n.waits) {
+    if (n.waits.money) return n.side === 'seller' ? t('market.status.waits-money-theirs', { club: clubName(n.buyerId) }) : t('market.status.waits-money')
     if (n.waits.place) {
       return n.side === 'seller'
         ? t('negotiations.waits-place-theirs', { club: clubName(n.buyerId), until: waitsParams(n.waits).until })

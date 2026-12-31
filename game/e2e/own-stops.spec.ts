@@ -572,7 +572,9 @@ test.describe.serial('an injury of the user\'s, answered on another place', () =
       await expect(sp.getByTestId(`slot-${mid}`)).toHaveAttribute('data-clone', now[mid][1])
     }
     await laid()
-    await resumeAndPlay(page)
+    // Changes asked for as soon as the match plays on: a later injury would change the clones on a slow machine
+    await sheet(page).getByTestId('btn-stop-resume').tap()
+    await expect(sheet(page)).toHaveCount(0)
     await openChanges(page)
     await laid()
   })

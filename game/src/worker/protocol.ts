@@ -22,7 +22,7 @@ export type DelegationPart = keyof LineupView['delegation']
 /** the League tabs', the result screen's and the Season complete screen's views. */
 export type { FixtureRowView, FixturesView, FriendlyResultView, MatchdayResultView, CupDayResultView, MatchResultView, ResultFixtureView, ScorerRowView, ScorersView, SeasonSummaryView, StandingRowView, StandingsView } from '@football-reborn/engine'
 /** the season end's views. */
-export type { FinancesView, HistoryView, RetirementsView, SeasonClubView, SquadProblem, YouthDraftView } from '@football-reborn/engine'
+export type { FinancesView, HistoryView, HonoursTableView, HonoursView, RetirementsView, SeasonClubView, SquadProblem, UserSeasonsView, YouthDraftView } from '@football-reborn/engine'
 /** the followed match's view. */
 export type {
   MatchEventView, MatchKitView, MatchLookView, MatchMinuteView, MatchNameView, MatchRecordView, MatchSideSheetView, MatchStopView, OtherMatchView, StopCloneView,

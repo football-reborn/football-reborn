@@ -8,6 +8,9 @@ import { expect, test, type Frame, type FrameLocator, type Page, type TestInfo }
 
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
 import { newChosenContext } from './context.ts'
+import { closeMoments, expectFits, resumeSave } from './flow.ts'
+import { seasonSaves } from './season-saves.ts'
+import { TEST_ENV } from '../test/settings.ts'
 
 /** The intro's six texts, as its page holds them (LINES), and its four blocs. */
 const SOURCE = fs.readFileSync(new URL('../pages/intro/page.html', import.meta.url), 'utf8')
@@ -150,5 +153,41 @@ test('UI-554: under reduced motion each scene and the title fit the phone and th
     await inside('Continue', '#introGo')
     await shot(page, info, `intro-${size.name}-title`)
     await context.close()
+  }
+})
+
+test('UI-3472: the intro again from the foot of Home, and Continue back to it', async ({ browser, baseURL }, info) => {
+  test.setTimeout(600_000)
+  const save = (await seasonSaves()).summary
+  for (const [tag, device] of [['phone', PHONE], ['landscape', MATEPAD_LANDSCAPE]] as const) {
+    const context = await newChosenContext(browser, { ...device, baseURL })
+    const page = await context.newPage()
+    try {
+      await resumeSave(page, save)
+      await closeMoments(page)
+      const home = page.getByTestId('screen-home'), key = page.getByTestId('btn-home-intro')
+      await key.scrollIntoViewIfNeeded()
+      expect((await key.boundingBox())!.height, `${tag}: the key's height`).toBeGreaterThanOrEqual(44)
+      await expectFits(page, '[data-testid="screen-home"]')
+      await shot(page, info, `home-intro-${tag}`)
+      // beside it, the website's section that says where to send feedback, in a new tab
+      const feedback = page.getByTestId('link-feedback')
+      await expect(feedback).toHaveAttribute('href', TEST_ENV.FEEDBACK_URL!)
+      await expect(feedback).toHaveAttribute('target', '_blank')
+      expect((await feedback.boundingBox())!.height, `${tag}: the feedback link's height`).toBeGreaterThanOrEqual(44)
+      const y = await page.evaluate(() => scrollY)
+      await key.tap()
+      await sceneIs(page, 0)
+      await expect(home).toHaveCount(0)
+      await intro(page).getByTestId('btn-intro-skip').tap()
+      await sceneIs(page, 'title')
+      await intro(page).getByTestId('btn-intro-continue').tap()
+      await expect(home).toBeVisible()
+      await expect(page.getByTestId('intro-frame')).toHaveCount(0)
+      await expect(key).toBeFocused()
+      await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - y), { message: `${tag}: the scroll` }).toBeLessThanOrEqual(2)
+    } finally {
+      await context.close()
+    }
   }
 })

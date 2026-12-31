@@ -43,6 +43,7 @@ export type Screen =
   | { name: 'youth-draft' }                    // the youth draft's board of prospects
   | { name: 'retirements' }                    // the clones who retired at the last rollover
   | { name: 'history' }                        // every finished season's champions, cup winners and the user's finish
+  | { name: 'user-seasons' }                   // G418: the user's seasons by the managers he had
 
 /** where Competitions opens: a section, and in a cup section the cup. */
 export type CompetitionOpen = { section: 'leagues'; division?: number } | { section: 'national' | 'international'; cup: CupId }

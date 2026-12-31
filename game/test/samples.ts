@@ -67,6 +67,8 @@ export const VALID: Record<Kind, Record<string, Body>> = {
     'counter': { type: 'counter', negotiationId: 2, wageK: 40, years: 3 },
     'accept': { type: 'accept', negotiationId: 2 },
     'walk-away': { type: 'walk-away', negotiationId: 2 },
+    'settle-purchases': { type: 'settle-purchases', buy: [2, 3], wait: [4] },
+    'answer-wait': { type: 'answer-wait', negotiationId: 2, yes: true },
     'open-match': { type: 'open-match' },
     'advance-match': { type: 'advance-match', toMinute: 60 },
     'stop-match': { type: 'stop-match' },
@@ -120,6 +122,9 @@ export const VALID: Record<Kind, Record<string, Body>> = {
     'retirements': { type: 'retirements' },
     'youth-draft': { type: 'youth-draft' },
     'history': { type: 'history' },
+    'user-seasons': { type: 'user-seasons' },
+    'honours': { type: 'honours', competition: 0 },
+    'honours-table': { type: 'honours-table', season: 1, division: 0 },
     'newspaper': { type: 'newspaper' },
     'newspaper-archive': { type: 'newspaper-archive' },
     'newspaper-issue': { type: 'newspaper-issue', season: 1, tag: 'm12' },
@@ -153,6 +158,7 @@ export const ALSO_VALID: [Kind, string, string][] = [
   ['command', 'counter', 'body.wageK=absent'],
   ['command', 'open-negotiation', 'body.feeK=absent & body.loanShare=50'],   // WM-271: a loan
   ['command', 'counter', 'body.wageK=absent & body.loanShare=75'],
+  ['command', 'accept', 'body.wait=true'],
   ['query', 'squad', 'body.sort=absent'],
   ['query', 'lineup', 'body.lineup=absent'],
   ['query', 'lineup', 'body.lineup.captains=absent'],
@@ -232,8 +238,10 @@ export const BODY_CASES: Record<string, (string | [string, Reason])[]> = {
   'set-not-for-sale': ['cloneId=absent', 'cloneId=1.5', 'marked=absent', 'marked=1', 'marked="true"'],
   'open-negotiation': ['cloneId=absent', 'feeK=-1', 'feeK=1.5', 'feeK=NaN', 'feeK=2^53', 'wageK=-5', 'years=0.5', 'loanShare=-25', 'loanShare=1.5', 'loanShare="50"'],
   'counter': ['negotiationId=absent', 'negotiationId=0', 'wageK=NaN', 'years=-1', 'feeK=2^53', 'loanShare=-1', 'loanShare=NaN'],
-  'accept': ['negotiationId=absent', 'negotiationId=1.5'],
+  'accept': ['negotiationId=absent', 'negotiationId=1.5', 'wait=1', 'wait="true"', 'wait=null'],
   'walk-away': ['negotiationId=absent', 'negotiationId=null'],
+  'settle-purchases': ['buy=absent', 'wait=absent', 'buy=5', 'wait="2"', 'buy=[0]', 'buy=[1.5]', 'wait=[-1]', 'buy=["2"]'],
+  'answer-wait': ['negotiationId=absent', 'negotiationId=0', 'negotiationId=1.5', 'yes=absent', 'yes=1', 'yes="true"'],
   'advance-match': ['toMinute=absent', 'toMinute=1.5', 'toMinute=-1', 'toMinute=NaN', 'toMinute=2^53', 'toMinute="45"'],
   'substitute': ['outId=absent', 'inId=absent', 'outId=0', 'inId=-4'],
   'withdraw-substitution': ['inId=absent', 'inId=0', 'inId=null'],
@@ -260,6 +268,8 @@ export const BODY_CASES: Record<string, (string | [string, Reason])[]> = {
   'club-kits': ['clubId=absent', 'clubId=0', 'clubId=1.5', 'clubId="4"', 'clubId=null'],
   'friendlies': ['clubId=absent', 'clubId=0', 'clubId=1.5', 'clubId="4"', 'clubId=null'],
   'cup': ['cup=absent', ['cup={"kind":"league"}', 'shape'], 'cup={"kind":"continental","cup":2}', 'cup={"kind":"national","cup":0}', ['cup.extra=1', 'shape']],
+  'honours': ['competition=absent', 'competition=-1', 'competition=1.5', 'competition="0"'],
+  'honours-table': ['season=absent', 'season=0', 'season=1.5', 'season="1"', 'division=absent', 'division=-1', 'division=1.5', 'division="0"'],
 }
 
 export const sample = (kind: Kind, type: string, id = 7): Request => ({ v: 1, id, kind, body: structuredClone(VALID[kind][type]) }) as Request

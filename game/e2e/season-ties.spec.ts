@@ -1,5 +1,5 @@
 // specs/game-ui-boards.tsv UI-3445 (G368): the season page of a career that ends level on points says with whom and what decided it.
-// On seed e2e-7 season-saves.ts's summary has the user's club 3rd on 71 points, level with the 2nd, and other clubs level lower down. Each language
+// On seed e2e-6 season-saves.ts's summary has the user's club 10th on 56 points, level with the 9th, and other clubs level lower down. Each language
 // of the game opens it on the phone (360×780) and the MatePad in landscape (1200×673). `FR_SHOTS=<folder>` saves each as
 // `ties-<language>-<phone|landscape>.png`.
 import { expect, test } from '@playwright/test'
@@ -9,14 +9,14 @@ import { newChosenContext } from './context.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import { bootReady, openWorld } from './flow.ts'
 import { atSizesOf, expectNoSidewaysScroll, expectShown } from './layout.ts'
-import { place, seasonSaves } from './season-saves.ts'
+import { place, seasonOneSaves } from './season-saves.ts'
 
 const LANGUAGES = ['en', 'it', 'es', 'fr', 'de', 'pt', 'nl', 'pl', 'tr']
 const atSizes = atSizesOf([{ tag: 'phone', size: PHONE.viewport }, { tag: 'landscape', size: MATEPAD_LANDSCAPE.viewport }], process.env.FR_SHOTS)
 
 test('UI-3445: the season page names the club level on points with the user\'s and what decided it, and states the order for the other ties, in every language', async ({ browser, baseURL }) => {
   test.setTimeout(900_000)
-  const saves = await seasonSaves('e2e-7')
+  const saves = await seasonOneSaves('e2e-6')
   const open = async (lang: string): Promise<void> => {
     const context = await newChosenContext(browser, { ...PHONE, baseURL, locale: lang })
     try {

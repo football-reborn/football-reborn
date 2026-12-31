@@ -179,7 +179,8 @@ export function vis039(): void {
     check(s, ok(s, { type: 'advance-window-day' }), 'advance', seen)
   }
   const late = Object.values(s.world.clones)
-    .filter((c) => c.clubId !== null && c.clubId !== user && eligible(s.world, c) && saleKeepsSquad(s.world, c) && LEVEL(stature(s.world, c.id)) > 0 && !talksFor(s, c.id))
+    .filter((c) => c.clubId !== null && c.clubId !== user && eligible(s.world, c) && saleKeepsSquad(s.world, c)
+      && c.joinedSeason !== s.world.season && LEVEL(stature(s.world, c.id)) > 0 && !talksFor(s, c.id))
     .sort((a, b) => a.id - b.id)[0]
   assert.ok(late, 'a clone of stature 6 or more at an AI club on matchday 1')
   check(s, ok(s, { type: 'open-negotiation', cloneId: late.id, feeK: Math.max(1, 2 * late.marketValueK) }), 'command', seen)

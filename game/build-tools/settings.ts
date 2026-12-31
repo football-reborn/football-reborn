@@ -53,6 +53,7 @@ const SETTINGS: readonly { key: keyof GameSettings; variable: string; check?: (v
   { key: 'shareImageUrl', variable: 'SHARE_IMAGE_URL', check: isHttpsUrl },
   { key: 'privacyUrl', variable: 'PRIVACY_URL', check: isHttpsUrl },
   { key: 'cookiesUrl', variable: 'COOKIES_URL', check: isHttpsUrl },
+  { key: 'feedbackUrl', variable: 'FEEDBACK_URL', check: isHttpsUrl },
   { key: 'cookieDomain', variable: 'COOKIE_DOMAIN', check: isCookieDomain, expectation: 'a lower-case host name' },
   { key: 'countUrl', variable: 'COUNT_URL', check: isHttpsUrl },
   { key: 'analyticsToken', variable: 'ANALYTICS_TOKEN', check: isAnalyticsToken, expectation: 'letters, digits, - and _' },

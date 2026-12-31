@@ -1,16 +1,20 @@
 // The queries on the drafts, the season's end, the newspaper and the almanacs.
 import { toStars } from '@football-reborn/contract'
-import { ALMANAC_TEXT_MAX, coachAlmanacView, legendListView, legendPageView, retiredCloneView, retiredCoachView, worldAlmanacView } from '../almanac.ts'
+import { ALMANAC_TEXT_MAX, coachAlmanacView, legendListView, legendPageView, retiredCloneView, retiredCoachView, userSeasonsView, worldAlmanacView } from '../almanac.ts'
 import { WM15, WM16 } from '../constants.ts'
+import { cupCompetition } from '../cups.ts'
 import { draftTurn, freeOfRole, roundRole } from '../draft.ts'
 import { startPopularity } from '../finance.ts'
 import { recordSeason } from '../history.ts'
+import { allTimeScorers, finalTable, honourSeasons, titles } from '../honours.ts'
 import type { CloneId, ClubId, DnaId } from '../ids.ts'
 import { youthTurn } from '../lifecycle.ts'
+import { FIRST_CUP } from '../lineup.ts'
 import { archivedIssue, archiveView, newspaperView } from '../news.ts'
 import type { ViewOf } from '../queries.ts'
 import { scorers, standings, tieOf } from '../standings.ts'
-import { byName, nameById, rowView, type DraftView, type QueryRejectedView } from '../views.ts'
+import type { World } from '../types.ts'
+import { byName, nameById, rowView, type DraftView, type HonourScorerView, type QueryRejectedView } from '../views.ts'
 import { ROLES } from '../world.ts'
 import { isInt, reject, type Answers, type Ask, type Asked } from './ask.ts'
 import { divisionArg, positioned, scorerRows } from './results.ts'
@@ -78,6 +82,59 @@ function historyQuery(_q: Asked<'history'>, { world, ctx }: Ask): ViewOf['histor
     }
   })
   return { kind: 'history', seasons }
+}
+
+function userSeasonsQuery(_q: Asked<'user-seasons'>, { ctx }: Ask): ViewOf['user-seasons'] | QueryRejectedView {
+  return userSeasonsView(ctx)
+}
+
+/** Whether the world holds a cup of `competition`: its leagues' cups, or a cup its season state already holds. */
+function hasCup(world: World, competition: number): boolean {
+  if (world.leagues.length >= 2) {
+    if (competition >= FIRST_CUP && competition < FIRST_CUP + world.leagues.length) return true
+    if (competition === FIRST_CUP + 4 || competition === FIRST_CUP + 5) return true
+  }
+  return world.seasonState.cups?.some((st) => cupCompetition(st.cup) === competition) ?? false
+}
+
+/** The competition a query names: a division of the world or a cup it holds; null with its rejection. */
+function competitionArg(world: World, x: unknown): { competition: number } | { rejected: 'unknown-division' | 'unknown-cup' } {
+  if (!isInt(x)) return { rejected: 'unknown-division' }
+  if (x < FIRST_CUP) return x >= 0 && x < world.divisions.length ? { competition: x } : { rejected: 'unknown-division' }
+  return hasCup(world, x) ? { competition: x } : { rejected: 'unknown-cup' }
+}
+
+function honoursQuery(q: Asked<'honours'>, { world, ctx }: Ask): ViewOf['honours'] | QueryRejectedView {
+  const arg = competitionArg(world, q.competition)
+  if ('rejected' in arg) return reject(arg.rejected)
+  const { competition } = arg
+  const seasons = honourSeasons(world, competition).map((s) => ({
+    season: s.season, winnerId: s.winnerId,
+    best: s.best.map((b) => ({ cloneId: b.cloneId, name: nameById(ctx, b.cloneId), clubId: b.clubId, goals: b.goals })),
+    table: s.table,
+  }))
+  const scorers: HonourScorerView[] = allTimeScorers(world, competition).slice(0, 20).map((s) => {
+    const retired = Object.hasOwn(world.history.retired, s.cloneId)
+    return { cloneId: s.cloneId, name: nameById(ctx, s.cloneId), clubId: retired ? null : world.clones[s.cloneId]?.clubId ?? null, goals: s.goals, retired }
+  })
+  return {
+    kind: 'honours', competition, seasons,
+    titles: titles(world, competition).map((t) => ({ clubId: t.clubId, titles: t.titles })),
+    scorers,
+  }
+}
+
+function honoursTableQuery(q: Asked<'honours-table'>, { world }: Ask): ViewOf['honours-table'] | QueryRejectedView {
+  const division = isInt(q.division) ? divisionArg(world, q.division) : null
+  if (division === null) return reject('unknown-division')
+  if (!isInt(q.season)) return reject('no-record')
+  const record = world.history.seasons.find((r) => r.season === q.season)
+  const table = record ? finalTable(record, division) : null
+  if (!table) return reject('no-record')
+  return {
+    kind: 'honours-table', season: q.season, division,
+    rows: table.map((r, i) => ({ clubId: r.clubId, position: i + 1, points: r.points, goalDifference: r.goalDifference, goalsFor: r.goalsFor })),
+  }
 }
 
 function draftQuery(_q: Asked<'draft'>, { world, user, ctx }: Ask): ViewOf['draft'] | QueryRejectedView {
@@ -159,6 +216,9 @@ export const seasonsQueries = {
   retirements: retirementsQuery,
   'youth-draft': youthDraftQuery,
   history: historyQuery,
+  'user-seasons': userSeasonsQuery,
+  honours: honoursQuery,
+  'honours-table': honoursTableQuery,
   draft: draftQuery,
   'draft-picks': draftPicksQuery,
   newspaper: newspaperQuery,

@@ -556,7 +556,7 @@ export const rows: RowExecutors = {
 
   // WM-233: the pick leaves out every coach with a living clone and every one a clone of whom retired at the season's end just passed
   'UMG-019'() {
-    const { s, before } = retiredCareer(official(), 'umg-019-i', true)
+    const { s, before } = retiredCareer(official(), 'umg-019-l', true)
     const pack = s.pack, w = s.world
     const list = runQuery(s, { type: 'pack-coaches' })
     assert.equal(list.kind, 'coach-list')

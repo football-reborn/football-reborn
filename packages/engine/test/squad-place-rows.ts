@@ -394,7 +394,8 @@ export function neg055(): void {
   {
     const s = career('g302-055b'), w = s.world, user = w.userClubId!
     rich(w, [user, ...aiClubs(w)])
-    // an AI seller left with 2 goalkeepers and a budget at or above 0: selling one breaks its minimum and no replacement is due
+    // an AI seller left with 2 goalkeepers and a budget at or above 0, with no free goalkeeper in the world: selling one breaks its
+    // minimum and no replacement is due
     let found: { k: ClubId; t: Clone } | null = null
     for (const k of aiClubs(w)) {
       const gks = squad(w, k).filter((c) => c.role === 'P')
@@ -407,8 +408,11 @@ export function neg055(): void {
     }
     assert.ok(found, 'an AI club with two goalkeepers')
     const { k, t } = found
+    const other = aiClubs(w).find((j) => j !== k)!
+    for (const g of squad(w, null).filter((c) => c.role === 'P')) join(w, g, other)
+    assert.equal(squad(w, null).filter((c) => c.role === 'P').length, 0, 'no free goalkeeper in the world')
     assert.equal(saleKeepsSquad(w, t), false, 'selling him breaks the seller\'s goalkeeper minimum')
-    assert.ok(w.clubs[k].finance.budgetK >= 0, 'the seller has no WM-90 replacement')
+    assert.ok(w.clubs[k].finance.budgetK >= 0, 'the seller\'s budget is at or above 0')
     rebase(s)
     harnessYes(s)
     ok(s, { type: 'open-negotiation', cloneId: t.id, feeK: t.marketValueK })

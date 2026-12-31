@@ -4,6 +4,7 @@ import { t } from '../i18n/t.ts'
 import type { Key } from '../i18n/en.ts'
 import { useCareer } from '../stores/career.ts'
 import { confidenceText, cupObjectiveText, objectiveText, reasonText } from './board-text.ts'
+import { cupName } from './competition-names.ts'
 
 /** WM-283: the board's review of a season, or the reasons of a sacking at its review, as Season complete and the Board page show it. */
 export function BoardReviewPanel({ testId, review, league, place, cup, confidenceOutOf100, division, sacking = null }: {
@@ -48,6 +49,14 @@ export function BoardReviewPanel({ testId, review, league, place, cup, confidenc
             <dt className="t-label text-muted">{t('board.cup')}</dt>
             <dd className="m-0" data-testid="season-review-cup" data-result={review.cup}>
               {cupObjectiveText(cup)} · {t(`board.review.${review.cup}` as Key)}
+            </dd>
+          </div>
+        )}
+        {review.trophies.length > 0 && (
+          <div className="contents">
+            <dt className="t-label text-muted">{t('board.review.trophies')}</dt>
+            <dd className="m-0" data-testid="season-review-trophies">
+              {review.trophies.map(cupName).join(' · ')}
             </dd>
           </div>
         )}

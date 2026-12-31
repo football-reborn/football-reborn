@@ -2,7 +2,7 @@
 // (auto-complete-draft, each summer window day, then `n` matchdays), replayed with `replay`; prints the division's table and the
 // scores of matchdays 1…n. With `fixed`, the user's eleven is fixed by Tactics' Auto-pick before matchday 1 and again before any
 // matchday its lineup is illegal, as matchdays.spec.ts does. With `window`, simulates the live career on to the next window as the
-// game's worker does and adds `kept`: whether the user is still at his club when the run reaches the window. Run with Node: node
+// game's worker does and adds `kept`: whether one run reaches the window, with no decision on the way, the user still at his club. Run with Node: node
 // game/e2e/league-ref.ts <seed> <league> <clubId> <coachId> <firstName> <n> [fixed] [window]
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -46,22 +46,21 @@ const scores: Record<string, string> = {}
 for (let md = 1; md <= Number(n); md++) {
   for (const f of (runQuery(s, { type: 'fixtures', matchday: md }) as FixturesView).fixtures) scores[`${f.homeId}-${f.awayId}`] = `${f.homeGoals}-${f.awayGoals}`
 }
-// the run on to the next window, stopping on any decision but a bid to walk away from (a job offer waits for the user)
+// the run on to the next window, ended by any decision
 if (window) {
+  // one run, as the browser test makes it: its bids declined before it, and the manager given the lineup, the captains and the
+  // tactics, as the sheet's switches stand at first (WM-259)
+  declineBids()
+  if (live.world.userClubId !== null) step({ type: 'simulation-start', parts: ['lineup', 'captains', 'tactics'] })
   for (let i = 0; i < 5000; i++) {
-    declineBids()
-    const next = nextStep(live, 'next-window', true)
-    if ('stop' in next) {
-      const pending = pendingDecisions(live)
-      if (next.stop === 'decision' && pending.length > 0 && pending.every((d) => d.kind === 'negotiation-reply')) continue
-      break
-    }
+    const next = nextStep(live, 'next-window', false)
+    if ('stop' in next) break
     step(next)
   }
 }
 const out: { table: { clubId: number; played: number; points: number }[]; scores: Record<string, string>; kept?: boolean } = {
   table: table.rows.map((r) => ({ clubId: r.clubId, played: r.played, points: r.points })), scores,
 }
-// kept: the run reached the winter window with the user still at his club
+// kept: one run reached the winter window with the user still at his club
 if (window) out.kept = live.world.phase.kind === 'winter-window' && live.world.userClubId === Number(clubId)
 console.log(JSON.stringify(out))

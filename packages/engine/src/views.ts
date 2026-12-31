@@ -218,8 +218,8 @@ export interface UserBoardView {
   terms: { results: number; place: number; fans: number; money: number }
   worried: boolean; review: BoardReviewView | null
 }
-/** WM-283: the board's review at the season's end, with the cup outcome and the money misses. */
-export interface BoardReviewView { season: number; reached: LevelReached; delta: number; cup: 'met' | 'missed' | null; budget: boolean; wages: boolean }
+/** WM-283: the board's review at the season's end, with the cup outcome, the money misses and the trophies won. */
+export interface BoardReviewView { season: number; reached: LevelReached; delta: number; cup: 'met' | 'missed' | null; budget: boolean; wages: boolean; trophies: CupId[] }
 /** WM-282, WM-283: the user's last sacking while he has no club, confidence out of 100. */
 export interface UserSackingView { season: number; matchday: number | null; clubId: number; confidenceOutOf100: number; place: number; reasons: SackReason[] }
 /** the Home's decisions: a lineup-invalid one also names the clones who left, so it need not find them among the club's rows. */
@@ -390,8 +390,9 @@ export interface NegotiationView {
  * WM-99: an agreed purchase waiting for the seller's replacement: the role of the clone sold, and the window whose end closes
  * it no-replacement, of `season`; `window` null when the season's last matchday closes it (a deal waiting after matchday 19).
  * WM-41: `place` true when the move waits for a free place in the buyer's squad (it closes squad-full).
+ * `money` says a deal waits for the money, asking the seller (`ask`) or with the seller agreed (`held`); else null.
  */
-export interface NegotiationWaitsView { role: Role; window: 'summer' | 'winter' | null; season: number; place: boolean }
+export interface NegotiationWaitsView { role: Role; window: 'summer' | 'winter' | null; season: number; place: boolean; money?: 'ask' | 'held' | null }
 /**
  * what the user decides
  * an open negotiation on. `row` the clone as the lists show him (role, position, age, the five categories, market value, contract);
@@ -619,6 +620,20 @@ export interface HistoryView {
     champions: { division: number; clubId: number }[]   // each division's champion; none in a season recorded by an older version, whose championId stays
   }[]
 }
+/** an all-time scorer of a competition: his club now (null when he has none or has retired) and whether he is in history.retired. */
+export type HonourScorerView = ScorerRowView & { retired: boolean }
+/** a division's or a cup's roll of honour: every finished season's winner and top scorers newest first, the clubs' titles and the all-time scorers. */
+export interface HonoursView {
+  kind: 'honours'; competition: number
+  seasons: { season: number; winnerId: number; best: TopScorerView[]; table: boolean }[]
+  titles: { clubId: number; titles: number }[]
+  scorers: HonourScorerView[]
+}
+/** one past season's final table of a division. */
+export interface HonoursTableView {
+  kind: 'honours-table'; season: number; division: number
+  rows: { clubId: number; position: number; points: number; goalDifference: number; goalsFor: number }[]
+}
 /** One pick of the round on the clock: its place in the round from 0, the club and the clone it took. */
 export interface DraftPickView { pick: number; clubId: number; cloneId: number; name: CloneNameView }
 export interface DraftView {
@@ -724,6 +739,18 @@ export interface ManagerRecordView {
   seasons: CoachSeasonView[]
   trophies: { season: number; competition: number }[]
 }
+/**
+ * G418: the user's seasons by the managers he had: the manager at work first, then the user's retired managers newest first;
+ * `seasons` his finished seasons newest first, `trophies` the count of his trophy rows, `best` the best finish by division
+ * tier (0 the top league) then place, null when no season has both a place and a division.
+ */
+export interface UserSeasonsView {
+  kind: 'user-seasons'
+  managers: {
+    name: CloneNameView; retiredSeason: number | null; trophies: number
+    best: { place: number; division: number } | null; seasons: CoachSeasonView[]
+  }[]
+}
 export type QueryRejectionCode =
   | 'unknown-query' | 'no-club' | 'wrong-phase' | 'unknown-clone' | 'unknown-club' | 'unknown-division' | 'unknown-matchday' | 'unknown-cup'
   | 'invalid-slot' | 'invalid-sort' | 'invalid-filter' | 'invalid-lineup' | 'unknown-issue' | 'no-open-match' | 'unknown-legend' | 'unknown-coach' | 'no-manager' | 'unknown-referee'
@@ -767,7 +794,7 @@ const SHAPES = {
   'user-manager': { coachId: 'int', name: '@clone-name', age: 'int', retired: 'bool', formations: '[]str', retireChance: 'num?', reputation: 'stars' },   // WM-284
   'user-board': { season: 'int', league: 'int', place: 'int', cup: 'str?', confidenceOutOf100: 'int', terms: '@board-terms', worried: 'bool', review: '@board-review?' },   // WM-280, WM-281, WM-286
   'board-terms': { results: 'int', place: 'int', fans: 'int', money: 'int' },
-  'board-review': { season: 'int', reached: 'int', delta: 'int', cup: 'str?', budget: 'bool', wages: 'bool' },   // WM-283
+  'board-review': { season: 'int', reached: 'int', delta: 'int', cup: 'str?', budget: 'bool', wages: 'bool', trophies: '[]|cup-id' },   // WM-283
   'user-sacking': { season: 'int', matchday: 'int?', clubId: 'int', confidenceOutOf100: 'int', place: 'int', reasons: '[]|sack-reason' },   // WM-282, WM-283
   'club-row': {
     clubId: 'int', name: 'str', shortName: 'str', realName: 'str?', league: 'int', division: 'int', heritage: 'int', popularity: 'int',
@@ -798,6 +825,8 @@ const SHAPES = {
   'decision:youth-pick': { kind: 'str', round: 'int', pick: 'int' },
   'decision:job-offer': { kind: 'str', offerId: 'int' },
   'decision:negotiation-reply': { kind: 'str', negotiationId: 'int' },
+  'decision:purchases-over-budget': { kind: 'str', negotiationIds: '[]int' },   // WM-311
+  'decision:wait-request': { kind: 'str', negotiationId: 'int' },   // WM-311
   'decision:choose-coach': { kind: 'str' },
   'decision:squad-short': { kind: 'str', role: 'str', short: 'int' },
   'decision:sale-order': { kind: 'str', matchdaysLeft: 'int', cloneIds: '[]int' },   // WM-241 
@@ -858,7 +887,7 @@ const SHAPES = {
     otherBids: 'int', deadlineAnswersLeft: 'int?', otherAgreed: 'bool', talking: 'int', joins: '@pending-window?', nextSeason: 'bool', loaned: 'bool', waits: '@negotiation-waits?', loan: '@loan-stage?',
   },
   'loan-stage': { round: 'int', offer: 'int', counter: 'int?' },
-  'negotiation-waits': { role: 'str', window: 'str?', season: 'int', place: 'bool' },
+  'negotiation-waits': { role: 'str', window: 'str?', season: 'int', place: 'bool', money: 'str?' },
   'negotiation-facts': {
     row: '@clone-row', demandWageK: 'int', demandYears: 'int', own: '@negotiation-own?', budgetK: 'int', wageBillK: 'int', wageRoomAfterK: 'int', committedK: 'int', squadFull: 'bool', acceptRefused: 'str?',
   },
@@ -877,6 +906,10 @@ const SHAPES = {
   'cup-id:continental': { kind: 'str', cup: 'int' },
   'cup-winner': { cup: '|cup-id', winnerId: 'int' },
   'top-scorer': { cloneId: 'int', name: '@clone-name?', clubId: 'int?', goals: 'int' },
+  'honour-season': { season: 'int', winnerId: 'int', best: '[]@top-scorer', table: 'bool' },
+  'honour-title': { clubId: 'int', titles: 'int' },
+  'honour-scorer': { cloneId: 'int', name: '@clone-name?', clubId: 'int?', goals: 'int', retired: 'bool' },
+  'honour-table-row': { clubId: 'int', position: 'int', points: 'int', goalDifference: 'int', goalsFor: 'int' },
   'history-season': {
     season: 'int', userClubId: 'int?', userPosition: 'int?', championId: 'int', topScorers: '[]@top-scorer', cups: '[]@cup-winner', champions: '[]@division-champion',
   },
@@ -910,6 +943,8 @@ const SHAPES = {
   'coach-almanac-row': { record: 'int', name: '@clone-name', user: 'bool', retiredSeason: 'int', seasons: 'int', clubs: 'int', trophies: 'int' },
   'working-coach-row': { clubId: 'int', name: '@clone-name', user: 'bool', seasons: 'int', clubs: 'int', trophies: 'int' },
   'coach-season': { season: 'int', clubId: 'int?', place: 'int?', division: 'int?', trophies: '[]int' },
+  'best-finish': { place: 'int', division: 'int' },
+  'user-seasons-manager': { name: '@clone-name', retiredSeason: 'int?', trophies: 'int', best: '@best-finish?', seasons: '[]@coach-season' },
   'trophy-row': { season: 'int', competition: 'int' },
   'best-season': { season: 'int', starts: 'int', goals: 'int' },
   // views: the value of `kind` names the shape
@@ -1002,6 +1037,8 @@ const SHAPES = {
   retirements: { kind: 'str', season: 'int?', rows: '[]@retirement' },
   'youth-draft': { kind: 'str', round: 'int', pick: 'int', onTheClock: 'int?', prospects: '[]@clone-row' },
   history: { kind: 'str', seasons: '[]@history-season' },
+  honours: { kind: 'str', competition: 'int', seasons: '[]@honour-season', titles: '[]@honour-title', scorers: '[]@honour-scorer' },
+  'honours-table': { kind: 'str', season: 'int', division: 'int', rows: '[]@honour-table-row' },
   draft: {
     kind: 'str', round: 'int', rounds: 'int', role: 'str', onTheClock: 'int?', pick: 'int', turns: 'int', picks: '[]@draft-pick-row',
     candidates: '[]@clone-row', quota: '@role-quota', squad: '[]@clone-row', pickedRows: '[]@clone-row',
@@ -1024,6 +1061,7 @@ const SHAPES = {
     kind: 'str', clubId: 'int', name: '@clone-name', user: 'bool', birthSeason: 'int', clubs: '[]@retired-club',
     seasons: '[]@coach-season', trophies: '[]@trophy-row',
   },
+  'user-seasons': { kind: 'str', managers: '[]@user-seasons-manager' },
   'draft-pick-row': { pick: 'int', clubId: 'int', cloneId: 'int', name: '@clone-name' },
   // the managers and the referees on every page that shows a club or a match, and their cards
   managers: { kind: 'str', managers: '[]@club-manager' },
@@ -1209,7 +1247,7 @@ const SHAPES = {
 const UNIONS: Record<string, { key: string; cases: Record<string, string> }> = {
   decision: {
     key: 'kind',
-    cases: Object.fromEntries(['draft-pick', 'lineup-invalid', 'squad-illegal', 'youth-pick', 'job-offer', 'negotiation-reply', 'choose-coach', 'squad-short', 'sale-order'].map((k) => [k, `decision:${k}`])),
+    cases: Object.fromEntries(['draft-pick', 'lineup-invalid', 'squad-illegal', 'youth-pick', 'job-offer', 'negotiation-reply', 'purchases-over-budget', 'wait-request', 'choose-coach', 'squad-short', 'sale-order'].map((k) => [k, `decision:${k}`])),
   },
   'lineup-problem': {
     key: 'code',
@@ -1247,7 +1285,7 @@ export const VIEW_KEYS = Object.fromEntries(Object.entries(SHAPES).map(([k, s]) 
 /** The views whose `kind` names their shape at the top of a query result. */
 const TOP_VIEWS = new Set([
   'club-list', 'coach-list', 'manager-name', 'world-draw', 'world-sizes', 'career', 'squad', 'clone-row', 'clone-card', 'lineup', 'slot-candidates', 'probable-lineup', 'club-kits', 'friendlies', 'standings', 'fixtures', 'scorers', 'matchday-result', 'cup-day-result', 'match-result', 'friendly-result', 'market',
-  'negotiations', 'transfers', 'loans', 'loan-standing', 'finances', 'contracts', 'season-summary', 'retirements', 'youth-draft', 'history', 'draft', 'draft-picks', 'cup', 'newspaper', 'newspaper-archive',
+  'negotiations', 'transfers', 'loans', 'loan-standing', 'finances', 'contracts', 'season-summary', 'retirements', 'youth-draft', 'history', 'user-seasons', 'honours', 'honours-table', 'draft', 'draft-picks', 'cup', 'newspaper', 'newspaper-archive',
   'newspaper-issue', 'match-state', 'match-record', 'query-rejected', 'legend-list', 'legend-page', 'legend-career', 'world-almanac', 'retired-clone',
   'coach-almanac', 'retired-coach', 'manager-record', 'managers', 'manager-card', 'referee-card',
 ])
@@ -1619,7 +1657,7 @@ export function transferView(ctx: ViewContext, item: TransferNews): TransferItem
     refusal: refusal ?? null,   // and the clone's main reason when he refused
     // a sale that fell through for want of the user's replacement names the role and the window whose end closed it
     waits: end === 'no-replacement' && ctx.world.clones[item.cloneId]
-      ? { role: ctx.world.clones[item.cloneId].role, window: item.window === 'summer' || item.window === 'winter' ? item.window : null, season: item.season, place: false }
+      ? { role: ctx.world.clones[item.cloneId].role, window: item.window === 'summer' || item.window === 'winter' ? item.window : null, season: item.season, place: false, money: null }
       : null,
     nextSeason: nextSeason === true,   // a pre-agreement for a clone who joined his club this season
     ...(share !== undefined ? { share } : {}),   // WM-276: on a loan and a loan return
@@ -1660,7 +1698,7 @@ export function negotiationView(ctx: ViewContext, n: Negotiation, user: ClubId):
     talking,
     joins: preAgreed ? { window: preAgreed.window, season: preAgreed.season } : null,
     nextSeason, loaned,
-    waits: open && n.waiting ? { role: ctx.world.clones[n.cloneId].role, window: waitsUntil(p), season: ctx.world.season, place: n.waiting.place !== undefined } : null,
+    waits: open && n.waiting ? { role: ctx.world.clones[n.cloneId].role, window: waitsUntil(p), season: ctx.world.season, place: n.waiting.money === undefined && n.waiting.place !== undefined, money: n.waiting.money ?? null } : null,
     loan: n.loan ? { round: n.loan.round, offer: n.loan.offer, counter: n.loan.counter } : null,
   }
 }

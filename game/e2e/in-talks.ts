@@ -46,6 +46,8 @@ const WAGES = [0.75, 0.85, 0.95]
 /** How many days before the clone signs elsewhere the user's bid is placed: his personal terms last a few days, so a bid of day 1
  *  is over before most of the other clubs come. */
 const LEADS = [3, 2, 4]
+/** How long the search plays candidates before it gives the seed up: a seed that holds the moment gives it in the first dozens. */
+const SEARCH_MS = 8 * 60_000
 
 /** Plays the bid for `cloneId` at `feeK` from `w0`'s day; the moves and the day the clone chooses another club, or null. */
 function playTaken(base: Session, w0: World, cloneId: number, feeK: number, wageShare: number): { moves: Move[]; s: Session } | null {
@@ -97,10 +99,12 @@ export function inTalksPlan(seed: string): InTalksPlan {
     return agreed.has(id) && c.clubId !== null && c.clubId !== user && c.joinedSeason !== w0.season && ageOf(c, w0.season) >= WM39.eligibleAge
   })
   if (process.env.IN_TALKS_LOG) console.error(`candidates: ${pool.length}`)
+  const until = Date.now() + SEARCH_MS
   for (const share of WAGES) for (const level of FEES) for (const lead of LEADS) {
       for (const [id, day] of pool) {
         const c = w0.clones[id as CloneId], from = days.get(day - lead)
         if (!from) continue
+        if (Date.now() > until) throw new Error(`seed ${seed}: no take-over found in ${SEARCH_MS / 60_000} minutes; choose another seed`)
         // a fee under the AI club's, so its bid can still be agreed against the user's
         const feeK = Math.max(1, Math.min(spend, Math.round(agreed.get(id)! * level)))
         const r = playTaken(base, from, c.id, feeK, share)
@@ -134,10 +138,10 @@ function pickInTalks(s: Session, skip: number): (Found & { others: number; feeK:
   return null
 }
 
-/** A clone of an AI club the Market bars: a move agreed first, then a renewal, then a move this season. */
+/** A clone of an AI club the Market bars: a move agreed first, then a renewal, then a loan. */
 function pickBarred(w: World): (Found & { bar: string }) | null {
   const marks = talksMarks(w, Object.values(w.clones).filter((c) => c.clubId !== null))
-  for (const bar of ['move-agreed', 'renewing'] as const) {
+  for (const bar of ['move-agreed', 'renewing', 'on-loan'] as const) {
     const ids = [...marks.entries()].filter(([, m]) => m.bar === bar).map(([id]) => id as CloneId).sort((a, b) => a - b)
     if (ids.length) {
       const c = w.clones[ids[0]]

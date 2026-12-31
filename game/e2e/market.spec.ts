@@ -589,6 +589,12 @@ test.describe('a purchase\'s talks on Home at 360×780', () => {
       if (await open.getAttribute('data-testid') === 'negotiation-dialog') {
         await p.getByTestId('btn-fee-back').tap()
         await expect(open).toHaveCount(0)
+        // a counter above what the talks before it left of the budget cannot be accepted: it is declined for the next row
+        if (await p.getByTestId(`btn-accept-${negId}`).isDisabled()) {
+          await p.getByTestId(`btn-walk-away-${negId}`).tap()
+          await expect(item).toHaveCount(0)
+          continue
+        }
         await p.getByTestId(`btn-accept-${negId}`).tap()
         await expect.poll(async () => ((await item.count()) === 0 ? 'ended' : await item.getByTestId('deal-facts').getAttribute('data-stage'))).not.toBe('fee')
         if (!(await item.count())) continue
@@ -868,7 +874,10 @@ test.describe('an offer from the card and from the search on an Android phone at
     await toMarket(p)
     const budget = await num(p.getByTestId('market-budget'), 'data-k')
     const dialog = p.getByTestId('negotiation-dialog')
-    await list().locator('li:has([data-testid="row-club"]) [data-testid^="btn-market-offer-"]').first().tap()
+    const row = list().locator('li:has([data-testid="row-club"]):has([data-testid^="btn-market-offer-"])').first()
+    // the asking price the row shows, of a clone for sale at one (WM-310)
+    const asking = await row.getByTestId('row-asking').count() ? await num(row.getByTestId('row-asking'), 'data-k') : null
+    await row.locator('[data-testid^="btn-market-offer-"]').tap()
     await toTransfer(p)
     await expect(dialog).toBeVisible()
     // the budget beside the market value: the Finances' budget, the one Search's head line shows
@@ -876,10 +885,12 @@ test.describe('an offer from the card and from the search on an Android phone at
     await expect(p.getByTestId('fee-budget')).toHaveAttribute('data-k', String(budget))
     const committed = await p.getByTestId('fee-committed').count() ? await num(p.getByTestId('fee-committed'), 'data-k') : 0
     const spend = budget - committed
-    // under the offer, what the budget would be after it: the fee starts at the market value
-    await expect(p.getByTestId('fee-sends')).toHaveAttribute('data-k', String(value))
+    // under the offer, what the budget would be after it: the fee starts at the asking price of a clone for sale at one, else at
+    // the market value
+    const start = asking ?? value
+    await expect(p.getByTestId('fee-sends')).toHaveAttribute('data-k', String(start))
     // a fee above the budget shows the line naming the budget in place of a budget after it below zero (UI-260)
-    if (value <= spend) await expect(p.getByTestId('fee-budget-after')).toHaveAttribute('data-k', String(spend - value))
+    if (start <= spend) await expect(p.getByTestId('fee-budget-after')).toHaveAttribute('data-k', String(spend - start))
     else await expect(p.getByTestId('fee-budget-after')).toHaveCount(0)
     // a fee above the budget: the budget and how far the fee is above it under the offer, and Offer disabled with that line
     await fillFee(p, spend + 5000)

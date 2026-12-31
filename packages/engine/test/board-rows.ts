@@ -12,9 +12,9 @@ import {
   expectedPoints, fixtureList, freeCoaches, generateWorld, hasSecunda, harnessUserClub, leagueDivisions, leagueObjective, leagueOf, levelReached,
   managerReputation, managersOf, matchdayLineups, nextMatchday, objectivePlace, openSession, openingLineups, payMerit, paySponsorBonuses, pendingDecisions,
   finalTables, recordSeason, reviewBoards, reviewChance, reviewDelta, rollover, runQuery, sack, sackChance, recentShare, sackThreshold, seasonEndPopularity, setObjectives, standings,
-  startReputation, startSeason, startYouthDraft, stream, teamPhases, ticketForm, trophyPopularity, wageRoomK,
+  startReputation, startSeason, startYouthDraft, stream, teamPhases, ticketForm, trophiesOf, trophyPopularity, wageRoomK,
   worldHash, cupObjective, cupStage,
-  type BoardReview, type ClubId, type CoachId, type Command, type DnaId, type EngineEvent, type FixtureIndex, type MatchResult, type PackIndex, type SeasonRecord, type Session, type World,
+  type BoardReview, type ClubId, type CoachId, type Command, type CupId, type DnaId, type EngineEvent, type FixtureIndex, type MatchResult, type PackIndex, type SeasonRecord, type Session, type World,
 } from '../src/index.ts'
 import { addSeasonRows } from '../src/history.ts'
 import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from './generate-packs.ts'
@@ -85,13 +85,15 @@ const wm283Reached = (place: number, clubs: number): 0 | 1 | 2 | 3 | 4 =>
   place === 1 ? 0 : place <= 3 ? 1 : place <= clubs / 2 ? 2 : place <= clubs - 3 ? 3 : 4
 const wm282Threshold = (reputation: number, popularity: number): number => clamp(130 - round((reputation - popularity) / 4), 90, 160)
 const wm282Chance = (confidence: number, threshold: number): number => confidence < threshold ? 2.5 * ((threshold - confidence) / threshold) ** 2 : 0
-const wm283Delta = (miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: number): number => {
+const wm283Delta = (miss: number, cup: 'met' | 'missed' | null, moneyMissed: 0 | 1 | 2, objective: number, trophies: readonly CupId[] = []): number => {
   let d = miss === 0 ? 20 : miss < 0 ? 20 + 15 * -miss : objective === 0 && miss === 1 ? -8 : -25 * miss
   if (cup === 'met') d += 5
   else if (cup === 'missed') d -= 10
+  for (const t of trophies) d += t.kind === 'league' ? 15 : t.cup === 0 ? 50 : 30
   return d - 10 * moneyMissed
 }
-const wm283Chance = (confidence: number, threshold: number, miss: number, relegated: boolean): number => {
+const wm283Chance = (confidence: number, threshold: number, miss: number, relegated: boolean, safe = false): number => {
+  if (safe) return 0
   const floor = relegated ? 0.95 : miss >= 3 ? 0.8 : miss === 2 ? 0.6 : 0
   return Math.min(0.95, Math.max(floor, confidence < threshold ? 0.9 * (threshold - confidence) / threshold : 0))
 }
@@ -429,29 +431,41 @@ export function brd004(): void {
     const want = C < T ? 2.5 * ((T - C) / T) ** 2 : 0
     assert.equal(sackChance(C, T), want, `sack chance C=${C} T=${T}`)
   }
-  // WM-283 confidence delta, including a miss of 1 against the title
+  // WM-283 confidence delta, including a miss of 1 against the title and the trophies won
+  const trophiesList: CupId[][] = [
+    [], [{ kind: 'league', league: 0 }], [{ kind: 'continental', cup: 0 }], [{ kind: 'continental', cup: 1 }],
+    [{ kind: 'league', league: 0 }, { kind: 'continental', cup: 0 }, { kind: 'continental', cup: 1 }],
+  ]
   for (const objective of [0, 1, 2, 3] as const) {
     for (const miss of [-2, -1, 0, 1, 2, 3]) {
       for (const cup of [null, 'met', 'missed'] as const) {
         for (const money of [0, 1, 2] as const) {
-          assert.equal(reviewDelta(miss, cup, money, objective), wm283Delta(miss, cup, money, objective), `delta objective=${objective} miss=${miss} cup=${cup} money=${money}`)
+          for (const trophies of trophiesList) {
+            assert.equal(reviewDelta(miss, cup, money, objective, trophies), wm283Delta(miss, cup, money, objective, trophies), `delta objective=${objective} miss=${miss} cup=${cup} money=${money} trophies=${JSON.stringify(trophies)}`)
+          }
         }
       }
     }
   }
   assert.equal(reviewDelta(1, null, 0, 0), -8, 'a miss of 1 against the title costs -8')
   assert.equal(reviewDelta(1, null, 0, 1), -25, 'a miss of 1 against the top 3 costs -25')
-  // WM-283 chance floors and cap
+  assert.equal(reviewDelta(0, null, 0, 0, [{ kind: 'league', league: 0 }]) - reviewDelta(0, null, 0, 0), 15, 'the league cup adds 15')
+  assert.equal(reviewDelta(0, null, 0, 0, [{ kind: 'continental', cup: 0 }]) - reviewDelta(0, null, 0, 0), 50, 'the first continental cup adds 50')
+  assert.equal(reviewDelta(0, null, 0, 0, [{ kind: 'continental', cup: 1 }]) - reviewDelta(0, null, 0, 0), 30, 'the second continental cup adds 30')
+  // WM-283 chance floors and cap, and 0 when safe
   for (const miss of [-2, -1, 0, 1, 2, 3, 4]) {
     for (const relegated of [false, true]) {
-      for (const [C, T] of [[100, 100], [50, 100], [0, 100], [99, 100]] as const) {
-        assert.equal(reviewChance(C, T, miss, relegated), wm283Chance(C, T, miss, relegated), `review chance miss=${miss} relegated=${relegated} C=${C}`)
+      for (const safe of [false, true]) {
+        for (const [C, T] of [[100, 100], [50, 100], [0, 100], [99, 100]] as const) {
+          assert.equal(reviewChance(C, T, miss, relegated, safe), wm283Chance(C, T, miss, relegated, safe), `review chance miss=${miss} relegated=${relegated} safe=${safe} C=${C}`)
+        }
       }
     }
   }
   assert.ok(Math.abs(reviewChance(100, 100, 2, false) - 0.6) < 1e-12)
   assert.ok(Math.abs(reviewChance(100, 100, 3, false) - 0.8) < 1e-12)
   assert.ok(Math.abs(reviewChance(100, 100, 0, true) - 0.95) < 1e-12)
+  assert.equal(reviewChance(0, 160, 3, true, true), 0, 'a safe club has no review sacking chance')
   // WM-285 acceptance chance
   for (const [rep, pop] of [[100, 100], [120, 100], [150, 100], [165, 100], [200, 100], [100, 150]] as const) {
     assert.ok(Math.abs(benchAcceptChance(rep, pop) - wm285Chance(rep, pop)) < 1e-12, `bench chance ${rep}/${pop}`)
@@ -1138,7 +1152,7 @@ interface ExpectedReview {
   division: number
   matches: number
   managerBefore: ReturnType<typeof managerAt>
-  review?: { season: number; reached: number; delta: number; objective: number; confidence: number }
+  review?: { season: number; reached: number; delta: number; objective: number; confidence: number; trophies?: CupId[] }
 }
 
 interface Reviewed {
@@ -1253,12 +1267,14 @@ function reviewedSeason(): Reviewed {
     const budgetNeg = pre.world.clubs[k].finance.budgetK < 0
     const wageNeg = wageRoomK(pre.world, k) < 0
     const moneyMissed = (budgetNeg ? 1 : 0) + (wageNeg ? 1 : 0) as 0 | 1 | 2
-    const delta = wm283Delta(miss, cup, moneyMissed, objective)
+    const trophies = trophiesOf(pre.world, k)
+    const delta = wm283Delta(miss, cup, moneyMissed, objective, trophies)
     const confidenceAfter = clamp(b.confidence + delta, 0, 255)
     const threshold = wm282Threshold(manager.reputation, pre.world.clubs[k].popularity)
     const relegated = hasSecunda(pre.world) && divisionTier(pre.world, d) === 0 && place > clubs - 3
     const relegatedAgainstTopHalf = relegated && objective <= 2
-    const chance = wm283Chance(confidenceAfter, threshold, miss, relegatedAgainstTopHalf)
+    const safe = !relegated && trophies.some((t) => t.kind === 'continental')
+    const chance = wm283Chance(confidenceAfter, threshold, miss, relegatedAgainstTopHalf, safe)
     const draw = stream(pre.world.seed, 'board-review', pre.world.season, k).next()
     const sacked = b.matches >= 10 && draw < chance
     const reasons: unknown[] = []
@@ -1272,7 +1288,7 @@ function reviewedSeason(): Reviewed {
     }
     expected.set(k, {
       clubId: k, skipped: false, reached, delta, cup, confidenceAfter, sacked, coachId: manager.id, reasons, place, division: d,
-      matches: b.matches, managerBefore: manager, review: { season: pre.world.season, reached, delta, objective, confidence: confidenceAfter },
+      matches: b.matches, managerBefore: manager, review: { season: pre.world.season, reached, delta, objective, confidence: confidenceAfter, ...(trophies.length ? { trophies } : {}) },
     })
   }
 
@@ -1506,6 +1522,7 @@ interface CareerBoardReviewView {
   cup: 'met' | 'missed' | null
   budget: boolean
   wages: boolean
+  trophies: CupId[]
 }
 interface CareerBoardView {
   season: number
@@ -1562,13 +1579,21 @@ function expectedCareerBoard(s: Session): CareerBoardView | null {
   const clubs = world.divisions[divisionOf(world, k)].clubIds.length
   let review: CareerBoardReviewView | null = null
   if (b.review?.season === world.season && world.phase.kind === 'season-end') {
+    const reached = b.review.reached, objective = b.objectives.league
+    const miss = reached - objective
+    const cup = expectedCupOutcome(world, k, b.objectives.cup)
+    const budget = world.clubs[k].finance.budgetK < 0
+    const wages = wageRoomK(world, k) < 0
+    const moneyMissed = (budget ? 1 : 0) + (wages ? 1 : 0) as 0 | 1 | 2
+    const trophies = trophiesOf(world, k)
     review = {
       season: b.review.season,
-      reached: b.review.reached,
-      delta: b.review.delta,
-      cup: expectedCupOutcome(world, k, b.objectives.cup),
-      budget: world.clubs[k].finance.budgetK < 0,
-      wages: wageRoomK(world, k) < 0,
+      reached,
+      delta: wm283Delta(miss, cup, moneyMissed, objective, trophies),
+      cup,
+      budget,
+      wages,
+      trophies,
     }
   }
   return {
@@ -1774,6 +1799,7 @@ export function brd024(): void {
     assert.equal(career.board.review.cup, expectedCupOutcome(world, world.userClubId, b.objectives.cup), 'cup')
     assert.equal(career.board.review.budget, world.clubs[world.userClubId].finance.budgetK < 0, 'budget')
     assert.equal(career.board.review.wages, wageRoomK(world, world.userClubId) < 0, 'wages')
+    assert.deepEqual(career.board.review.trophies, b.review.trophies ?? [], 'trophies')
   } else {
     assert.equal(career.board, null, 'no board without a club')
   }
@@ -2346,4 +2372,82 @@ export function brd037(): void {
   assert.equal(boardOf(world, other)!.review?.confidence, 75)
 }
 
-export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031, brd032, brd033, brd034, brd035, brd036, brd037, brd038 }
+export function brd039(): void {
+  // WM-283: the trophies won add their points, and a continental cup makes a club safe unless it was relegated
+  const base = fixtureCareer('brd-039')
+  const { world } = base
+  const clubs = clubsOf(world)
+  const drawOf = (c: ClubId): number => stream(world.seed, 'board-review', world.season, c).next()
+  const k = clubs.filter((c) => managerAt(world, c) !== null).sort((a, b) => drawOf(a) - drawOf(b))[0]!
+  assert.ok(drawOf(k) < 0.5, 'the chosen club has a board-review draw below 0.5')
+  const orderWith = (club: ClubId, place: number): ClubId[] => {
+    const rest = clubs.filter((c) => c !== club)
+    rest.splice(place - 1, 0, club)
+    return rest
+  }
+  const craft = (opts: { place: number; objective: 0 | 1 | 2 | 3; confidence: number; trophies: CupId[]; relegated?: boolean }): Session => {
+    const s = copySession(base)
+    const w = s.world
+    const order = orderWith(k, opts.place)
+    for (const f of fixtureList(w, 0)) {
+      const hi = order.indexOf(f.homeId), ai = order.indexOf(f.awayId)
+      const homeWins = hi < ai
+      w.seasonState.divisions[0].results[f.index] = resultOf(f.index, homeWins ? 1 : 0, homeWins ? 0 : 1)
+    }
+    const b = boardOf(w, k)!
+    b.objectives = { ...b.objectives, league: opts.objective, cup: null }
+    b.confidence = opts.confidence
+    b.base = opts.confidence
+    b.matches = WM282.protect
+    b.sacked = []
+    w.clubs[k].finance.budgetK = 1_000_000_000
+    for (const clone of Object.values(w.clones)) if (clone.clubId === k && clone.contract) clone.contract.wageK = 1
+    w.history.seasons = [{ ...historyRecord(w.season, order, [order[0]]), cups: opts.trophies.map((cup) => ({ cup, winnerId: k })) }]
+    if (opts.relegated) {
+      // a second division of the same clubs makes the world one with a Liga Secunda, so a bottom finish is relegation
+      w.divisions.push({ clubIds: [...w.divisions[0].clubIds] })
+      w.seasonState.divisions.push(structuredClone(w.seasonState.divisions[0]))
+    }
+    return s
+  }
+  const victorum: CupId = { kind: 'continental', cup: 0 }
+  const leagueCup: CupId = { kind: 'league', league: 0 }
+
+  const none = craft({ place: 2, objective: 0, confidence: 100, trophies: [] })
+  const won = craft({ place: 2, objective: 0, confidence: 100, trophies: [victorum] })
+  reviewBoards(none)
+  reviewBoards(won)
+  const dNone = boardOf(none.world, k)!.review!.delta
+  const dWon = boardOf(won.world, k)!.review!.delta
+  assert.equal(dNone, -8, 'a title missed by one place with no trophy costs -8')
+  assert.equal(dWon, 42, 'the Calix Victorum adds 50')
+  assert.equal(dWon - dNone, 50, 'the first continental cup adds 50')
+  assert.deepEqual(boardOf(won.world, k)!.review!.trophies, [victorum])
+  assert.equal(boardOf(none.world, k)!.review!.trophies, undefined, 'no trophies key when none won')
+  assert.deepEqual(trophiesOf(won.world, k), [victorum])
+  assert.deepEqual(trophiesOf(none.world, k), [])
+
+  // a continental cup winner at confidence 0 is never sacked
+  const safe = craft({ place: 2, objective: 0, confidence: 0, trophies: [victorum] })
+  const safeEvents = reviewBoards(safe)
+  assert.equal(safeEvents.some((e) => e.type === 'manager-sacked' && e.clubId === k), false, 'a continental cup winner is not sacked')
+  assert.equal((safe.world.history.sackings ?? []).some((r) => r.clubId === k), false)
+  assert.equal(boardOf(safe.world, k)!.review?.confidence, 42)
+
+  // relegated: the continental cup does not make him safe, and he is judged as before
+  const down = craft({ place: 20, objective: 2, confidence: 0, trophies: [victorum], relegated: true })
+  assert.equal(hasSecunda(down.world), true)
+  const downEvents = reviewBoards(down)
+  assert.equal(boardOf(down.world, k)!.review?.delta, 0, 'a miss of 2 costs 50 and the Calix Victorum adds 50')
+  assert.ok(downEvents.some((e) => e.type === 'manager-sacked' && e.clubId === k), 'a relegated continental cup winner is judged as before')
+  assert.ok((down.world.history.sackings ?? []).find((r) => r.clubId === k)?.reasons.some((r) => r.kind === 'relegated'), 'the sacking names relegation')
+
+  // the league cup adds 15 and does not make him safe
+  const cup = craft({ place: 2, objective: 0, confidence: 0, trophies: [leagueCup] })
+  const cupEvents = reviewBoards(cup)
+  assert.equal(boardOf(cup.world, k)!.review?.delta, 7, 'the league cup adds 15 to the title miss')
+  assert.equal(boardOf(cup.world, k)!.review!.delta - dNone, 15)
+  assert.ok(cupEvents.some((e) => e.type === 'manager-sacked' && e.clubId === k), 'the league cup does not make him safe')
+}
+
+export const boardRows = { brd001, brd002, brd003, brd004, brd005, brd006, brd007, brd008, brd009, brd010, brd011, brd012, brd013, brd014, brd015, brd016, brd017, brd018, brd019, brd020, brd022, brd023, brd024, brd025, brd026, brd027, brd028, brd029, brd030, brd031, brd032, brd033, brd034, brd035, brd036, brd037, brd038, brd039 }

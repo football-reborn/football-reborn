@@ -1,5 +1,5 @@
 // Competitions (runtime-design §12.1): the bottom tab Competitions holds three sections on one level, Leagues, National cups and
-// International cups. Leagues shows any division of the world behind three panes, Table, Fixtures and Top scorers, under the
+// International cups. Leagues shows any division of the world behind four panes, Table, Fixtures, Top scorers and Honours, under the
 // season's progress; a rail of every division beside the panes at the tablet's landscape width. At the phone one selector in the
 // heading opens a sheet of every league's divisions and every cup; the MatePad in landscape keeps the sections row and the rail.
 // National cups lists each league's own cup, the user's first; International cups Calix Victorum and Calix Bellatorum; each shows
@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNav, type CompetitionOpen } from '../app/screens.ts'
 import { CompetitionSheet, type CompetitionChoice } from '../components/CompetitionSheet.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
-import { cupKey, cupList, sameCup } from '../components/cup-steps.ts'
+import { cupCompetitionOf, cupKey, cupList, sameCup } from '../components/cup-steps.ts'
 import { TabBar } from '../components/TabBar.tsx'
 import { useRail } from '../components/useRail.ts'
 import type { Key } from '../i18n/en.ts'
@@ -23,16 +23,19 @@ import type { CupId } from '../worker/protocol.ts'
 import { cupName, divisionName, leagueName } from '../components/competition-names.ts'
 import { LeagueCups } from './LeagueCups.tsx'
 import { LeagueFixtures } from './LeagueFixtures.tsx'
+import { LeagueHonours } from './LeagueHonours.tsx'
 import { LeagueScorers } from './LeagueScorers.tsx'
 import { SECTIONS, worldDivisions, cupSection, nextCompetition, type Section, type LeagueDivisions } from '../app/competitions.ts'
 import { LeagueTable } from '../components/LeagueTable.tsx'
 
-const PANES = ['table', 'fixtures', 'scorers'] as const
+const PANES = ['table', 'fixtures', 'scorers', 'honours'] as const
 type Pane = (typeof PANES)[number]
-/** a cup's panes: a continental cup's three, a league cup's two (it is knockout from the first round, WM-131). */
+/** a cup's panes: a continental cup's four, a league cup's three (it is knockout from the first round, WM-131). */
 const CUP_PANES: Record<Exclude<Section, 'leagues'>, readonly Pane[]> = {
-  national: ['fixtures', 'scorers'], international: ['table', 'fixtures', 'scorers'],
+  national: ['fixtures', 'scorers', 'honours'], international: ['table', 'fixtures', 'scorers', 'honours'],
 }
+/** the tab row's columns: four tabs in two rows on a phone and one row from sm, three in one row. */
+const tabCols = (n: number) => (n === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')
 /** the history entry the open competition sheet adds, so the system Back closes it. */
 const COMP_SHEET = 'fr-comp-sheet'
 
@@ -65,8 +68,8 @@ export function League({ open }: { open?: CompetitionOpen }) {
   const shown = table?.division === division ? table : null
   const played = shown ? Math.max(0, ...shown.rows.map((r) => r.played)) : 0
   const start = career?.phase.matchday ?? Math.min(MATCHDAYS, Math.max(1, played))
-  // the three panes of the division are read together on opening and on each pick, so a pane shows at once (P6). The Fixtures pane
-  // on screen reads the matchday it shows, so the next one is read here only while another pane is open
+  // the division's table, fixtures and scorers are read together on opening and on each pick, so a pane shows at once (P6). The
+  // Fixtures pane on screen reads the matchday it shows, so the next one is read here only while another pane is open
   const onFixtures = section === 'leagues' && pane === 'fixtures'
   useEffect(() => {
     if (!career) return
@@ -86,8 +89,6 @@ export function League({ open }: { open?: CompetitionOpen }) {
     return pickedCup[s] ?? next ?? list[0] ?? null
   }
   const cup = section === 'leagues' ? null : keptCup(section)
-  const heldCup = useLeague((s) => (cup ? s.cups[cupKey(cup)] ?? null : null))
-  const cupView = cup && heldCup?.view && heldCup.view.kind === 'cup' && cupKey(heldCup.view.cup) === cupKey(cup) ? heldCup.view : null
   const panes = section === 'leagues' ? PANES : CUP_PANES[section]
   const activePane: Pane = section !== 'leagues' && !panes.includes(pane) ? 'fixtures' : pane
   // the cup the section opens on is read at once; the section's other cups once it is on screen (P6)
@@ -117,6 +118,7 @@ export function League({ open }: { open?: CompetitionOpen }) {
   if (!career) return null
   const own = career.division
   const tier = (l: LeagueDivisions, d: number) => l.divisions.indexOf(d)
+  const divisionTitle = league ? divisionName(league.league, tier(league, division)) : ''
   const many = world.length > 1 || (world[0]?.divisions.length ?? 0) > 1
   const pickCup = (c: CupId) => setPickedCup((p) => ({ ...p, [section]: c }))
   const ownCup = (c: CupId) => c.kind === 'league' && c.league === career.league && career.userClubId !== null
@@ -193,10 +195,10 @@ export function League({ open }: { open?: CompetitionOpen }) {
                   type="button" className="comp-select" data-testid="comp-select" data-section={section}
                   aria-haspopup="dialog" aria-expanded={sheet} onClick={openSheet}
                 >
-                  <span className="min-w-0">{league ? divisionName(league.league, tier(league, division)) : ''}</span>
+                  <span className="min-w-0">{divisionTitle}</span>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><polygon points="2,5 12,5 7,11" /></svg>
                 </button>
-              ) : (league ? divisionName(league.league, tier(league, division)) : '')}
+              ) : divisionTitle}
             </h2>
           )}
           {/* the league's count names no cup's progress; the cup's pager names its step and its date */}
@@ -204,7 +206,7 @@ export function League({ open }: { open?: CompetitionOpen }) {
             ? <div className="mb-3" />
             : <p className="t-label m-0 mb-3 mt-1 text-muted" data-testid="league-progress" data-played={played}>{t('league.progress', { played, total: MATCHDAYS })}</p>}
           {section === 'leagues' && (
-            <div role="tablist" className="mb-4 grid grid-cols-3 gap-1" aria-label={t('comp.section.leagues')}>
+            <div role="tablist" className={`mb-4 grid ${tabCols(PANES.length)} gap-1`} aria-label={t('comp.section.leagues')}>
               {PANES.map((p) => (
                 <button
                   key={p} type="button" role="tab" aria-selected={p === pane} data-testid={`tab-league-${p}`}
@@ -213,8 +215,8 @@ export function League({ open }: { open?: CompetitionOpen }) {
               ))}
             </div>
           )}
-          {section !== 'leagues' && cup && cupView && (
-            <div role="tablist" className={`mb-4 grid ${panes.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-1`} aria-label={t(`comp.section.${section}` as Key)}>
+          {section !== 'leagues' && cup && (
+            <div role="tablist" className={`mb-4 grid ${tabCols(panes.length)} gap-1`} aria-label={t(`comp.section.${section}` as Key)}>
               {panes.map((p) => (
                 <button
                   key={p} type="button" role="tab" aria-selected={p === activePane} data-testid={`tab-cup-${p}`}
@@ -226,7 +228,15 @@ export function League({ open }: { open?: CompetitionOpen }) {
           {section === 'leagues' && pane === 'table' && shown && <LeagueTable rows={shown.rows} division={division} />}
           {section === 'leagues' && pane === 'fixtures' && <LeagueFixtures start={start} division={division} />}
           {section === 'leagues' && pane === 'scorers' && <LeagueScorers division={division} />}
-          {section !== 'leagues' && cup && <LeagueCups key={cupKey(cup)} cup={cup} pane={activePane} />}
+          {section === 'leagues' && pane === 'honours' && (
+            <LeagueHonours key={division} competition={division} title={divisionTitle} />
+          )}
+          {section !== 'leagues' && cup && activePane === 'honours' && (
+            <LeagueHonours key={cupKey(cup)} competition={cupCompetitionOf(cup)} title={cupName(cup)} />
+          )}
+          {section !== 'leagues' && cup && activePane !== 'honours' && (
+            <LeagueCups key={cupKey(cup)} cup={cup} pane={activePane} />
+          )}
         </div>
       </div>
       {sheet && (

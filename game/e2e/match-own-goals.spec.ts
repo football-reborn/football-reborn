@@ -17,8 +17,8 @@ import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The matches (seed:club index:matchday) of the match scan's sample (scan-N, club N − 1) that hold an own goal: in open play
- *  (scan-1, scan-4), with a header (scan-11), from a corner (scan-5), from a long ball (scan-2) and two in one match (scan-16). */
-const SEEDS = 'scan-1:0:2,scan-4:3:4,scan-11:10:9,scan-5:4:5,scan-2:1:4,scan-16:15:10'
+ *  (scan-1, scan-17, scan-18, scan-10), with a header (scan-14) and from a corner (scan-8). */
+const SEEDS = 'scan-1:0:3,scan-17:16:1,scan-18:17:1,scan-10:9:2,scan-14:13:1,scan-8:7:6'
 /** Matches whose goals from play are made own goals of the marker, each with one scored one on one with the keeper: round him (scan-13,
  *  scan-18) or with a shot (scan-12, scan-9). */
 const MADE = 'scan-13:12:4,scan-18:17:2,scan-12:11:5,scan-9:8:7'

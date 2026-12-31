@@ -204,7 +204,7 @@ function packKit(kit: unknown): Doc | undefined {
   }
 }
 
-/** The role of a position's line, wingers forwards: the fallback of a role off the list. */
+/** The role of a position's line, wingers forwards; the file's role counts only when the position is off the list. */
 function roleOfLine(position: string): string {
   if (position === 'GK') return 'P'
   if (position.endsWith('DF')) return 'D'
@@ -273,7 +273,7 @@ export function readOpenAlmanac(built: unknown): OpenAlmanacRead {
   for (const [id, p] of peopleIn) {
     if (!isDoc(p.player)) continue
     const known = onList(POSITIONS, p.player.mainPosition) ? p.player.mainPosition : null
-    const role = ROLES[p.player.role] ?? (known ? roleOfLine(known) : 'M')
+    const role = known ? roleOfLine(known) : ROLES[p.player.role] ?? 'M'
     playerOf.set(id, { role, mainPosition: known ?? CENTRAL[role] })
   }
   const heights = new Map<string, number[]>()

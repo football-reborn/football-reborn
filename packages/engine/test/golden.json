@@ -1,35 +1,35 @@
 {
   "golden-1": {
     "createWorld": "4b7b35b869f19b96900a3293bd71a4a9",
-    "matchday1": "adcc438c889cf2652a62dfe202e69a55",
-    "matchday1WithoutPress": "aedfe4d48685af920f56ab555cd6dc48",
-    "lastMatchday": "81e62c96f642293ecc979d477c9e2285",
-    "lastMatchdayWithoutPress": "4d473abb5cc890f747ebe96665919167",
-    "rollover": "ceb87621065fada92137f547a0919cb5",
-    "rolloverWithoutPress": "0962e5e99ca4d3408de41c4da025624a",
-    "season2Day1": "3b64657cf3d7857171252483b7c733ad",
-    "season2Day1WithoutPress": "6db6cba78a0de505afd3ac3b2f74f54f"
+    "matchday1": "5dd37121d99feb4382ef59b1aec805a1",
+    "matchday1WithoutPress": "90580c6807151b854dfca4d16e56f452",
+    "lastMatchday": "4802e2649998175a226a1130745d7eb7",
+    "lastMatchdayWithoutPress": "d1a2b472ac1775aa5d6ef6ea50ae2997",
+    "rollover": "12d5686f1fd4645c508f240ce665ea60",
+    "rolloverWithoutPress": "204202ea1693e2ecab83217c4aadd7dd",
+    "season2Day1": "bcafdeefdd82973f605c7f7473cf3a4d",
+    "season2Day1WithoutPress": "639f2c81198946ec307e95f2332905cb"
   },
   "golden-2": {
     "createWorld": "95d9be64bd4e261f4522819cfb3bdc05",
-    "matchday1": "e060d9ae0072247801b8daa100e40435",
-    "matchday1WithoutPress": "b354fc4684ea1304002a46955a7f9772",
-    "lastMatchday": "0c741501cac7e11258fec76068bcae1f",
-    "lastMatchdayWithoutPress": "89ce1bc7bf5c4dfee60bb604acb909da",
-    "rollover": "f5955d23620b3891df9aea03f6373d2c",
-    "rolloverWithoutPress": "5c13779b6046f7d58afb8573f5d8b50f",
-    "season2Day1": "510bfbe12b391d6c9bbb8e2f73870e83",
-    "season2Day1WithoutPress": "6181d7a9fcc8ee1f63724c211b6be7e5"
+    "matchday1": "c168b3595f6a6686141f533e2b5f69bb",
+    "matchday1WithoutPress": "85a4b1eb562885e38d2cba4cc7b4b73b",
+    "lastMatchday": "a960dd766fce0ef6b68cd4ba29a7d7d2",
+    "lastMatchdayWithoutPress": "b8ae19094dcd7c60dd3b3e772fb5dd4d",
+    "rollover": "d42d280d313d5883273cf4b5a24679b9",
+    "rolloverWithoutPress": "2050af0a3bddbe9c070cca4b8515d6bf",
+    "season2Day1": "457d652a33359998b9108caff55b1154",
+    "season2Day1WithoutPress": "4bf50db77c7dd8450cd6840ea9fc406e"
   },
   "golden-3": {
     "createWorld": "df33fbb9b965208a7c034166a548577f",
-    "matchday1": "b134a33fd866d09d4d6b5975a8568872",
-    "matchday1WithoutPress": "d9b534a68f1b74cf38dd10301e7d7fcc",
-    "lastMatchday": "8e6b26734031bc9a86ed13d77f748899",
-    "lastMatchdayWithoutPress": "c35b24f27644b628d6cc26c14f04679c",
-    "rollover": "8a0f16d66dc2385c7db0b528a030d18e",
-    "rolloverWithoutPress": "f3ec331b0b3e6150d4bc431946ca7bc5",
-    "season2Day1": "fbedf5f4451a9e14fc8791d4bf4ffc6a",
-    "season2Day1WithoutPress": "6a6d27d95030ff0b925532dabb3b3dd7"
+    "matchday1": "5d6a2bc5d92a1dc42a806f1662881ae1",
+    "matchday1WithoutPress": "301edaf0419773d9a3314f7af85a37d3",
+    "lastMatchday": "ed029a2e443b25ec7fddb03b9f6b5dad",
+    "lastMatchdayWithoutPress": "f8a44c4466ac4e36b1145ca3e178681e",
+    "rollover": "ab8011b8939b14dcb56b7fdce9e76461",
+    "rolloverWithoutPress": "ae09e06414436ab932b7cd37e2a57856",
+    "season2Day1": "91301483ebea479959d5c4a3b7523c84",
+    "season2Day1WithoutPress": "a2afc8f7b77e514f1f70e533d30caa9c"
   }
 }

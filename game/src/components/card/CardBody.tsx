@@ -40,14 +40,16 @@ function PendingMark({ pending }: { pending: NonNullable<CloneCardView['pending'
   )
 }
 
-/** a deal waiting for a free place (either side) or for the user's replacement: the buyer, the role and the end that closes it. */
+/** a deal waiting for the money or a free place (either side) or for the user's replacement: the buyer, the role and the end that closes it. */
 function WaitsMark({ cloneId }: { cloneId: number }) {
   const clubName = useClubName()
-  const n = useNews((s) => s.view?.negotiations.find((x) => x.cloneId === cloneId && x.waits && (x.waits.place || x.side === 'seller')) ?? null)
+  const n = useNews((s) => s.view?.negotiations.find((x) => x.cloneId === cloneId && x.waits && (x.waits.money || x.waits.place || x.side === 'seller')) ?? null)
   if (!n?.waits) return null
   const club = clubName(n.buyerId)
   const until = waitsParams(n.waits).until
-  const text = n.waits.place
+  const text = n.waits.money
+    ? n.side === 'seller' ? t('market.status.waits-money-theirs', { club }) : t('market.status.waits-money')
+    : n.waits.place
     ? n.side === 'seller'
       ? t('card.waits-place-theirs', { club, until })
       : t('card.waits-place', { until })

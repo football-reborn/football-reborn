@@ -75,6 +75,19 @@ test('a player\'s role, positions, foot, stars, ratings, prose and palmarès', (
   assert.equal(pack.players.find((x: Json) => x.id === ids.people.get('orrin-tavelb-1961'))!.noHonours, true)
 })
 
+test('a player\'s role is the line of his main position; a position off the list keeps the file\'s role', () => {
+  const built = builtFixture()
+  const player = (id: string) => built.people[id].player
+  Object.assign(player('orrin-tavelc-1962'), { role: 'defender', mainPosition: 'CDM' })
+  Object.assign(player('orrin-taveld-1963'), { role: 'forward', mainPosition: 'CAM' })
+  Object.assign(player('orrin-tavele-1964'), { role: 'defender', mainPosition: 'LWB' })
+  const { pack, ids } = read(built)
+  const readPlayer = (id: string) => pack.players.find((p: Json) => p.id === ids.people.get(id))!
+  assert.deepEqual([readPlayer('orrin-tavelc-1962').role, readPlayer('orrin-tavelc-1962').mainPosition], ['M', 'CDM'])
+  assert.deepEqual([readPlayer('orrin-taveld-1963').role, readPlayer('orrin-taveld-1963').mainPosition], ['M', 'CAM'])
+  assert.deepEqual([readPlayer('orrin-tavele-1964').role, readPlayer('orrin-tavele-1964').mainPosition], ['D', 'CDF'])
+})
+
 test('a coach\'s stars, spells, formations and characteristics, and the trophies with their winners', () => {
   const { pack, ids } = read(builtFixture())
   const legend = ids.people.get('orrin-tavela-1960')

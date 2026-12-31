@@ -9,7 +9,7 @@ import {
 } from './ai/market.ts'
 import { clonesOfClub, clubIdsOf } from './club-index.ts'
 import { managersOf } from './coach.ts'
-import { WM34, WM39, WM41, WM91, WM97, WM98, WM99, WM109, WM110, WM253, WM271, WM272, WM273, WM310 } from './constants.ts'
+import { WM34, WM39, WM41, WM91, WM97, WM98, WM99, WM109, WM110, WM253, WM271, WM272, WM273, WM310, WM311 } from './constants.ts'
 import { ambitionZ, demand, newsItem, publishNews, releaseKeepsSquad, saleKeepsSquad } from './contracts.ts'
 import type { Derived } from './derived.ts'
 import type { EngineEvent } from './events.ts'
@@ -79,7 +79,7 @@ export function askingPricesOf(session: Session, day: MarketDay = memoOf(session
   return out
 }
 /** WM-259: whether the engine answers for club `k`: every AI club, and the user's club while the autopilot runs. */
-const engineAnswers = (session: Session, memo: MarketDay, k: ClubId | null): boolean =>
+export const engineAnswers = (session: Session, memo: MarketDay, k: ClubId | null): boolean =>
   memo.isAi(k) || (session.autopilot === true && k !== null && k === session.world.userClubId)
 
 /**
@@ -230,9 +230,22 @@ export function negotiationReplies(world: World, clubId: ClubId): Decision[] {
   // a clone keeps the place of his first negotiation with the club, ended ones included, so all his replies wait in a row
   const place = new Map<CloneId, number>()
   negotiations(world).forEach((n, i) => { if ((n.buyerId === clubId || n.sellerId === clubId) && !place.has(n.cloneId)) place.set(n.cloneId, i) })
-  return negotiations(world).filter((n) => n.status === 'open' && waitsFor(n, clubId) && !(deadline && answersLeft(n, clubId) === 0))
+  return negotiations(world).filter((n) => n.status === 'open' && waitsFor(n, clubId) && n.waiting?.money === undefined && !(deadline && answersLeft(n, clubId) === 0))
     .sort((a, b) => place.get(a.cloneId)! - place.get(b.cloneId)!)
     .map((n) => ({ kind: 'negotiation-reply', negotiationId: n.id }))
+}
+/** WM-311: the user's open purchases waiting for the money, oldest first. */
+export const askGroup = (world: World, user: ClubId): Negotiation[] =>
+  negotiations(world).filter((n) => n.status === 'open' && n.kind === 'purchase' && n.buyerId === user && n.waiting?.money === 'ask')
+/** WM-311: the decisions of the user's purchases waiting for money and of AI buyers asking him to wait. */
+export function purchaseWaitDecisions(world: World, clubId: ClubId): Decision[] {
+  const out: Decision[] = []
+  const group = askGroup(world, clubId)
+  if (group.length) out.push({ kind: 'purchases-over-budget', negotiationIds: group.map((n) => n.id) })
+  for (const n of negotiations(world)) {
+    if (n.status === 'open' && n.kind === 'purchase' && n.sellerId === clubId && n.waiting?.money === 'ask') out.push({ kind: 'wait-request', negotiationId: n.id })
+  }
+  return out
 }
 export const waitsFor = (n: Negotiation, k: ClubId) => (n.turn === 'buyer' && n.buyerId === k) || (n.turn === 'seller' && n.sellerId === k)
 /** WM-91: club `k`'s answers left in negotiation `n` on the deadline day: the buyer's side, or the selling side's. */
@@ -357,6 +370,7 @@ export function answered(session: Session, n: Negotiation, answer: AnswerNews['a
   }
   if (answer === 'ended' && n.end === 'refused' && n.refusal) item.refusal = n.refusal
   if (answer === 'waiting' && n.waiting?.place !== undefined) item.place = true
+  if (answer === 'waiting' && n.waiting?.money !== undefined) item.money = n.waiting.money
   if (joins) {
     item.joins = { window: joins.window, season: joins.season }
     if ((joins as PendingTransfer).nextSeason === true) item.nextSeason = true
@@ -429,7 +443,7 @@ function belowZeroBlocks(world: World, d: Derived, n: Deal, wageK: number | null
   return !restores || (wageK !== null && wageK > demand(world, d, c.id).wageK)
 }
 
-/** WM-90 sell-and-replace: for a seller below 0, the free agent of `role` with the lowest demand in no open negotiation, ties to the lower id. */
+/** WM-90 sell-and-replace: the free agent of `role` in no open negotiation whom seller `k` signs as its sale completes (ai/market.ts). */
 export function replacementFor(world: World, d: Derived, k: ClubId, role: Role): Clone | null {
   const talks = new Set(negotiations(world).filter((n) => n.status === 'open').map((n) => n.cloneId))
   // WM-90, WM-245: a free agent with a pending signing is committed to his buyer
@@ -446,11 +460,46 @@ export function dealCheck(world: World, d: Derived, n: Deal, wageK: number | nul
 }
 /**
  * WM-99: what completion checks again; a failure moves nothing. WM-245: the fee against the budget less the fees committed
- * to the buyer's pending arrivals, which count in its squad.
+ * to the buyer's pending arrivals, which count in its squad. WM-311: available is the budget less committedK except `n`'s own fee.
  */
 export function completionCheck(world: World, n: Deal, feeK: number): DealFail | null {
   if (n.kind === 'purchase' && feeK > world.clubs[n.buyerId].finance.budgetK - committedK(world, n.buyerId, n.id)) return 'insufficient-budget'
   return null
+}
+/** WM-311: the budget of `n`'s buyer less the fees committed to it except `n`'s own. */
+export const availableK = (world: World, n: Pick<Negotiation, 'buyerId' | 'id'>): number =>
+  world.clubs[n.buyerId].finance.budgetK - committedK(world, n.buyerId, n.id)
+/** WM-311: the seller's chance of waiting for the money of `n` on `day`. */
+export function purchaseWaitChance(session: Session, n: Negotiation, day: number, memo: MarketDay = memoOf(session)): number {
+  const { world } = session, c = world.clones[n.cloneId]
+  const p = windowPhase(world)
+  const daysLeft = Math.max(0, p ? lastDay(p) - day : WM34.matchdays - day)
+  const listed = memo.listed(c) ? WM311.listed : 0
+  const rival = negotiations(world).some((x) => x.id !== n.id && x.status === 'open' && x.kind === 'purchase' && x.cloneId === n.cloneId && x.buyerId !== n.buyerId) ? WM311.rival : 0
+  const chance = WM311.base + listed - rival - WM311.perDay * daysLeft
+  return Math.min(WM311.max, Math.max(WM311.min, chance))
+}
+/**
+ * WM-311: the seller is asked to wait for the money of `n` on `day`: yes sets `held`, moving a money `ask` wait to `held`
+ * and closing the rivals; no ends the talks `insufficient-budget`.
+ */
+export function askSeller(session: Session, n: Negotiation, day: number, memo: MarketDay = memoOf(session)): { yes: boolean; events: EngineEvent[] } {
+  const { world } = session
+  const yes = stream(world.seed, 'purchase-wait', world.season, n.id).next() < purchaseWaitChance(session, n, day, memo)
+  if (!yes) return { yes, events: ended(session, n, 'insufficient-budget', day) }
+  n.held = true
+  if (n.waiting?.money !== 'ask') return { yes, events: [] }
+  n.waiting = { ...n.waiting, money: 'held' }
+  n.turn = 'clone'
+  return { yes, events: [updated(n, 'waiting'), ...closeRivals(session, n, day)] }
+}
+/** WM-311: the user as seller answers an AI buyer's wait request: yes holds the deal and closes the rivals, no ends it rejected. */
+export function answerWait(session: Session, n: Negotiation, yes: boolean, day: number): EngineEvent[] {
+  if (!yes) return ended(session, n, 'rejected', day)
+  n.held = true
+  n.waiting = { ...n.waiting!, money: 'held' }
+  n.turn = 'clone'
+  return [updated(n, 'waiting'), ...closeRivals(session, n, day)]
 }
 /**
  * WM-41: whether buyer `n.buyerId` has a free place for `n` now: its eligible clones, pending arrivals and loans out, plus
@@ -863,7 +912,16 @@ export function stepNegotiation(session: Session, n: Negotiation, deadline: bool
   done.add(n.id)
   const st: Step = { session, deadline, day, memo, asking, done }
   if (n.kind === 'loan') return loanStep(st, n)
-  if (belowZeroBlocks(world, derived, n, n.stage === 'terms' ? n.terms!.offerWageK : null)) return ended(session, n, 'budget-negative', day)
+  // WM-311: under the autopilot the step answers a money wait for the user: covered `ask` deals complete, others end, a request is yes
+  if (n.waiting?.money === 'ask' && n.kind === 'purchase' && world.userClubId !== null) {
+    const user = world.userClubId
+    if (n.sellerId === user && engineAnswers(session, memo, user)) return answerWait(session, n, true, day)
+    if (n.buyerId === user && engineAnswers(session, memo, user)) {
+      if ((n.fee?.agreedK ?? 0) <= availableK(world, n)) return complete(st, n, n.waiting.wageK, n.waiting.years, true)
+      return ended(session, n, 'insufficient-budget', day)
+    }
+  }
+  if (n.held !== true && belowZeroBlocks(world, derived, n, n.stage === 'terms' ? n.terms!.offerWageK : null)) return ended(session, n, 'budget-negative', day)
   // WM-259: the autopilot fills what a talk opened by or against a human lacks: the seller's reservation price, the buyer's
   // fee limit at gain 0, and the first wage offer of a fee agreed with no wage offered yet
   if (session.autopilot === true && world.userClubId !== null) {
@@ -980,7 +1038,9 @@ function aiWithdrawals(session: Session, memo: MarketDay, day: number): EngineEv
   const events: EngineEvent[] = []
   for (const n of negotiations(world)) {
     if (n.status !== 'open' || n.waiting || (n.kind !== 'purchase' && n.kind !== 'free-agent') || !memo.isAi(n.buyerId)) continue
-    if (needGone(world, session.derived, memo, n) || feeUncovered(world, n)) events.push(...ended(session, n, 'walked-away', day))
+    // WM-311: a fee agreed for the user's clone stays: completion asks him to wait for the money
+    const asks = n.stage === 'terms' && n.sellerId === world.userClubId && !engineAnswers(session, memo, n.sellerId)
+    if (needGone(world, session.derived, memo, n) || (!asks && feeUncovered(world, n))) events.push(...ended(session, n, 'walked-away', day))
   }
   return events
 }
@@ -1014,7 +1074,7 @@ function needGone(world: World, d: Derived, memo: MarketDay, n: Negotiation): bo
   switch (need.kind) {
     case 'role-minimum': return count(need.role) >= WM41.roleMin[need.role]
     case 'squad-minimum': return count(null) >= WM41.min
-    case 'replacement': return !negotiations(world).some((x) => x.status === 'open' && x.waiting && x.waiting.place === undefined && x.sellerId === k && roleOf(x.cloneId) === need.role)
+    case 'replacement': return !negotiations(world).some((x) => x.status === 'open' && x.waiting && x.waiting.place === undefined && x.waiting.money === undefined && x.sellerId === k && roleOf(x.cloneId) === need.role)
     case 'upgrade': return !(memo.lineup(k)?.starters.includes(need.starterId) ?? false)
     case 'bench': {
       const older = negotiations(world).filter((x) => x.status === 'open' && x.buyerId === k && x.hidden.need?.kind === 'bench' && x.id < n.id).map((x) => x.cloneId)
@@ -1029,13 +1089,17 @@ function needGone(world: World, d: Derived, memo: MarketDay, n: Negotiation): bo
 /**
  * WM-41: after a place of a buyer's squad is freed (a release, a sale, or any move of the day), the deals waiting for a
  * free place complete in the order of their places, oldest first; a deal still without a free place stays waiting.
+ * WM-311: then money waits settle: the held deals, oldest id first, each completing when covered, then the user's `ask`
+ * group, all completing when the sum of its fees is within available; under the autopilot the covered `ask` deals complete
+ * oldest first and the others end `insufficient-budget`.
  */
 export function settlePlaces(session: Session, day: number, known?: MarketDay): EngineEvent[] {
   const { world } = session
   const waiting = negotiations(world)
     .filter((n) => n.status === 'open' && n.waiting?.place !== undefined)
     .sort((a, b) => a.waiting!.place! - b.waiting!.place! || a.id - b.id)
-  if (waiting.length === 0) return []
+  const moneyWaits = negotiations(world).some((n) => n.status === 'open' && n.waiting?.money !== undefined)
+  if (waiting.length === 0 && !moneyWaits) return []
   const memo = known ?? memoOf(session)
   const st: Step = { session, deadline: false, day, memo, asking: askingPricesOf(session, memo), done: new Set() }
   const events: EngineEvent[] = []
@@ -1044,8 +1108,48 @@ export function settlePlaces(session: Session, day: number, known?: MarketDay): 
     if (n.kind === 'loan') events.push(...completeLoan(st, n, n.waiting.share ?? n.loan!.offer))
     else events.push(...complete(st, n, n.waiting.wageK, n.waiting.years))
   }
+  events.push(...settleMoney(session, day, memo, st))
   return events
 }
+/** WM-311: the money waits of settlePlaces: held deals oldest id first, then the user's `ask` group. */
+function settleMoney(session: Session, day: number, memo: MarketDay, st: Step): EngineEvent[] {
+  const { world } = session, user = world.userClubId, events: EngineEvent[] = []
+  const engineUser = user !== null && engineAnswers(session, memo, user)
+  // under the autopilot the user's manager answers an AI buyer's wait request yes
+  if (engineUser) {
+    for (const n of negotiations(world)) {
+      if (n.status === 'open' && n.kind === 'purchase' && n.sellerId === user && n.waiting?.money === 'ask') events.push(...answerWait(session, n, true, day))
+    }
+  }
+  const held = negotiations(world)
+    .filter((n) => n.status === 'open' && n.waiting?.money === 'held')
+    .sort((a, b) => a.id - b.id)
+  for (const n of held) {
+    if (n.status !== 'open' || n.waiting?.money !== 'held') continue
+    if ((n.fee?.agreedK ?? 0) <= availableK(world, n)) events.push(...complete(st, n, n.waiting.wageK, n.waiting.years, true))
+  }
+  if (user === null) return events
+  const group = askGroup(world, user)
+  if (group.length === 0) return events
+  if (engineUser) {
+    for (const n of group) {
+      if (n.status !== 'open' || n.waiting?.money !== 'ask') continue
+      if ((n.fee?.agreedK ?? 0) <= availableK(world, n)) events.push(...complete(st, n, n.waiting.wageK, n.waiting.years, true))
+      else events.push(...ended(session, n, 'insufficient-budget', day))
+    }
+    return events
+  }
+  const sum = group.reduce((t, n) => t + (n.fee?.agreedK ?? 0), 0)
+  if (sum > world.clubs[user].finance.budgetK - committedK(world, user)) return events
+  for (const n of group) {
+    if (n.status !== 'open' || n.waiting?.money !== 'ask') continue
+    events.push(...complete(st, n, n.waiting.wageK, n.waiting.years, true))
+  }
+  return events
+}
+/** WM-41, WM-311: why an open deal still open at the end of talks closes. */
+const endOfTalks = (n: Negotiation): NegotiationEnd =>
+  n.waiting?.money !== undefined ? 'insufficient-budget' : n.waiting?.place !== undefined ? 'squad-full' : n.waiting ? 'no-replacement' : 'deadline'
 
 /**
  * WM-91 for the advance from window day d. Before the deadline day: (0) the AI clubs' withdrawals (aiWithdrawals); (a) on day 1 every AI club's renewals, ascending id
@@ -1081,7 +1185,7 @@ export function windowDay(session: Session): EngineEvent[] {
         events.push(...negotiationRounds(session, memo, true, p.day, (n) => user !== null && (n.buyerId === user || n.sellerId === user), asking))
       }
       events.push(...settlePlaces(session, p.day))
-      for (const n of negotiations(world)) if (n.status === 'open') events.push(...ended(session, n, n.waiting?.place !== undefined ? 'squad-full' : n.waiting ? 'no-replacement' : 'deadline', p.day))
+      for (const n of negotiations(world)) if (n.status === 'open') events.push(...ended(session, n, endOfTalks(n), p.day))
     })
     const memo = memoOf(session)
     for (const c of Object.values(world.clones)) {
@@ -1227,7 +1331,7 @@ function talksOfMatchday(session: Session, day: number, last: boolean): EngineEv
   }
   if (!last) events.push(...matchdayOpenings(session, day, memo))
   events.push(...settlePlaces(session, day, memo))
-  if (last) for (const n of negotiations(world)) if (n.status === 'open') events.push(...ended(session, n, n.waiting?.place !== undefined ? 'squad-full' : n.waiting ? 'no-replacement' : 'deadline', day))
+  if (last) for (const n of negotiations(world)) if (n.status === 'open') events.push(...ended(session, n, endOfTalks(n), day))
   const out = events.filter(usersOwn(world))
   if (last || world.market?.negotiations.length === 0) delete world.market
   return out
@@ -1255,7 +1359,7 @@ function matchdayOpenings(session: Session, m: number, memo: MarketDay): EngineE
   let users = user !== null && userBidsOpen(world.seed, world.season, m) && !negotiations(world).some(userBid)
   // WM-92, WM-270: a clone on loan is his owner's, so a bid for the user's loanee obeys the same draw and limit
   const opts: OpenOptions = { matchday: true, skip: (x) => !users && user !== null && ownerOf(x) === user }
-  const selling = new Set(negotiations(world).filter((n) => n.status === 'open' && n.kind === 'purchase' && n.waiting && n.waiting.place === undefined).map((n) => n.sellerId))
+  const selling = new Set(negotiations(world).filter((n) => n.status === 'open' && n.kind === 'purchase' && n.waiting && n.waiting.place === undefined && n.waiting.money === undefined).map((n) => n.sellerId))
   // each club's last purchase or free-agent talks opened on a matchday; the closed ones stay in the market until the window opens
   const lastTalks = new Map<ClubId, Negotiation>()
   for (const n of negotiations(world)) if ((n.kind === 'purchase' || n.kind === 'free-agent') && n.openedOnMatchday === true) lastTalks.set(n.buyerId, n)

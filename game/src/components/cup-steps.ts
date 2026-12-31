@@ -17,6 +17,10 @@ export const cupKey = (cup: CupId): string => (cup.kind === 'league' ? `league-$
 
 export const sameCup = (a: CupId, b: CupId): boolean => cupKey(a) === cupKey(b)
 
+/** The competition number of a cup: its league's cup (the first cup competition is 8), or one of the two continental cups (12, 13). */
+export const cupCompetitionOf = (cup: CupId): number =>
+  cup.kind === 'league' ? 8 + cup.league : 12 + cup.cup
+
 /** A cup's steps in calendar order; a continental cup's six group dates are one step, dated by its first. The final takes its stored round's date when there is one. */
 export function cupSteps(cup: CupId, rounds: CupView['rounds'] = []): CupStep[] {
   const stored = rounds.find((r) => r.ties.some((t) => t.neutral))?.date

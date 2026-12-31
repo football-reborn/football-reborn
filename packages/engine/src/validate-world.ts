@@ -271,7 +271,7 @@ const sackReason = tagged<SackReason, 'kind'>('kind', {
 })
 const boardObjectives = obj<BoardObjectives>({ season: nat, league: objectiveLevel, cup: nullable(cupObjective), strength: int })
 const boardTerms = obj<BoardTerms>({ results: int, place: int, fans: int, money: int })
-const boardReview = obj<BoardReview>({ season: nat, reached: levelReached, delta: int, objective: opt(objectiveLevel), confidence: opt(byte) })
+const boardReview = obj<BoardReview>({ season: nat, reached: levelReached, delta: int, objective: opt(objectiveLevel), confidence: opt(byte), trophies: opt(arr(cupId)) })
 const boardCheck = obj<Board>({
   objectives: boardObjectives, confidence: byte, base: byte, form: int, terms: boardTerms, matches: nat,
   worried: opt(nat), review: opt(boardReview), finishes: opt(arr(pos, 3)),
@@ -290,11 +290,17 @@ const history = obj<History>({
     cups: opt(arr(obj<NonNullable<SeasonRecord['cups']>[number]>({ cup: cupId, winnerId: nat }))),
     champions: opt(ids),
     finances: arr(obj<SeasonRecord['finances'][number]>({ clubId: nat, ledger, budgetK: int, popularity: nat })),
+    tables: opt(arr(arr(tuple(nat, nat, int, nat)))),
+    scorers: opt(arr(obj<NonNullable<SeasonRecord['scorers']>[number]>({
+      competition: nat, goals: nat,
+      best: arr(obj<NonNullable<SeasonRecord['scorers']>[number]['best'][number]>({ cloneId: nat, clubId: nullable(nat) })),
+    }))),
   })),
   lastRollover: nullable(obj<NonNullable<History['lastRollover']>>({ season: pos, retired: arr(retiredClone) })),
   retired: rec(cloneRecord),
   retiredCoaches: arr(coachRecord),
   sackings: opt(arr(sackingRecord)),
+  cupGoals: opt(rec(rec(nat))),
 })
 
 const coachClone = obj<CoachClone>({
@@ -324,7 +330,7 @@ const negotiation = obj<Negotiation>({
     reservationK: nullable(num), reservationWageK: nullable(num), limitK: nullable(num), need: nullable(marketNeed), score: opt(num), leastPct: opt(num), notForSale: opt(yes), floorK: opt(num),
   }),
   refusal: opt(refusal), endedDay: opt(nat), deadlineAnswers: opt(obj<NonNullable<Negotiation['deadlineAnswers']>>({ buyer: nat, other: nat })),
-  openedOnMatchday: opt(yes), waiting: opt(obj<NonNullable<Negotiation['waiting']>>({ wageK: nnum, years: nat, place: opt(pos), share: opt(loanShare) })),
+  openedOnMatchday: opt(yes), held: opt(yes), waiting: opt(obj<NonNullable<Negotiation['waiting']>>({ wageK: nnum, years: nat, place: opt(pos), share: opt(loanShare), money: opt(oneOf('ask', 'held')) })),
 })
 const pendingWindow = obj<PendingWindow>({ window: oneOf('winter', 'summer'), season: int })
 const transferNews = obj<TransferNews>({
@@ -343,7 +349,7 @@ const transferMove: Check = (v, p, r) => {
 const answerNews = obj<AnswerNews>({
   season: int, page: str, negotiationId: pos, kind: oneOf('purchase', 'free-agent', 'pre-contract', 'loan'), cloneId: nat, sellerId: nullable(nat),
   answer: oneOf('fee-agreed', 'waiting', 'completed', 'ended'), end: nullable(negotiationEnd), refusal: opt(refusal), feeK: nnum,
-  joins: opt(pendingWindow), share: opt(loanShare), place: opt(yes), nextSeason: opt(yes),
+  joins: opt(pendingWindow), share: opt(loanShare), place: opt(yes), money: opt(oneOf('ask', 'held')), nextSeason: opt(yes),
 })
 const pendingTransfer = obj<PendingTransfer>({
   window: oneOf('winter', 'summer'), season: int, cloneId: nat, buyerId: nat, sellerId: nullable(nat), feeK: nnum, wageK: nnum, years: nat,
@@ -688,12 +694,13 @@ function rules(w: WorldJson, r: Report): void {
       r.add('negotiation', `${path}.cloneId`, `a ${n.kind} of clone ${n.cloneId}, which is at club ${c.clubId}`)
     }
     // WM-271: a loan holds its loan state, no fee and no terms, and turns between the buyer and the seller; WM-41: one
-    // agreed that waits for a place in the borrower's squad is on the clone's turn
+    // agreed that waits for a place in the borrower's squad is on the clone's turn; WM-311: an AI buyer's request to wait for
+    // the money is on the seller's turn
     if (n.kind === 'loan') {
       if (!n.loan || n.fee !== null || n.terms !== null || (n.turn === 'clone' && n.waiting?.place === undefined)) {
         r.add('negotiation', `${path}.loan`, `a loan with ${n.loan ? '' : 'no loan state, '}fee ${n.fee}, terms ${n.terms}, turn ${n.turn}`)
       }
-    } else if (n.stage === 'fee' ? !n.fee || n.turn === 'clone' : !n.terms || n.turn === 'seller') r.add('negotiation', `${path}.turn`, `turn ${n.turn} in the ${n.stage} stage`)
+    } else if (n.stage === 'fee' ? !n.fee || n.turn === 'clone' : !n.terms || (n.turn === 'seller' && n.waiting?.money !== 'ask')) r.add('negotiation', `${path}.turn`, `turn ${n.turn} in the ${n.stage} stage`)
     const pair = `${n.buyerId}:${n.cloneId}`
     if (openPairs.has(pair)) r.add('negotiation', path, `club ${n.buyerId} has two open negotiations for clone ${n.cloneId}`)
     openPairs.add(pair)

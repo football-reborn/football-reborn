@@ -1,13 +1,14 @@
 // UI-253, WM-41, WM-99: a purchase that would leave the seller below the squad minimum waits until it signs a replacement. A career
 // on seed e2e-1 on an Android phone (360×780, DPR 3): the user buys a listed clone whose club is at its squad minimum for his role;
-// the fee and the terms are agreed as usual, the deal waits for the seller's replacement, and it completes the day after the
-// replacement joined. The day and the clone come from playing the same career in the engine (waiting-sale.ts).
+// the fee and the terms are agreed as usual, the deal waits for the seller's replacement, and it completes once the replacement
+// joined. An AI seller signs the best free agent of the role at once, so the test starts from a prepared save with no
+// free agent of the role (waiting-sale.ts), which also finds the day, the clone and how many days the wait lasts.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { formatDate, summerDayDate } from '../src/i18n/t.ts'
 import { WINDOW_DAYS, WM41 } from '../src/worker/protocol.ts'
-import { answerDecisions, closeFilters, fillFee, homeAfter, nextWindowDay, openEnded, openFilters, openOwnSquad, toTransfer, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, fillFee, homeAfter, nextWindowDay, openEnded, openFilters, openOwnSquad, resumeSave, toHome, toTransfer } from './flow.ts'
 import { shots } from './shots.ts'
 import { userWaitingSale, waitingSale, type UserWaitingSale, type WaitingSale } from './waiting-sale.ts'
 import { newChosenContext } from './context.ts'
@@ -43,12 +44,12 @@ test.describe('a purchase at the seller\'s squad minimum on an Android phone at 
   let p: Page
   let sale: WaitingSale
   test.beforeAll(async ({ browser }) => {
-    // the replay tries up to four purchases a day, each over three days, until the day one waits and completes (day 18)
+    // the replay tries up to four purchases a day until the day one waits and completes within 10 days
     test.setTimeout(600_000)
-    sale = waitingSale(SEED)
+    sale = await waitingSale(SEED)
     const context = await newChosenContext(browser, { ...ANDROID, baseURL: process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
     p = await context.newPage()
-    await toHome(p, seed)
+    await resumeSave(p, sale.saved)
   })
   test.afterAll(async () => { await p.context().close() })
 
@@ -119,8 +120,8 @@ test.describe('a purchase at the seller\'s squad minimum on an Android phone at 
     for (const key of ['input-terms-wage', 'btn-terms-walk-away', 'btn-terms-counter', 'btn-terms-accept']) await expect(p.getByTestId(key)).toHaveCount(0)
     await p.getByTestId('btn-terms-back').tap()
     await expect(p.getByTestId('terms-sheet')).toHaveCount(0)
-    // the day after, the seller's replacement has joined: the deal completes and the clone is the user's
-    await nextDay(p)
+    // after the wait, the seller's replacement has joined: the deal completes and the clone is the user's
+    for (let d = 0; d < sale.waitDays; d++) await nextDay(p)
     await toNegotiations(p)
     await openEnded(p)
     const ended = p.locator(`[data-testid="negotiation-ended"][data-negotiation="${id}"]`)

@@ -5,7 +5,7 @@
 import { ageOf } from './ageing.ts'
 import { clubIdsOf } from './club-index.ts'
 import { WM39 } from './constants.ts'
-import { cupCompetition, cupWinner } from './cups.ts'
+import { cupCompetition, cupScorers, cupWinner } from './cups.ts'
 import { userDivision } from './fixtures.ts'
 import type { CloneId, ClubId, Season } from './ids.ts'
 import { scorers, standings } from './standings.ts'
@@ -15,27 +15,53 @@ import type { Clone, CloneName, CloneRecord, CoachClone, CoachRecord, ClubSeason
 
 /**
  * The record of the season in play: the final table and top scorers of the user's division, the Liga Prima of the user's
- * league without a club (WM-135), the user's club or null, each division's champion, each cup's winner (WM-131), and every club's ledger, budget and popularity as they stand. It is not stored here.
+ * league without a club (WM-135), the user's club or null, each division's champion, each cup's winner (WM-131), every
+ * division's final table and each division's and cup's top scorers, and every club's ledger, budget and popularity as
+ * they stand. It is not stored here.
  */
 export function recordSeason(session: Session): SeasonRecord {
   const { world } = session
   const division = userDivision(world)
+  const tables = world.divisions.map((_, d) => standings(world, Infinity, d))
   const goals = scorers(world, division)
   const best = goals.length ? goals[0].goals : 0
+  const topOf = (list: { cloneId: CloneId; goals: number }[], competition: Competition) => {
+    const top = list[0]?.goals ?? 0
+    return top > 0
+      ? [{ competition, goals: top, best: list.filter((g) => g.goals === top).map((g) => ({ cloneId: g.cloneId, clubId: world.clones[g.cloneId]?.clubId ?? null })) }]
+      : []
+  }
   return {
     season: world.season,
-    table: standings(world, Infinity, division).map((r) => ({ clubId: r.clubId, points: r.points, goalDifference: r.goalsFor - r.goalsAgainst, goalsFor: r.goalsFor })),
+    table: tables[division].map((r) => ({ clubId: r.clubId, points: r.points, goalDifference: r.goalsFor - r.goalsAgainst, goalsFor: r.goalsFor })),
     topScorers: goals.filter((g) => best > 0 && g.goals === best).map((g) => {
       const clone = world.clones[g.cloneId]
       return { cloneId: g.cloneId, dnaId: clone.dnaId, clubId: clone.clubId, goals: g.goals }
     }),
     userClubId: world.userClubId,
-    champions: world.divisions.map((_, d) => standings(world, Infinity, d)[0].clubId),
+    champions: tables.map((t) => t[0].clubId),
     finances: clubIdsOf(world).map((clubId) => {
       const { finance, popularity } = world.clubs[clubId]
       return { clubId, ledger: { ...finance.season }, budgetK: finance.budgetK, popularity }
     }),
+    tables: tables.map((t) => t.map((r): [ClubId, number, number, number] => [r.clubId, r.points, r.goalsFor - r.goalsAgainst, r.goalsFor])),
+    scorers: [
+      ...world.divisions.flatMap((_, d) => topOf(scorers(world, d), d)),
+      ...(world.seasonState.cups ?? []).flatMap((st) => topOf(cupScorers(st), cupCompetition(st.cup))),
+    ],
     ...(world.seasonState.cups ? { cups: world.seasonState.cups.flatMap((st) => { const w = cupWinner(st); return w === null ? [] : [{ cup: st.cup, winnerId: w }] }) } : {}),
+  }
+}
+
+/** Adds the goals each clone scored in each cup of the season in play to the career's cup totals. */
+export function addCupGoals(world: World): void {
+  const cups = world.seasonState.cups
+  if (!cups?.length) return
+  const byCup = (world.history.cupGoals ??= {})
+  for (const st of cups) {
+    const competition = cupCompetition(st.cup)
+    const totals = (byCup[competition] ??= {})
+    for (const { cloneId, goals } of cupScorers(st)) totals[cloneId] = (totals[cloneId] ?? 0) + goals
   }
 }
 

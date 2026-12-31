@@ -90,6 +90,8 @@ export function answer(d: Decision): CommandBody {
     case 'choose-coach': throw new Error('the fixture cannot answer choose-coach without the world')
     case 'squad-short': return { type: 'auto-sign-emergency' }
     case 'sale-order': return { type: 'choose-forced-sale', cloneId: d.cloneIds[0] }   // WM-241
+    case 'purchases-over-budget': return { type: 'settle-purchases', buy: [], wait: d.negotiationIds }
+    case 'wait-request': return { type: 'answer-wait', negotiationId: d.negotiationId, yes: true }
   }
 }
 

@@ -7,7 +7,7 @@ import { payFee } from '../finance.ts'
 import type { CloneId, ClubId } from '../ids.ts'
 import { reportTalks } from '../manager-report.ts'
 import {
-  answered, closeRivals, completionCheck, ended, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
+  answered, availableK, closeRivals, completionCheck, ended, engineAnswers, memoOf, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
   type Step,
 } from '../negotiation.ts'
 import { dueAt, joinsWindow, moves, pendingOf, pendingTransfers } from '../pending.ts'
@@ -27,21 +27,45 @@ import type { Clone, Negotiation, PendingTransfer, PendingWindow, Session, Trans
  * season, wherever it is agreed, moving in next season's summer window. WM-245: a free-agent signing agreed on a
  * matchday is a pending signing instead.
  */
-export function completeDeal(session: Session, n: Negotiation, wageK: number, years: number, day: number): EngineEvent[] {
+export function completeDeal(session: Session, n: Negotiation, wageK: number, years: number, day: number, explicit = false): EngineEvent[] {
   const { world, derived } = session
   const c = world.clones[n.cloneId], buyer = n.buyerId, feeK = n.fee?.agreedK ?? 0
+  // WM-311: the user's purchases and AI purchases of his clones over the money wait instead of ending insufficient-budget
+  const user = world.userClubId
+  const userBuy = n.kind === 'purchase' && user !== null && buyer === user && !engineAnswers(session, memoOf(session), user)
+  const aiBuysUser = n.kind === 'purchase' && user !== null && n.sellerId === user && !engineAnswers(session, memoOf(session), user)
+  // WM-311: a held deal waits for the money under the autopilot too, skipping the insufficient-budget check
+  const heldUser = n.kind === 'purchase' && n.held === true && user !== null && (buyer === user || n.sellerId === user)
+  if (userBuy || aiBuysUser || heldUser) {
+    const available = availableK(world, n)
+    const over = feeK > available
+    if (n.held === true) {
+      if (over) {
+        if (n.waiting?.money === 'held') return []
+        n.waiting = { wageK, years, money: 'held' }
+        n.turn = 'clone'
+        return [updated(n, 'waiting'), ...closeRivals(session, n, day)]
+      }
+      if (n.waiting?.money !== undefined) delete n.waiting
+    } else if (over || (userBuy && !explicit && groupOver(world, n, feeK, available))) {
+      if (n.waiting?.money === 'ask') return []
+      n.waiting = { wageK, years, money: 'ask' }
+      n.turn = userBuy ? 'buyer' : 'seller'
+      return [updated(n, 'waiting')]
+    } else if (n.waiting?.money !== undefined) delete n.waiting
+  }
   const fail = completionCheck(world, n, feeK)
   if (fail) return ended(session, n, fail, day)
   // WM-41: an agreed deal at a full buyer's squad waits for a free place, in the order of the buyer's queue
   if (n.kind !== 'renewal' && !placeFree(world, n)) {
     if (n.waiting?.place !== undefined) return []
-    const wasWaiting = n.waiting !== undefined
+    const wasWaiting = n.waiting !== undefined && n.waiting.money === undefined
     n.waiting = { wageK, years, place: nextPlace(world, buyer) }
     n.turn = 'clone'
     return wasWaiting ? [updated(n, 'waiting')] : [updated(n, 'waiting'), ...closeRivals(session, n, day)]
   }
   if (mustWait(world, derived, n)) {
-    if (n.waiting && n.waiting.place === undefined) return []
+    if (n.waiting && n.waiting.place === undefined && n.waiting.money === undefined) return []
     const hadPlace = n.waiting?.place !== undefined
     n.waiting = { wageK, years }
     n.turn = 'clone'
@@ -86,6 +110,14 @@ export function completeDeal(session: Session, n: Negotiation, wageK: number, ye
   }
   n.status = 'completed'
   return [...publishNews(world, items), updated(n, 'completed'), ...(n.kind === 'purchase' ? closeRivals(session, n, day) : [])]
+}
+/** WM-311: whether `n`'s fee plus the agreed fees of the user's other open purchases that may still complete is over available. */
+function groupOver(world: World, n: Negotiation, feeK: number, available: number): boolean {
+  const sum = feeK + negotiations(world).filter((x) =>
+    x.id !== n.id && x.status === 'open' && x.kind === 'purchase' && x.buyerId === n.buyerId
+    && x.stage === 'terms' && ((x.turn === 'clone' && !x.waiting) || x.waiting?.money === 'ask')
+  ).reduce((t, x) => t + (x.fee?.agreedK ?? 0), 0)
+  return sum > available
 }
 /** WM-113: the distinct clubs that opened a purchase of the clone in this window (or since the last window). */
 const biddersOf = (world: World, cloneId: CloneId): number =>
@@ -154,7 +186,7 @@ function signPreContract(session: Session, n: Negotiation, wageK: number, years:
  * WM-245: as a window opens, before anything else of it: the negotiations that ended on the matchdays leave the market,
  * and every pending transfer due completes in agreement order. The fee is paid (even below 0: it was committed), the clone signs
  * for the buyer (WM-195, WM-244) on the agreed wage for the agreed length from this season, his listing ends, and a seller
- * below 0 whose minimum the move breaks signs its replacement first (WM-90); one purchase item with day 1 and the bidders. A
+ * whose minimum the move breaks signs its replacement first (WM-90; not the user's club at 0 or above); one purchase item with day 1 and the bidders. A
  * transfer whose clone is gone, no longer at the seller, or whose club left the world lapses with no fee; a clone it leaves at
  * the seller with a contract that ended meanwhile becomes a free agent then (WM-89).
  */
@@ -193,7 +225,7 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
       arrivals.push(signed)   // G367: the later-joining deal is welcomed when he arrives
       continue
     }
-    if (world.clubs[t.sellerId].finance.budgetK < 0 && !saleKeepsSquad(world, c)) {   // WM-90 reads the budget itself
+    if (!saleKeepsSquad(world, c)) {   // WM-90 reads the budget itself
       const r = replacementFor(world, derived, t.sellerId, c.role)
       if (r) {
         signAtDemand(world, derived, r, t.sellerId)
@@ -216,9 +248,9 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
  * the clone's yes to the user's terms is an answer: the deal done (a pre-agreement with its window), or waiting for the seller's
  * replacement; a completion check that fails ends the talks through `ended`, which tells it.
  */
-export function complete(st: Step, n: Negotiation, wageK: number, years = n.terms!.offerYears ?? n.terms!.demandYears): EngineEvent[] {
+export function complete(st: Step, n: Negotiation, wageK: number, years = n.terms!.offerYears ?? n.terms!.demandYears, explicit = false): EngineEvent[] {
   const waited = n.waiting !== undefined
-  const events = completeDeal(st.session, n, wageK, years, st.day)
+  const events = completeDeal(st.session, n, wageK, years, st.day, explicit)
   const pend = n.status === 'completed' ? pendingOf(st.session.world, n.cloneId) : undefined
   if (n.status === 'completed' && !pend) st.memo.changed(n)
   if (n.status === 'completed') {

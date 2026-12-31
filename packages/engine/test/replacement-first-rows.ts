@@ -7,7 +7,7 @@ import {
   WM18, WM34, WM39, WM41, WM109, WM275, aiOpen, aiPlan, ageOf, ambitionZ, askEstimate, assertViewShape, buildPackIndex, createCareer,
   joinChance, limitBase, marketDay, newScan, openNegotiation, pendingOf, releaseKeepsSquad, runQuery, setClub, slotValue,
   type Clone, type ClubId, type EngineEvent, type MarketDay, type MarketNeed, type Negotiation, type NegotiationsView,
-  type PendingTransfer, type Session, type World,
+  type PendingTransfer, type Role, type Session, type World,
 } from '../src/index.ts'
 import { notKey } from './key-clones.ts'
 import { copyOf, ok, refused, settle } from './helpers.ts'
@@ -50,6 +50,21 @@ function free(w: World, cs: readonly Clone[]): void {
 function join(w: World, c: Clone, k: ClubId): void {
   setClub(w, c, k)
   c.contract = { wageK: 10, untilSeason: w.season + 1, academy: false }
+}
+/** Moves every free agent of `role` in no talks to AI clubs other than `keepers` by hand, returning them, so a seller finds none. */
+function noFree(w: World, role: Role, keepers: readonly ClubId[]): Clone[] {
+  const moved = Object.values(w.clones)
+    .filter((c) => c.clubId === null && c.role === role && eligible(w, c) && !inTalks(w, c))
+    .sort((a, b) => a.id - b.id)
+  const targets = aiClubs(w).filter((k) => !keepers.includes(k))
+  assert.ok(targets.length > 0, 'an AI club to hold the free agents')
+  moved.forEach((c, i) => join(w, c, targets[i % targets.length]))
+  return moved
+}
+/** A goalkeeper moved out by `noFree` that seller `k` would sign as its replacement. */
+function freeableFor(s: Session, moved: readonly Clone[], k: ClubId): Clone {
+  const w = s.world, day = marketDay(w, s.derived)
+  return moved.find((c) => joinChance(w, s.derived, day, k, c) >= WM109.joinBar.need) ?? moved[0]
 }
 
 // ---------- careers ----------
@@ -112,12 +127,40 @@ function dropTalks(w: World, k: ClubId): void {
 }
 
 /**
- * NEG-031 (WM-41, WM-91, WM-99, WM-109): in a window, the user's purchase of a goalkeeper whose club would fall under its
- * goalkeeper minimum opens and, while in talks, starts no replacement; it is agreed and waits; the seller opens its replacement
- * on its next turn; the deal completes once the replacement joined. Two waiting sales and one replacement complete one, the older. A deal still waiting as the window ends
- * closes no-replacement; the AI's loans are held out there.
+ * NEG-031 (WM-41, WM-91, WM-99, WM-109): an AI seller at 0 or above whose sale breaks a WM-41 minimum signs the free agent of that
+ * role with the highest draft score at once as the sale completes, so only with no free agent of the role does the sale wait. A
+ * sale in talks starts no replacement; it is agreed and waits when no free agent is left; the seller opens its replacement on its
+ * next turn; the deal completes once the replacement joined. Two waiting sales and one replacement complete one, the older. A deal
+ * still waiting as the window ends closes no-replacement; the AI's loans are held out there.
  */
 export function neg031(): void {
+  // one sale at 0 or above with free goalkeepers in the world: the seller signs the best free goalkeeper at once as the sale completes
+  {
+    const s = career(0), w = s.world, u = w.userClubId!
+    rich(w, [u])
+    const { k, calm: [t] } = seller(s, 1, 2)
+    const n = buy(s, t)
+    advance(s)
+    assert.deepEqual([n.status, n.stage, n.turn], ['open', 'terms', 'buyer'])
+    assert.equal(gks(w, k).length, 2, 'the seller holds two goalkeepers')
+    const expected = marketDay(w, s.derived).freeByScore('P').find((c) => !inTalks(w, c))
+    assert.ok(expected, 'a free goalkeeper in no talks')
+    const fee = n.fee!.agreedK!, money = {
+      user: w.clubs[u].finance.budgetK, feesOut: w.clubs[u].finance.season.feesOutK, seller: w.clubs[k].finance.budgetK,
+    }
+    const events = accept(s, n)
+    assert.equal(n.status, 'completed', 'the sale completes at once')
+    assert.ok(updates(events).some((e) => e.type === 'negotiation-updated' && e.negotiationId === n.id && e.status === 'completed'))
+    const items = news(events)
+    const signed = items.filter((x) => x.kind === 'free-agent' && x.toClubId === k)
+    assert.deepEqual(signed.map((x) => [x.cloneId, x.fromClubId, x.feeK]), [[expected.id, null, 0]], 'the seller signs the free goalkeeper of the highest draft score')
+    assert.ok(items.some((x) => x.kind === 'purchase' && x.cloneId === t.id && x.fromClubId === k && x.toClubId === u), 'the purchase is in the news')
+    assert.equal(w.clones[expected.id].clubId, k, 'the best free goalkeeper joined the seller')
+    assert.equal(w.clones[t.id].clubId, u, 'the bought clone joined the user')
+    assert.ok(gks(w, k).length >= WM41.roleMin.P, 'the seller keeps its goalkeeper minimum')
+    assert.deepEqual([w.clubs[u].finance.budgetK, w.clubs[u].finance.season.feesOutK, w.clubs[k].finance.budgetK],
+      [money.user - fee, money.feesOut + fee, money.seller + fee], 'the user pays the fee once')
+  }
   // one sale: opened with the seller at 3 goalkeepers and cut to 2, in talks for a day, then agreed
   {
     const s = career(0), w = s.world, u = w.userClubId!
@@ -130,6 +173,8 @@ export function neg031(): void {
     assert.equal(replacements(w, k).length, 0, 'a sale in talks starts no replacement')
     dropTalks(w, k)
     assert.equal(gks(w, k).length, 2)
+    const moved = noFree(w, 'P', [k, u])
+    assert.ok(moved.length > 0, 'free goalkeepers moved out of the seller\'s reach')
     const money = { user: w.clubs[u].finance.budgetK, seller: w.clubs[k].finance.budgetK }
     const ask = n.terms!.askWageK, years = n.terms!.offerYears ?? n.terms!.demandYears
     const events = accept(s, n)
@@ -137,9 +182,11 @@ export function neg031(): void {
     assert.deepEqual(news(events), [])
     assert.deepEqual([n.status, n.stage, n.turn, n.waiting], ['open', 'terms', 'clone', { wageK: ask, years }])
     assert.deepEqual([w.clones[t.id].clubId, w.clubs[u].finance.budgetK, w.clubs[k].finance.budgetK], [k, money.user, money.seller])
-    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: 'summer', season: 1, place: false })
+    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: 'summer', season: 1, place: false, money: null })
     for (const cmd of [{ type: 'accept', negotiationId: n.id }, { type: 'walk-away', negotiationId: n.id }, { type: 'counter', negotiationId: n.id, wageK: ask, years }]) refused(s, cmd, 'not-your-turn')
     refused(s, { type: 'open-negotiation', cloneId: t.id, feeK: t.marketValueK }, 'clone-in-talks')
+    // free one goalkeeper by hand, so the seller opens its replacement on its next turn
+    free(w, [freeableFor(s, moved, k)])
     // the seller's next opening is the replacement goalkeeper
     advance(s)
     const r = replacements(w, k)
@@ -149,7 +196,7 @@ export function neg031(): void {
     const page = `summer-${(w.phase as { day: number }).day}`
     w.answers = [...(w.answers ?? []), { season: 1, page, negotiationId: n.id, kind: 'purchase', cloneId: t.id, sellerId: k, answer: 'waiting', end: null, feeK: 1 }]
     const told = answersOf(s, n.id)
-    assert.deepEqual(told.find((a) => a.answer === 'waiting')?.waits, { role: 'P', window: 'summer', season: 1, place: false })
+    assert.deepEqual(told.find((a) => a.answer === 'waiting')?.waits, { role: 'P', window: 'summer', season: 1, place: false, money: null })
     assert.ok(told.filter((a) => a.answer !== 'waiting').every((a) => a.waits === null), 'no other answer names a wait')
     w.answers = w.answers.filter((a) => a.answer !== 'waiting')
     assert.deepEqual(r[0].hidden.need, { kind: 'replacement', role: 'P' })
@@ -174,9 +221,12 @@ export function neg031(): void {
     advance(s)
     assert.deepEqual([na.stage, na.turn, nb.stage, nb.turn], ['terms', 'buyer', 'terms', 'buyer'])
     free(w, gks(w, k).filter((c) => c !== a && c !== b))
+    const moved = noFree(w, 'P', [k, u])
+    assert.ok(moved.length > 0, 'free goalkeepers moved out of the seller\'s reach')
     accept(s, na)
     accept(s, nb)
     assert.ok(na.waiting && nb.waiting && na.status === 'open' && nb.status === 'open')
+    free(w, [moved[0]])
     const r = gks(w, null).filter((c) => !inTalks(w, c))[0]
     join(w, r, k)
     advance(s)
@@ -209,7 +259,7 @@ export function neg031(): void {
       assert.deepEqual([w.clones[t.id].clubId, w.clubs[u].finance.budgetK <= money], [k, true])
       // the end's answer names the role and the summer window it waited through
       const ended = answersOf(s, n.id).find((a) => a.answer === 'ended')
-      assert.deepEqual([ended?.end, ended?.waits], ['no-replacement', { role: 'P', window: 'summer', season: 1, place: false }])
+      assert.deepEqual([ended?.end, ended?.waits], ['no-replacement', { role: 'P', window: 'summer', season: 1, place: false, money: null }])
     } finally { Object.assign(W275, was275) }
   }
 }
@@ -228,9 +278,9 @@ const spareKeeper = (w: World, not: readonly (ClubId | null)[]) =>
   aiClubs(w).filter((k) => !not.includes(k)).flatMap((k) => gks(w, k)).find((c) => releaseKeepsSquad(w, c) && !inTalks(w, c))!
 
 /**
- * NEG-032 (WM-41, WM-99, WM-109, WM-245): on a matchday a sale in talks starts no replacement; the user's waiting purchase
- * pre-agrees once the seller has a goalkeeper pending in; the seller opens its replacement on the next matchday, off its own turn,
- * a free agent's signing (need (0) takes its free agents on a matchday too). An AI bid for the user's clone
+ * NEG-032 (WM-41, WM-99, WM-109, WM-245): on a matchday a sale in talks starts no replacement; with no free goalkeeper the user's
+ * waiting purchase pre-agrees once the seller has a goalkeeper pending in; the seller opens its replacement on the next matchday,
+ * off its own turn, rule D's purchase with no free agent of the role. An AI bid for the user's clone
  * that would leave him under his goalkeeper minimum waits for his own replacement, and pre-agrees once he has one pending in.
  */
 export function neg032(): void {
@@ -244,14 +294,16 @@ export function neg032(): void {
     assert.deepEqual([n.status, n.stage, n.turn], ['open', 'terms', 'buyer'])
     assert.equal(replacements(w, k).length, 0, 'a sale in talks starts no replacement on a matchday')
     dropTalks(w, k)
+    const moved = noFree(w, 'P', [k, u])
+    assert.ok(moved.length > 0, 'free goalkeepers moved out of the seller\'s reach')
     accept(s, n)
     assert.deepEqual([n.status, n.turn, pendingOf(w, t.id)], ['open', 'clone', undefined])
-    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: 'winter', season: 1, place: false })
+    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: 'winter', season: 1, place: false, money: null })
     play(s)
     assert.equal(n.status, 'open')
     const r = replacements(w, k)
     assert.equal(r.length, 1, 'the seller opened its replacement on the matchday')
-    assert.deepEqual([r[0].kind, r[0].openedOnMatchday, w.clones[r[0].cloneId].role], ['free-agent', true, 'P'])
+    assert.deepEqual([r[0].kind, r[0].openedOnMatchday, w.clones[r[0].cloneId].role], ['purchase', true, 'P'])
     assert.equal(pendingOf(w, t.id), undefined, 'no pre-agreement before a replacement is pending in')
     pendingIn(w, spareKeeper(w, [k, u]), k)
     const events = play(s)
@@ -279,7 +331,7 @@ export function neg032(): void {
     for (let i = 0; i < 6 && n.status === 'open' && !n.waiting; i++) play(s, new Set([n.id]))
     assert.ok(n.status === 'open' && n.waiting, `the sale waits (status ${n.status}, end ${n.end})`)
     assert.equal(viewOf(s, n.id).side, 'seller')
-    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: w.phase.kind === 'matchday' && w.phase.next <= 19 ? 'winter' : null, season: 1, place: false })
+    assert.deepEqual(viewOf(s, n.id).waits, { role: 'P', window: w.phase.kind === 'matchday' && w.phase.next <= 19 ? 'winter' : null, season: 1, place: false, money: null })
     refused(s, { type: 'walk-away', negotiationId: n.id }, 'not-your-turn')
     play(s)
     assert.deepEqual([n.status, w.clones[t.id].clubId], ['open', u], 'the user has no replacement yet')

@@ -98,15 +98,15 @@ function stopRef(seed: string, start: Start, cause: 'sending-off' | 'injury', la
 }
 
 /** The seed that held when this was last run; another is found when it no longer does. */
-const SENDING_OFF_SEED = 'e2e-4'
+const SENDING_OFF_SEED = 'e2e-2'
 /** The seed that held when this was last run; another is found when it no longer does. */
-const INJURY_LATER_SEED = 'e2e-2'
+const INJURY_LATER_SEED = 'e2e-4'
 /** The seed that held when this was last run; another is found when it no longer does. */
-const INJURY_PLAIN_SEED = 'e2e-2'
+const INJURY_PLAIN_SEED = 'e2e-4'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const LATER_SEED = 'e2e-3'
 /** The seed that held when this was last run; another is found when it no longer does. */
-const NEWS_SEED = 'e2e-17'
+const NEWS_SEED = 'e2e-14'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const SCORER_SEED = 'e2e-1'
 
@@ -208,9 +208,9 @@ export function findNewsSeed(known = NEWS_SEED, max = 24): FoundNews {
   return { seed, matchday }
 }
 
-/** the first seed whose fixed-lineup career of matchdays.spec.ts' first career stays at the user's club to the winter window (on
- *  e2e-1 the board sacks him after matchday 13). */
-export function findFirstCareerSeed(known = 'e2e-2', max = MAX_SEEDS): string {
+/** the first seed whose fixed-lineup career of matchdays.spec.ts' first career runs from matchday 4 to the winter window in one go,
+ *  the user still at his club. */
+export function findFirstCareerSeed(known = 'e2e-1', max = MAX_SEEDS): string {
   return firstSeed('a fixed-lineup career kept at its club to the winter window', (s) => {
     const start = suggestedStart(s)
     const out = execFileSync('node', [LEAGUE, s, '0', String(start.clubId), String(start.coachId), start.firstName, '3', 'fixed', 'window'], { encoding: 'utf8', maxBuffer: 1 << 24 }).trim().split('\n').at(-1)!
@@ -224,7 +224,7 @@ export function findScorerSeed(known = SCORER_SEED, max = MAX_SEEDS): string {
 }
 
 /** The seed that held when this was last run; another is found when it no longer does. */
-export const OWN_GOAL_SEED = 'e2e-1'
+export const OWN_GOAL_SEED = 'e2e-5'
 /** UI-2503: the first seed whose league matches of the user hold an own goal (a goal with `og` true, or with `name === null`, how an
  *  own goal reads with no author kept) by matchday 6, else by matchday REF_MATCHDAYS; `matchday` is the first such. */
 export function findOwnGoalSeed(known = OWN_GOAL_SEED, max = MAX_SEEDS): { seed: string; matchday: number; ref: NewsRef } {

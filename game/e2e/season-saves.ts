@@ -55,6 +55,8 @@ export interface SeasonSaves {
   /** Season 1 at matchday 37 before the user's match, decisions answered. */
   last: Saved
   summary: Saved
+  /** In the summary, a clone who joined another club this season, in no talks: his id and the text Market's name field finds him by. */
+  moved: { cloneId: number; code: string }
   draft: DraftSave
 }
 
@@ -80,7 +82,12 @@ const draftOf = (s: Session): YouthDraftView | null =>
   (s.world.phase.kind === 'season-end' && s.world.phase.stage.name === 'youth-draft' ? runQuery(s, { type: 'youth-draft' }) as YouthDraftView : null)
 const prospectsOf = (v: YouthDraftView): Prospect[] => v.prospects.map((r) => ({ cloneId: r.cloneId, role: r.role as Prospect['role'] }))
 
-async function play(SEED: string): Promise<SeasonSaves> {
+type SeasonOne = Omit<SeasonSaves, 'draft'>
+
+/** Season 1, and season 2's youth draft when `withDraft`: on some seeds the user's club has no turn in it. */
+async function play(SEED: string, withDraft: true): Promise<SeasonSaves>
+async function play(SEED: string, withDraft: false): Promise<SeasonOne>
+async function play(SEED: string, withDraft: boolean): Promise<SeasonSaves | SeasonOne> {
   const runtime = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'build/runtime-pack.json.gz'))).toString('utf8')) as RuntimePack
   const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/almanac/clubs.json'), 'utf8')) as AlmanacClubs
   const pin = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/official-almanac.json'), 'utf8')) as Record<string, string>
@@ -112,6 +119,16 @@ async function play(SEED: string): Promise<SeasonSaves> {
   if (!last) throw new Error('season 1 has no matchday at or after 37 with decisions answered')
   if (w.phase.kind !== 'season-end' || w.phase.stage.name !== 'summary') throw new Error('season 1 did not reach its summary')
   const summary = await save(s, 'career-903', start, pin.fingerprint)
+  const mover = Object.values(w.clones).find((c) => c && c.clubId !== null && c.clubId !== w.userClubId && c.joinedSeason === w.season && !c.loan
+    && !(w.pendingTransfers ?? []).some((p) => p.cloneId === c.id) && !(w.market?.negotiations ?? []).some((n) => n.status === 'open' && n.cloneId === c.id))
+  if (!mover) throw new Error('season 1 moved no clone to another club')
+  const moved = { cloneId: Number(mover.id), code: `${mover.name.dnaCode}-${mover.name.generation}` }
+  const worldClubs = w.leagues.flatMap((l) => l.clubIds).map((id) => {
+    const c = pack.clubById.get(id)!
+    return { clubId: Number(id), name: c.name, shortName: c.shortName }
+  })
+  const seasonOne: SeasonOne = { userClubId: draw.suggested, clubs: worldClubs, late, last, summary, moved }
+  if (!withDraft) return seasonOne
   // the season's end: Continue plays the rollover and the youth draft up to the user's club's first turn
   apply(s, { type: 'continue' })
   while (w.phase.kind === 'season-end' && draftOf(s)?.onTheClock !== w.userClubId) apply(s, harnessAnswer(s))
@@ -128,19 +145,18 @@ async function play(SEED: string): Promise<SeasonSaves> {
   if (!picked) throw new Error('Auto-pick drafted no prospect for the user\'s club')
   const next = draftOf(copy)
   if (next?.onTheClock !== w.userClubId) throw new Error('the user\'s club has no second turn in the youth draft')
-  const worldClubs = s.world.leagues.flatMap((l) => l.clubIds).map((id) => {
-    const c = pack.clubById.get(id)!
-    return { clubId: Number(id), name: c.name, shortName: c.shortName }
-  })
-  return { userClubId: w.userClubId!, clubs: worldClubs, late, last, summary, draft: { ...saved, prospects, autoPick: picked, afterAuto: prospectsOf(next), nextRound: next.round + 1 } }
+  return { ...seasonOne, draft: { ...saved, prospects, autoPick: picked, afterAuto: prospectsOf(next), nextRound: next.round + 1 } }
 }
 
 const played = new Map<string, Promise<SeasonSaves>>()
 /** The saves of the career on `seed`, played once a run. */
 export function seasonSaves(seed = DEFAULT_SEED): Promise<SeasonSaves> {
-  if (!played.has(seed)) played.set(seed, play(seed))
+  if (!played.has(seed)) played.set(seed, play(seed, true))
   return played.get(seed)!
 }
+
+/** Season 1's saves alone, for a seed chosen for its table. */
+export const seasonOneSaves = (seed: string): Promise<SeasonOne> => play(seed, false)
 
 /**
  * Places the save's records in the device's store, as the game's worker writes them (card-moves.spec.ts places its own alike). A

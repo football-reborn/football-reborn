@@ -8,7 +8,7 @@ import { pageSettings, readSettings } from '../build-tools/settings.ts'
 import { TEST_ENV } from './settings.ts'
 
 const ALL_EMPTY = {
-  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '',
+  sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
   cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
 }
 
@@ -31,6 +31,7 @@ test('every setting is trimmed and each valid kind is accepted', () => {
     SHARE_IMAGE_URL: TEST_ENV.SHARE_IMAGE_URL,
     PRIVACY_URL: TEST_ENV.PRIVACY_URL,
     COOKIES_URL: TEST_ENV.COOKIES_URL,
+    FEEDBACK_URL: TEST_ENV.FEEDBACK_URL,
     COOKIE_DOMAIN: TEST_ENV.COOKIE_DOMAIN,
     COUNT_URL: TEST_ENV.COUNT_URL,
     ANALYTICS_TOKEN: TEST_ENV.ANALYTICS_TOKEN,
@@ -39,14 +40,14 @@ test('every setting is trimmed and each valid kind is accepted', () => {
   })
   assert.deepEqual(settings, {
     sponsorsUrl: TEST_ENV.SPONSORS_URL, playUrl: TEST_ENV.PLAY_URL, siteUrl: TEST_ENV.SITE_URL,
-    shareImageUrl: TEST_ENV.SHARE_IMAGE_URL, privacyUrl: TEST_ENV.PRIVACY_URL, cookiesUrl: TEST_ENV.COOKIES_URL,
+    shareImageUrl: TEST_ENV.SHARE_IMAGE_URL, privacyUrl: TEST_ENV.PRIVACY_URL, cookiesUrl: TEST_ENV.COOKIES_URL, feedbackUrl: TEST_ENV.FEEDBACK_URL,
     cookieDomain: TEST_ENV.COOKIE_DOMAIN, countUrl: TEST_ENV.COUNT_URL, analyticsToken: TEST_ENV.ANALYTICS_TOKEN,
     appsUrl: TEST_ENV.APPS_URL, appDownloadUrl: TEST_ENV.APP_DOWNLOAD_URL,
   })
 })
 
 test('a bad https address is refused naming its variable', () => {
-  for (const variable of ['SPONSORS_URL', 'SHARE_IMAGE_URL', 'PRIVACY_URL', 'COOKIES_URL', 'COUNT_URL', 'APPS_URL']) {
+  for (const variable of ['SPONSORS_URL', 'SHARE_IMAGE_URL', 'PRIVACY_URL', 'COOKIES_URL', 'FEEDBACK_URL', 'COUNT_URL', 'APPS_URL']) {
     for (const bad of ['http://www.example.org/x', 'not-an-address', 'https://']) refuses(variable, bad)
   }
 })

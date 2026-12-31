@@ -274,7 +274,10 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
                     aria-describedby={above ? 'fee-over-budget' : undefined}
                     onClick={() => void send({ type: 'open-negotiation', cloneId: cloneId as CloneId, feeK: amount }, amount)}>{t('terms.offer')}</button>}
             </div>
-            {!counterOnly && negotiation && mine && theirs !== null && <AcceptRefused n={negotiation} id="fee-accept-refused" testId="fee-accept-refused" />}
+            {!counterOnly && negotiation && mine && theirs !== null && (
+              <AcceptRefused n={negotiation} id="fee-accept-refused" testId="fee-accept-refused"
+                onAskWait={() => void send({ type: 'accept', negotiationId: negotiation.negotiationId, wait: true }, theirs)} />
+            )}
           </div>
         </>
       )}

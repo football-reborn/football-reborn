@@ -15,6 +15,9 @@ const LINE: Record<string, number> = { GK: 0, DF: 1, DM: 2, MF: 3, AM: 4, FW: 5 
 // The libero plays on the DF line in the centre lane: the chain's zones and every rule fitted per line read him there.
 const SLOT_LINE = Object.fromEntries(SLOTS.map((s) => [s, s === 'GK' ? 0 : s === 'LIB' ? LINE.DF : LINE[s.slice(1)]])) as Record<Slot, number>
 export const slotLine = (s: Slot): number => SLOT_LINE[s]   // read from a table, the hottest call of the matchday's Derived rebuild
+/** The role of a slot's line: GK P, DF D, DM/MF/AM M, FW F (the libero plays on the DF line). */
+const ROLE_OF_LINE: readonly Role[] = ['P', 'D', 'M', 'M', 'M', 'F']
+export const roleOfSlot = (s: Slot): Role => ROLE_OF_LINE[slotLine(s)]
 /** WM-106, WM-84: the factor of a clone's value and fair wage by the line of his main position. */
 export const roleFactor = (c: Clone): number => WM106.line[slotLine(c.mainPosition)]
 export const slotSide = (s: Slot): 'L' | 'C' | 'R' => (s === 'GK' || s === 'LIB' ? 'C' : (s[0] as 'L' | 'C' | 'R'))

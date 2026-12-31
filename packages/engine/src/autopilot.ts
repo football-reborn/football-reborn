@@ -12,6 +12,7 @@ export function autopilotStep(session: Session, first: boolean, target: Simulate
   const phase = session.world.phase
   if (targetReached(session, target)) return { stop: 'target-reached' }
   const decisions = pendingDecisions(session)
+  // WM-311: purchases-over-budget and wait-request do not stop the run; the window day or matchday settles them
   if (phase.kind === 'draft' || decisions.some((d) => d.kind === 'draft-pick' || d.kind === 'choose-coach' || d.kind === 'job-offer')) return { stop: 'decision' }
   const autopilot = first ? 'start' : 'on'
   if (phase.kind === 'season-end' && phase.stage.name === 'youth-draft') return { type: 'auto-draft-youth', autopilot }

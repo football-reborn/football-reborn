@@ -17,6 +17,7 @@ import {
 import { syntheticRuntimePack } from '../../packages/engine/test/synthetic-pack.ts'
 import { declineBids } from './market.ts'
 import { sea026 } from '../../packages/engine/test/academy-rows.ts'
+import { sea031, sea032 } from '../../packages/engine/test/honours-rows.ts'
 import { refChoice } from '../../packages/engine/test/opponent-rows.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { keptLineup, keptTakers } from '../../packages/engine/src/chain.ts'
@@ -182,6 +183,7 @@ const recovery = (w: World, c: Clone) => WM79.recovery
   * clamp(1 + WM79.fitPerZ * zNF(c), WM79.fitMin, WM79.fitMax)
 
 export const rows: RowExecutors = {
+  'SEA-031': sea031, 'SEA-032': sea032,   // (packages/engine/test/honours-rows.ts)
   'SEA-026': sea026,   // (packages/engine/test/academy-rows.ts)
   'SEA-001'() {
     const fx = schedule(CLUBS)
