@@ -654,7 +654,7 @@ export const fr: Partial<Record<Key, string>> = {
   'tab.go.busy': 'Le jeu avance',
   'home.almanac': 'Almanach',
   'home.to-start': 'Carrières',
-  'home.intro': 'Revoir l’intro',
+  'start.intro': 'Revoir l’intro',
   'home.feedback': 'Envoyer un avis',
   'home.to-start-label': 'Enregistrer la carrière et revenir à la liste des carrières',
   'home.resumed': 'Reprise',

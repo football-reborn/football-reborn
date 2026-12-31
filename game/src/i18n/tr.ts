@@ -655,7 +655,7 @@ export const tr: Partial<Record<Key, string>> = {
   'tab.go.busy': 'Oyun ilerliyor',
   'home.almanac': 'Almanak',
   'home.to-start': 'Kariyerler',
-  'home.intro': 'Girişi yeniden izle',
+  'start.intro': 'Girişi yeniden izle',
   'home.feedback': 'Geri bildirim gönder',
   'home.to-start-label': 'Kariyeri kaydet ve kariyer listesine dön',
   'home.resumed': 'Açıldı',

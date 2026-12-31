@@ -24,10 +24,10 @@ export function Intro() {
         return
       }
       if (e.data?.fr !== 'intro-done') return
-      // opened from Home: back there, the key that opened it focused
+      // opened from Start's footer: back there, the key that opened it focused
       if (useNav.getState().stack.length > 1) {
         useNav.getState().back()
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="btn-home-intro"]')?.focus({ preventScroll: true }))
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="btn-start-intro"]')?.focus({ preventScroll: true }))
         return
       }
       void countStep('intro')

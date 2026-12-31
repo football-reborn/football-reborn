@@ -8,7 +8,7 @@ import { expect, test, type Frame, type FrameLocator, type Page, type TestInfo }
 
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
 import { newChosenContext } from './context.ts'
-import { closeMoments, expectFits, resumeSave } from './flow.ts'
+import { bootReady, closeMoments, expectFits, resumeSave } from './flow.ts'
 import { seasonSaves } from './season-saves.ts'
 import { TEST_ENV } from '../test/settings.ts'
 
@@ -156,36 +156,41 @@ test('UI-554: under reduced motion each scene and the title fit the phone and th
   }
 })
 
-test('UI-3472: the intro again from the foot of Home, and Continue back to it', async ({ browser, baseURL }, info) => {
+test('UI-3472: the intro again from the first screen\'s footer, and Continue back to it', async ({ browser, baseURL }, info) => {
   test.setTimeout(600_000)
   const save = (await seasonSaves()).summary
   for (const [tag, device] of [['phone', PHONE], ['landscape', MATEPAD_LANDSCAPE]] as const) {
     const context = await newChosenContext(browser, { ...device, baseURL })
     const page = await context.newPage()
     try {
-      await resumeSave(page, save)
-      await closeMoments(page)
-      const home = page.getByTestId('screen-home'), key = page.getByTestId('btn-home-intro')
+      await page.goto('/')
+      await bootReady(page)
+      const start = page.getByTestId('screen-start'), key = page.getByTestId('btn-start-intro')
       await key.scrollIntoViewIfNeeded()
       expect((await key.boundingBox())!.height, `${tag}: the key's height`).toBeGreaterThanOrEqual(44)
-      await expectFits(page, '[data-testid="screen-home"]')
-      await shot(page, info, `home-intro-${tag}`)
-      // beside it, the website's section that says where to send feedback, in a new tab
-      const feedback = page.getByTestId('link-feedback')
-      await expect(feedback).toHaveAttribute('href', TEST_ENV.FEEDBACK_URL!)
-      await expect(feedback).toHaveAttribute('target', '_blank')
-      expect((await feedback.boundingBox())!.height, `${tag}: the feedback link's height`).toBeGreaterThanOrEqual(44)
+      await expectFits(page, '[data-testid="start-footer"]')
+      await shot(page, info, `start-intro-${tag}`)
       const y = await page.evaluate(() => scrollY)
       await key.tap()
       await sceneIs(page, 0)
-      await expect(home).toHaveCount(0)
+      await expect(start).toHaveCount(0)
       await intro(page).getByTestId('btn-intro-skip').tap()
       await sceneIs(page, 'title')
       await intro(page).getByTestId('btn-intro-continue').tap()
-      await expect(home).toBeVisible()
+      await expect(start).toBeVisible()
       await expect(page.getByTestId('intro-frame')).toHaveCount(0)
       await expect(key).toBeFocused()
       await expect.poll(async () => Math.abs((await page.evaluate(() => scrollY)) - y), { message: `${tag}: the scroll` }).toBeLessThanOrEqual(2)
+      // the career's Home has no such key; its foot links the website's section that says where to send feedback, in a new tab
+      await resumeSave(page, save)
+      await closeMoments(page)
+      const feedback = page.getByTestId('link-feedback')
+      await feedback.scrollIntoViewIfNeeded()
+      await expect(page.getByTestId('btn-start-intro')).toHaveCount(0)
+      await expect(feedback).toHaveAttribute('href', TEST_ENV.FEEDBACK_URL!)
+      await expect(feedback).toHaveAttribute('target', '_blank')
+      expect((await feedback.boundingBox())!.height, `${tag}: the feedback link's height`).toBeGreaterThanOrEqual(44)
+      await shot(page, info, `home-foot-${tag}`)
     } finally {
       await context.close()
     }

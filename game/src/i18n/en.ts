@@ -670,7 +670,7 @@ export const en = {
   'tab.go.busy': 'The game is moving on',
   'home.almanac': 'Almanac',
   'home.to-start': 'Careers',
-  'home.intro': 'Watch the intro again',
+  'start.intro': 'Watch the intro again',
   'home.feedback': 'Send feedback',
   'home.to-start-label': 'Save the career and go back to the list of careers',
   'home.resumed': 'Resumed',

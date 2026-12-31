@@ -694,7 +694,7 @@ export const de: Partial<Record<Key, string>> = {
 
   'home.almanac': 'Almanach',
   'home.to-start': 'Karrieren',
-  'home.intro': 'Intro noch einmal ansehen',
+  'start.intro': 'Intro noch einmal ansehen',
   'home.feedback': 'Feedback senden',
   'home.to-start-label': 'Karriere speichern und zurück zur Liste der Karrieren',
   'home.resumed': 'Geladen',

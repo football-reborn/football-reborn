@@ -694,7 +694,7 @@ export const nl: Partial<Record<Key, string>> = {
 
   'home.almanac': 'Almanak',
   'home.to-start': 'Carrières',
-  'home.intro': 'Intro opnieuw bekijken',
+  'start.intro': 'Intro opnieuw bekijken',
   'home.feedback': 'Feedback sturen',
   'home.to-start-label': 'Sla de carrière op en ga terug naar de lijst met carrières',
   'home.resumed': 'Hervat',

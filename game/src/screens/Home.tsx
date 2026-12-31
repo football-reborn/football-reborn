@@ -427,9 +427,7 @@ export function Home() {
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between gap-4" data-testid="home-language">
-          <div className="flex min-w-0 flex-wrap gap-x-4">
-            {/* the intro again; its Continue comes back here */}
-            <button type="button" className="btn-text name-link" data-testid="btn-home-intro" onClick={() => push({ name: 'intro' })}>{t('home.intro')}</button>
+          <div className="flex min-w-0">
             {FEEDBACK_URL !== '' && <a className="btn-text name-link" href={FEEDBACK_URL} target="_blank" rel="noopener" data-testid="link-feedback">{t('home.feedback')}</a>}
           </div>
           <LanguageKey />

@@ -673,7 +673,7 @@ export const pl: Partial<Record<Key | FewKey, string>> = {
   'tab.go.busy': 'Gra posuwa się naprzód',
   'home.almanac': 'Almanach',
   'home.to-start': 'Kariery',
-  'home.intro': 'Obejrzyj intro ponownie',
+  'start.intro': 'Obejrzyj intro ponownie',
   'home.feedback': 'Wyślij opinię',
   'home.to-start-label': 'Zapisz karierę i wróć do listy karier',
   'home.resumed': 'Wznowiono',

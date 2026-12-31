@@ -8,8 +8,8 @@
 // career checks a file, asks first and adds it beside the others.
 //
 // The footer names the open-source community project and Guidance Srl, its technical sponsor for hosting and domain, and links the
-// website's Privacy and Cookie policies and the game's Licences page; Privacy settings opens the consent notice again. Its last
-// lines are the language flag and the game's version and build.
+// website's Privacy and Cookie policies and the game's Licences page; Privacy settings opens the consent notice again and Watch
+// the intro again plays it once more. Its last lines are the language flag and the game's version and build.
 //
 // In the app, when the online build is newer, a notice offers the new APK; Later hides it until the app opens again. The check runs
 // after the screen is drawn.
@@ -150,12 +150,13 @@ function CareerRow({ c }: { c: SavedCareerView }) {
 export const versionText = (): string =>
   GAME_BUILD.commit ? t('start.version', { version: GAME_VERSION, commit: GAME_BUILD.commit, date: GAME_BUILD.date }) : t('start.version-only', { version: GAME_VERSION })
 
-/** the publisher, the three links, Privacy settings and the version, the last thing on the page, at the screen's bottom. The
+/** the publisher, the three links, Privacy settings, the intro's key and the version, the last thing on the page, at the screen's bottom. The
  *  language flag closes the links' row at the right. */
 function StartFooter() {
+  const push = useNav((n) => n.push)
   return (
     <footer className="start-footer" data-testid="start-footer">
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         <nav aria-label={t('start.footer-links')} className="flex min-w-0 flex-1 flex-wrap">
           {PRIVACY_URL !== '' && <OutLink href={PRIVACY_URL} id="link-privacy">{t('start.privacy')}</OutLink>}
           {COOKIES_URL !== '' && <OutLink href={COOKIES_URL} id="link-cookies">{t('start.cookies')}</OutLink>}
@@ -163,6 +164,8 @@ function StartFooter() {
           {ASKS_CONSENT && (
             <button type="button" className="link-key" data-testid="btn-privacy-settings" onClick={(e) => useNotice.getState().openNotice(e.currentTarget)}>{t('start.privacy-settings')}</button>
           )}
+          {/* the intro again; its Continue comes back here */}
+          <button type="button" className="link-key" data-testid="btn-start-intro" onClick={() => push({ name: 'intro' })}>{t('start.intro')}</button>
         </nav>
         <LanguageKey />
       </div>
