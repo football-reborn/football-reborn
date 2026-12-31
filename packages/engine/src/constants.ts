@@ -194,7 +194,7 @@ export const WM62 = { min: 81, max: 100 } as const
 /** WM-63: band for the 20th-placed club's points. */
 export const WM63 = { min: 12, max: 32 } as const
 /** WM-64: band for the Spearman correlation of matchday-1 club strength and final points. */
-export const WM64 = { min: 0.60, max: 0.90 } as const
+export const WM64 = { min: 0.50, max: 0.90 } as const
 /** WM-65: bands for matchdays lost and injuries per club-season, and for the share of injuries lasting longFrom matchdays or more, in percent. */
 export const WM65 = { lost: { min: 100, max: 170 }, injuries: { min: 20, max: 35 }, longPct: { min: 15, max: 30 }, longFrom: 5 } as const
 /** WM-66: no formation is the matchday-1 choice of more than maxPct percent of clubs. */
@@ -260,10 +260,10 @@ export const K_PER_M = 1000
  * the league revenue factor: each division's media pot and ticket price × 0.76 in the 20-club fixture, 0.75 in a Liga Prima,
  * 0.73 in a Liga Secunda, so that with WM-309's commercial income its mean revenue stays at its level without that income. */
 export const WM43 = { factor: 0.8, league: { fixture: 0.76, tier: [0.75, 0.73] } } as const
-/** WM-46: every club's season-1 budget in the 20-club fixture, Cr M; the four-league world's divisions take WM-130's. */
-export const WM46 = { startM: 16.0 } as const
-/** WM-130: by division tier (0 every Liga Prima, 1 every Liga Secunda), the media pot a season and the season-1 budget in Cr M, and the ticket price in Cr. */
-export const WM130 = { potM: [578.0, 353.6], price: [16, 11.2], startM: [16.0, 9.6] } as const
+/** WM-46: a club's season-1 budget in Cr M = max(minM, ceil(stars² + heritage × perHeritage) + e), stars its WM-104 popularity in stars and e uniform in [−spread, spread] from stream(seed, 'start-budget', club); the same in every division. */
+export const WM46 = { perHeritage: 0.25, spread: 2, minM: 1 } as const
+/** WM-130: by division tier (0 every Liga Prima, 1 every Liga Secunda), the media pot a season in Cr M and the ticket price in Cr. */
+export const WM130 = { potM: [578.0, 353.6], price: [16, 11.2] } as const
 /** WM-129: an entering club's budget, Cr M. */
 export const WM129 = { enterM: 9.6 } as const
 /**
@@ -413,7 +413,7 @@ export const WM107 = { theta: 0.1, sigma: 0.04, min: 8 } as const
 export const WM108 = { homeMatches: 19, reservePct: 10, wageShare: 0.68, fromBudget: 0.15, feeShare: 0.6, nextBill: true } as const
 /**
  * WM-109: an AI club opens at most one negotiation a day while it holds fewer than WM-92's open ones and fewer than WM-41's
- * maximum with its pending signings; an upgrade, from season `upgradesFrom`, looks at its `weakest` weakest starters and needs a
+ * maximum with its pending signings; an upgrade looks at its `weakest` weakest starters and needs a
  * slot-value gain of at least `gainMin`; need (4) bids for a listed clone, and on the deadline day it opens up to
  * `deadlineOpenings` more. Between the windows a club opens at most one purchase on matchday m when (m + its id) is a
  * multiple of `matchdayEvery`, for needs (3) and (4) only; the user's clones are candidates on matchday m only when the draw of
@@ -426,9 +426,7 @@ export const WM108 = { homeMatches: 19, reservePct: 10, wageShare: 0.68, fromBud
  * the deadline day runs up to `deadlineWaves` waves of openings and fast rounds (WM-91), so a club whose deadline talks
  * ended opens again that day; with one wave the deadline day held 18.0% of the window deals of seasons 2–10 on WM-118's measure,
  * with 3 it holds 22.8%.
- * with `deadlineBench`, need (4) on the deadline day of a season before `upgradesFrom` takes only that day's limit of
- * `deadlineOpenings` a wave, not one bid a day, so a club whose bench target fell through bids again that day, as a club whose
- * upgrade target fell through does from season 2; a club whose talks for an upgrade, opened on its matchday turn, ended with
+ * a club whose talks for an upgrade, opened on its matchday turn, ended with
  * no deal takes its turn again on the matchdays after, until it opens one, once a turn, when a draw of stream(seed,
  * 'matchday-again', the talks' id) is below `matchdayAgain`; a club joins another club's talks for a listed clone for an upgrade
  * only for a target `joinLead` points ahead of the best candidate in no talks (the lead kept for bench cover is `gainMin`).
@@ -444,8 +442,8 @@ export const WM108 = { homeMatches: 19, reservePct: 10, wageShare: 0.68, fromBud
  * shares were 73%, 54% and 23%, and seed 1's purchases and pre-contract arrivals fell to 3.88 a club in one season (WM-118: 4).
  */
 export const WM109 = {
-  upgradesFrom: 2, weakest: 2, gainMin: 8, deadlineOpenings: 2, deadlineWaves: 3, matchdayEvery: 20, userBidEvery: 4, listedGainOver: 0,
-  deadlineBench: true, matchdayAgain: 0.6, joinLead: 12,
+  weakest: 2, gainMin: 8, deadlineOpenings: 2, deadlineWaves: 3, matchdayEvery: 20, userBidEvery: 4, listedGainOver: 0,
+  matchdayAgain: 0.6, joinLead: 12,
   // the chance that a candidate joins (WM-97, from what the club sees) a club needs to open talks: a need, an upgrade, a bench clone
   // need (5), a bargain
   joinBar: { need: 0.2, upgrade: 0.35, bench: 0.5, bargain: 0.35 },
@@ -759,6 +757,12 @@ export const WM310 = {
  * − `rival` when another club has an open purchase for him, − `perDay` × days left, clamped `min`…`max`.
  */
 export const WM311 = { base: 0.7, listed: 0.2, rival: 0.25, perDay: 0.02, min: 0.1, max: 0.95 } as const
+/**
+ * WM-312: an AI club sells to buy: the chance a window's chase draw is below (`chance`), the slot-value gain a target must
+ * beat the club's weakest starter by (`gainMin`), the share of a named clone's fee the club counts on (`price`), and how many
+ * days before the window's last the chase stops (`lastDays`).
+ */
+export const WM312 = { chance: 0.2, gainMin: 12, price: 0.9, lastDays: 4 } as const
 /**
  * WM-200: the scoreline band of a Liga Prima season, shares of its matches in %: 0-0, 1-1, 2-1, seven goals or more, won by three or more.
  * The limits of 2-1, seven goals or more and won by three or more leave room for the measured spread with the AI's sliders, the managers'

@@ -7,7 +7,7 @@ import { payFee } from '../finance.ts'
 import type { CloneId, ClubId } from '../ids.ts'
 import { reportTalks } from '../manager-report.ts'
 import {
-  answered, availableK, closeRivals, completionCheck, ended, engineAnswers, memoOf, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
+  answered, askSeller, availableK, closeRivals, completionCheck, ended, engineAnswers, memoOf, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
   type Step,
 } from '../negotiation.ts'
 import { dueAt, joinsWindow, moves, pendingOf, pendingTransfers } from '../pending.ts'
@@ -52,6 +52,26 @@ export function completeDeal(session: Session, n: Negotiation, wageK: number, ye
       n.waiting = { wageK, years, money: 'ask' }
       n.turn = userBuy ? 'buyer' : 'seller'
       return [updated(n, 'waiting')]
+    } else if (n.waiting?.money !== undefined) delete n.waiting
+  }
+  // WM-312: an AI buyer selling to buy asks the AI seller to wait when the terms are agreed over its budget left
+  const chaseBuy = n.kind === 'purchase' && n.hidden.sellId !== undefined && n.sellerId !== user && !userBuy && !aiBuysUser && !heldUser
+  if (chaseBuy) {
+    const available = availableK(world, n)
+    const over = feeK > available
+    if (n.held === true) {
+      if (over) {
+        if (n.waiting?.money === 'held') return []
+        n.waiting = { wageK, years, money: 'held' }
+        n.turn = 'clone'
+        return [updated(n, 'waiting'), ...closeRivals(session, n, day)]
+      }
+      if (n.waiting?.money !== undefined) delete n.waiting
+    } else if (over) {
+      if (n.waiting?.money === 'ask') return []
+      n.waiting = { wageK, years, money: 'ask' }
+      n.turn = 'seller'
+      return askSeller(session, n, day).events
     } else if (n.waiting?.money !== undefined) delete n.waiting
   }
   const fail = completionCheck(world, n, feeK)

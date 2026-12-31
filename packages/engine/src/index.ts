@@ -100,7 +100,7 @@ export {
 export { arrivalWagesK, committedK, dueAt, joinsWindow, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers, preContractCrowd } from './pending.ts'   // WM-245
 export {
   attendanceOf, capacityOf, commercialShareK, divisionEconomy, earnK, expectAfterMoves, finalTables, matchAttendance, newClub, newLedger, openFinances, openLedgers, payCupTickets, payFee, payMatchday, payMerit, payRelease,
-  popularityWeight, reserveK, revenueK, seasonOneRevenueK, startPopularity, ticketForm, wageBillK, wagePartK, wageRoomK,
+  popularityWeight, reserveK, revenueK, seasonOneRevenueK, startBudgetK, startPopularity, ticketForm, wageBillK, wagePartK, wageRoomK,
 } from './finance.ts'
 export { enterSponsor, openSponsors, paySponsorBonuses, renewSponsors, sponsorFeeK } from './sponsors.ts'
 export {

@@ -492,6 +492,7 @@ export interface Negotiation {
     leastPct?: number                 // WM-97: the renewal's floor limit in percent of the demand (WM97.walkPct); absent reads WM97.leastPct
     notForSale?: true                 // WM-95: the bid opened on a clone marked Not for sale, so its raises keep his floor
     floorK?: number                   // WM-93: with notForSale, his floor on the day the bid opened, under which an AI seller ends the talks
+    sellId?: CloneId                  // WM-312: the clone the buyer sells to pay
   }
   // WM-97: on a negotiation the clone refused, the part of his score that weighed most against the move
   refusal?: 'place' | 'level' | 'wage' | 'stay'

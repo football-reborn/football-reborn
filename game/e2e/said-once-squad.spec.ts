@@ -12,7 +12,7 @@ import { en } from '../src/i18n/en.ts'
 import { bootReady, closeFilters, goKey, homeSettled, lineupAutoPick, newCareer, nextWindowDay, openFilters, openTransfers, playCupDay, playMatchday, resumeStop, transfersToHome } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
-const SEED = 'e2e-2'
+const SEED = 'e2e-3'
 const MATCH_MS = 180_000
 const H = 780
 const ANDROID = {

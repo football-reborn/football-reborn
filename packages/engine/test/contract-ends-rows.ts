@@ -303,8 +303,9 @@ export function cen002(): void {
 }
 
 export function cen003(): void {
-  // cen-003-d: the first seed tried (cen-003, -b, -c, -d) whose summer day 1 issue lists 3 contracts ending in season 1
-  const seed = 'cen-003-d'
+  // cen-003-j: the first seed tried (cen-003, -b … -j) whose summer day 1 issue lists 3 contracts ending in season 1
+  // and whose days 2 and 3 advance with no bid waiting for the user
+  const seed = 'cen-003-j'
   const created = createCareer(pack, { seed, userClubId: pack.league.clubIds[0], ...testUser(pack) })
   if ('error' in created) throw new Error(`CEN-003 createCareer: ${created.error}`)
   const s: Session = created

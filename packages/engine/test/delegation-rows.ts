@@ -26,6 +26,9 @@ import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from './generate-packs.ts
 import { syntheticRuntimePack, testCoach } from './synthetic-pack.ts'
 
 const SEED = 'g155'
+// UMG-023's own seed: on it coach 51562 knows several formations, the club kicks off in more than one and WM-255's formation differs from
+// WM-228's at a league or cup kick-off
+const UMG023_SEED = 'g156'
 // a seed on which the test coach's manager keeps one formation to the cup kick-off and the banned pair moves the sliders; a change of the
 // market changes the club's squad, and then the seed may no longer hold (WM-255)
 const UMG031_SEED = 'g158'
@@ -71,9 +74,10 @@ function multiCoach(pack: PackIndex, seed: string, id: number): number {
 }
 
 /**
- * UMG-023, UMG-030: the user's manager on SEED g155, coach 51562. Of the pack's coaches whose person has no player profile, he is
- * the lowest id from 17 who knows several formations on the seed (3), makes the club kick off in more than one formation across the run
- * and plays WM-255's formation against a different WM-228's at a league or cup kick-off (the lowest coach from 17 to pass both rows).
+ * UMG-023 on UMG023_SEED g156 and UMG-030 on SEED g155: the user's manager, coach 51562. Of the pack's coaches whose person has no
+ * player profile, he is the lowest id from 17 who knows several formations on the seed (3), makes the club kick off in more than one
+ * formation across the run and plays WM-255's formation against a different WM-228's at a league or cup kick-off (the lowest coach
+ * from 17 to pass both rows).
  */
 const TWO_LEAGUE_COACH = 51562
 /**
@@ -243,11 +247,11 @@ export function umg022(): void {
  * UMG-023: the tactics left to the manager. The user holds a formation his manager does not know and his sliders; after `delegate`
  * and at every kick-off the formation is the one an AI club's manager chooses for the same match, WM-255's against the opponent at a
  * league or cup match and WM-228's at a friendly, his eleven carried onto it, and the sliders WM-57's on the eleven that plays,
- * shifted by the manager's style. On SEED g155 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes the club
- * kick off in more than one and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
+ * shifted by the manager's style. On UMG023_SEED g156 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes
+ * the club kick off in more than one and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 export function umg023(): void {
-  const s = twoLeagueCareer(multiCoach(smallWorld().pack, SEED, TWO_LEAGUE_COACH))
+  const s = twoLeagueCareer(multiCoach(smallWorld(UMG023_SEED).pack, UMG023_SEED, TWO_LEAGUE_COACH), UMG023_SEED)
   const known = knownFormations(managerOf(s))
   const formation = FORMATION_IDS.find((f) => !known.includes(f))!
   ok(s, { type: 'set-formation', formation })

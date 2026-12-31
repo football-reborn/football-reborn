@@ -14,7 +14,7 @@ import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import { answerDecisions, goKey, homeOnSeed, homeSettled, lineupAutoPick, nextWindowDay, setSimulateSwitches, watchMatchday } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
-const SEED = 'e2e-8'   // e2e-1 before: no bid waits on its day 3 now
+const SEED = 'e2e-2'   // e2e-1 before: no bid waits on its day 3 now
 const FRAME = '[data-testid="match-frame"]'
 const SHOTS = process.env.G278_SHOTS
 

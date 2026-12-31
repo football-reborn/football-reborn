@@ -1,5 +1,4 @@
-// Rows of WM-109, WM-118: need (4) on season 1's deadline day takes only that day's limit of WM-109's `deadlineOpenings` a
-// wave (`deadlineBench`); a club whose talks for an upgrade, opened on its matchday turn, ended with no deal may take its turn again
+// Rows of WM-109, WM-118: a club whose talks for an upgrade, opened on its matchday turn, ended with no deal may take its turn again
 // (`matchdayAgain`); a club joins another club's talks for a listed clone only `joinLead` ahead of its best target in no talks.
 // Run by market-turns.test.ts and by specs/adapters/market.ts.
 import assert from 'node:assert/strict'
@@ -11,8 +10,6 @@ import {
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
-/** The pinned taste of a clone who refuses any buyer (WM-97). −10 (−3 on WM-97's score) was outweighed by a move scored +3.7 on mkt-038-3 once the matches moved; −100 makes the pinned refusal certain. */
-const REFUSES = -100
 /** The pinned taste of a clone who refuses whatever the move's level: the level term (WM-97) can pass 10 points. */
 const REFUSES_ANY = -100
 const RICH = 5_000_000
@@ -36,67 +33,19 @@ function settle(s: Session): void {
     else assert.fail(`unexpected decision ${d.kind}`)
   }
 }
-type Rules = { deadlineBench: boolean; matchdayAgain: number; joinLead: number; upgradesFrom: number }
+type Rules = { matchdayAgain: number; joinLead: number }
 /** Runs `f` with WM-109's rules set as `rules`, then puts them back. */
 function withRules<T>(rules: Partial<Rules>, f: () => T): T {
   const rule = WM109 as unknown as Rules
-  const kept = { deadlineBench: rule.deadlineBench, matchdayAgain: rule.matchdayAgain, joinLead: rule.joinLead, upgradesFrom: rule.upgradesFrom }
+  const kept = { matchdayAgain: rule.matchdayAgain, joinLead: rule.joinLead }
   Object.assign(rule, rules)
   try { return f() } finally { Object.assign(rule, kept) }
 }
-/** WM-109 without the winter-window rule: need (4) one bid a day on the deadline day too, no matchday turn again, a join lead of `gainMin`. */
-const OFF = { deadlineBench: false, matchdayAgain: 0, joinLead: WM109.gainMin } as const
-const isBench = (n: Negotiation) => n.hidden.need?.kind === 'bench'
-
-/**
- * The career on `seed` after Auto-complete draft, every AI club rich, the phase set to summer-window day 20, the seller's answer
- * to every need-(4) bid pinned to a yes and every clone a need-(4) bid talks to pinned to refuse it, so each bench bid ends the day
- * it opens; then advanced into the deadline day. The need-(4) talks each AI club opened on the deadline day.
- */
-function deadlineBench(seed: string): Map<ClubId, Negotiation[]> {
-  const s = createCareer(pack, { seed, userClubId: USER, ...testUser(pack) })
-  assert.ok(!('error' in s))
-  ok(s, { type: 'auto-complete-draft' })
-  const w = s.world
-  rich(w)
-  w.phase = { kind: 'summer-window', day: WM91.summer - 1 }
-  s.harness = { answerU: (n) => (isBench(n) ? 0 : undefined), taste: (n) => (isBench(n) ? REFUSES : undefined) }
-  settle(s)
-  ok(s, { type: 'advance-window-day' })
-  assert.deepEqual(w.phase, { kind: 'summer-window', day: WM91.summer })
-  const out = new Map<ClubId, Negotiation[]>()
-  for (const n of w.market?.negotiations ?? []) {
-    if (n.openedDay !== WM91.summer || !isBench(n) || !aiClubs(w).includes(n.buyerId)) continue
-    out.set(n.buyerId, [...(out.get(n.buyerId) ?? []), n])
-  }
-  return out
-}
-
-/**
- * MKT-035 (WM-109 need (4), WM-91): on season 1's deadline day an AI club whose bench bids end that day bids again, need
- * (4) taking only the deadline day's limit of 2 openings a wave over its 3 waves; with need (4)'s one bid a day (the rule
- * without the rule) no club opens more than one that day. Talks whose seller is the user's club wait for his reply.
- */
-export function mkt035(): void {
-  assert.equal(WM109.deadlineBench, true)
-  const before = withRules(OFF, () => deadlineBench('mkt-035'))
-  for (const [k, ns] of before) assert.ok(ns.length <= 1, `with one bid a day club ${k} opened ${ns.length} need-(4) talks on the deadline day`)
-  const after = deadlineBench('mkt-035')
-  const most = Math.max(0, ...[...after.values()].map((ns) => ns.length))
-  assert.ok(most >= 2, `some AI club opens 2 or more need-(4) talks on the deadline day, not ${most}`)
-  for (const [k, ns] of after) {
-    assert.ok(ns.length <= WM109.deadlineOpenings * WM109.deadlineWaves, `club ${k} opened ${ns.length} need-(4) talks on the deadline day`)
-    // talks with the user's club as seller wait for his reply, which the harness does not pin (one falls on this seed)
-    for (const n of ns) if (n.sellerId !== USER) assert.notEqual(n.status, 'open', `need-(4) talks ${n.id} of club ${k} end on the deadline day`)
-  }
-}
-
 /** Matchday turn of club `k` (WM-109). */
 const turnOf = (k: ClubId, m: number) => (m + k) % WM109.matchdayEvery === 0
 
 /**
- * The career on `seed` at matchday `n` of season 1 with an AI club `k` whose turn it is, every AI club rich, upgrades from season
- * 1 (WM-109's `upgradesFrom` set by hand) and every clone `k` talks to pinned to refuse it after the seller's yes; matchdays
+ * The career on `seed` at matchday `n` of season 1 with an AI club `k` whose turn it is, every AI club rich and every clone `k` talks to pinned to refuse it after the seller's yes; matchdays
  * n…n + 9 played, every reply walked away from. The purchase talks `k` opened on those matchdays.
  */
 function matchdayTurn(seed: string, again: number): { k: ClubId; n: number; talks: Negotiation[]; world: World } {
@@ -117,13 +66,11 @@ function matchdayTurn(seed: string, again: number): { k: ClubId; n: number; talk
     rich(w)
     s.harness = { answerU: (x) => (x.buyerId === k ? 0 : undefined), taste: (x) => (x.buyerId === k ? REFUSES_ANY : undefined) }
     const talks = new Map<number, Negotiation>()
-    withRules({ upgradesFrom: 1 }, () => {
-      for (let m = n; m < n + 10; m++) {
-        settle(s)
-        ok(s, { type: 'play-matchday' })
-        for (const x of w.market?.negotiations ?? []) if (x.buyerId === k && x.kind === 'purchase' && x.openedOnMatchday === true) talks.set(x.id, x)
-      }
-    })
+    for (let m = n; m < n + 10; m++) {
+      settle(s)
+      ok(s, { type: 'play-matchday' })
+      for (const x of w.market?.negotiations ?? []) if (x.buyerId === k && x.kind === 'purchase' && x.openedOnMatchday === true) talks.set(x.id, x)
+    }
     return { k, n, talks: [...talks.values()].sort((a, b) => a.id - b.id), world: w }
   })
 }
@@ -161,8 +108,7 @@ function upgradeTry(s: Session, k: ClubId, day: MarketDay, scan: Scan, skip?: Cl
 }
 
 /**
- * MKT-037 (WM-109 need (3)): on season 1's summer-window day 1 of seeds mkt-037-0…, every AI club rich and WM-109's
- * upgrades from season 1, each AI club's first upgrade target p (gain g) is set as listed by its club with another AI club's bid
+ * MKT-037 (WM-109 need (3)): on season 1's summer-window day 1 of seeds mkt-037-0…, every AI club rich, each AI club's first upgrade target p (gain g) is set as listed by its club with another AI club's bid
  * open; the club's best target in no talks for the same starter has gain f (0 with none), and its lead is g − f. A club whose
  * lead is under `joinLead` (12) opens no talks for p, and one whose lead is 12 or more joins them; with a lead of `gainMin`
  * (8), which bench cover keeps, a club whose lead is 8 to 11 joins them.
@@ -177,24 +123,22 @@ export function mkt037(): void {
     ok(s, { type: 'auto-complete-draft' })
     settle(s)
     rich(s.world)
-    withRules({ upgradesFrom: 1 }, () => {
-      for (const k of aiClubs(s.world)) {
-        const base = marketDay(s.world, s.derived), p = upgradeTry(s, k, base, newScan(s.world))
-        if (p === null) continue
-        const x = s.world.clones[p.id]
-        if (x.clubId === null) continue
-        const alt = upgradeTry(s, k, base, newScan(s.world), p.id)
-        const lead = p.gain - (alt !== null && alt.starterId === p.starterId ? alt.gain : 0)
-        const rival = aiClubs(s.world).find((c) => c !== k && c !== x.clubId)!
-        const listed: MarketDay = { ...base, listed: (c: Clone) => c.id === p.id || base.listed(c) }
-        const joins = (at: number) => withRules({ joinLead: at }, () => {
-          const scan = newScan(s.world)
-          scan.bids.set(p.id, [{ kind: 'purchase', buyerId: rival, cloneId: p.id, status: 'open' } as Negotiation])
-          return upgradeTry(s, k, listed, scan)?.id === p.id
-        })
-        leads.push({ lead, joins: joins(LEAD), joinsAt8: joins(WM109.gainMin) })
-      }
-    })
+    for (const k of aiClubs(s.world)) {
+      const base = marketDay(s.world, s.derived), p = upgradeTry(s, k, base, newScan(s.world))
+      if (p === null) continue
+      const x = s.world.clones[p.id]
+      if (x.clubId === null) continue
+      const alt = upgradeTry(s, k, base, newScan(s.world), p.id)
+      const lead = p.gain - (alt !== null && alt.starterId === p.starterId ? alt.gain : 0)
+      const rival = aiClubs(s.world).find((c) => c !== k && c !== x.clubId)!
+      const listed: MarketDay = { ...base, listed: (c: Clone) => c.id === p.id || base.listed(c) }
+      const joins = (at: number) => withRules({ joinLead: at }, () => {
+        const scan = newScan(s.world)
+        scan.bids.set(p.id, [{ kind: 'purchase', buyerId: rival, cloneId: p.id, status: 'open' } as Negotiation])
+        return upgradeTry(s, k, listed, scan)?.id === p.id
+      })
+      leads.push({ lead, joins: joins(LEAD), joinsAt8: joins(WM109.gainMin) })
+    }
   }
   const between = leads.filter((x) => x.lead >= WM109.gainMin && x.lead < LEAD), over = leads.filter((x) => x.lead >= LEAD)
   assert.ok(between.length >= 2 && over.length >= 1, `clubs with a lead of 8–11: ${between.length}, of 12 or more: ${over.length}`)
@@ -279,7 +223,7 @@ export function mkt039(): void {
   const opens = (next: number, on: boolean) => {
     w.phase = { kind: 'matchday', next }
     let opened = false
-    withNextBill(on, () => withRules({ upgradesFrom: 1 }, () => aiOpen(w, s.derived, k, marketDay(w, s.derived), newScan(w), () => (opened = true), undefined, { matchday: true })))
+    withNextBill(on, () => aiOpen(w, s.derived, k, marketDay(w, s.derived), newScan(w), () => (opened = true), undefined, { matchday: true }))
     return opened
   }
   assert.equal(opens(25, true), true, `club ${k} opens a purchase on matchday 25 with next season's bill`)

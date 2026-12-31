@@ -19,9 +19,10 @@ test('UI-100: NewCareer shows four league tabs, each with a Liga Prima and a Lig
       await expect(division.locator('h2')).toContainText(name)
       const rows = division.locator('[data-testid^="row-club-"]')
       await expect(rows).toHaveCount(20)
-      for (const id of ['club-heritage', 'club-popularity', 'club-seats']) await expect(rows.first().getByTestId(id)).not.toBeEmpty()
+      for (const id of ['club-heritage', 'club-popularity', 'club-seats', 'club-budget']) await expect(rows.first().getByTestId(id)).not.toBeEmpty()
       await expect(rows.first().getByTestId('club-popularity')).toHaveText(/^\d\.\d$/)
       await expect(rows.first().getByTestId('club-seats')).toHaveText(/^\d{1,3}(,\d{3})*$/)
+      await expect(rows.first().getByTestId('club-budget')).toHaveText(/^₵\d+M$/)
     }
   }
   // no sentence about the manager above the clubs
@@ -69,9 +70,14 @@ test('UI-100: NewCareer shows four league tabs, each with a Liga Prima and a Lig
       })
       expect(bad, `${width} px, league ${l}`).toEqual([])
     }
-    // on the phone, a single word longer than the cell, Constantinopolis twice: the row gives the name its width, the word on one line
-    // inside it, whole
-    if (width > 400) continue
+    // a league's name breaks only between its words
+    const cut = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].filter((t) => {
+      const r = document.createRange(), text = t.firstChild!, lines = (from: number, to: number) => { r.setStart(text, from); r.setEnd(text, to); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size }
+      return [...text.textContent!.matchAll(/\S+/g)].some((w) => lines(w.index, w.index + w[0].length) > 1)
+    }).map((t) => t.textContent))
+    expect(cut, `${width} px: league names broken inside a word`).toEqual([])
+    // a single word of 32 letters, Constantinopolis twice, on one line inside its row, whole: on the phone the name always has the
+    // row's width, on a wider screen the row gives it that width when the word needs it
     await page.getByTestId('tab-league-0').click()
     const was = await page.evaluate(() => {
       const name = document.querySelector<HTMLElement>('[data-testid="club-name"]')!, word = name.querySelector<HTMLElement>('.club-word')!
@@ -81,8 +87,11 @@ test('UI-100: NewCareer shows four league tabs, each with a Liga Prima and a Lig
       return old
     })
     // the list is measured again when its width changes
-    await page.setViewportSize({ width: width - 1, height: 844 })
-    await expect.poll(() => page.locator('[data-testid^="row-club-"]').first().getAttribute('data-long')).toBe('')
+    await page.setViewportSize({ width: width > 400 ? 450 : width - 1, height: 844 })
+    if (width > 400) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect.poll(() => page.locator('[data-testid^="row-club-"]').first().getAttribute('data-long')).toBe('')
+    }
     const long = await page.evaluate(() => {
       const name = document.querySelector<HTMLElement>('[data-testid="club-name"]')!, word = name.querySelector<HTMLElement>('.club-word')!
       const row = name.parentElement!.getBoundingClientRect(), cell = name.getBoundingClientRect(), rects = [...word.getClientRects()]

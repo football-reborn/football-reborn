@@ -427,7 +427,7 @@ export const rows: RowExecutors = {
   },
 
   'LIF-008'() {
-    const s = atSummary('lif-008')
+    const s = atSummary('lif-008-b')
     const w = s.world
     const { short, long } = upkeepFixture(s)
     const keptBefore = new Set(eligible(w, long).map((c) => c.id))
@@ -557,7 +557,7 @@ export const rows: RowExecutors = {
   },
 
   'LIF-013'() {
-    const s = atSummary('lif-008')
+    const s = atSummary('lif-008-b')
     const w = s.world
     upkeepFixture(s)
     const at = new Map(Object.values(w.clones).map((c) => [c.id, c.clubId]))

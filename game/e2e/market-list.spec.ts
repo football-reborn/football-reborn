@@ -121,7 +121,7 @@ test.describe.serial('the Market\'s list on the window', () => {
     test.setTimeout(300_000)
     ctx = await newChosenContext(browser, { ...PHONE, baseURL })
     p = await ctx.newPage()
-    await homeOnSeed(p, SEED)
+    await homeOnSeed(p, SEED, undefined, 40, true)   // a poor club, so some clones are out of its reach
   })
 
   test.afterAll(async () => {

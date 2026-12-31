@@ -39,14 +39,6 @@ function career(seed: string): Session {
   rich(s.world)
   return s
 }
-type Rules = { upgradesFrom: number }
-/** Runs `f` with WM-109's `upgradesFrom` set as `rules`, then puts it back. */
-function withRules<T>(rules: Partial<Rules>, f: () => T): T {
-  const rule = WM109 as unknown as Rules
-  const kept = { upgradesFrom: rule.upgradesFrom }
-  Object.assign(rule, rules)
-  try { return f() } finally { Object.assign(rule, kept) }
-}
 type Pick = { x: Clone; need: MarketNeed; gain: number }
 const needKey = (n: MarketNeed) => (n.kind === 'upgrade' ? `up:${n.starterId}` : n.kind === 'role-minimum' ? `min:${n.role}` : n.kind)
 
@@ -187,7 +179,7 @@ function leadTriple(ch: Pick[], join: boolean): { q1: Pick; q2: Pick; p: Pick } 
 }
 
 /**
- * MKT-044 (WM-109 need (3)): on season 1's summer-window day 1 with every AI club rich and WM-109's upgrades from season 1,
+ * MKT-044 (WM-109 need (3)): on season 1's summer-window day 1 with every AI club rich,
  * every AI club's need-(3) chain for its first upgraded starter with nobody listed: p first, q a club clone further down with a
  * smaller gain; with q alone listed the club tries q, and with a listed clone whose slot value in that starter's slot is less than
  * WM109.gainMin above the starter's it still tries p. When no p is a free agent, the first free agent of the chain is made p by
@@ -199,83 +191,81 @@ function leadTriple(ch: Pick[], join: boolean): { q1: Pick; q2: Pick; p: Pick } 
 export function mkt044(): void {
   const found = { q: 0, under: 0, free: 0, join: 0, open: 0 }
   const seeds = ['mkt-044', ...Array.from({ length: 6 }, (_, i) => `mkt-044-${i}`)]
-  withRules({ upgradesFrom: 1 }, () => {
-    for (const seed of seeds) {
-      const s = career(seed), w = s.world, d = s.derived
-      const base: MarketDay = { ...marketDay(w, d), listed: () => false }
-      const ks = aiClubs(w)
-      for (const k of ks) {
-        const ch = chain(s, k, base, (n) => n.kind === 'upgrade')
-        if (ch.length === 0) continue
-        const p = ch[0]
-        const starter = p.need.kind === 'upgrade' ? p.need.starterId : null
-        if (starter === null) continue
-        const gotP = firstTry(s, k, base, (n) => n.kind === 'upgrade' && n.starterId === starter)
-        assert.equal(gotP?.x.id, p.x.id, `club ${k} with nobody listed tries ${p.x.id}, not ${gotP?.x.id}`)
-        const q = ch.slice(1).find((c) => c.x.clubId !== null && c.gain < p.gain)
-        if (q) {
-          found.q++
-          const listedQ: MarketDay = { ...base, listed: (c) => c.id === q.x.id }
-          const gotQ = firstTry(s, k, listedQ, (n) => n.kind === 'upgrade' && n.starterId === starter)
-          assert.equal(gotQ?.x.id, q.x.id, `club ${k} tries the listed clone ${q.x.id} (gain ${q.gain}) before ${p.x.id} (gain ${p.gain}), not ${gotQ?.x.id}`)
-        }
-        const lineup = base.lineup(k)
-        if (lineup) {
-          const slots = WM18.formations[lineup.formation], i = lineup.starters.indexOf(starter)
-          if (i >= 0) {
-            const slot = slots[i], starterV = slotValue(d, starter, slot)
-            const z = Object.values(w.clones).find((x) => x.clubId !== null && x.clubId !== k && x.joinedSeason !== w.season
-              && slotValue(d, x.id, slot) - starterV > 0 && slotValue(d, x.id, slot) - starterV < WM109.gainMin)
-            if (z) {
-              found.under++
-              const listedZ: MarketDay = { ...base, listed: (c) => c.id === z.id }
-              const got = firstTry(s, k, listedZ, (n) => n.kind === 'upgrade' && n.starterId === starter)
-              assert.notEqual(got?.x.id, z.id, `club ${k} does not try the listed clone ${z.id} under ${WM109.gainMin} above starter ${starter}`)
-              assert.equal(got?.x.id, p.x.id, `club ${k} still tries ${p.x.id} with the under-gain listed clone ${z.id}, not ${got?.x.id}`)
-            }
+  for (const seed of seeds) {
+    const s = career(seed), w = s.world, d = s.derived
+    const base: MarketDay = { ...marketDay(w, d), listed: () => false }
+    const ks = aiClubs(w)
+    for (const k of ks) {
+      const ch = chain(s, k, base, (n) => n.kind === 'upgrade')
+      if (ch.length === 0) continue
+      const p = ch[0]
+      const starter = p.need.kind === 'upgrade' ? p.need.starterId : null
+      if (starter === null) continue
+      const gotP = firstTry(s, k, base, (n) => n.kind === 'upgrade' && n.starterId === starter)
+      assert.equal(gotP?.x.id, p.x.id, `club ${k} with nobody listed tries ${p.x.id}, not ${gotP?.x.id}`)
+      const q = ch.slice(1).find((c) => c.x.clubId !== null && c.gain < p.gain)
+      if (q) {
+        found.q++
+        const listedQ: MarketDay = { ...base, listed: (c) => c.id === q.x.id }
+        const gotQ = firstTry(s, k, listedQ, (n) => n.kind === 'upgrade' && n.starterId === starter)
+        assert.equal(gotQ?.x.id, q.x.id, `club ${k} tries the listed clone ${q.x.id} (gain ${q.gain}) before ${p.x.id} (gain ${p.gain}), not ${gotQ?.x.id}`)
+      }
+      const lineup = base.lineup(k)
+      if (lineup) {
+        const slots = WM18.formations[lineup.formation], i = lineup.starters.indexOf(starter)
+        if (i >= 0) {
+          const slot = slots[i], starterV = slotValue(d, starter, slot)
+          const z = Object.values(w.clones).find((x) => x.clubId !== null && x.clubId !== k && x.joinedSeason !== w.season
+            && slotValue(d, x.id, slot) - starterV > 0 && slotValue(d, x.id, slot) - starterV < WM109.gainMin)
+          if (z) {
+            found.under++
+            const listedZ: MarketDay = { ...base, listed: (c) => c.id === z.id }
+            const got = firstTry(s, k, listedZ, (n) => n.kind === 'upgrade' && n.starterId === starter)
+            assert.notEqual(got?.x.id, z.id, `club ${k} does not try the listed clone ${z.id} under ${WM109.gainMin} above starter ${starter}`)
+            assert.equal(got?.x.id, p.x.id, `club ${k} still tries ${p.x.id} with the under-gain listed clone ${z.id}, not ${got?.x.id}`)
           }
-        }
-        const accept = (n: MarketNeed) => n.kind === 'upgrade' && n.starterId === starter
-        const freeCase = (cand: Pick, tail: Pick[]) => {
-          const qf = tail.find((c) => c.x.clubId !== null && c.gain < cand.gain)
-          if (!qf) return
-          found.free++
-          const listedQ: MarketDay = { ...base, listed: (c) => c.id === qf.x.id }
-          const got = firstTry(s, k, listedQ, accept)
-          assert.equal(got?.x.id, qf.x.id,
-            `club ${k} tries the listed clone ${qf.x.id} (gain ${qf.gain}) before the free agent ${cand.x.id} (gain ${cand.gain}), not ${got?.x.id}`)
-        }
-        if (p.x.clubId === null) freeCase(p, ch.slice(1))
-        else {
-          const fi = ch.findIndex((c) => c.x.clubId === null)
-          if (fi > 0) {
-            const skipped = ch.slice(0, fi).filter((c) => c.x.clubId !== null).map((c) => c.x.id)
-            const ch2 = chain(s, k, base, accept, { skip: skipped })
-            const p2 = ch2[0]
-            if (p2 && p2.x.clubId === null) freeCase(p2, ch2.slice(1))
-          }
-        }
-        for (const join of [true, false]) {
-          const triple = leadTriple(ch, join)
-          if (!triple) continue
-          const rival = ks.find((c) => c !== k && c !== triple.q1.x.clubId)
-          if (rival === undefined) continue
-          const listedDay: MarketDay = { ...base, listed: (c) => c.id === triple.q1.x.id || c.id === triple.q2.x.id }
-          const setup = (scan: Scan) => {
-            scan.bids.set(triple.q1.x.id, [{ kind: 'purchase', buyerId: rival, cloneId: triple.q1.x.id, status: 'open' } as Negotiation])
-          }
-          const got = firstTry(s, k, listedDay, accept, setup)
-          const want = join ? triple.q1 : triple.q2
-          const lead = join ? 'joins' : 'opens'
-          assert.equal(got?.x.id, want.x.id,
-            `club ${k} with listed ${triple.q1.x.id} (gain ${triple.q1.gain}) and ${triple.q2.x.id} (gain ${triple.q2.gain}) ${lead} ${want.x.id} ahead of unlisted ${triple.p.x.id} (gain ${triple.p.gain}), not ${got?.x.id}`)
-          if (join) found.join++
-          else found.open++
         }
       }
-      if (found.q >= 1 && found.under >= 1 && found.free >= 1 && found.join >= 1 && found.open >= 1) break
+      const accept = (n: MarketNeed) => n.kind === 'upgrade' && n.starterId === starter
+      const freeCase = (cand: Pick, tail: Pick[]) => {
+        const qf = tail.find((c) => c.x.clubId !== null && c.gain < cand.gain)
+        if (!qf) return
+        found.free++
+        const listedQ: MarketDay = { ...base, listed: (c) => c.id === qf.x.id }
+        const got = firstTry(s, k, listedQ, accept)
+        assert.equal(got?.x.id, qf.x.id,
+          `club ${k} tries the listed clone ${qf.x.id} (gain ${qf.gain}) before the free agent ${cand.x.id} (gain ${cand.gain}), not ${got?.x.id}`)
+      }
+      if (p.x.clubId === null) freeCase(p, ch.slice(1))
+      else {
+        const fi = ch.findIndex((c) => c.x.clubId === null)
+        if (fi > 0) {
+          const skipped = ch.slice(0, fi).filter((c) => c.x.clubId !== null).map((c) => c.x.id)
+          const ch2 = chain(s, k, base, accept, { skip: skipped })
+          const p2 = ch2[0]
+          if (p2 && p2.x.clubId === null) freeCase(p2, ch2.slice(1))
+        }
+      }
+      for (const join of [true, false]) {
+        const triple = leadTriple(ch, join)
+        if (!triple) continue
+        const rival = ks.find((c) => c !== k && c !== triple.q1.x.clubId)
+        if (rival === undefined) continue
+        const listedDay: MarketDay = { ...base, listed: (c) => c.id === triple.q1.x.id || c.id === triple.q2.x.id }
+        const setup = (scan: Scan) => {
+          scan.bids.set(triple.q1.x.id, [{ kind: 'purchase', buyerId: rival, cloneId: triple.q1.x.id, status: 'open' } as Negotiation])
+        }
+        const got = firstTry(s, k, listedDay, accept, setup)
+        const want = join ? triple.q1 : triple.q2
+        const lead = join ? 'joins' : 'opens'
+        assert.equal(got?.x.id, want.x.id,
+          `club ${k} with listed ${triple.q1.x.id} (gain ${triple.q1.gain}) and ${triple.q2.x.id} (gain ${triple.q2.gain}) ${lead} ${want.x.id} ahead of unlisted ${triple.p.x.id} (gain ${triple.p.gain}), not ${got?.x.id}`)
+        if (join) found.join++
+        else found.open++
+      }
     }
-  })
+    if (found.q >= 1 && found.under >= 1 && found.free >= 1 && found.join >= 1 && found.open >= 1) break
+  }
   for (const key of ['q', 'under', 'free', 'join', 'open'] as const) assert.ok(found[key] >= 1, `clubs with the ${key} case: ${found[key]}`)
 }
 

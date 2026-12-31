@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { en } from '../src/i18n/en.ts'
 import { formatMoney } from '../src/i18n/t.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { answerDecisions, closeFilters, fillFee, homeAfter, nextWindowDay, openEnded, openFilters, openOwnSquad, toTransfer, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, fillFee, homeAfter, nextWindowDay, openEnded, openFilters, openOwnSquad, toTransfer, toHome, marketShows } from './flow.ts'
 import { oneRefusal, type OneRefusal } from './one-sale.ts'
 import { newChosenContext } from './context.ts'
 import { resize } from './layout.ts'
@@ -39,7 +39,7 @@ async function listedSearch(p: Page): Promise<void> {
   if (!(await p.getByTestId('screen-market').isVisible())) await p.getByTestId('tab-market').tap()
   await p.getByTestId('tab-market-search').tap()
   await expect(p.getByTestId('market-list').locator('.dt-row').first()).toBeVisible({ timeout: 30_000 })
-  // every clone whatever his price, so the filter by value below changes the count
+  // every clone whatever his price, so the filter by value below is the only limit
   if ((await p.getByTestId('btn-market-reach-all').getAttribute('aria-pressed')) !== 'true') await p.getByTestId('btn-market-reach-all').tap()
   await openFilters(p, 'market')
   const count = p.getByTestId('market-count'), check = p.getByTestId('check-market-listed')
@@ -53,9 +53,8 @@ async function listedSearch(p: Page): Promise<void> {
   const max = p.getByTestId('input-market-max-value')
   // the highest value field takes millions
   if ((await max.inputValue()) !== String(Number(budget) / 1000)) {
-    const before = await count.getAttribute('data-count')
     await max.fill(String(Number(budget) / 1000))
-    await expect(count).not.toHaveAttribute('data-count', before!)
+    await marketShows(p, { listedOnly: true, maxValueK: Number(budget) })   // no listed clone may be worth more than the budget
   }
   await closeFilters(p, 'market')
 }

@@ -370,7 +370,8 @@ export function mkt018(): void {
  * (m + club id) % 4 = 0, for an upgrade or bench cover only; a club below a role minimum opens nothing for it and no free agent
  * is signed between the windows. A seller's replacement, need (0), opens off the club's turn, as WM-109 allows ("an AI club with
  * a sale of one of its clones waiting for its replacement takes a turn for need (0) alone on every other matchday"; NEG-032
- * and MKT-022 test it), so the turn and the need are checked on the other openings; at most one a club a matchday on all of them.
+ * and MKT-022 test it), so the turn and the need are checked on the other openings; a club whose upgrade talks of its turn ended
+ * with no deal may open on a matchday after (WM-109, MKT-036); at most one a club a matchday on all of them.
  */
 export function mkt019(): void {
   const s = atMatchday(SEED, MD), w = s.world
@@ -386,7 +387,11 @@ export function mkt019(): void {
   for (const n of opened) {
     assert.equal(n.kind, 'purchase')
     if (n.hidden.need?.kind !== 'replacement') {
-      assert.equal((n.openedDay + n.buyerId) % WM109.matchdayEvery, 0, `club ${n.buyerId} on matchday ${n.openedDay}`)
+      // off its turn a club opens only after the upgrade talks of its last turn ended with no deal
+      const turn = (n.openedDay + n.buyerId) % WM109.matchdayEvery === 0
+      const again = opened.some((x) => x.buyerId === n.buyerId && x.openedDay < n.openedDay && n.openedDay - x.openedDay < WM109.matchdayEvery
+        && (x.openedDay + x.buyerId) % WM109.matchdayEvery === 0 && x.hidden.need?.kind === 'upgrade' && x.status === 'closed')
+      assert.ok(turn || again, `club ${n.buyerId} on matchday ${n.openedDay}`)
       assert.ok(n.hidden.need?.kind === 'upgrade' || n.hidden.need?.kind === 'bench', JSON.stringify(n.hidden.need))
     }
     const key = `${n.buyerId}:${n.openedDay}`

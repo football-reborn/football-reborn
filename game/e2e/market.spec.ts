@@ -294,6 +294,7 @@ test.describe('the summer transfer window on the Market', () => {
     await page.getByTestId('tab-home').tap()
     await answerDecisions(page)
     await toMarket(page)
+    await page.getByTestId('btn-market-reach-all').tap()   // the Search opens on the clones within reach
     await maxValue(page, 2000)
     // clubs' clones only, past the rows the earlier offers may have used; a row that says why no offer opens (a move agreed, a
     // renewal, a move this season) is passed over, as its card has no Make an offer
@@ -301,8 +302,15 @@ test.describe('the summer transfer window on the Market', () => {
     // the window's history differs with the sellers' and the clones' draws; an offer the engine still refuses on the dialog (WM-92,
     // WM-99) leaves the row for the next
     let row = 4
+    // the list is drawn again after an offer, from its first rows
+    const drawn = () => expect(async () => {
+      if (await rows.count() > row) return
+      await page.getByTestId('btn-market-more').tap({ timeout: 2_000 })
+      expect(await rows.count()).toBeGreaterThan(row)
+    }).toPass({ timeout: 30_000 })
     for (let i = 0; i < max; row++) {
       expect(row, 'twelve clubs\' clones open to an offer').toBeLessThan(45)
+      await drawn()
       await rows.nth(row).tap()
       await page.getByTestId('btn-card-offer').tap()
       await toTransfer(page)
@@ -322,6 +330,7 @@ test.describe('the summer transfer window on the Market', () => {
     }
     await expect(page.getByTestId('market-open')).toHaveText(fill(en['market.of'], { count: max, max }))
     // the thirteenth clone's card names the limit on its action bar in place of Make an offer
+    await drawn()
     await rows.nth(row).tap()
     await expect(page.getByTestId('dialog-card')).toHaveAttribute('data-current', 'true')
     const reason = page.getByTestId('card-offer-reason')

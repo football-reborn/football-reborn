@@ -1,9 +1,10 @@
 // The clubs' money (WM-43, WM-46, WM-87, WM-90, WM-100…WM-105, WM-108, WM-119, WM-309; runtime-design §9.11). Every amount is an
 // integer k: a ledger line is rounded to the k when it is paid, and every payment moves its line and `budgetK` together, so
 // budgetK = startK + media + tickets + cup prizes + sponsor + commercial − running − wages − fees out + fees in − release costs at every step. Each
-// division has its own pot, ticket price and season-1 budget: the fixture's one division WM-100's Cr 476.0M, Cr 16 and
-// Cr 16.0M, each Liga Prima and each Liga Secunda of the four-league world WM-130's; cup matches pay WM-133's prize
-// money and their tickets (cups.ts, payCupDate).
+// division has its own pot and ticket price: the fixture's one division WM-100's Cr 476.0M and Cr 16, each Liga Prima and each
+// Liga Secunda of the four-league world WM-130's; each club's season-1 budget is WM-46's rule (startBudgetK); cup matches pay
+// WM-133's prize money and their tickets (cups.ts, payCupDate).
+import { toStars } from '@football-reborn/contract'
 import { clonesLentBy, clonesOfClub, clubIdsOf } from './club-index.ts'
 import { CR_PER_K, K_PER_M, WM34, WM43, WM46, WM100, WM101, WM102, WM104, WM105, WM108, WM130, WM240, WM309 } from './constants.ts'
 import type { EngineEvent } from './events.ts'
@@ -11,21 +12,20 @@ import { divisionOf, leagueDivisions, schedule } from './fixtures.ts'
 import type { ClubId, FixtureIndex, Season } from './ids.ts'
 import { clamp, sqrt } from './math.ts'
 import { NEUTRAL_TACTICS } from './lineup.ts'
+import { stream } from './rng.ts'
 import { standings } from './standings.ts'
 import type { Clone, Club, DivisionId, Finance, Ledger, Session, World } from './types.ts'
 
-const START_K = WM46.startM * K_PER_M
-
-/** A division's media pot in k a season, its ticket price in Cr and its clubs' season-1 budget in k. */
-export interface DivisionEconomy { potK: number; price: number; startK: number }
+/** A division's media pot in k a season and its ticket price in Cr. */
+export interface DivisionEconomy { potK: number; price: number }
 const { fixture: FIXTURE_FACTOR, tier: TIER_FACTOR } = WM43.league
-const FIXTURE_ECONOMY: DivisionEconomy = { potK: Math.round(WM100.potM * K_PER_M * FIXTURE_FACTOR), price: WM101.price * FIXTURE_FACTOR, startK: START_K }
-const TIER_ECONOMY: DivisionEconomy[] = WM130.potM.map((pot, t) => ({ potK: Math.round(pot * K_PER_M * TIER_FACTOR[t]), price: WM130.price[t] * TIER_FACTOR[t], startK: WM130.startM[t] * K_PER_M }))
+const FIXTURE_ECONOMY: DivisionEconomy = { potK: Math.round(WM100.potM * K_PER_M * FIXTURE_FACTOR), price: WM101.price * FIXTURE_FACTOR }
+const TIER_ECONOMY: DivisionEconomy[] = WM130.potM.map((pot, t) => ({ potK: Math.round(pot * K_PER_M * TIER_FACTOR[t]), price: WM130.price[t] * TIER_FACTOR[t] }))
 
 /**
  * WM-100, WM-130: a division's economy. In a league of two divisions its Liga Prima takes WM-130's first tier and its Liga
- * Secunda the second; a league of one division, the 20-club fixture, takes WM-100's pot, WM-101's price and WM-46's budget.
- * The pot and the price take WM-43's league revenue factor, the budget does not.
+ * Secunda the second; a league of one division, the 20-club fixture, takes WM-100's pot and WM-101's price. The pot and the
+ * price take WM-43's league revenue factor.
  */
 export function divisionEconomy(world: World, division: DivisionId): DivisionEconomy {
   for (let l = 0; l < world.leagues.length; l++) {
@@ -38,6 +38,15 @@ export function divisionEconomy(world: World, division: DivisionId): DivisionEco
 /** WM-104: P₀ = clamp(round(51 + 15.3 × √heritage), 26, 230), on 0–255. */
 export const startPopularity = (heritage: number): number =>
   clamp(Math.round(WM104.base + WM104.perSqrt * sqrt(heritage)), WM104.min, WM104.startMax)
+/**
+ * WM-46: a club's season-1 budget in k: K_PER_M × max(minM, ceil(stars² + heritage × perHeritage) + e), stars its WM-104
+ * popularity in stars and e one draw of stream(seed, 'start-budget', clubId).int(−spread, spread).
+ */
+export function startBudgetK(seed: string, clubId: ClubId, heritage: number): number {
+  const stars = toStars(startPopularity(heritage))
+  const e = stream(seed, 'start-budget', clubId).int(-WM46.spread, WM46.spread)
+  return K_PER_M * Math.max(WM46.minM, Math.ceil(stars * stars + heritage * WM46.perHeritage) + e)
+}
 /** WM-105: 5,500 × √heritage seats, rounded to the nearest 100. */
 export const capacityOf = (heritage: number): number => Math.round((WM105.perSqrt * sqrt(heritage)) / WM105.round) * WM105.round
 
@@ -52,11 +61,11 @@ export const revenueK = (l: Ledger): number =>
   l.mediaEqualK + l.mediaPopularityK + l.mediaMeritK + l.ticketsK + (l.cupsK ?? 0) + l.sponsorK + (l.commercialK ?? 0)
 
 /**
- * A club as it enters the world (WM-46, WM-103…WM-105): its pack heritage, popularity and capacity from it, Cr 20.0M, no
- * league match yet, no lineup and neutral tactics. Its budget and expected revenue wait for its division (openFinances).
+ * A club as it enters the world (WM-46, WM-103…WM-105): its pack heritage, popularity and capacity from it, no league match
+ * yet, no lineup and neutral tactics. Its budget and expected revenue wait for openFinances.
  */
 export function newClub(id: ClubId, heritage: number): Club {
-  const finance: Finance = { budgetK: START_K, expectedRevenueK: 0, season: newLedger(START_K), negativeMatchdays: 0, lastPoints: [] }
+  const finance: Finance = { budgetK: 0, expectedRevenueK: 0, season: newLedger(0), negativeMatchdays: 0, lastPoints: [] }
   // WM-239: the sponsor is signed once the club has a division (openSponsors, enterSponsor)
   return { id, heritage, capacity: capacityOf(heritage), popularity: startPopularity(heritage), popularityRest: 0, finance, sponsor: { brand: -1, feeK: 0, until: 0 as Season }, lineup: null, tactics: { ...NEUTRAL_TACTICS }, adaptation: WM240.start, familiarity: {} }
 }
@@ -122,13 +131,13 @@ export function seasonOneRevenueK(world: World, clubId: ClubId): number {
 }
 
 /**
- * Each of `clubIds` (every club by default) starts with `startK`, by default its division's season-1 budget (WM-46, WM-130),
- * its season ledger opening there, and expects WM-108's season-1 revenue in its division.
+ * Each of `clubIds` (every club by default) starts with `startK`, by default its WM-46 starting budget (startBudgetK) from the
+ * world seed and its heritage, its season ledger opening there, and expects WM-108's season-1 revenue in its division.
  */
 export function openFinances(world: World, clubIds: readonly ClubId[] = clubIdsOf(world), startK?: number): void {
   for (const k of clubIds) {
     const f = world.clubs[k].finance
-    f.budgetK = startK ?? divisionEconomy(world, divisionOf(world, k)).startK
+    f.budgetK = startK ?? startBudgetK(world.seed, k, world.clubs[k].heritage)
     f.season = newLedger(f.budgetK)
     f.expectedRevenueK = seasonOneRevenueK(world, k)
   }

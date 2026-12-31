@@ -584,9 +584,18 @@ export async function headTopWhenScrolled(page: Page, list: Locator, head: Locat
   return (await head.boundingBox())!.y
 }
 
+/** On page 300, the first division's club with the lowest starting budget (WM-46) in place of the suggested one. */
+export async function pickPoorest(p: Page): Promise<void> {
+  const id = await p.getByTestId('division-0').locator('[data-testid^="row-club-"]').evaluateAll((els) => els
+    .map((e) => ({ id: e.getAttribute('data-testid')!, m: Number(/₵([\d.]+)/.exec(e.textContent ?? '')![1]) }))
+    .sort((a, b) => a.m - b.m)[0].id)
+  await p.getByTestId(id).tap()
+  await expect(p.getByTestId(id)).toHaveAttribute('aria-pressed', 'true')
+}
+
 /** start → the first coach (or the coach `coachId`) → his first name → Draw all → the suggested club → Start career → Auto-complete
- * → Home. `pace` is a match minute's length at 1× in ms, 40 by default. */
-export async function homeOnSeed(p: Page, seed: string, coachId?: number, pace = 40): Promise<void> {
+ * → Home. `pace` is a match minute's length at 1× in ms, 40 by default; `poorest` takes the first division's club with the lowest starting budget in place of the suggested one. */
+export async function homeOnSeed(p: Page, seed: string, coachId?: number, pace = 40, poorest = false): Promise<void> {
   await p.goto(`/?seed=${seed}&pace=${pace}`)
   await bootReady(p)
   await newCareer(p)
@@ -598,6 +607,7 @@ export async function homeOnSeed(p: Page, seed: string, coachId?: number, pace =
   await p.getByTestId('btn-tt-continue').tap()
   await p.getByTestId('btn-draw-all').tap()
   await expect(p.locator('[data-testid^="row-club-"][aria-pressed="true"]')).toHaveCount(1)
+  if (poorest) await pickPoorest(p)
   await p.getByTestId('btn-start-career').tap()
   await expect(p.getByTestId('btn-auto-complete')).toBeEnabled({ timeout: 60_000 })
   await p.getByTestId('btn-auto-complete').tap()
@@ -725,4 +735,14 @@ export async function backHome(page: Page): Promise<void> {
     await expect(page.getByTestId('screen-home').or(page.getByTestId('screen-almanac')).first()).toBeVisible()
   }
   await expect(page.getByTestId('screen-home')).toBeVisible()
+}
+
+/** Market › Search's list drawn from the filter fields `want`, read after the last command: a changed count alone does not say so, as
+ *  two filters can hold as many clones. */
+export async function marketShows(p: Page, want: Record<string, unknown>): Promise<void> {
+  const rows = p.getByTestId('market-list')
+  await expect.poll(async () => ({
+    ...JSON.parse((await rows.getAttribute('data-filter')) || '{}') as Record<string, unknown>,
+    current: await rows.getAttribute('data-current'),
+  }), { timeout: 30_000 }).toMatchObject({ ...want, current: 'true' })
 }

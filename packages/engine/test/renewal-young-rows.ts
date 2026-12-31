@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 import {
   ATTR_INDEX, WM39, WM97, WM98, ageOf, ambitionZ, applyCommand, assertViewShape, buildPackIndex, createCareer, demand, floorFactor,
-  managersOf, marketDay, negotiationDraws, pendingDecisions, placeAt, placeRefusal, refuses, renewalEnded, renewalPrompts, reservationWage, runQuery, unsettled,
+  inTalks, managersOf, marketDay, negotiationDraws, pendingDecisions, placeAt, placeRefusal, refuses, renewalEnded, renewalPrompts, reservationWage, runQuery, unsettled,
   worldHash, type Clone, type CloneCardView, type CloneId, type Command, type EngineEvent, type NewspaperView, type Negotiation, type Session, type World,
 } from '../src/index.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
@@ -181,13 +181,17 @@ export function neg066(): void {
   // a window day: a clone walks away on terms on day 2, and the user's walk-away the same day
   {
     const s = summer('neg-066-day'), w = s.world
-    const [a, b] = own(s).filter((x) => !x.contract!.academy && demand(w, s.derived, x.id).wageK >= 10)
-    assert.ok(a && b, 'two own clones demanding 10k or more')
-    for (const c of [a, b]) lastSeason(c, w)
-    const pa = renewalPrompts(s, a.id)[0], pb = renewalPrompts(s, b.id)[0]
+    const a = own(s).find((x) => !x.contract!.academy && demand(w, s.derived, x.id).wageK >= 10)
+    assert.ok(a, 'an own clone demanding 10k or more')
+    lastSeason(a, w)
+    const pa = renewalPrompts(s, a.id)[0]
     must(s, { type: 'open-negotiation', cloneId: a.id, wageK: 3, years: pa.demandYears })
     day(s)
     assert.deepEqual(cardOf(s, a.id).renewalBlock, { reason: 'terms', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
+    const b = own(s).find((x) => x.id !== a.id && !inTalks(w, x.id) && !x.contract!.academy && demand(w, s.derived, x.id).wageK >= 10)
+    assert.ok(b, 'another own clone demanding 10k or more in no talks')
+    lastSeason(b, w)
+    const pb = renewalPrompts(s, b.id)[0]
     must(s, { type: 'open-negotiation', cloneId: b.id, wageK: Math.ceil(pb.demandWageK * 0.75), years: pb.demandYears })
     must(s, { type: 'walk-away', negotiationId: renewal(s, b.id).id })
     assert.deepEqual(cardOf(s, b.id).renewalBlock, { reason: 'walked-away', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })

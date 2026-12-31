@@ -425,7 +425,7 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Decision:** a clone starts from his legend's stature and his age, with noise, so that the stars do not give the hidden stature away. Each league or cup match moves him by his rating and goals, weighted by both clubs' popularity; the season's end rewards trophies and the division's top scorer and pulls him toward a base set by his club's popularity and his starts. The value and the wage demand carry a factor of 0.9–1.2, 1.00 at the clones' mean. A negotiated signing lends the club 5% of the gap (WM-242…WM-244). The card shows it in stars.
 
 ## DEC-99: A lively market: 3 bids for one clone, a fast deadline day and a transfer list
-**Decision:** up to 3 clubs hold a purchase bid for one clone while every bid is in its fee stage; the seller answers them together (WM-93). On the deadline day the talks run in rounds within the day with 3 answers a side, and each AI club may open 2 more. An AI club may bid for another club's surplus clone that beats its bench cover by 8 or more points. The user lists or unlists any clone outside the academy, and a listed clone costs less (WM-94). AI upgrades start in season 2. DEC-107 says how a seller answers, DEC-111 when a club may join another's talks.
+**Decision:** up to 3 clubs hold a purchase bid for one clone while every bid is in its fee stage; the seller answers them together (WM-93). On the deadline day the talks run in rounds within the day with 3 answers a side, and each AI club may open 2 more. An AI club may bid for another club's surplus clone that beats its bench cover by 8 or more points. The user lists or unlists any clone outside the academy, and a listed clone costs less (WM-94). AI clubs buy upgrades from season 1 (DEC-154). DEC-107 says how a seller answers, DEC-111 when a club may join another's talks.
 **Consequence:** WM-91…WM-95, WM-109, WM-113; WM-118 holds the bands.
 
 ## DEC-100: Purchases agreed between the windows move as the next window opens
@@ -467,7 +467,7 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Why:** a loan is a season to play somewhere; read at the level of a permanent move, young clones would refuse almost every loan to a weaker club.
 
 ## DEC-148: The floor of season 1's deadline day is 5%
-**Decision:** season 1's deadline-day share is at least 5%, because upgrades start in season 2 and its deadline day holds only bench and need deals. Seasons 2–10 keep DEC-104's band.
+**Decision:** season 1's deadline-day share is at least 5%. Seasons 2–10 keep DEC-104's band.
 
 ## DEC-153: A stronger club counts a veteran's age when it buys
 **Decision:** a club stronger than the clone's own takes up to 45 slot-value points off his gain at 35, none at 30 or under, in full from a strength gap of 0.05 (WM-109's needs (3) and (4)). There is no bonus for the young. No clone is barred, and prices do not move with the term.
@@ -549,3 +549,8 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 
 ## DEC-152: The budget of the slider mode is 30 minutes
 **Decision:** `make balance-sliders` has 30 minutes (`docs/runtime-design.md` §14.2). The seasons each slider value plays do not change.
+
+## DEC-154: Clubs start with budgets of their own and buy starters from season 1
+**Decision:** a club's starting budget follows its popularity and its heritage, with a seeded draw of up to 2 million either way and at least 1 million (WM-46), in both divisions and for the user's club too. AI clubs buy upgrades of their starters from the first summer (WM-109).
+**Why:** with equal budgets, and upgrades from season 2 alone, none of the 50 most valued clones changed club in season 1.
+**Consequence:** squads change more after matchday 1, so the final table follows the strength of matchday 1 less: WM-64's lower limit is 0.50.

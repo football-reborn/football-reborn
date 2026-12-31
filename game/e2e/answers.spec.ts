@@ -13,12 +13,10 @@ import { en } from '../src/i18n/en.ts'
 import { formatCredits, formatMoney } from '../src/i18n/t.ts'
 import { answersPlan, type AnswersPlan, type PlanBid, type Want } from './answers.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { answerDecisions, closeFilters, fillFee, goKey, homeAfter, openFilters, toTransfer, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, fillFee, goKey, homeAfter, openFilters, toTransfer, toHome, marketShows } from './flow.ts'
 import { newChosenContext } from './context.ts'
 import { resize } from './layout.ts'
 
-// on Made-Up Legends 1.1 with WM-184 at 0.218, e2e-1's plan tapped the Market's M after D at a max value of 15,902k, both 1,411
-// clones, so the count the role's search waits on did not change; on e2e-3 every filter step changes it
 const SEED = 'e2e-3'
 const SIZES = [
   { tag: 'phone', size: PHONE.viewport },
@@ -79,23 +77,19 @@ async function nextDay(p: Page, day: number): Promise<void> {
 async function openTalks(p: Page, b: PlanBid): Promise<void> {
   await p.getByTestId('tab-market').tap()
   await expect(p.getByTestId('screen-market')).toBeVisible()
-  // each filter's search settled (the count changed) before the next is set and the row is looked for
   // the Search opens on the clones within reach; the plan's bids go over the whole list
   const all = p.getByTestId('btn-market-reach-all')
   if ((await all.getAttribute('aria-pressed')) !== 'true') { await all.tap(); await expect(all).toHaveAttribute('aria-pressed', 'true'); await p.waitForTimeout(600) }
-  const count = p.getByTestId('market-count'), role = p.getByTestId(`btn-market-role-${b.role}`)
+  const role = p.getByTestId(`btn-market-role-${b.role}`)
   // the role chips stand outside the sheet, so tap the chip before opening it
   if ((await role.getAttribute('aria-pressed')) !== 'true') {
-    const before = await count.getAttribute('data-count')
     await role.tap()
     await expect(role).toHaveAttribute('aria-pressed', 'true')
-    await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
   }
   await openFilters(p, 'market')
-  const before = await count.getAttribute('data-count')
   // the highest value field takes millions
   await p.getByTestId('input-market-max-value').fill(String(b.valueK / 1000))
-  await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
+  await marketShows(p, { role: b.role, maxValueK: b.valueK })
   await closeFilters(p, 'market')
   const row = p.getByTestId(`row-clone-${b.cloneId}`)
   for (let i = 0; i < 40 && !(await row.count()); i++) {

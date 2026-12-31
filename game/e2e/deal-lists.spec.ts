@@ -10,8 +10,7 @@ import { answersPlan, type PlanBid } from './answers.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import {
   answerDecisions, closeFilters, goKey, homeAfter, homeOnSeed, nextWindowDay, openFilters, openOwnSquad, openTransfers, playMatchday,
-  simulateToMatchday, toTransfer, transfersToHome,
-} from './flow.ts'
+  simulateToMatchday, toTransfer, transfersToHome, marketShows } from './flow.ts'
 import { onBidSeed, twoBids } from './one-sale.ts'
 import { newChosenContext } from './context.ts'
 
@@ -79,17 +78,15 @@ async function openTalks(page: Page, b: PlanBid): Promise<void> {
   await page.getByTestId('tab-market').tap()
   await expect(page.getByTestId('screen-market')).toBeVisible()
   await page.getByTestId('btn-market-reach-all').tap()
-  const count = page.getByTestId('market-count'), role = page.getByTestId(`btn-market-role-${b.role}`)
+  const role = page.getByTestId(`btn-market-role-${b.role}`)
   if ((await role.getAttribute('aria-pressed')) !== 'true') {
-    const before = await count.getAttribute('data-count')
     await role.tap()
     await expect(role).toHaveAttribute('aria-pressed', 'true')
-    await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
   }
   await openFilters(page, 'market')
-  const before = await count.getAttribute('data-count')
+  // the highest value field takes millions
   await page.getByTestId('input-market-max-value').fill(String(b.valueK / 1000))
-  await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
+  await marketShows(page, { role: b.role, maxValueK: b.valueK })
   await closeFilters(page, 'market')
   const row = page.getByTestId(`row-clone-${b.cloneId}`)
   for (let i = 0; i < 40 && !(await row.count()); i++) {
@@ -137,7 +134,7 @@ async function teleRows(p: Page, testId: string): Promise<TeleRow[]> {
 /** Page 100's rows, all written. */
 async function pageRows(p: Page): Promise<TeleRow[]> {
   const sc = p.getByTestId('tt-100').getByTestId('tt-scroll')
-  if (await sc.count()) await sc.tap()
+  if (await sc.count()) await sc.tap({ position: { x: 3, y: 3 } })   // its edge: a clone's name on the page opens his card
   await expect(p.locator('[data-testid="tt-100"] .tt-wait')).toHaveCount(0, { timeout: 30_000 })
   return teleRows(p, 'tt-100')
 }

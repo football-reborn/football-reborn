@@ -187,10 +187,11 @@ export interface CoachListView { kind: 'coach-list'; seed: string; coaches: Coac
 export interface ManagerNameView { kind: 'manager-name'; coachId: number; n: number; firstName: string; dnaCode: string; generation: number }
 /**
  * Pages 200–204 and 300: the four-league world a seed draws, each division most heritage first (WM-124, WM-125); also
- * the club's popularity as it enters the world in stars of its 0–255 (WM-104, P7) and its seats (WM-105).
+ * the club's popularity as it enters the world in stars of its 0–255 (WM-104, P7), its seats (WM-105) and its season-1
+ * budget in k (WM-46).
  */
 export interface DrawClubView {
-  clubId: number; name: string; shortName: string; realName: string | null; heritage: number; popularity: Stars; seats: number
+  clubId: number; name: string; shortName: string; realName: string | null; heritage: number; popularity: Stars; seats: number; budgetK: number
   primaryColour: string; secondaryColour: string; crestPartition: string; crestCharge: string   // the crest's parts 
   kitShirt: string | null; kitSecond: string | null   // the home kit's shirt and second colour as #rrggbb, which the crest takes; null without
 }
@@ -809,7 +810,7 @@ const SHAPES = {
   'coach-style': { tempo: 'int', width: 'int', pressing: 'int', lineHeight: 'int', passingStyle: 'int', mentality: 'int' },
   'draw-league': { league: 'int', area: 'int', name: 'str?', divisions: '[]@draw-division' },
   'draw-division': { division: 'int', clubs: '[]@draw-club' },
-  'draw-club': { clubId: 'int', name: 'str', shortName: 'str', realName: 'str?', heritage: 'int', popularity: 'stars', seats: 'int', primaryColour: 'str', secondaryColour: 'str', crestPartition: 'str', crestCharge: 'str', kitShirt: 'str?', kitSecond: 'str?' },
+  'draw-club': { clubId: 'int', name: 'str', shortName: 'str', realName: 'str?', heritage: 'int', popularity: 'stars', seats: 'int', budgetK: 'int', primaryColour: 'str', secondaryColour: 'str', crestPartition: 'str', crestCharge: 'str', kitShirt: 'str?', kitSecond: 'str?' },
   phase: { name: 'str', day: 'int?', matchday: 'int?' },
   'next-fixture': { matchday: 'int', opponentId: 'int', home: 'bool', referee: '@clone-name?' },   // referee
   'next-cup': { cup: '|cup-id', stage: 'str', date: 'int', opponentId: 'int?', home: 'bool?', neutral: 'bool' },

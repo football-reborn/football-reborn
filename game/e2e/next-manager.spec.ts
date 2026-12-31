@@ -15,7 +15,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, playMatchday, savedPhase, simulate, takeJobOffer } from './flow.ts'
+import { answerDecisions, bootReady, closeFilters, expectGoHold, goKey, homeAfter, homeSettled, nextWindowDay, offlineGitHub, openFilters, pickPoorest, playMatchday, savedPhase, simulate, takeJobOffer } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
 const SEED = 'g145-h'
@@ -48,7 +48,7 @@ async function shot(p: Page, info: TestInfo, name: string, tablet = true): Promi
   await p.setViewportSize(PHONE.viewport)
 }
 
-/** Start → the two-league world → the first coach → his first name → Draw all → the suggested club → Auto-complete → Home. */
+/** Start → the two-league world → the first coach → his first name → Draw all → the club with the lowest starting budget → Auto-complete → Home. */
 async function toHome(p: Page): Promise<void> {
   await p.goto(`/?seed=${SEED}&pace=40`)
   await bootReady(p)
@@ -72,6 +72,7 @@ async function toHome(p: Page): Promise<void> {
   await p.getByTestId('btn-tt-continue').tap()
   await p.getByTestId('btn-draw-all').tap()
   await expect(p.locator('[data-testid^="row-club-"][aria-pressed="true"]')).toHaveCount(1)
+  await pickPoorest(p)   // the suggested club's board sacks him before the season ends, and the pick never comes
   await p.getByTestId('btn-start-career').tap()
   await expect(p.getByTestId('btn-auto-complete')).toBeEnabled({ timeout: 60_000 })
   await p.getByTestId('btn-auto-complete').tap()

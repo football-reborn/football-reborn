@@ -393,13 +393,15 @@ function buildMatch(m) {
           // still stands high is played on ahead of him, not to his feet
           const dr = Math.max(toFrame(a.s, R).d, toFrame(a.s, expect(ca, t0, ballPlan(t0 - LAG), a.s, false)).d), dp = toFrame(a.s, P0).d, needD = dr + .16;
           if (dp < needD) { const q = intoZone(a.s, a.z, clampField(toField(a.s, needD, toFrame(a.s, P0).l)), .8); if (toFrame(a.s, q).d > dp) P0 = q }
-          // UI-981: when that zone holds no point deeper than where he stood, he would reach the ball's point before the ball is won
+          // UI-981: when that zone holds no point RUN_ON or more deeper than where he stood, he would reach the ball's point before the ball is won
           // and wait there. The point goes RUN_ON further up, on the pitch and, for a foul given as a free kick, outside the area (ZOUT's
           // FK_OUT); he waits RUN_ON short of where he takes it and runs on to it once the ball is won (tie: no earlier)
-          if (toFrame(a.s, P0).d - HOLD_D / H <= dr) {
+          const stood = Math.max(dr, toFrame(a.s, expect(ca, t0, ballPlan(t0 - 2 * LAG), a.s, false)).d); // a ball lost up there and won back deep: he is still on his way back from it
+          if (toFrame(a.s, P0).d - (HOLD_D + RUN_ON) / H <= stood) {
             const q = clampField(toField(a.s, toFrame(a.s, P0).d + RUN_ON / H, toFrame(a.s, P0).l)), o = ZOUT.find((z) => z.s === a.s && z.z === a.z);
             if (o && inBox(q, o.gy)) q.y = o.gy + (o.gy === 0 ? 1 : -1) * (BOX_D + FK_OUT);
-            if (toFrame(a.s, q).d > toFrame(a.s, P0).d) { const S0 = feet(q, a.s, HOLD_D + RUN_ON); runTo(ca, S0, t0, ball, a.s); tie(ca, S0, t0); P0 = q }
+            if (toFrame(a.s, q).d > toFrame(a.s, P0).d) P0 = q; // with no room further up he takes it where he would, and waits as far short of it
+            const S0 = feet(P0, a.s, HOLD_D + RUN_ON); runTo(ca, S0, t0, ball, a.s); tie(ca, S0, t0);
           }
         }
         inPass = { by: holder, from: ball, tp: passT(hyp(ball, P0)) };
@@ -420,7 +422,7 @@ function buildMatch(m) {
       if (rest) gone = Math.max(gone, rest + GONE_MIN);
       outRest = null;
       dead = null; held = false; liveB = P0;
-      let outB = null, outSpot = null, outSpot0 = null, outPr = 0, outLag = 0, outFk = false, off = null, outM = null, clr = false, vuOut = false, viaAir = false, sGG = null, koG = null, won = null, W0 = null; // off: the offside, who is caught and where; the opponent on the clone in control when the ball goes out or the foul comes, where he stands, and how long after the contest (the carry into the area before a penalty); won: the clone who wins the ball off the clone with it, and W0 where he has it
+      let outB = null, outSpot = null, outSpot0 = null, outPr = 0, outLag = 0, outFk = false, off = null, outM = null, outRound = null, clr = false, vuOut = false, viaAir = false, sGG = null, koG = null, won = null, W0 = null; // off: the offside, who is caught and where; the opponent on the clone in control when the ball goes out or the foul comes, where he stands, and how long after the contest (the carry into the area before a penalty); won: the clone who wins the ball off the clone with it, and W0 where he has it
       const segsAct = []; let foulK = null, koOn = null, travel = 0, Ps = P0, Pk = P0, Pend = null, PendT = null, WB = null, reDfl = null, reShotT = null, animC = null, rcv = null, carrier = null, P1 = null, via = null, vt = .3, lostW = null, gkl = null, E = null, DD = null, keepAnim = null, gk = null, GF = null, ti = 0, relay = null, backIn = null, g2 = null, told0 = null, mo = 0, layT = null, keepLay = false; // g2: a give-and-go, the team-mate M, where he plays it back from (Q) and the index of its first segment (i); told0: the told duel drawn at the start of the move { E, D }; mo: the index of the move's first segment after it; layT: the marker and side of a forward's lay shield at the end of the move; keepLay: the told keep at the end is a lay shield; WB: where a free kick the wall blocks meets it, or where a shot wide of a corner meets the other side; reDfl, reShotT: the shot branch's deflect and shotT for the one-on-one splice
       const addSeg = (sg, pace = true) => { segsAct.push(sg); if (pace) travel += sg.dur }; // stoppages (fouls, cards, the flag) are not part of the 4 s a minute
       // a give-and-go g: the ball to the team-mate g.M at g.Q, who carries it on towards P1 (up the pitch, no further than a carry goes) until the clone who played it can be at P1, then plays it back to him there.
@@ -835,8 +837,11 @@ function buildMatch(m) {
             const s2 = shortBack(a.s, from, P1, [a.a, rcv], tt, OO, H); return !s1 || (s2 && s2.fr > s1.fr) ? s2 : s1;
           };
           let sb = back && fwdBack ? sbAt(t0, O) : null, sq = false, met = false; const noFw = (r) => lineOfR(r) !== 'FW';
-          if (fwdBack && !short && !intoOwn && (!sb || sb.fr < FX)) { // no free team-mate to take it short: he plays it square to the receiver, in the zone, where it can be
-            const P = intoZone(a.ts, a.tz, { x: P1.x, y: gy + up * (dep(from) - 1.5 / KY) });
+          // UI-1245: nor does the ball go back out of the box straight after a forward of his side beat his marker into it
+          const beatIn = T.segs.slice(-2).some((q) => q.type === 'drib' && q.anim === 'dribble' && q.A && q.A[0] === a.s && lineOfR(q.A) === 'FW' && inBox(q.to, oppGoalY(a.s)));
+          if (fwdBack && !short && !intoOwn && (!sb || sb.fr < FX || beatIn)) { // no free team-mate to take it short: he plays it square to the receiver, in the zone, where it can be
+            const at = (x) => intoZone(a.ts, a.tz, { x, y: gy + up * (dep(from) - 1.5 / KY) }), wideOf = [at(from.x - 8), at(from.x + 8)].sort((p, q) => hypM(from, q) - hypM(from, p))[0];
+            const P = beatIn && hypM(from, at(P1.x)) < 6 ? wideOf : at(P1.x); // a receiver right beside him takes it a pass away
             if (dep(P) >= dep(from) - 3 / KY) { P1 = P; t = passT(hyp(from, P1)); d = hyp(from, P1); sb = null; sq = true } // sq: the square ball was chosen, so no hold
           }
           if ((sb && sb.fr < FX) || (!sb && back && fwdBack && !sq)) { // no team-mate free yet: he holds it up while they come to him and the clones running back settle in their shape around him
@@ -1074,6 +1079,10 @@ function buildMatch(m) {
       // the opponent is on him before the ball goes out or the foul. The play is never held for an opponent a restart held off the ball (outHeld): realism comes
       // from poses and gestures, never from a slower match. He sets off when the restart is played,
       // and a ball lost straight after it may go out before anyone can reach the clone in control (check-out.mjs, rule 1)
+      if (outM && outM.O) { // the opponent by the team-mate it runs past is there when it does: the ball waits for him, with .15 s for the metre in which he slows down
+        const be = segsAct.slice(0, segsAct.findIndex((sg) => sg.out)).reduce((x, sg) => x + sg.dur, 0) + segsAct.find((sg) => sg.out).dur * outM.f;
+        need = Math.max(need, arriveBy(outM.O, feet(outM.at, 1 - a.s, 1.3), t0 + be, liveB, a.s, seen) - t0 - be + .15);
+      }
       if (outB && !outFk) need = Math.max(need, outSpot0 ? Math.max(hurryFor(outB, outSpot0, t0, -outPr, liveB, a.s, outHeld), arriveBy(outB, outSpot0, t0 - outPr, liveB, a.s, outHeld) - t0 + outPr, outPr + (inPass ? (inPass.tk || 0) + inPass.tp - .15 : 0)) : hurryFor(outB, outSpot, t0, outLag, liveB, a.s) + .1); // a ball lost out in open play waits until he has been on him outPr s, the run to the line apart; after the side's own free kick he waits 9.15 m off, where the ball is played into him
       if (told0 && told0.D) need = Math.max(need, hurryFor(told0.D, P0, t0, 0, liveB, a.s) + .1); // the clone of the told duel at the start is at the ball before it
       if (gone) need = Math.max(need, gone + .3);
@@ -1113,10 +1122,15 @@ function buildMatch(m) {
       if (a.oo === 'round' && ROUND_END.has(a.rd)) { // the forward goes round the keeper, who goes down and stays down until the action ends; the action's own drawing then starts from the dribble's end
         let ki = segsAct.findIndex((sg) => sg.type === 'shot' || sg.type === 'save' || sg.type === 'goal' || sg.type === 'woodwork' || sg.type === 'block' || sg.out);
         if (ki < 0) ki = segsAct.findIndex((sg) => sg.type === 'travel' || sg.type === 'pass' || sg.type === 'cross' || sg.type === 'drib');
+        // too near the goal line to be gone past there: he goes round the keeper where the run that takes him to it starts, and runs on from there
+        if (ki > 0 && Math.abs(segsAct[ki].from.y - oppGoalY(a.s)) < ROUND_ROOM && segsAct[ki - 1].type === 'travel' && segsAct[ki - 1].carry && !segsAct[ki - 1].recv) ki--;
         if (ki >= 0) {
           const osg = segsAct[ki], S0 = osg.from, side = dribSide(S0, hash(mi * 1000 + ri, n, 17) < .5 ? -1 : 1), fwdDir = -back(a.s), K = keeperRushPoint(a.s, S0, S0), E = clampField({ x: K.x + side * 2.6, y: K.y + fwdDir * 3.2 });
           segsAct.splice(ki, 0, { type: 'drib', from: S0, to: E, anim: 'dribble', A: a.sh ?? a.a, D: a.gk, lat: side, fw: fwdDir, dur: DRIB_DUR });
           osg.from = E; if (osg.type === 'shot' || osg.type === 'pass' || osg.type === 'cross') Pk = E;
+          if (osg.sh && outB && outSpot0) { // the opponent at his shoulder on the run to the line goes with him round the keeper, and is at his shoulder again as that run starts
+            outRound = { at: clampField({ x: E.x + osg.sh.x, y: E.y + osg.sh.y }), t: segsAct.slice(0, ki + 1).reduce((x, sg) => x + sg.dur, 0) }; outLag += DRIB_DUR;
+          }
           if (osg.out && osg.via && outB) { // the ball goes out off an opponent: he goes with the forward and turns it behind where the dribble ends, not where it began
             const sh = (p) => clampField({ x: p.x + E.x - S0.x, y: p.y + E.y - S0.y });
             osg.via = via = sh(via); outSpot = sh(outSpot); outLag += DRIB_DUR;
@@ -1169,6 +1183,7 @@ function buildMatch(m) {
       if (won && deadK) runTo(won, feet(W0, 1 - a.s, HOLD_D), S[0].t1, P0, a.s, heldTill(won[0], t0)); // the clone who cuts the restart out sets off once it is taken, to be at the ball when it reaches him
       if (won) runBar = S.find((sg) => sg.type === 'foul').t0; // nobody sets off for the free kick before the whistle, so nobody else is at the ball he has won
       if (outB && outSpot0) { runTo(outB, outSpot0, tc - outPr, P0, a.s, outHeld); tie(outB, outSpot0, tc - outPr) } // on him that long before the ball goes
+      if (outRound) { runTo(outB, outRound.at, tc + outRound.t, P0, a.s, outHeld); tie(outB, outRound.at, tc + outRound.t) }
       if (outB) { runTo(outB, outSpot, tc + outLag - .05, P0, a.s, outHeld); tie(outB, vuOut || (via ? { x: via.x, y: via.y - back(1 - a.s) * .5 } : outSpot), tc + (via ? vt : 0) + outLag) }
       if (outM) { const so = S.find((sg) => sg.out), tM = so.t0 + (so.t1 - so.t0) * outM.f; runTo(outM.M, outM.at, tM, P0, a.s); if (outM.O) runTo(outM.O, feet(outM.at, 1 - a.s, 1.3), tM, P0, a.s) } // the team-mate the ball out of play was meant for
       if (animC) runTo(animC.D, animC.F, t0 + lead, P0, a.s);
@@ -1325,6 +1340,7 @@ const DRIB_DUR = .9, DRIB_U = [.15, .4, .55], DRIB_LEAN = .32;
 const LAY_A = .7, LAY_D = 1.75, LAY_DUR = .55; // a forward holding the ball up to lay it off backwards stands LAY_A goal-side of it, his back to goal, and his marker LAY_D goal-side of it, LAY_DUR s
 const layAt = (S, L, fw) => ({ A: { x: S.x, y: S.y + fw * LAY_A }, D: { x: S.x + L * .3, y: S.y + fw * LAY_D } }); // the lay shield's forward and marker
 const dribPts = (sg) => { const P = (k, l) => ({ x: sg.from.x + sg.lat * l, y: sg.from.y + sg.fw * k }); return [P(.6, 0), P(.9, -.6), P(1.7, 1.6)] };
+const ROUND_ROOM = 8; // the least room, in units, between the goal line and where a forward starts to go round the keeper: the keeper 2 m ahead of him, then the 3.2 past the keeper, on the pitch
 const dribEnd = (S, L, fw) => clampField({ x: S.x + L * 2.4, y: S.y + fw * 5 });
 // the least ground a take-on gains along the pitch, past the clone who stood 1.2 goal-side of the carrier; the furthest towards the goal fw attacks
 // that a point of zone z (in the frame of side s) stands, as intoZone keeps it

@@ -7,8 +7,8 @@ import { stream } from '../rng.ts'
 import { ageOf } from '../ageing.ts'
 import { clonesLentBy, clonesOfClub, clubIdsOf } from '../club-index.ts'
 import { NO_MANAGERS, type Managers } from '../coach.ts'
-import { WM18, WM24, WM34, WM39, WM41, WM91, WM92, WM93, WM94, WM97, WM99, WM108, WM109, WM110, WM111, WM253, WM310 } from '../constants.ts'
-import { ambitionZ, demand } from '../contracts.ts'
+import { WM18, WM24, WM34, WM39, WM41, WM91, WM92, WM93, WM94, WM97, WM99, WM108, WM109, WM110, WM111, WM253, WM310, WM312 } from '../constants.ts'
+import { ambitionZ, demand, saleKeepsSquad } from '../contracts.ts'
 import type { Derived } from '../derived.ts'
 import { familiarityReader } from '../familiarity.ts'
 import { divisionOf, matchdayOf } from '../fixtures.ts'
@@ -24,7 +24,7 @@ import type { Clone, LeagueMeans, Lineup, MarketNeed, Negotiation, NegotiationKi
 import { ROLES } from '../world.ts'
 import { draftScore } from './draft.ts'
 import { freeInSummer, loanList, markedBy, transferList } from './market-lists.ts'
-import { askEstimate, askingBase, askingCut, askLow, estimate, limitBase } from './market-price.ts'
+import { askEstimate, askingBase, askingCut, askLow, estimate, limitBase, notForSaleFloorK } from './market-price.ts'
 import { buyAge, floorFactor, halveGap, joinChance, lengthAsk, lengthReservation, raiseOffer, termsFloor } from './market-score.ts'
 export {
   agreedScore, buyAge, cloneScore, floorFactor, halveGap, joinChance, lengthAsk, lengthReservation, loanParts, moveParts, phi, placeAt, raiseOffer, reservationWage, termsFloor, type Refusal,
@@ -503,8 +503,11 @@ export function aiBid(n: Negotiation, deadline: boolean): Answer {
 export function maxWage(world: World, n: Negotiation, day: MarketDay): number {
   const c = world.clones[n.cloneId], broke = world.clubs[n.buyerId].finance.budgetK < 0
   const own = n.kind === 'renewal' ? c.contract!.wageK : 0
+  // WM-312: the wage of the clone the buyer sells to pay, while he is still at the buyer, adds to the room
+  const sell = n.hidden.sellId !== undefined ? world.clones[n.hidden.sellId] : undefined
+  const saved = sell && sell.clubId === n.buyerId ? sell.contract?.wageK ?? 0 : 0
   // WM-253: a pre-contract's wage starts with the next season, so its room is on the next season's bill
-  const room = (n.kind === 'pre-contract' ? preContractRoomK(world, n.buyerId, day) : aiPlan(world, n.buyerId, day, n.kind === 'renewal').wageRoomK) / WM34.matchdays + own
+  const room = (n.kind === 'pre-contract' ? preContractRoomK(world, n.buyerId, day) : aiPlan(world, n.buyerId, day, n.kind === 'renewal').wageRoomK) / WM34.matchdays + own + saved
   if (n.kind === 'renewal') return broke ? Math.min(own, room) : room
   const minimum = n.hidden.need?.kind === 'role-minimum' || n.hidden.need?.kind === 'squad-minimum'
   return broke ? (minimum ? n.terms!.demandWageK : 0) : room
@@ -564,6 +567,8 @@ export interface Scan {
   loans: LoanPool | null
   /** each club's eligible clones by role and in all, less those pending out, kept until a move. */
   counts: { moves: number; of: Map<ClubId, Record<Role | 'all', number>> }
+  /** WM-312: each AI club's WM-108 fee limit, read once a scan; the highest among the clubs other than the chasing one. */
+  feeLimits?: Map<ClubId, number>
 }
 /** the clones on the clubs' loan lists in ascending id, with one array of slot values a slot index, built on first use. */
 export interface LoanPool { moves: number; pending: number; cs: Clone[]; cols: Map<number, Float64Array> }
@@ -690,6 +695,15 @@ const needKey = (n: MarketNeed | null) =>
 
 /** WM-310: the current window day, 0 outside a window. */
 export const windowDayOf = (world: World) => (world.phase.kind === 'summer-window' || world.phase.kind === 'winter-window' ? world.phase.day : 0)
+/**
+ * WM-110: the AI buyer's own view of a clone's value, exp(`view` × N(0,1)) from stream(seed, 'value-view', season, period,
+ * buyer, clone): one draw a window (or matchday), buyer and clone.
+ */
+export function valueView(world: World, buyerId: ClubId, cloneId: CloneId): number {
+  const p = world.phase
+  const key = p.kind === 'summer-window' ? 'summer' : p.kind === 'winter-window' ? 'winter' : `m${matchdayOf(p)}`
+  return exp(WM110.view * stream(world.seed, 'value-view', world.season, key, buyerId, cloneId).normal())
+}
 
 /** how an opening runs outside the window days. */
 export interface OpenOptions {
@@ -699,11 +713,6 @@ export interface OpenOptions {
   skip?: (x: Clone) => boolean
   /** need (0) alone, a seller's replacement; a matchday turn a club with a sale of its clone waiting takes off its own. */
   replacementOnly?: boolean
-  /**
-   * the deadline day's openings (WM-91): need (4) takes no one-bid-a-day limit, only the deadline day's own of
-   * WM-109's `deadlineOpenings` a wave, so a club whose bench target fell through bids again that day.
-   */
-  deadline?: boolean
   /**
    * WM-95: whether the club's bid limit W at slot-value gain `gain` reaches the floor of a clone marked Not for sale; without
    * it no marked clone is a candidate.
@@ -715,9 +724,48 @@ export interface OpenOptions {
 
 /** a candidate that cleared a need's test: whether it is on a transfer list, its slot-value gain (0 where the need has none) and its cost. */
 interface Candidate { x: Clone; listed: boolean; gain: number; cost: number }
+/** WM-312: a target with its chosen sale, its fee limit and its gain on the pitch. */
+interface ChaseOption extends Candidate { need: MarketNeed; sellId: CloneId; limitK: number; pitchGain: number }
+/** WM-312: the chase an AI club may make on a window day: the target, the need it serves, its gain on the pitch, the clone to sell and the fee limit with that sale's price in place of WM-108's. */
+export interface Chase { x: Clone; need: MarketNeed; gain: number; sellId: CloneId; limitK: number }
 /** WM-109's order of approach: a listed clone first, then the larger gain, the lower cost and the lower id. */
 const comesFirst = (a: Candidate, b: Candidate | null): boolean =>
   b === null || (a.listed !== b.listed ? a.listed : a.gain !== b.gain ? a.gain > b.gain : a.cost !== b.cost ? a.cost < b.cost : a.x.id < b.x.id)
+
+/**
+ * WM-109, WM-92, WM-90: the candidate tests AI club `k`'s openings share: a club's counts, its replacement for a role, the
+ * clones in other clubs' bids (`contested`, `rivalOk`), the transfer list (`onList`), whether a candidate may be sold to it
+ * (`sellable`, with the join chance at `bar`) and whether a clone marked Not for sale is shut out by its reaches test.
+ */
+function candidateTests(world: World, d: Derived, k: ClubId, day: MarketDay, scan: Scan, nextSummer: boolean, skip?: (x: Clone) => boolean) {
+  // a club's eligible clones of a role, and all of them, less those pending out; WM-41: a loanee counts even with a pending purchase, since he is still in the squad
+  const roleCount = (x: ClubId, r: Role) => countsOf(day, scan, x)[r]
+  const squadCount = (x: ClubId) => countsOf(day, scan, x).all
+  const replacement = (x: ClubId, r: Role) => {
+    if (world.clubs[x].finance.budgetK >= 0 && !day.isAi(x)) return null
+    if (!scan.repl.has(r)) scan.repl.set(r, replacementFor(world, day, x, r, (id) => scan.talks.has(id)))
+    return scan.repl.get(r)!
+  }
+  // WM-92, WM-90: a free agent in no talks (a candidate on a matchday too), or a club clone in no talks or listed with talks that let this club bid, not failed with this buyer, not
+  // moved this season (such a clone is a candidate only on a matchday after the winter window, WM-109), not on loan (only his borrower may buy
+  // him, by aiOpen's own loanee needs), whose sale keeps its club legal or is replaced; whom the club judges likely enough to join it, his chance
+  // from what it sees (joinChance) at or above the need's bar (WM-97, WM-109)
+  const sellable = (x: Clone, bar: number) => x.clubId !== k && !x.loan && !scan.failed.has(`${k}:${x.id}`) && !scan.pending.has(x.id) && !skip?.(x)
+    && (x.clubId === null ? !scan.talks.has(x.id) :
+      (talksAllow(scan.bids.get(x.id) ?? [], k, 'purchase', false, day.isAi) && (day.listed(x) || !contested(x)) && (x.joinedSeason !== world.season || nextSummer) && !freeInSummer(world, x)
+        && ((roleCount(ownerOf(x)!, x.role) > WM41.roleMin[x.role] && squadCount(ownerOf(x)!) > WM41.min) || replacement(ownerOf(x)!, x.role) !== null)))
+    && joinChance(world, d, day, k, x) >= bar
+  // a club clone with another club's bid open; a club joins those talks only for a target `lead` ahead of the best one in no
+  // talks (none counting as a gain of 0), so a role or squad minimum, which has no gain, never joins them: WM-109's gainMin for
+  // bench cover (4), its joinLead for an upgrade (3) (gainMin before)
+  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan')   // a loan talk is no bid
+  const rivalOk = (gain: number, freeGain: number | null, lead: number) => gain - (freeGain ?? 0) >= lead
+  // a club clone on a transfer list (WM-95), the user's or an AI club's; a free agent is on none
+  const onList = (x: Clone) => x.clubId !== null && day.listed(x)
+  // WM-95: a marked clone is no candidate of a club whose bid limit at this gain is under his floor
+  const shut = (x: Clone, gain: number, reaches?: (x: Clone, gain: number) => boolean) => day.marked(x) && reaches?.(x, gain) !== true
+  return { roleCount, squadCount, replacement, contested, rivalOk, onList, sellable, shut }
+}
 
 /** A club's lineup slots and bench cover (WM-109 need (4)): the slots' `SLOT_INDEX`, each slot's cover slot value and its starter's. */
 export interface BenchCover { at: number[]; cover: number[]; held: number[] }
@@ -802,7 +850,7 @@ export function benchNeedHolds(world: World, d: Derived, day: MarketDay, k: Club
 /**
  * WM-109: AI club `k`'s one opening of the day, for the first need it can serve: the replacement of a clone whose sale,
  * agreed and waiting, would leave the club under a WM-41 minimum (replacementGap), in a window and on a matchday; a role below its minimum, the squad
- * below 22, from season `WM109.upgradesFrom` an upgrade over one of its two weakest starters, then with nothing opened
+ * below 22, an upgrade over one of its two weakest starters, then with nothing opened
  * on window day `today` a listed clone that beats its bench cover, the bench cover counting the clones of the club's open bench
  * bids. `open` tries a negotiation for a candidate, the need it
  * serves and its slot-value gain, and says whether it opened (WM-110 opens none below 50% of M). WM-245: the club's
@@ -826,29 +874,14 @@ export function aiOpen(
   const maxBuy = Math.max(0, ...WM109.buyAge.points)
   // WM-109: a clone who joined his club this season is a candidate only on a matchday after the winter window
   const nextSummer = matchday && (matchdayOf(world.phase) ?? 0) > WM91.winterAfterMatchday
-  // WM-95: a marked clone is no candidate of a club whose bid limit at this gain is under his floor
-  const shut = (x: Clone, gain: number) => day.marked(x) && opts.reaches?.(x, gain) !== true
   const mine = scan.open.get(k) ?? [], squad = day.squad(k)
   if (mine.length >= WM92.maxOpen || placesTaken(world, k, squad.length) + mine.length >= WM41.max) return
   const busy = new Set(mine.map((n) => needKey(n.hidden.need)))
   const broke = world.clubs[k].finance.budgetK < 0, plan = aiPlan(world, k, day)
-  // a club's eligible clones of a role, and all of them, less those pending out; WM-41: a loanee counts even with a pending purchase, since he is still in the squad
-  const roleCount = (x: ClubId, r: Role) => countsOf(day, scan, x)[r]
-  const squadCount = (x: ClubId) => countsOf(day, scan, x).all
-  const replacement = (x: ClubId, r: Role) => {
-    if (world.clubs[x].finance.budgetK >= 0 && !day.isAi(x)) return null
-    if (!scan.repl.has(r)) scan.repl.set(r, replacementFor(world, day, x, r, (id) => scan.talks.has(id)))
-    return scan.repl.get(r)!
-  }
-  // WM-92, WM-90: a free agent in no talks (a candidate on a matchday too), or a club clone in no talks or listed with talks that let this club bid, not failed with this buyer, not
-  // moved this season (such a clone is a candidate only on a matchday after the winter window, WM-109), not on loan (only his borrower may buy
-  // him, by aiOpen's own loanee needs), whose sale keeps its club legal or is replaced; whom the club judges likely enough to join it, his chance
-  // from what it sees (joinChance) at or above the need's bar (WM-97, WM-109)
-  const sellable = (x: Clone, bar: number) => x.clubId !== k && !x.loan && !scan.failed.has(`${k}:${x.id}`) && !scan.pending.has(x.id) && !opts.skip?.(x)
-    && (x.clubId === null ? !scan.talks.has(x.id) :
-      (talksAllow(scan.bids.get(x.id) ?? [], k, 'purchase', false, day.isAi) && (day.listed(x) || !contested(x)) && (x.joinedSeason !== world.season || nextSummer) && !freeInSummer(world, x)
-        && ((roleCount(ownerOf(x)!, x.role) > WM41.roleMin[x.role] && squadCount(ownerOf(x)!) > WM41.min) || replacement(ownerOf(x)!, x.role) !== null)))
-    && joinChance(world, d, day, k, x) >= bar
+  const tests = candidateTests(world, d, k, day, scan, nextSummer, opts.skip)
+  const { roleCount, squadCount, replacement, contested, rivalOk, onList, sellable } = tests
+  // WM-95: a marked clone is no candidate of a club whose bid limit at this gain is under his floor
+  const shut = (x: Clone, gain: number) => tests.shut(x, gain, opts.reaches)
   // WM-109, WM-270: the borrower's own loanee, on a matchday after the winter window alone, by the tests of the need he
   // serves read without him: the owner's minimums, the fee and wage room, no talks, not failed with this club, not skipped
   const loaneeBase = (x: Clone, bar: number): { fee: number; wages: number } | null => {
@@ -864,13 +897,6 @@ export function aiOpen(
     return { fee, wages }
   }
   const pending = (r: Role | null) => mine.filter((n) => r === null || world.clones[n.cloneId].role === r).length
-  // a club clone with another club's bid open; a club joins those talks only for a target `lead` ahead of the best one in no
-  // talks (none counting as a gain of 0), so a role or squad minimum, which has no gain, never joins them: WM-109's gainMin for
-  // bench cover (4), its joinLead for an upgrade (3) (gainMin before)
-  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan')   // a loan talk is no bid
-  const rivalOk = (gain: number, freeGain: number | null, lead: number) => gain - (freeGain ?? 0) >= lead
-  // a club clone on a transfer list (WM-95), the user's or an AI club's; a free agent is on none
-  const onList = (x: Clone) => x.clubId !== null && day.listed(x)
   // the free agent of the highest draft score whose demand fits the wage room, else the one of the lowest demand, else the club
   // clone of the lowest market value within the fee limit; each the first that qualifies in its index, ties to the lower id;
   // a listed clone before any other, and an unlisted clone is not tested once one is held
@@ -924,7 +950,7 @@ export function aiOpen(
   const slots = WM18.formations[lineup.formation]
   const starters = lineup.starters.map((id, i) => ({ id, slot: slots[i], v: slotValue(d, id, slots[i]) })).sort((a, b) => a.v - b.v || a.id - b.id)
   let tries = 0
-  for (const s of world.season < WM109.upgradesFrom ? [] : starters) {
+  for (const s of starters) {
     if (busy.has(`up:${s.id}`)) continue
     if (tries++ >= WM109.weakest) break
     // the first candidate in WM-109's order, and the first of those in no talks; the ranking runs from the largest gain down, so the
@@ -954,7 +980,7 @@ export function aiOpen(
   // him, and need (4) over the bench cover without him below
   const loaneeExtra = mine.filter((n) => n.hidden.need?.kind === 'bench').map((n) => n.cloneId)
   const loanees = squad.filter((x) => x.loan !== undefined && x.clubId === k).sort((a, b) => a.id - b.id)
-  if (nextSummer && world.season >= WM109.upgradesFrom) {
+  if (nextSummer) {
     let best: Candidate | null = null, need: MarketNeed | null = null
     for (const x of loanees) {
       const base = loaneeBase(x, WM109.joinBar.upgrade)
@@ -977,7 +1003,7 @@ export function aiOpen(
   }
   // (4) one listed-clone bid a day at most, and none after any other opening that day; a matchday's openings are
   // marked, so matchday m and window day m are different days; on the deadline day the limit is the day's own
-  if (!opts.deadline && world.market?.negotiations.some((n) => n.buyerId === k && n.kind !== 'renewal' && n.openedDay === today && (n.openedOnMatchday === true) === matchday)) return
+  if (world.market?.negotiations.some((n) => n.buyerId === k && n.kind !== 'renewal' && n.openedDay === today && (n.openedOnMatchday === true) === matchday)) return
   // the bench cover counts the club's eligible non-starters and the clones of its open bench bids
   const bench = benchCover(d, day, k, mine.filter((n) => n.hidden.need?.kind === 'bench').map((n) => n.cloneId))
   if (bench) {
@@ -1058,6 +1084,94 @@ export function aiOpen(
     if (!sellable(x, WM109.joinBar.bargain)) continue
     if (open(x, { kind: 'bargain', cloneId: x.id }, 0)) return
   }
+}
+
+/** WM-312: the highest WM-108 fee limit among the AI clubs other than `k`, read once a scan. */
+function highestOtherFeeLimit(world: World, day: MarketDay, scan: Scan, k: ClubId): number {
+  if (!scan.feeLimits) {
+    const limits = new Map<ClubId, number>()
+    for (const j of clubIdsOf(world)) if (day.isAi(j)) limits.set(j, aiPlan(world, j, day).feeLimitK)
+    scan.feeLimits = limits
+  }
+  let best = 0
+  for (const [j, v] of scan.feeLimits) if (j !== k && v > best) best = v
+  return best
+}
+
+/**
+ * WM-312: AI club `k`'s chase on a window day, or null: up to `lastDays` before the window's
+ * last, with a budget of 0 or more, one draw a window from stream(seed, 'chase', season, window, club) below `chance`, and no
+ * negotiation of the club this window naming a clone to sell. The target is another club's clone whose gain over one of the
+ * club's two weakest starters is at least `gainMin` and whose estimated fee is above WM-108's fee limit, passing the other
+ * tests of WM-109's need (3); the club names one of its own clones to sell, lower in the slot, under a professional contract
+ * beyond the season, not on loan, not joined this season, in no talks or pending transfer, whose sale keeps WM-41's minimums,
+ * whose price (`price` × the lower of his estimated fee and the highest fee limit among the other AI clubs) covers the fee
+ * above the fee limit, the lowest price first, ties to the lower id. The returned limitK is the budget above the reserve plus
+ * that price, in place of the fee limit; the wage room gains the named clone's wage.
+ */
+export function chasePick(world: World, d: Derived, k: ClubId, day: MarketDay, scan: Scan): Chase | null {
+  const p = world.phase
+  if (p.kind !== 'summer-window' && p.kind !== 'winter-window') return null
+  const last = p.kind === 'summer-window' ? WM91.summer : WM91.winter
+  if (last - p.day < WM312.lastDays) return null
+  if (world.clubs[k].finance.budgetK < 0) return null
+  if (stream(world.seed, 'chase', world.season, p.kind === 'summer-window' ? 'summer' : 'winter', k).next() >= WM312.chance) return null
+  if ((world.market?.negotiations ?? []).some((n) => n.buyerId === k && n.hidden.sellId !== undefined)) return null
+  const mine = scan.open.get(k) ?? [], squad = day.squad(k)
+  if (mine.length >= WM92.maxOpen || placesTaken(world, k, squad.length) + mine.length >= WM41.max) return null
+  const lineup = day.lineup(k)
+  if (!lineup) return null
+  const busy = new Set(mine.map((n) => needKey(n.hidden.need)))
+  const plan = aiPlan(world, k, day), free = freeBudgetK(world, k)
+  const tests = candidateTests(world, d, k, day, scan, false)
+  const { sellable, contested, rivalOk, onList } = tests
+  const slots = WM18.formations[lineup.formation]
+  const starters = lineup.starters.map((id, i) => ({ id, slot: slots[i], v: slotValue(d, id, slots[i]) })).sort((a, b) => a.v - b.v || a.id - b.id)
+  const maxBuy = Math.max(0, ...WM109.buyAge.points)
+  let tries = 0
+  for (const s of starters) {
+    if (busy.has(`up:${s.id}`)) continue
+    if (tries++ >= WM109.weakest) break
+    let best: ChaseOption | null = null, freeOne: ChaseOption | null = null
+    const ranked = rankedFor(d, day, scan, s.slot, s.v, WM312.gainMin - maxBuy)
+    for (let j = 0; j < ranked.cs.length; j++) {
+      const x = ranked.cs[j], raw = ranked.vs[j] - s.v
+      if (raw + maxBuy < WM312.gainMin || (freeOne !== null && freeOne.listed && raw + maxBuy < freeOne.gain)) break
+      const gain = raw + buyAge(world, day, k, x)
+      if (gain < WM312.gainMin) continue
+      const listed = onList(x)
+      if (!listed && freeOne !== null && (freeOne.listed || gain < freeOne.gain)) continue
+      if (x.clubId === null || x.clubId === k) continue
+      const fee = askEstimate(world, d, x, day, k)
+      if (fee <= plan.feeLimitK) continue
+      if (!sellable(x, WM109.joinBar.upgrade)) continue
+      const missing = fee - plan.feeLimitK
+      const maxOther = highestOtherFeeLimit(world, day, scan, k)
+      let sell: Clone | null = null, sellPrice = 0
+      for (const c of squad) {
+        if (c.clubId !== k || c.loan || !c.contract || c.contract.academy || c.contract.untilSeason <= world.season) continue
+        if (c.joinedSeason === world.season || scan.talks.has(c.id) || scan.pending.has(c.id)) continue
+        if (slotValue(d, c.id, s.slot) >= ranked.vs[j]) continue
+        if (!saleKeepsSquad(world, c)) continue
+        const price = WM312.price * Math.min(askEstimate(world, d, c, day), maxOther)
+        if (price < missing) continue
+        if (sell === null || price < sellPrice || (price === sellPrice && c.id < sell.id)) { sell = c; sellPrice = price }
+      }
+      if (!sell) continue
+      const wages = WM34.matchdays * day.demand(x.id).wageK
+      if (wages > plan.wageRoomK + WM34.matchdays * (sell.contract?.wageK ?? 0)) continue
+      const limitK = free + sellPrice
+      const W = Math.min(limitBase(world, d, day, k, x, raw) * valueView(world, k, x.id), limitK)
+      if (W < fee) continue   // the club would open no bid: it looks at the next target
+      if (tests.shut(x, raw, () => W >= notForSaleFloorK(x.marketValueK))) continue
+      const option: ChaseOption = { x, listed, gain, cost: fee + wages, need: { kind: 'upgrade', starterId: s.id }, sellId: sell.id, limitK, pitchGain: raw }
+      if (comesFirst(option, best)) best = option
+      if (!contested(x) && comesFirst(option, freeOne)) freeOne = option
+    }
+    if (best && contested(best.x) && !rivalOk(best.gain, freeOne && freeOne.gain, WM109.joinLead)) best = freeOne
+    if (best) return { x: best.x, need: best.need, gain: best.pitchGain, sellId: best.sellId, limitK: best.limitK }
+  }
+  return null
 }
 
 /**

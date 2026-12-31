@@ -281,21 +281,22 @@ export function wdr004(): void {
     }
     if (!y) continue
     openNegotiation(s, k, X.id, { feeK: X.marketValueK }, { limitK: 10 * X.marketValueK, need: { kind: 'bench', cloneId: X.id } })
+    last(w).openedDay--   // the day before, so need (4)'s one opening a day is free
     const dayAfter = dayOf(s)
-    // Z: a surplus clone that still beats the cover read with X on the bench by 8 in a slot, starts nowhere, and is tried alone on the deadline terms
+    // Z: a surplus clone that still beats the cover read with X on the bench by 8 in a slot, starts nowhere, and is tried alone
     let z: Clone | null = null
     for (const c of surplusClones(dayAfter)) {
       if (c.id === X.id || c.clubId === k || inAnyTalks(w, c.id)) continue
       const g = benchGain(s, c, dayAfter, k, [X.id])
       if (g.starts || g.gain < WM109.gainMin) continue
-      if (benchTries(s, k, { deadline: true, skip: (o) => o.id !== c.id }).some((t) => t.id === c.id)) { z = c; break }
+      if (benchTries(s, k, { skip: (o) => o.id !== c.id }).some((t) => t.id === c.id)) { z = c; break }
     }
     if (!z) continue
     // with X's bid open, Y alone left is not tried
-    const yTries = benchTries(s, k, { deadline: true, skip: (c) => c.id !== y.id })
+    const yTries = benchTries(s, k, { skip: (c) => c.id !== y.id })
     if (yTries.length > 0) assert.fail('WDR-004: Y tried with X\'s bid open')
     // Z alone left is tried as a bench bid
-    const zTries = benchTries(s, k, { deadline: true, skip: (c) => c.id !== z.id })
+    const zTries = benchTries(s, k, { skip: (c) => c.id !== z.id })
     assert.equal(zTries.length, 1, 'WDR-004: Z tried alone')
     assert.deepEqual(zTries[0].need, { kind: 'bench', cloneId: z.id })
     return
@@ -339,7 +340,8 @@ function wdr005a(seed: string, r: Role): { s: Session; n: Negotiation } | null {
   if (!f) return null
   const sign = signFreeAgent(s, k, f)
   if (sign.status !== 'completed' || w.clones[f.id].clubId !== k) return null
-  const tries = benchTries(s, k, { skip: (c) => c.role !== r, deadline: true })
+  sign.openedDay--   // the day before, so need (4)'s one opening a day is free
+  const tries = benchTries(s, k, { skip: (c) => c.role !== r })
   if (tries.length === 0) return null
   const X = w.clones[tries[0].id]
   openNegotiation(s, k, X.id, { feeK: X.marketValueK }, { limitK: 10 * X.marketValueK, need: { kind: 'bench', cloneId: X.id } })

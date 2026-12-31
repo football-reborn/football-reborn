@@ -124,7 +124,14 @@ test('the AI clubs\' own talks reach the user only as transfer news', () => {
   const party = new Set(w.market!.negotiations.filter((n) => n.buyerId === w.userClubId || n.sellerId === w.userClubId).map((n) => n.id))
   assert.ok(!events.some((e) => e.type === 'negotiation-updated' && !party.has(e.negotiationId)), 'no update of a negotiation the user is not party to')
   const items = events.filter((e) => e.type === 'transfer-news').map((e) => (e as Extract<EngineEvent, { type: 'transfer-news' }>).item)
-  assert.deepEqual(items.map((x) => x.cloneId).sort((a, b) => a - b), ai.filter((n) => n.status === 'completed').map((n) => n.cloneId).sort((a, b) => a - b))
+  // WM-90, WM-99: a seller's replacement is a free agent signed with the sale, in no talks of his own
+  const talked = new Set(w.market!.negotiations.map((n) => n.cloneId)), role = (id: Clone['id']) => w.clones[id].role
+  const placed = items.filter((x) => !talked.has(x.cloneId))
+  for (const x of placed) {
+    assert.deepEqual([x.kind, x.fromClubId, x.feeK], ['free-agent', null, 0])
+    assert.ok(items.some((y) => y.kind === 'purchase' && y.fromClubId === x.toClubId && role(y.cloneId) === role(x.cloneId)), `clone ${x.cloneId} replaces a clone his club sold`)
+  }
+  assert.deepEqual(items.filter((x) => talked.has(x.cloneId)).map((x) => x.cloneId).sort((a, b) => a - b), ai.filter((n) => n.status === 'completed').map((n) => n.cloneId).sort((a, b) => a - b))
 })
 
 // the user's transfer list (lively-market-rows.ts)

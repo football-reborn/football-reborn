@@ -9,7 +9,7 @@ import { answersPlan, type PlanBid } from './answers.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import {
   answerDecisions, closeFilters, goKey, homeAfter, homeOnSeed, inWindow, lineupAutoPick, nextWindowDay, openFilters,
-  openOwnSquad, toLoanTab, toTransfer,
+  openOwnSquad, toLoanTab, toTransfer, marketShows,
 } from './flow.ts'
 import { loanPlan } from './loan-plan.ts'
 import { onBidSeed, twoBids } from './one-sale.ts'
@@ -130,17 +130,15 @@ test.describe('UI-3050: the fee sheet opened from a purchase counter decision (a
     // the Search opens on the clones within reach; the plan's bids go over the whole list
     const all = page.getByTestId('btn-market-reach-all')
     if ((await all.getAttribute('aria-pressed')) !== 'true') { await all.tap(); await expect(all).toHaveAttribute('aria-pressed', 'true'); await page.waitForTimeout(600) }
-    const count = page.getByTestId('market-count'), role = page.getByTestId(`btn-market-role-${b.role}`)
+    const role = page.getByTestId(`btn-market-role-${b.role}`)
     if ((await role.getAttribute('aria-pressed')) !== 'true') {
-      const before = await count.getAttribute('data-count')
       await role.tap()
       await expect(role).toHaveAttribute('aria-pressed', 'true')
-      await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
     }
     await openFilters(page, 'market')
-    const before = await count.getAttribute('data-count')
+    // the highest value field takes millions
     await page.getByTestId('input-market-max-value').fill(String(b.valueK / 1000))
-    await expect(count).not.toHaveAttribute('data-count', before!, { timeout: 30_000 })
+    await marketShows(page, { role: b.role, maxValueK: b.valueK })
     await closeFilters(page, 'market')
     const row = page.getByTestId(`row-clone-${b.cloneId}`)
     for (let i = 0; i < 40 && !(await row.count()); i++) {
@@ -395,26 +393,26 @@ test.describe('UI-3052: the Offer sheet\'s fee field on summer-window day 1', ()
     test.setTimeout(600_000)
     ctx = await newChosenContext(browser, { ...PHONE, baseURL: baseURL ?? process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
     p = await ctx.newPage()
-    await homeOnSeed(p, 'e2e-1')
+    await homeOnSeed(p, 'e2e-1', undefined, 40, true)   // a poor club, so some clones cost over its budget
     await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 1 }))
     await p.getByTestId('tab-market').tap()
     await expect(p.getByTestId('screen-market')).toBeVisible()
     await p.getByTestId('tab-market-search').tap()
+    await p.getByTestId('btn-market-reach-all').tap()   // the Search opens on the clones within reach
     const rowSel = '[data-testid="market-list"] [data-testid^="row-clone-"]'
     await expect(p.locator(rowSel).first()).toBeVisible({ timeout: 30_000 })
-    // load every row so a clone above the budget can be chosen
-    const more = p.getByTestId('btn-market-more')
-    let count = await p.locator(rowSel).count()
-    for (let n = 0; n < 200 && await more.isVisible(); n++) {
-      await more.tap()
-      await expect.poll(async () => p.locator(rowSel).count(), { timeout: 10_000 }).toBeGreaterThan(count)
-      count = await p.locator(rowSel).count()
-    }
     const budgetK = Number(await p.getByTestId('market-budget').getAttribute('data-k'))
     const committedK = await p.getByTestId('market-committed').count()
       ? Number(await p.getByTestId('market-committed').getAttribute('data-k')) : 0
     const spendK = budgetK - committedK
-    const rows: Row[] = await p.locator('[data-testid="market-list"] > li').evaluateAll((lis) => lis.flatMap((li) => {
+    // the list starts, highest value first, a little above the budget: the clones over it and those within it are both near its top
+    const maxValueK = Math.ceil(spendK / 1000 * 1.3) * 1000
+    await openFilters(p, 'market')
+    await p.getByTestId('input-market-max-value').fill(String(maxValueK / 1000))
+    await marketShows(p, { maxValueK })
+    await closeFilters(p, 'market')
+    await expect(p.locator(rowSel).first()).toBeVisible({ timeout: 30_000 })
+    const read = (): Promise<Row[]> => p.locator('[data-testid="market-list"] > li').evaluateAll((lis) => lis.flatMap((li) => {
       const row = li.querySelector('[data-testid^="row-clone-"]')
       if (!row) return []
       const asking = li.querySelector('[data-testid="row-asking"]')?.getAttribute('data-k')
@@ -424,15 +422,19 @@ test.describe('UI-3052: the Offer sheet\'s fee field on summer-window day 1', ()
         askingK: asking != null ? Number(asking) : null,
       }]
     }))
-    expect(rows.length, 'the market rows were read').toBeGreaterThan(0)
     const startOf = (r: Row) => r.askingK ?? r.valueK
-    // by market value, highest first, as the Market's search reads its rows
-    const sorted = [...rows].sort((a, b) => b.valueK - a.valueK || a.id - b.id)
-    const over = sorted.find((r) => r.askingK !== null && r.askingK > spendK) ?? sorted.find((r) => startOf(r) > spendK)
-    const within = sorted.find((r) => r.askingK !== null && r.askingK <= spendK) ?? sorted.find((r) => startOf(r) <= spendK)
-    expect(over, 'a clone whose asking price or value is above the budget').toBeTruthy()
-    expect(within, 'a clone whose asking price or value is within the budget').toBeTruthy()
-    targets = { over: over!, within: within! }
+    const more = p.getByTestId('btn-market-more')
+    let rows = await read()
+    const over = () => rows.find((r) => startOf(r) > spendK), within = () => rows.find((r) => startOf(r) <= spendK)
+    for (let n = 0; n < 40 && !(over() && within()) && await more.isVisible(); n++) {
+      const count = rows.length
+      await more.tap()
+      await expect.poll(async () => p.locator(rowSel).count(), { timeout: 10_000 }).toBeGreaterThan(count)
+      rows = await read()
+    }
+    expect(over(), 'a clone whose asking price or value is above the budget').toBeTruthy()
+    expect(within(), 'a clone whose asking price or value is within the budget').toBeTruthy()
+    targets = { over: over()!, within: within()! }
   })
   test.afterAll(async () => { await ctx?.close() })
 

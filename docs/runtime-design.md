@@ -2198,7 +2198,7 @@ node packages/engine/bin/balance.ts --signal --seasons N --seed S [--workers J] 
   market value and V* `fundamentalValue` (WM-121); the expiry items from the clubs, per club (WM-122).
   WM-122's free agents are the eligible clones with no club at the opening of summer-window day 1,
   the world's one pool × 20 / its clubs. WM-118 and WM-122 read the seasons from season 2
-  (`fromSeason`), since season 1 has no AI upgrades. WM-119's run below Cr 0 is a run band: the
+  (`fromSeason`). WM-119's run below Cr 0 is a run band: the
   most consecutive matchdays below Cr 0 of any club of the world (`negativeMatchdays` read after every
   matchday), the longest over the runs.
 - Slider mode (`harness/sliders.ts`): on seeds S…S+N−1 the career is played to the kick-off of

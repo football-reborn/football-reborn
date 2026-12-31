@@ -22,7 +22,6 @@ import { declineBids } from './market.ts'
 
 const synthetic = buildPackIndex(syntheticRuntimePack(), 'synthetic')
 const COOLDOWN = 3                   // WM-40: seasons a DNA cools down
-const START_K = 16000                 // WM-46: Cr 16.0M
 // WM-43: each division's media pot and ticket price are a league revenue factor times these figures
 const UNSCALED = { fixture: { pot: 476000, price: 16 }, tier: [{ pot: 578000, price: 16 }, { pot: 353600, price: 11.2 }] }
 const LEAGUE_FACTOR = { fixture: 0.76, tier: [0.75, 0.73] }
@@ -48,11 +47,11 @@ const commercialShareAt = (clubs: World['clubs'], division: readonly ClubId[], p
   const sum = division.reduce((t, x) => t + powerOf(clubs[x].popularity, power), 0)
   return (pot * (pct / 100) * powerOf(clubs[k].popularity, power)) / sum
 }
-/** FIN-001: a division's pot (k), ticket price (Cr) and season-1 budget (k): the fixture's in a league of one division (WM-46,
- * WM-100, WM-101), WM-130's Liga Prima and Liga Secunda values in a league of two; pots and prices scaled by WM-43's factor. */
-const FIXTURE_ECONOMY = { pot: POT_K, price: 12.16, start: START_K }
-const TIERS = [{ pot: 433500, price: 12, start: 16000 }, { pot: 258128, price: 8.176, start: 9600 }]
-function economyOf(w: World, d: number): { pot: number; price: number; start: number } {
+/** FIN-001: a division's pot (k) and ticket price (Cr): the fixture's in a league of one division (WM-100, WM-101), WM-130's
+ * Liga Prima and Liga Secunda values in a league of two; pots and prices scaled by WM-43's factor. */
+const FIXTURE_ECONOMY = { pot: POT_K, price: 12.16 }
+const TIERS = [{ pot: 433500, price: 12 }, { pot: 258128, price: 8.176 }]
+function economyOf(w: World, d: number): { pot: number; price: number } {
   for (let l = 0; l < w.leagues.length; l++) {
     const ds = leagueDivisions(w, l), t = ds.indexOf(d)
     if (t >= 0) return ds.length === 1 ? FIXTURE_ECONOMY : TIERS[t]
@@ -134,6 +133,11 @@ const clonesAt = (w: World, k: ClubId) => Object.values(w.clones).filter((c) => 
 const clubsOf = (w: World): ClubId[] => (Object.keys(w.clubs).map(Number) as ClubId[]).sort((a, b) => a - b)
 const divisionOfClub = (w: World, k: ClubId) => w.divisions.findIndex((v) => v.clubIds.includes(k))
 const startPopularity = (h: number) => Math.min(WM104.startMax, Math.max(WM104.min, Math.round(WM104.base + WM104.perSqrt * Math.sqrt(h))))
+/** WM-46: the starting budget in k, recomputed from the rule: max(1, ceil(stars² + heritage × 0.25) + e) million, stars from the popularity and e one of −2…2 from stream(seed, 'start-budget', club). */
+const startBudget = (seed: string, k: ClubId, h: number) => {
+  const stars = Math.min(7, Math.max(0.5, Math.ceil(startPopularity(h) / 19 + 0.3) / 2))
+  return 1000 * Math.max(1, Math.ceil(stars * stars + h * 0.25) + stream(seed, 'start-budget', k).int(-2, 2))
+}
 const capacity = (h: number) => Math.round((WM105.perSqrt * Math.sqrt(h)) / WM105.round) * WM105.round
 /** WM-101: a home match's attendance, unrounded, at `form` against a visitor of `visitorPopularity`. */
 const attendanceAt = (w: World, k: ClubId, form: number, visitorPopularity: number) =>
@@ -241,7 +245,7 @@ function checkCreation(w: World, pack: PackIndex): void {
     assert.equal(club.heritage, h, `club ${k} heritage`)
     assert.equal(club.popularity, startPopularity(h), `club ${k} popularity`)
     assert.equal(club.capacity, capacity(h), `club ${k} capacity`)
-    const start = economyOf(w, divisionOfClub(w, k)).start
+    const start = startBudget(w.seed, k, h)
     assert.equal(club.finance.budgetK, start, `club ${k} budget`)
     const l = club.finance.season
     assert.equal(l.startK, start, `club ${k} ledger startK`)
@@ -1507,14 +1511,13 @@ export const rows: RowExecutors = {
     }
   },
   'FIN-029'() {
-    // WM-43: each division's pot and ticket price are the league revenue factor times their UNSCALED figures, the budget unscaled.
+    // WM-43: each division's pot and ticket price are the league revenue factor times their UNSCALED figures.
     // per tier, the sums of the season-1 estimate on the engine and of the estimate at the UNSCALED figures, and the clubs counted
     const tiers = new Map<string, { got: number; want: number; n: number }>()
-    const check = (w: World, d: number, before: { pot: number; price: number }, factor: number, figure: { pot: number; price: number; start: number }, label: string) => {
+    const check = (w: World, d: number, before: { pot: number; price: number }, factor: number, figure: { pot: number; price: number }, label: string) => {
       const e = engine.divisionEconomy(w, d)
       assert.equal(e.potK, figure.pot, `division ${d} (${label}): media pot ${e.potK} against ${figure.pot}`)
       assert.ok(Math.abs(e.price - figure.price) <= 1e-9, `division ${d} (${label}): ticket price ${e.price} against ${figure.price}`)
-      assert.equal(e.startK, figure.start, `division ${d} (${label}): season-1 budget ${e.startK} against ${figure.start}`)
       assert.ok(Math.abs(before.pot * factor - figure.pot) < 1e-6, `division ${d} (${label}): ${before.pot} × ${factor} against ${figure.pot}`)
       assert.ok(Math.abs(before.price * factor - figure.price) < 1e-6, `division ${d} (${label}): ${before.price} × ${factor} against ${figure.price}`)
       const ids = w.divisions[d].clubIds, n = ids.length

@@ -109,18 +109,21 @@ function advanceToWaitingBids(s: Session): Negotiation[] {
 /**
  * WM-258: whether the AI club withdraws its waiting bid as the day passes, before any answer: the fee above its budget less
  * its committed fees, or the bench place filled by another signing of the role in this window (the other needs are WDR-002's).
+ * an upgrade bid when the starter it is for no longer starts;
  * a bench bid only when its clone no longer passes WM-109's need-(4) test against the bench cover read with the club's older open
  * bench bids, and exceeds no starter.
  */
 function withdraws(s: Session, n: Negotiation): boolean {
   const { world, derived } = s
   const budgetK = world.clubs[n.buyerId].finance.budgetK, role = world.clones[n.cloneId].role
-  if (budgetK >= 0 && n.fee!.offerK > budgetK - committedK(world, n.buyerId)) return true
+  // WM-312: a bid paid with the sale it names is above the budget until that sale, and is not withdrawn for its fee
+  if (budgetK >= 0 && n.hidden.sellId === undefined && n.fee!.offerK > budgetK - committedK(world, n.buyerId)) return true
   const signed = world.market!.negotiations.some((x) => x !== n && x.buyerId === n.buyerId && x.status === 'completed'
     && (x.kind === 'purchase' || x.kind === 'free-agent') && world.clones[x.cloneId]?.role === role)
   if (!signed) return false
-  assert.equal(n.hidden.need?.kind, 'bench', `negotiation ${n.id}: the need of a bid whose club signed another of the role`)
-  const memo = marketDay(world, derived, false, managersOf(world, pack))
+  const memo = marketDay(world, derived, false, managersOf(world, pack)), need = n.hidden.need
+  if (need?.kind === 'upgrade') return !(memo.lineup(n.buyerId)?.starters.includes(need.starterId) ?? false)
+  assert.equal(need?.kind, 'bench', `negotiation ${n.id}: the need of a bid whose club signed another of the role`)
   const older = world.market!.negotiations.filter((x) => x.status === 'open' && x.buyerId === n.buyerId && x.hidden.need?.kind === 'bench' && x.id < n.id).map((x) => x.cloneId)
   return !benchNeedHolds(world, derived, memo, n.buyerId, world.clones[n.cloneId], older)
 }

@@ -60,6 +60,7 @@ type LoanAnswer = Omit<AnswerNews, 'kind'> & { kind: AnswerNews['kind'] | 'loan'
 const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
 const SEED = 'g130'
 const SEED_002 = 'g130'   // LOAN-002's own seed; the board keeps the user (boardKeepsUser), so the sacking that moved it to g130-2 no longer ends the walk
+const SEED_035 = 'g131'   // LOAN-035's own seed; its first day 2 has no AI bid waiting for the user, so only the row's own talks are in the replies
 
 function ok(s: Session, cmd: unknown): EngineEvent[] {
   const r = applyCommand(s, cmd as Command)
@@ -921,6 +922,7 @@ export function loan010(): void {
   ok(sD, { type: 'open-negotiation', cloneId: cD.id, loanShare: 50 })
   const nD = openLoanFor(dw, cD.id)
   assert.equal(nD.turn, 'seller')
+  settle(sD)
   dw.phase = { kind: 'summer-window', day: WM91.summer }
   ok(sD, { type: 'advance-window-day' })
   assert.deepEqual([nD.status, nD.end], ['closed', 'deadline'])
@@ -3154,7 +3156,7 @@ export function loan034(): void {
  * fell-through item; an agreed fee ends no loan talk and the signing ends them `sold`. An AI owner answers its requests oldest first.
  */
 export function loan035(): void {
-  const base = career(SEED, { kind: 'summer-window', day: 2 }), w0 = base.world, user = w0.userClubId!
+  const base = career(SEED_035, { kind: 'summer-window', day: 2 }), w0 = base.world, user = w0.userClubId!
   rich(w0, [user, ...ais(w0)])
   const day = marketDay(w0, base.derived), [A, B, C] = ais(w0)
   const mine = Object.values(w0.clones).filter((x) => x.clubId === user && clubEligible(w0, x) && x.joinedSeason !== 1 && !x.loan && !inTalks(w0, x.id)

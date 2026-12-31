@@ -28,9 +28,9 @@ export interface CupCareer { md: number; before: MemoryStore; day: MemoryStore; 
 
 let memo: Promise<CupCareer> | undefined
 /**
- * The career on seed car-065-9, saved before and on its first cup day: `before` at matchday `md`, `day` on the cup day after it.
- * The host's new-career cannot set boardKeepsUser: on car-065 and car-065-2 to car-065-6 the board sacks the user by the season's
- * end, and car-065-7 plays the cup week's league match away.
+ * The career on seed car-065-11, saved before and on its first cup day: `before` at matchday `md`, `day` on the cup day after it.
+ * The host's new-career cannot set boardKeepsUser: on car-065-10 the board sacks the user by the season's
+ * end.
  */
 export function cupCareer(): Promise<CupCareer> { return (memo ??= buildCupCareer()) }
 
@@ -38,8 +38,8 @@ async function buildCupCareer(): Promise<CupCareer> {
   const index = official(), store = new MemoryStore()
   const h = fixtureHost({ store, loadPack: async () => index, loadClubs: async () => OFFICIAL_CLUBS })
   resultOf(await h.session({ type: 'use-size', size: { areas: [...TWO.areas], secunda: TWO.secunda } }))
-  const clubId = harnessUserClub(index, careerWorld(index, 'car-065-9', [], TWO))
-  resultOf(await h.session({ type: 'new-career', seed: 'car-065-9', league: 0, clubId, coachId: testCoach(index) }))
+  const clubId = harnessUserClub(index, careerWorld(index, 'car-065-11', [], TWO))
+  resultOf(await h.session({ type: 'new-career', seed: 'car-065-11', league: 0, clubId, coachId: testCoach(index) }))
   resultOf(await h.command({ type: 'auto-complete-draft' }))
   let careerId: string | undefined
   for (let n = 0; n < 400; n++) {

@@ -8,7 +8,7 @@ import { areaClubCounts, defaultAreas, defaultSize, fillsAlone, sizeFits, sizeNe
 import type { WorldSize } from './types.ts'
 import { FULL_WORLD, ROLES } from './world.ts'
 import { WM18, WM125 } from './constants.ts'
-import { capacityOf, startPopularity } from './finance.ts'
+import { capacityOf, startBudgetK, startPopularity } from './finance.ts'
 import type { ClubId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { userCoachFirstName, userManagerFormations } from './user-manager.ts'
@@ -60,7 +60,7 @@ export function managerNameView(pack: PackIndex, seed: string, coachId: number, 
 
 /**
  * The world `seed` draws (careerWorld): each league's Liga Prima and Liga Secunda, each club with its heritage, most heritage
- * first and ties to the lower id, with the popularity and seats it enters the world with (WM-104, WM-105), the popularity in stars of its 0–255 (P7); `suggested` is the Mare Nostrum club with the most heritage (WM-114), the club New Career
+ * first and ties to the lower id, with the popularity, seats and starting budget it enters the world with (WM-46, WM-104, WM-105), the popularity in stars of its 0–255 (P7); `suggested` is the Mare Nostrum club with the most heritage (WM-114), the club New Career
  * holds selected until the user picks another. `redraws` counts each league's Redraws, and the view gives them back.
  */
 export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly number[] = [], size: WorldSize = FULL_WORLD): WorldDrawView {
@@ -69,7 +69,7 @@ export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly n
     const fc = pack.clubById.get(clubId)!
     return {
       clubId, name: fc.name, shortName: fc.shortName, realName: realNameOf(pack, clubId), heritage: fc.heritage,
-      popularity: toStars(startPopularity(fc.heritage)), seats: capacityOf(fc.heritage),
+      popularity: toStars(startPopularity(fc.heritage)), seats: capacityOf(fc.heritage), budgetK: startBudgetK(seed, clubId, fc.heritage),
       primaryColour: fc.primaryColour, secondaryColour: fc.secondaryColour, crestPartition: fc.crestPartition, crestCharge: fc.crestCharge,
       kitShirt: fc.kit?.shirt ?? null, kitSecond: fc.kit?.second ?? null,
     }

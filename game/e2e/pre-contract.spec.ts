@@ -14,7 +14,7 @@ import { en } from '../src/i18n/en.ts'
 import { contractEnd } from '../src/i18n/t.ts'
 import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
-import { answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, nextWindowDay, openEnded, openFilters, openOwnSquad, playMatchday, runStarted, takeJobOffer, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, marketShows, nextWindowDay, openEnded, openFilters, openOwnSquad, playMatchday, runStarted, takeJobOffer, toHome } from './flow.ts'
 import { newChosenContext } from './context.ts'
 import { atSizesOf, cut } from './layout.ts'
 
@@ -52,6 +52,8 @@ async function toMarket(p: Page, oldest = false): Promise<void> {
 
 /** The Market's Contract ending filter on: the list draws only the rows near the screen, so without it few of them are in their last season. */
 async function onlyEnding(p: Page): Promise<void> {
+  const all = p.getByTestId('btn-market-reach-all')
+  if ((await all.getAttribute('aria-pressed')) !== 'true') await all.tap()   // the young are worth more than the budget
   await openFilters(p, 'market')
   const check = p.getByTestId('check-market-expiring'), count = p.getByTestId('market-count')
   if (!(await check.isChecked())) {
@@ -59,8 +61,15 @@ async function onlyEnding(p: Page): Promise<void> {
     await check.tap()
     await expect(check).toBeChecked()
     await expect(count).not.toHaveAttribute('data-count', before!)
+    await marketShows(p, { expiringOnly: true })
   }
   await closeFilters(p, 'market')
+  // the youngest first: the oldest mostly signed for one season this summer and cannot move again yet
+  const list = p.getByTestId('market-list'), head = p.getByTestId('market-head')
+  await head.getByTestId('sort-age').tap()
+  await expect(list).toHaveAttribute('data-sort', 'age')
+  if (await head.getAttribute('data-desc') !== 'false') await head.getByTestId('sort-age').tap()
+  await expect(head).toHaveAttribute('data-desc', 'false')
 }
 
 /** The ids of the Market search's first rows of clones at a club, in the list's order. */

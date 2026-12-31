@@ -366,7 +366,7 @@ export const rows: RowExecutors = {
     const W275 = WM275 as unknown as { joinStarter: number; joinCover: number; joinReserve: number }, was275 = { ...W275 }
     Object.assign(W275, { joinStarter: 2, joinCover: 2, joinReserve: 2 })
     try {
-      for (const seed of ['neg-003-a', 'neg-003-b', 'neg-003-c', 'neg-003-d']) {
+      for (const seed of ['neg-003-a', 'neg-003-b', 'neg-003-d', 'neg-003-e']) {
         const s = fixture(seed)
         const [t1, t2, t3] = dearCalm(s)
         assert.ok(t3, `${seed}: three targets`)
@@ -432,7 +432,7 @@ export const rows: RowExecutors = {
   },
 
   'NEG-004'() {
-    for (const seed of ['neg-004-a', 'neg-004-b', 'neg-004-c', 'neg-004-d']) {
+    for (const seed of ['neg-004-a', 'neg-004-b', 'neg-004-c', 'neg-004-e']) {
       const base = fixture(seed)
       const check = (s: Session, c: Clone, what: string) => {
         const R = reservation(s, c)

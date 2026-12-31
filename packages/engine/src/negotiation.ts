@@ -4,8 +4,8 @@
 import { ageOf } from './ageing.ts'
 import { aiEndsLoan, loanCounter, loanPick, loanReservePick, loanScore, onLoanList, ownerYes } from './ai/loans.ts'
 import {
-  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingPrice, askingWindow, bargainChance, bargainRatio, benchNeedHolds, cloneScore, feeAnswer, firstWageOffer, floorFactor, limitBase, marketDay, maxWage, newScan, notForSaleFloorK, opened, placeAt, preContractPick, refuses, renewalsDue,
-  replacementFor as replacement, reservationPrice, reservationWage, termsAnswer, termsFloor, windowDayOf, type MarketDay, type OpenOptions, type Scan,
+  agreedScore, aiBid, aiOpen, aiPlan, aiTerms, askEstimate, askingBase, askingPrice, askingWindow, bargainChance, bargainRatio, benchNeedHolds, chasePick, cloneScore, feeAnswer, firstWageOffer, floorFactor, limitBase, marketDay, maxWage, newScan, notForSaleFloorK, opened, placeAt, preContractPick, refuses, renewalsDue,
+  replacementFor as replacement, reservationPrice, reservationWage, termsAnswer, termsFloor, valueView, windowDayOf, type Chase, type MarketDay, type OpenOptions, type Scan,
 } from './ai/market.ts'
 import { clonesOfClub, clubIdsOf } from './club-index.ts'
 import { managersOf } from './coach.ts'
@@ -294,8 +294,7 @@ export const loanAnswerDraw = (world: World, n: Negotiation): number =>
  * WM-110: the AI buyer's own view of a clone's value, exp(`view` × N(0,1)) from stream(seed, 'value-view', season, period,
  * buyer, clone): one draw a window (or matchday), buyer and clone.
  */
-export const valueView = (world: World, buyerId: ClubId, cloneId: CloneId): number =>
-  exp(WM110.view * stream(world.seed, 'value-view', world.season, talksPeriod(world)!.key, buyerId, cloneId).normal())
+export { valueView }
 
 /**
  * WM-310 (5): the first-bid factor for a clone with an asking price, 1 / (1 + exp(−(ln 9 − 0.3 × t + 0.5 × N))), with `t`
@@ -994,6 +993,31 @@ export function aiOpenFor(
 }
 
 /**
+ * WM-312: AI club `clubId` opens the chase `chase` at WM-110's first offer, with W = min(limitBase × its view, the chase's
+ * limitK) and the need it serves, and sets the clone to sell in `hidden.sellId`. No bid opens when W is under the target's
+ * estimated fee.
+ */
+function aiChaseOpen(session: Session, clubId: ClubId, chase: Chase, memo: MarketDay, scan: Scan, day: number): EngineEvent[] {
+  const { world, derived } = session
+  const x = chase.x
+  const view = valueView(world, clubId, x.id)
+  const W = Math.min(limitBase(world, derived, memo, clubId, x, chase.gain) * view, chase.limitK)
+  const fee = askEstimate(world, derived, x, memo, clubId)
+  if (W < fee) return []
+  const base = askingBase(world, derived, x, memo)
+  const first = Math.floor(Math.min(W, base !== null
+    ? Math.max(WM99.fee.min, base * askingBidFactor(world, clubId, x.id, x.listedWindows ?? 0))
+    : WM110.firstOffer * fee * view))
+  const offer = memo.marked(x) ? Math.max(first, notForSaleFloorK(x.marketValueK)) : first
+  if (offer < WM99.fee.min) return []
+  const events = openNegotiation(session, clubId, x.id, { feeK: offer }, { limitK: W, need: chase.need }, memo, day)
+  const n = world.market!.negotiations[world.market!.negotiations.length - 1]
+  n.hidden.sellId = chase.sellId
+  opened(scan, n)
+  return events
+}
+
+/**
  * WM-253: AI club `clubId` opens at most one pre-contract (preContractPick), at WM-110's first wage offer, 0.9 × the clone's
  * demand for his preferred length.
  */
@@ -1050,7 +1074,7 @@ function aiWithdrawals(session: Session, memo: MarketDay, day: number): EngineEv
  */
 function feeUncovered(world: World, n: Negotiation): boolean {
   const budgetK = world.clubs[n.buyerId].finance.budgetK
-  if (n.kind !== 'purchase' || !n.fee || budgetK < 0) return false
+  if (n.kind !== 'purchase' || !n.fee || budgetK < 0 || n.hidden.sellId !== undefined) return false
   return (n.fee.agreedK ?? n.fee.offerK) > budgetK - committedK(world, n.buyerId)
 }
 /**
@@ -1161,8 +1185,7 @@ const endOfTalks = (n: Negotiation): NegotiationEnd =>
  * 2 negotiations of that day, and (e) every open negotiation not waiting for the user steps again, round after round, until a
  * round moves none: each side answers at most 3 times that day. (d) and (e) make a wave, and the day runs up to WM-109's 3
  * waves in the same club order, a wave after the first that opens nothing ending it, so a club whose talks ended in a wave
- * opens again in the next; in (d), before WM-109's upgrades run (season 1), need (4) takes no one-bid-a-day limit
- * (WM109.deadlineBench). WM-310 (6): the day's bargains (dayBargains) are drawn once before the openings and passed to
+ * opens again in the next. WM-310 (6): the day's bargains (dayBargains) are drawn once before the openings and passed to
  * every club's opening, and once before the deadline day's waves. WM-270: on the winter window's first day, before
  * the withdrawals, renewals and openings, each AI borrower by id ends the loan of each unused loanee by id it does not want,
  * and the day's memo is built after those returns. Leaving the deadline day
@@ -1213,17 +1236,27 @@ export function windowDay(session: Session): EngineEvent[] {
   stream(world.seed, 'window', world.season, windowName(p), p.day).shuffle(order)
   const scan = newScan(world)
   const bargains = dayBargains(world, session.derived, memo)
-  const bought = new Set<ClubId>()
+  const bought = new Set<ClubId>(), chased = new Set<ClubId>()
   for (const k of order) if (memo.isAi(k)) {
+    const chase = chasePick(world, session.derived, k, memo, scan)
+    if (chase) {
+      const opening = aiChaseOpen(session, k, chase, memo, scan, p.day)
+      events.push(...opening)
+      if (opening.length > 0) {
+        chased.add(k)
+        bought.add(k)
+        continue
+      }
+    }
     const opening = aiOpenFor(session, k, memo, scan, undefined, { bargains })
     events.push(...opening)
     if (opening.length > 0) bought.add(k)
   }
   // WM-275: an AI club whose turn opened nothing by WM-109 may open one loan instead, in the day's club order;
   // one that opened something may still open a young reserve's
-  for (const k of order) if (memo.isAi(k)) events.push(...aiLoanFor(session, k, memo, scan, p.day, bought.has(k)))
+  for (const k of order) if (memo.isAi(k) && !chased.has(k)) events.push(...aiLoanFor(session, k, memo, scan, p.day, bought.has(k)))
   // WM-253: each winter window day before the deadline day, after the openings, in the day's club order
-  if (p.kind === 'winter-window') for (const k of order) if (memo.isAi(k)) events.push(...aiPreContractFor(session, k, memo, scan, p.day))
+  if (p.kind === 'winter-window') for (const k of order) if (memo.isAi(k) && !chased.has(k)) events.push(...aiPreContractFor(session, k, memo, scan, p.day))
   const deadline = p.day + 1 === lastDay(p)
   const human = (n: Negotiation) => (n.turn === 'buyer' && !engineAnswers(session, memo, n.buyerId)) || (n.turn === 'seller' && !engineAnswers(session, memo, n.sellerId))
   const done = new Set<number>()
@@ -1231,9 +1264,7 @@ export function windowDay(session: Session): EngineEvent[] {
   if (deadline) {
     const last = lastDay(p), late = [...clubs]
     stream(world.seed, 'window', world.season, windowName(p), last).shuffle(late)
-    // up to WM-109's `deadlineWaves` waves; a club whose talks ended in a wave opens again in the next; before WM-109's
-    // upgrades run, need (4) takes the day's limit alone
-    const bench = WM109.deadlineBench && world.season < WM109.upgradesFrom
+    // up to WM-109's `deadlineWaves` waves; a club whose talks ended in a wave opens again in the next
     const bargains = dayBargains(world, session.derived, memo, last)
     for (let wave = 0; wave < WM109.deadlineWaves; wave++) {
       const scanLast = newScan(world)
@@ -1241,7 +1272,7 @@ export function windowDay(session: Session): EngineEvent[] {
       for (const k of late) {
         if (!memo.isAi(k)) continue
         for (let i = 0; i < WM109.deadlineOpenings; i++) {
-          const opening = aiOpenFor(session, k, memo, scanLast, last, { deadline: bench, bargains })
+          const opening = aiOpenFor(session, k, memo, scanLast, last, { bargains })
           if (opening.length === 0) {
             // WM-275: a club whose turn in the wave opens nothing by WM-109 may open one loan instead
             if (i === 0) {

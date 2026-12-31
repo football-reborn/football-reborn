@@ -46,13 +46,6 @@ function withBuyAge<T>(buy: Partial<BuyAge>, f: () => T): T {
   if (buy.per !== undefined) rule.per = buy.per
   try { return f() } finally { rule.at = kept.at; rule.points = kept.points; rule.per = kept.per }
 }
-/** Runs `f` with WM-109's `upgradesFrom` set, then puts it back. */
-function withUpgradesFrom<T>(from: number, f: () => T): T {
-  const rule = WM109 as unknown as { upgradesFrom: number }
-  const kept = rule.upgradesFrom
-  rule.upgradesFrom = from
-  try { return f() } finally { rule.upgradesFrom = kept }
-}
 /** The age points of `WM109.buyAge`, linear between `at` and flat outside. */
 function pointAt(age: number, at: readonly number[], points: readonly number[]): number {
   if (age <= at[0]) return points[0]
@@ -73,13 +66,11 @@ function weakestStarter(d: Derived, day: MarketDay, k: ClubId): { id: CloneId; s
 /** Club `k`'s first need-(3) opening, every other need and clone refused or skipped. */
 function upgradePick(w: World, d: Derived, k: ClubId, day: MarketDay, ids: readonly CloneId[]): { id: CloneId; gain: number; need: MarketNeed } | null {
   let out: { id: CloneId; gain: number; need: MarketNeed } | null = null
-  withUpgradesFrom(1, () => {
-    aiOpen(w, d, k, day, newScan(w), (x, need, gain) => {
-      if (need.kind !== 'upgrade') return false
-      out = { id: x.id, gain, need }
-      return true
-    }, undefined, { skip: (x) => !ids.includes(x.id) })
-  })
+  aiOpen(w, d, k, day, newScan(w), (x, need, gain) => {
+    if (need.kind !== 'upgrade') return false
+    out = { id: x.id, gain, need }
+    return true
+  }, undefined, { skip: (x) => !ids.includes(x.id) })
   return out
 }
 /** Club `k`'s first need-(4) opening, every other need and clone refused or skipped. */

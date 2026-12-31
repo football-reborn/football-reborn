@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 import * as engine from '../../packages/engine/src/index.ts'
 import {
-  WM15, WM18, WM34, WM39, WM91, WM92, WM96, WM97, WM99, WM119, WM275, WM310,
+  WM15, WM18, WM34, WM39, WM91, WM92, WM96, WM97, WM99, WM119, WM275, WM310, WM312,
   ageOf, ambitionZ, applyCommand, autoLineup, buildDerived, committedK, demand, buildPackIndex, createCareer, draftScore, enterSummary, fairWage, freeAgents,
   fundamentalValue, managersOf, matchdayOf, openingLineups, pendingDecisions, schedule, slotValue, stream, worldHash,
   type Clone, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type PackIndex, type Rejection, type Role,
@@ -24,7 +24,7 @@ import { mkt023, mkt024, mkt025 } from '../../packages/engine/test/squad-32-rows
 import { mkt026, mkt027, mkt028, mkt029 } from '../../packages/engine/test/in-talks-rows.ts'
 import { mkt030, mkt031, mkt032 } from '../../packages/engine/test/listed-bids-rows.ts'
 import { mkt033, mkt034 } from '../../packages/engine/test/deadline-waves-rows.ts'
-import { mkt035, mkt036, mkt037, mkt038, mkt039 } from '../../packages/engine/test/market-turns-rows.ts'
+import { mkt036, mkt037, mkt038, mkt039 } from '../../packages/engine/test/market-turns-rows.ts'
 import { neg039 } from '../../packages/engine/test/chance-market-rows.ts'
 import { squadProblemText } from '../../game/src/components/lineup-text.ts'
 import { WM41 as UI_WM41 } from '../../game/src/worker/protocol.ts'
@@ -455,6 +455,9 @@ function bidOf(s: Session, k: ClubId, x: Clone, gain: number): { W: number; offe
   const offer = Math.floor(Math.min(W, asking === null ? 0.9 * estimateOf(s, x) * buyerOf(s, k) * view : Math.max(WM99.fee.min, asking * askingBidOf(s, k, x))))
   return offer < 1 ? null : { W, offer }
 }
+/** WM-95: whether club clone `x` is marked Not for sale and `k`'s bid limit at slot-value gain `gain` is under his floor. */
+const belowFloor = (s: Session, k: ClubId, x: Clone, gain: number): boolean =>
+  dayOf(s).marked(x) && (bidOf(s, k, x, gain)?.W ?? 0) < engine.notForSaleFloorK(x.marketValueK)
 /** WM-109 (1), (2): the free agent of role `r` (any role for null) with the highest draftScore whose demand × 38 fits the wage room, else the lowest demand; with none and a budget of 0 or more, the club clone of that role with the lowest market value within the fee limit, a listed one first. */
 function fillPick(s: Session, k: ClubId, r: Role | null, talks: Set<number>, failed: Set<string>, bids: Bids = new Map()): Clone | null {
   const p = planOf(s, k), w = s.world
@@ -495,6 +498,7 @@ function upgradePick(s: Session, k: ClubId, talks: Set<number>, failed: Set<stri
     for (const x of [...clubClones(s), ...free(s)]) {
       const raw = slotValue(d, x.id, t.slot) - t.v, gain = raw < 8 ? raw : raw + ageTerm(s, k, x)
       if (gain < 8 || !sellable(s, k, x, talks, failed, bids, BAR.upgrade)) continue
+      if (x.clubId !== null && belowFloor(s, k, x, raw)) continue
       const fee = x.clubId === null ? 0 : feeFor(s, k, x), wage = demandOf(s, x).wageK
       if (fee > p.feeLimitK || MD * wage > p.wageRoomK || (x.clubId !== null && fee > limitOf(s, k, x, raw))) continue
       const cost = fee + MD * wage
@@ -526,7 +530,7 @@ function openingOf(s: Session, k: ClubId, talks: Set<number>, failed: Set<string
     if (opens(x, 0)) return pick(s, k, x!, { kind: 'squad-minimum' }, 0)
   }
   if (broke) return null
-  return (s.world.season < 2 ? null : upgradePick(s, k, talks, failed, busy, bids)) ?? benchPick(s, k, talks, failed, bids)
+  return upgradePick(s, k, talks, failed, busy, bids) ?? benchPick(s, k, talks, failed, bids)
 }
 /**
  * Each club's surplus (WM-109 need (4)): its eligible clones outside its current lineup, a starter only on the user's own
@@ -622,6 +626,12 @@ function bidForUser(seed: string): { s: Session; k: ClubId; g: Clone; p: Pick } 
   g.marketValueK = Math.min(Math.floor(fundamentalValue(s.world, s.derived, g.id) / 2), Math.min(...rest) - 1)
   g.listed = true
   return { s, k, g, p: pick(s, k, g, { kind: 'role-minimum', role: 'P' }, 0) }
+}
+/** Runs `f` with no AI club selling a clone to pay for another (WM-312's chance at 0): the rows below recompute WM-109's openings alone. */
+function noChase(f: () => void): void {
+  const rule = WM312 as unknown as { chance: number }, was = rule.chance
+  rule.chance = 0
+  try { f() } finally { rule.chance = was }
 }
 const theBid = (s: Session, g: Clone) => negs(s).find((n) => n.cloneId === g.id && n.kind === 'purchase')!
 /** WM-110: the AI buyer's answer to a fee counter, from the negotiation before it. */
@@ -735,7 +745,6 @@ export const rows: RowExecutors = {
   'MKT-032': mkt032,
   'MKT-033': mkt033,
   'MKT-034': mkt034,
-  'MKT-035': mkt035,
   'MKT-036': mkt036,
   'MKT-037': mkt037,
   'MKT-038': mkt038,
@@ -840,13 +849,12 @@ export const rows: RowExecutors = {
     assert.deepEqual(n6.hidden.need, { kind: 'role-minimum', role: 'D' })
   },
 
-  'MKT-003'() {
-    // season 1: the summer window's openings fill minima and never upgrade
-    const s1 = fixture('mkt-003')
-    while (s1.world.phase.kind === 'summer-window') {
-      advance(s1)
-      for (const n of negs(s1)) assert.notEqual(n.hidden.need?.kind, 'upgrade', `season 1, day ${(s1.world.phase as { day?: number }).day}: an upgrade`)
-    }
+  'MKT-003': () => noChase(() => {
+    // season 1: a club strengthens its starters from the first summer window on, each time by 8 points or more
+    const s1 = fixture('mkt-003'), first = dayOpenings(s1, new Set(), windowOrder(s1), (k) => k !== user(s1))
+    advance(s1)
+    assert.ok(first.filter((x) => x.pick.need.kind === 'upgrade' && x.pick.gain >= 8).length >= 5, 'upgrades opened in season 1')
+    assert.deepEqual(negs(s1).filter((n) => n.kind !== 'loan' && n.kind !== 'renewal').map((n) => [n.buyerId, n.cloneId]), first.map((x) => [x.buyer, x.pick.clone.id]), 'season 1, the openings, in order')
     // season 2, day 1: every AI club's opening in the day's order, each an upgrade or a listed clone's bid recomputed from WM-109
     const s = season2('mkt-003')
     const want = dayOpenings(s, new Set(), windowOrder(s), (k) => k !== user(s))
@@ -862,7 +870,7 @@ export const rows: RowExecutors = {
       if (x.pick.need.kind === 'upgrade') assert.ok(x.pick.gain >= 8)
       else assert.ok(surplus(s).includes(x.pick.clone), 'a bench-cover bid is for another club\'s surplus')
     }
-  },
+  }),
 
   'MKT-004'() {
     // the fee: the user, as seller, counters by hand and the AI buyer answers as the next day begins
@@ -993,7 +1001,7 @@ export const rows: RowExecutors = {
     near(est, (cover ? 0.85 : 0.75) * c.marketValueK * unchanged(() => moneyOf(s, ks[2])) * ageFactor(age(s, c)) * windowFactor(w), 'its place')
   },
 
-  'MKT-009'() {
+  'MKT-009': () => noChase(() => {
     const s = fixture('mkt-009'), ks = ais(s)
     const short = ks.filter((_, i) => i % 3 === 0)
     for (const k of short) shed(s, k, 'D', 3)
@@ -1019,7 +1027,7 @@ export const rows: RowExecutors = {
     advance(h)
     // WM-275: a loan talk opened the same day is not one of WM-109's openings
     assert.deepEqual(negs(h).filter((n) => n.kind !== 'renewal' && n.kind !== 'loan').map((n) => [n.buyerId, n.cloneId]), hw.map((x) => [x.buyer, x.pick.clone.id]))
-  },
+  }),
 
   'MKT-006'() {
     const s = fixture('mkt-006'), w = s.world, ks = ais(s)
@@ -1061,7 +1069,7 @@ export const rows: RowExecutors = {
   },
 
   'MKT-007'() {
-    const { s, k, g, p } = bidForUser('mkt-007')
+    const { s, k, g, p } = bidForUser('mkt-007-e')
     const events = advance(s)
     const n = theBid(s, g)
     assertOpening(s, n, k, p)

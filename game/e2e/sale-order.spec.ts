@@ -1,15 +1,15 @@
 // The Accord's sale order in the decisions block (specs/game-ui-economy.tsv UI-192, WM-241; specs/game-ui-news.tsv UI-461). One
-// career on seed g99-sale at 390×844, the suggested club. No plain path takes a club below −Cr 10.0M early (the user's budget only
+// career on seed g99-sale at 390×844, the first division's club with the lowest starting budget (WM-46). No plain path takes a club below −Cr 10.0M early (the user's budget only
 // grows when he does nothing, scripts/g99-measure.ts), so the setup does it through the market: in the summer window a free agent
-// is signed for one season at Cr 80.0M a season and released at once, which costs half of it (WM-88) and leaves the budget about
-// −Cr 24.0M; the order comes after league matchday 4. The user picks the clone the Accord sells with two taps, within P6 at 390 px
+// is signed for one season at Cr 80.0M a season and released at once, which costs half of it (WM-88) and leaves the budget under
+// −Cr 10.0M; the order comes after league matchday 4. The user picks the clone the Accord sells with two taps, within P6 at 390 px
 // and on the tablet, and the Accord sells him when the window ends with the budget still below the line; still below, the club
 // meets its next order 4 matchdays later. Season end with Bids and talks off plays the user's matches and stops at each decision,
 // so the flow runs it again after each decision answered until the order stops it.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
-import { answerDecisions, closeFilters, homeAfter, homeSettled, nextWindowDay, openFilters, openOwnSquad, simulate, toHome } from './flow.ts'
+import { answerDecisions, closeFilters, homeAfter, homeOnSeed, homeSettled, nextWindowDay, openFilters, openOwnSquad, simulate } from './flow.ts'
 import { expectWithinP6, measureTap, throttle, type Timing } from './p6.ts'
 import { newChosenContext } from './context.ts'
 
@@ -98,7 +98,7 @@ test.describe('the Accord\'s sale order', () => {
     test.setTimeout(600_000)
     const context = await newChosenContext(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, baseURL: process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
     page = await context.newPage()
-    await toHome(page, SEED)
+    await homeOnSeed(page, SEED, undefined, 40, true)
     await signAndRelease(page)
     await page.getByTestId('tab-home').tap()
     // Simulate to Season end with Bids and talks off until the order: other decisions are answered the plain way, and the run

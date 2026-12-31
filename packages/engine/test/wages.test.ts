@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { fairWageOf, veteranFactor } from '../src/contracts.ts'
-import { WM43, WM46, WM84, WM86, WM96, WM99, WM100, WM101, WM106, WM107, WM129, WM130, WM133 } from '../src/constants.ts'
+import { WM43, WM84, WM86, WM96, WM99, WM100, WM101, WM106, WM107, WM129, WM130, WM133 } from '../src/constants.ts'
 
 const season = (sv: number) => fairWageOf(sv) * 38
 
@@ -28,16 +28,14 @@ test('WM-96, WM-99, WM-86: the demand floor and the smallest wage are 3k a match
   assert.equal(WM84.minSeason, 100)
 })
 
-test('WM-43: the economy factor 0.8 scales revenues, budgets, cup money and values', () => {
+test('WM-43: the economy factor 0.8 scales revenues, cup money and values', () => {
   const f = WM43.factor
   assert.equal(f, 0.8)
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
-  near(WM46.startM, 20 * f)
   near(WM100.potM, 700 * f * 0.85)   // DEC-92: the pots give 15% to the sponsors (WM-239)
   near(WM101.price, 20 * f)
   WM130.potM.forEach((p, i) => near(p, [850, 520][i] * f * 0.85))
   WM130.price.forEach((p, i) => near(p, [20, 14][i] * f))
-  WM130.startM.forEach((p, i) => near(p, [20, 12][i] * f))
   near(WM129.enterM, 12 * f)
   near(WM133.entry, 3 * f)
   near(WM133.winner, 2.5 * f)

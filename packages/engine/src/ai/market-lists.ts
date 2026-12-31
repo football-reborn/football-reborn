@@ -31,6 +31,11 @@ export function transferList(world: World, d: Derived, k: ClubId, day: MarketDay
   const arrived = (c: Clone) => c.joinedSeason === world.season
   const out = new Set<CloneId>(squad.filter((c) => c.listed).map((c) => c.id))
   if (!day.isAi(k)) return out
+  // WM-312: the clone an AI club named to sell is on its transfer list from the moment the fee is agreed
+  for (const n of world.market?.negotiations ?? []) {
+    if (n.status === 'open' && n.kind === 'purchase' && n.buyerId === k && n.stage === 'terms' && n.hidden.sellId !== undefined
+      && world.clones[n.hidden.sellId]?.clubId === k) out.add(n.hidden.sellId)
+  }
   const lineup = day.lineup(k), xi = new Set(lineup?.starters ?? [])
   const f = world.clubs[k].finance, broke = f.budgetK < 0, median = medianWage(world, lineup)
   const heavy = WM34.matchdays * day.bill(k) > WM108.wageShare * f.expectedRevenueK + freeBudgetK(world, k, (WM95.reservePct / 100) * f.expectedRevenueK)

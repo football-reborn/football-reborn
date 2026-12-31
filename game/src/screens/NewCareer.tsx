@@ -36,7 +36,7 @@ function ClubName({ name, mine }: { name: string; mine: boolean }) {
 }
 
 /** WM-248: one tab a league, for the 2, 3 or 4 leagues of the world; four take two rows on a phone, where one cuts SEPTENTRIO. */
-const TAB_COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-4' }
+const TAB_COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2' }
 
 export function NewCareer({ onStart }: { onStart(): void }) {
   const s = useSession()
@@ -54,7 +54,7 @@ export function NewCareer({ onStart }: { onStart(): void }) {
   if (!s.draw || !coach || !s.nameDraw) return null
   const page = [header(300, formatStamp(summerDayDate(1, 1))),
     ...facts(t('club.fact.heritage'), t('club.fact.heritage-text'), 12), ...facts(t('club.fact.popularity'), t('club.fact.popularity-text'), 12),
-    ...facts(t('club.fact.seats'), t('club.fact.seats-text'), 12)]
+    ...facts(t('club.fact.seats'), t('club.fact.seats-text'), 12), ...facts(t('club.fact.budget'), t('club.fact.budget-text'), 12)]
   const league = s.draw.leagues[s.league]
   const chosen = s.draw.leagues.flatMap((l) => l.divisions.flatMap((d) => d.clubs.map((c) => ({ c, l: l.league, tier: divisionTier(d.division) })))).find((x) => x.c.clubId === s.clubId)
   // on a phone the club and its league take a row of their own over the two keys
@@ -91,11 +91,12 @@ export function NewCareer({ onStart }: { onStart(): void }) {
             <h2 className="t-label m-0 mb-1 text-muted wrap-anywhere">{divisionName(league.league, tier)}</h2>
             <ul className="rows m-0 list-none p-0">
               <li className="club-cols club-head t-label text-muted" aria-hidden="true">
-                <span /><span>{t('club.club')}</span><span>{t('club.heritage')}</span><span>{t('club.popularity')}</span><span>{t('club.seats')}</span>
+                <span /><span>{t('club.club')}</span><span>{t('club.heritage')}</span><span>{t('club.popularity')}</span><span>{t('club.seats')}</span><span>{t('club.budget')}</span>
               </li>
               {d.clubs.map((c) => {
                 const stars = formatStars(c.popularity)
                 const mine = c.clubId === s.clubId
+                const budget = `₵${t('money.millions', { value: formatDecimal(c.budgetK / 1000) })}`
                 return (
                   <li key={c.clubId}>
                     <button type="button" className="row-btn club-cols" data-testid={`row-club-${c.clubId}`} data-fit="" aria-pressed={mine} onClick={() => s.chooseClub(c.clubId)}>
@@ -104,6 +105,7 @@ export function NewCareer({ onStart }: { onStart(): void }) {
                       <span className="t-data" data-testid="club-heritage" aria-label={`${t('club.heritage')} ${formatDecimal(c.heritage)}`}>{formatDecimal(c.heritage)}</span>
                       <span className="t-data" data-testid="club-popularity" aria-label={`${t('club.popularity')} ${stars.label}`}>{formatFixed(c.popularity, 1)}</span>
                       <span className="t-data" data-testid="club-seats" aria-label={`${t('club.seats')} ${formatCount(c.seats)}`}>{formatCount(c.seats)}</span>
+                      <span className="t-data" data-testid="club-budget" aria-label={`${t('club.budget')} ${budget}`}>{budget}</span>
                     </button>
                   </li>
                 )

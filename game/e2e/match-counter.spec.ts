@@ -128,10 +128,12 @@ const ONEONONE = String.raw`() => {
       const tTarget = targetSeg.t0;
       jump(tBase);
       const gk0 = keeperOf(1 - a.s, tau);
-      const dist0 = gk0 ? hyp(gk0, B) : null;
+      // a pass of the forward's cut out: the ball is gone to the side, and the keeper has come at the forward who played it
+      const cut = a.k === 'lost' && segs.some((sg) => sg.type === 'contest' && (sg.anim === 'interception' || sg.anim === 'anticipate')) ? fig(a.sh ?? a.a) : null;
+      const dist0 = gk0 ? hyp(gk0, cut || B) : null;
       while (tau < tTarget - 1e-9) { const dt = Math.min(DT, tTarget - tau); tau += dt; update(dt); }
       const gk = keeperOf(1 - a.s, tau);
-      const dist1 = gk ? hyp(gk, B) : null;
+      const dist1 = gk ? hyp(gk, cut || B) : null;
       const bad = [];
       if (!gk) bad.push('no keeper');
       else {
