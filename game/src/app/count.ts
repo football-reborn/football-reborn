@@ -14,6 +14,8 @@ import { APP, ONLINE } from '../worker/release.ts'
 
 export const COUNT_URL = SETTINGS.countUrl
 export const COUNT_KEY = 'fr-count'
+/** the device's season numbers reported once each. */
+export const PLAYED_MARKS: readonly number[] = [1, 2, 3, 5, 10, 20, 50]
 
 const WEB_ORIGIN = PLAY_ORIGIN
 const APP_ORIGIN = 'https://localhost'
@@ -22,6 +24,7 @@ const COUNT_TIMEOUT_MS = 5000
 const MAX_DAYS = 31
 const MAX_CAREERS = 50
 const MAX_SEASONS = 200
+const MAX_SEASONS_EVER = 100000
 const MAX_MINUTES = 1440
 const MAX_ERRORS = 50
 const MAX_HIDDEN_SENDS = 3
@@ -38,6 +41,8 @@ export const BANK_REPOS = {
 } as const
 
 export type CountStep = 'intro' | 'career' | 'draft' | 'match' | 'watch' | 'season'
+export type Action = 'career' | 'draft' | 'match' | 'watch' | 'season'
+export type Window = 'day' | 'week' | 'month' | 'ever'
 export type BackBand = 1 | 7 | 30
 export type DeviceKind = 'phone' | 'tablet' | 'computer'
 export type BankKind = 'none' | 'official' | 'legends' | 'serie-b' | 'other'
@@ -58,11 +63,14 @@ export interface DayCount {
   month: boolean
   careers: number
   seasons: number
+  played?: number[]
   steps?: CountStep[]
   back?: BackBand[]
   since?: number
   minutes?: number
   errors?: number
+  /** the windows this day marked for each action. */
+  did?: Partial<Record<Action, Window[]>>
 }
 
 export interface CountState {
@@ -71,6 +79,8 @@ export interface CountState {
   days: DayCount[]
   /** the device's first day, set only when opened finds the device new. */
   first?: string
+  /** the seasons ever completed on this device. */
+  seasonsEver?: number
   /** the steps already counted on this device. */
   steps?: CountStep[]
   /** the return bands already counted on this device. */
@@ -79,6 +89,8 @@ export interface CountState {
   bank?: BankKind
   /** hidden-page sends made today, at most MAX_HIDDEN_SENDS. */
   hidden?: { day: string; n: number }
+  /** the last local day each action was marked. */
+  did?: Partial<Record<Action, string>>
 }
 
 export type CountKind = 'careers' | 'seasons'
@@ -177,6 +189,8 @@ function trimDays(days: DayCount[], todayNum: number): DayCount[] {
 }
 
 const STEPS: readonly CountStep[] = ['intro', 'career', 'draft', 'match', 'watch', 'season']
+const ACTIONS: readonly Action[] = ['career', 'draft', 'match', 'watch', 'season']
+const WINDOWS: readonly Window[] = ['day', 'week', 'month', 'ever']
 const BACK_BANDS: readonly BackBand[] = [1, 7, 30]
 const BANKS: readonly BankKind[] = ['none', 'official', 'legends', 'serie-b', 'other']
 
@@ -244,9 +258,47 @@ export function counted(state: CountState, today: string, kind: CountKind): Coun
     entry = emptyDay(today)
     days.push(entry)
   }
+  let seasonsEver = state.seasonsEver
   if (kind === 'careers') entry.careers = Math.min(MAX_CAREERS, entry.careers + 1)
-  else entry.seasons = Math.min(MAX_SEASONS, entry.seasons + 1)
-  return { ...state, days: trimDays(days, t) }
+  else {
+    entry.seasons = Math.min(MAX_SEASONS, entry.seasons + 1)
+    const ever = Math.min(MAX_SEASONS_EVER, (seasonsEver ?? 0) + 1)
+    seasonsEver = ever
+    if (PLAYED_MARKS.includes(ever)) {
+      const played = entry.played ? [...entry.played] : []
+      if (!played.includes(ever)) played.push(ever)
+      entry.played = played
+    }
+  }
+  const next: CountState = { ...state, days: trimDays(days, t) }
+  if (seasonsEver !== undefined) next.seasonsEver = seasonsEver
+  return next
+}
+
+/** marks an action on `today`: its day, plus the week and month when the last mark was in another Monday week or month, and ever
+ *  the first time. Does not need `first`, so devices known before also count. */
+export function acted(state: CountState, today: string, action: Action): CountState {
+  if (state.off) return state
+  const t = dayNumber(today)
+  if (t === null) return state
+  const last = state.did?.[action]
+  const lastNum = last !== undefined ? dayNumber(last) : null
+  if (lastNum !== null && lastNum >= t) return state
+  const absent = last === undefined || lastNum === null
+  const windows: Window[] = ['day']
+  if (absent || (lastNum !== null && mondayOf(lastNum) !== mondayOf(t))) windows.push('week')
+  if (absent || last!.slice(0, 7) !== today.slice(0, 7)) windows.push('month')
+  if (absent) windows.push('ever')
+  const days = state.days.map((d) => ({ ...d }))
+  let entry = days.find((d) => d.day === today)
+  if (!entry) {
+    entry = emptyDay(today)
+    days.push(entry)
+  }
+  const held = entry.did?.[action] ?? []
+  const merged = WINDOWS.filter((w) => held.includes(w) || windows.includes(w))
+  entry.did = { ...(entry.did ?? {}), [action]: merged }
+  return { ...state, did: { ...(state.did ?? {}), [action]: today }, days: trimDays(days, t) }
 }
 
 /** adds a step once per device, only after the device's first day was counted with these fields. The steps before it are added too:
@@ -314,8 +366,19 @@ export function bankKindOf(kind: string, repo?: string | null): BankKind {
   return 'other'
 }
 
+function copyDid(did: Partial<Record<Action, Window[]>> | undefined): Partial<Record<Action, Window[]>> | undefined {
+  if (!did) return undefined
+  const out: Partial<Record<Action, Window[]>> = {}
+  for (const action of ACTIONS) {
+    const windows = did[action]
+    if (windows && windows.length > 0) out[action] = [...windows]
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
 function copyDay(d: DayCount): DayCount {
   const out: DayCount = { day: d.day, open: d.open, new: d.new, week: d.week, month: d.month, careers: d.careers, seasons: d.seasons }
+  if (d.played && d.played.length > 0) out.played = [...d.played]
   if (d.steps && d.steps.length > 0) out.steps = [...d.steps]
   if (d.back && d.back.length > 0) {
     out.back = [...d.back]
@@ -323,6 +386,8 @@ function copyDay(d: DayCount): DayCount {
   }
   if (d.minutes && d.minutes > 0) out.minutes = Math.min(MAX_MINUTES, d.minutes)
   if (d.errors && d.errors > 0) out.errors = Math.min(MAX_ERRORS, d.errors)
+  const did = copyDid(d.did)
+  if (did) out.did = did
   return out
 }
 
@@ -515,7 +580,8 @@ export function reconcileConsent(deps?: CountDeps): boolean {
     epoch++
     const state = readState(deps)
     const waiting = state.days.length > 0 || state.last !== undefined || state.first !== undefined
-      || (state.steps?.length ?? 0) > 0 || (state.back?.length ?? 0) > 0 || state.bank !== undefined || state.hidden !== undefined
+      || (state.seasonsEver ?? 0) > 0 || (state.steps?.length ?? 0) > 0 || (state.back?.length ?? 0) > 0
+      || state.bank !== undefined || state.hidden !== undefined || state.did !== undefined
     if (waiting) writeState({ off: true, days: [] }, deps)
   }
   return false
@@ -545,9 +611,12 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && dayNumber(v)
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
 const isIntBetween = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+const isPlayedMark = (v: unknown): v is number => typeof v === 'number' && PLAYED_MARKS.includes(v)
 const isStep = (v: unknown): v is CountStep => typeof v === 'string' && (STEPS as readonly string[]).includes(v)
 const isBand = (v: unknown): v is BackBand => v === 1 || v === 7 || v === 30
 const isBank = (v: unknown): v is BankKind => typeof v === 'string' && (BANKS as readonly string[]).includes(v)
+const isAction = (v: unknown): v is Action => typeof v === 'string' && (ACTIONS as readonly string[]).includes(v)
+const isWindow = (v: unknown): v is Window => typeof v === 'string' && (WINDOWS as readonly string[]).includes(v)
 
 function uniqueList<T>(v: unknown, is: (x: unknown) => x is T): T[] | null {
   if (!Array.isArray(v)) return null
@@ -561,12 +630,41 @@ function uniqueList<T>(v: unknown, is: (x: unknown) => x is T): T[] | null {
   return out
 }
 
+function readDayDid(v: unknown): Partial<Record<Action, Window[]>> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const out: Partial<Record<Action, Window[]>> = {}
+  for (const key of Object.keys(o)) {
+    if (!isAction(key)) return null
+    const list = uniqueList(o[key], isWindow)
+    if (!list || !list.includes('day')) return null
+    out[key] = WINDOWS.filter((w) => list.includes(w))
+  }
+  return out
+}
+
+function readStateDid(v: unknown): Partial<Record<Action, string>> | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const out: Partial<Record<Action, string>> = {}
+  for (const key of Object.keys(o)) {
+    if (!isAction(key) || !isDay(o[key])) return null
+    out[key] = o[key] as string
+  }
+  return out
+}
+
 function normalizeDay(v: unknown): DayCount | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const o = v as Record<string, unknown>
   if (!isDay(o.day) || typeof o.open !== 'boolean' || typeof o.new !== 'boolean' || typeof o.week !== 'boolean'
     || typeof o.month !== 'boolean' || !isCount(o.careers) || !isCount(o.seasons)) return null
   const day: DayCount = { day: o.day, open: o.open, new: o.new, week: o.week, month: o.month, careers: o.careers, seasons: o.seasons }
+  if (o.played !== undefined) {
+    const played = uniqueList(o.played, isPlayedMark)
+    if (!played) return null
+    if (played.length > 0) day.played = played
+  }
   if (o.steps !== undefined) {
     const steps = uniqueList(o.steps, isStep)
     if (!steps) return null
@@ -588,6 +686,11 @@ function normalizeDay(v: unknown): DayCount | null {
   if (o.errors !== undefined) {
     if (!isIntBetween(o.errors, 0, MAX_ERRORS)) return null
     if (o.errors > 0) day.errors = o.errors
+  }
+  if (o.did !== undefined) {
+    const did = readDayDid(o.did)
+    if (!did) return null
+    if (Object.keys(did).length > 0) day.did = did
   }
   return day
 }
@@ -611,6 +714,10 @@ function normalizeState(v: unknown): CountState | null {
     if (!isDay(o.first)) return null
     state.first = o.first
   }
+  if (o.seasonsEver !== undefined) {
+    if (!isIntBetween(o.seasonsEver, 0, MAX_SEASONS_EVER)) return null
+    if (o.seasonsEver > 0) state.seasonsEver = o.seasonsEver
+  }
   if (o.steps !== undefined) {
     const steps = uniqueList(o.steps, isStep)
     if (!steps) return null
@@ -630,6 +737,11 @@ function normalizeState(v: unknown): CountState | null {
     const h = o.hidden as Record<string, unknown>
     if (!isDay(h.day) || !isIntBetween(h.n, 0, MAX_HIDDEN_SENDS)) return null
     state.hidden = { day: h.day, n: h.n }
+  }
+  if (o.did !== undefined) {
+    const did = readStateDid(o.did)
+    if (!did) return null
+    if (Object.keys(did).length > 0) state.did = did
   }
   return state
 }
@@ -661,8 +773,24 @@ const todayOf = (deps?: CountDeps): string => localDay(deps?.now ?? new Date())
 
 let inFlight: Promise<void> | null = null
 let epoch = 0
-/** the first step ended before the player's choice: held in memory alone, so nothing is stored before Accept all. */
+/** the first step ended before the player's choice: held in memory alone, so nothing is stored before Accept. */
 let introWaits = false
+
+function subtractDid(
+  current: Partial<Record<Action, Window[]>> | undefined,
+  sent: Partial<Record<Action, Window[]>> | undefined,
+): Partial<Record<Action, Window[]>> | undefined {
+  if (!current) return undefined
+  const out: Partial<Record<Action, Window[]>> = {}
+  for (const action of ACTIONS) {
+    const held = current[action]
+    if (!held || held.length === 0) continue
+    const sentWindows = new Set(sent?.[action] ?? [])
+    const kept = held.filter((w) => !sentWindows.has(w))
+    if (kept.length > 0) out[action] = kept
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
 
 /** Removes from `current` exactly the days and counts that `sent` carried, leaving anything counted meanwhile. */
 function subtractSent(current: CountState, sent: DayCount[]): CountState {
@@ -677,14 +805,18 @@ function subtractSent(current: CountState, sent: DayCount[]): CountState {
     const isNew = s.new ? false : d.new
     const week = s.week ? false : d.week
     const month = s.month ? false : d.month
+    const sentPlayed = new Set(s.played ?? [])
+    const played = (d.played ?? []).filter((x) => !sentPlayed.has(x))
     const sentSteps = new Set(s.steps ?? [])
     const steps = (d.steps ?? []).filter((x) => !sentSteps.has(x))
     const sentBack = new Set(s.back ?? [])
     const back = (d.back ?? []).filter((x) => !sentBack.has(x))
     const minutes = Math.max(0, (d.minutes ?? 0) - (s.minutes ?? 0))
     const errors = Math.max(0, (d.errors ?? 0) - (s.errors ?? 0))
-    if (open || isNew || week || month || careers > 0 || seasons > 0 || steps.length > 0 || back.length > 0 || minutes > 0 || errors > 0) {
+    const did = subtractDid(d.did, s.did)
+    if (open || isNew || week || month || careers > 0 || seasons > 0 || played.length > 0 || steps.length > 0 || back.length > 0 || minutes > 0 || errors > 0 || did !== undefined) {
       const out: DayCount = { day: d.day, open, new: isNew, week, month, careers, seasons }
+      if (played.length > 0) out.played = played
       if (steps.length > 0) out.steps = steps
       if (back.length > 0) {
         out.back = back
@@ -692,6 +824,7 @@ function subtractSent(current: CountState, sent: DayCount[]): CountState {
       }
       if (minutes > 0) out.minutes = minutes
       if (errors > 0) out.errors = errors
+      if (did) out.did = did
       days.push(out)
     }
   }
@@ -808,14 +941,17 @@ export function countBank(kind: string, repo?: string | null, deps?: CountDeps):
   writeState({ ...state, bank }, deps)
 }
 
-/** records one step, once per device, only after the device's first day was counted with these fields; it does not send. */
+/** records one step, once per device, only after the device's first day was counted with these fields; it does not send. Every
+ *  step but intro also marks its action's day, week, month and ever windows, even when the step was already counted. */
 export async function countStep(step: CountStep, deps?: CountDeps): Promise<void> {
   if (!mayCount(deps)) {
     if (step === 'intro' && countsBuild(deps) && consent(deps) === null) introWaits = true
     return
   }
   const state = readState(deps)
-  const next = stepped(state, todayOf(deps), step)
+  const today = todayOf(deps)
+  let next = stepped(state, today, step)
+  if (step !== 'intro') next = acted(next, today, step)
   if (next !== state) writeState(next, deps)
 }
 

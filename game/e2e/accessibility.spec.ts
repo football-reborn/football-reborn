@@ -497,7 +497,7 @@ for (const size of SIZES) {
       await page.getByTestId('btn-privacy-settings').tap()
       await expect(page.getByTestId('notice')).toBeVisible()
       await audit(page, 'consent-notice')
-      await page.getByTestId('btn-notice-decline').tap()
+      await page.getByTestId('btn-notice-accept').tap()
       await expect(page.getByTestId('notice')).toHaveCount(0)
 
       await offlineGitHub(page)

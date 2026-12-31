@@ -22,5 +22,5 @@ export const CONSENT_COOKIE = 'fr-consent'
 /** A year on the shared domain and all its subdomains; the language's cookie takes them too. */
 const COOKIE_DOMAIN = SETTINGS.cookieDomain
 export const CONSENT_COOKIE_ATTRS = `${COOKIE_DOMAIN ? `Domain=${COOKIE_DOMAIN}; ` : ''}Path=/; Max-Age=31536000; SameSite=Lax; Secure`
-/** Whether this build can count or measure, and so asks for a choice. */
-export const ASKS_CONSENT = SETTINGS.countUrl !== '' || (!APP && SETTINGS.analyticsToken !== '')
+/** Whether this build can count, and so asks for a choice. */
+export const ASKS_CONSENT = SETTINGS.countUrl !== ''

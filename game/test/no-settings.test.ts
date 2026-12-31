@@ -1,4 +1,4 @@
-// The game with no build settings: every setting is '', nothing is counted or measured, no update is asked for, no consent is
+// The game with no build settings: every setting is '', nothing is counted, no update is asked for, no consent is
 // requested, the notice stays closed and no host is on the shared domain.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -13,7 +13,7 @@ import { useNotice } from '../src/stores/notice.ts'
 
 const ALL_EMPTY = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
+  cookieDomain: '', countUrl: '', appsUrl: '', appDownloadUrl: '',
 }
 
 const run = (code: string): void => {
@@ -58,21 +58,6 @@ test('with no settings nothing is counted and no request is sent', async () => {
     assert.equal(calls, 0)
     assert.equal(map.get(COUNT_KEY), initial)
   }
-})
-
-test('with no settings the online build appends no beacon even after consent', () => {
-  run(`
-    globalThis.__GAME_ONLINE__ = true
-    globalThis.localStorage = { getItem: (k) => k === 'fr-notice' ? 'accepted' : null, setItem() {}, removeItem() {} }
-    let appended = 0
-    globalThis.document = {
-      createElement: () => ({ setAttribute() {} }),
-      head: { appendChild: () => { appended++ } },
-    }
-    const { BEACON_TOKEN, startAnalytics } = await import(${JSON.stringify(new URL('../src/app/analytics.ts', import.meta.url).href)})
-    startAnalytics()
-    if (appended !== 0 || BEACON_TOKEN !== '') process.exit(1)
-  `)
 })
 
 test('with no settings the app asks for no update, no consent and links /licences.html', () => {

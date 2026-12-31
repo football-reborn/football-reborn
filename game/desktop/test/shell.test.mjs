@@ -46,7 +46,8 @@ async function boot(p) {
   await p.getByTestId('screen-start').waitFor({ state: 'visible', timeout: 30_000 })
   const notice = p.getByTestId('notice')
   if (await notice.count() && await notice.isVisible()) {
-    await p.getByTestId('btn-notice-decline').click()
+    await p.getByTestId('switch-notice-analytics').click()
+    await p.getByTestId('btn-notice-accept').click()
     await notice.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
   }
 }

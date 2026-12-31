@@ -9,7 +9,7 @@ import { TEST_ENV } from './settings.ts'
 
 const ALL_EMPTY = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
+  cookieDomain: '', countUrl: '', appsUrl: '', appDownloadUrl: '',
 }
 
 const refuses = (variable: string, value: string): void => {
@@ -34,14 +34,13 @@ test('every setting is trimmed and each valid kind is accepted', () => {
     FEEDBACK_URL: TEST_ENV.FEEDBACK_URL,
     COOKIE_DOMAIN: TEST_ENV.COOKIE_DOMAIN,
     COUNT_URL: TEST_ENV.COUNT_URL,
-    ANALYTICS_TOKEN: TEST_ENV.ANALYTICS_TOKEN,
     APPS_URL: TEST_ENV.APPS_URL,
     APP_DOWNLOAD_URL: TEST_ENV.APP_DOWNLOAD_URL,
   })
   assert.deepEqual(settings, {
     sponsorsUrl: TEST_ENV.SPONSORS_URL, playUrl: TEST_ENV.PLAY_URL, siteUrl: TEST_ENV.SITE_URL,
     shareImageUrl: TEST_ENV.SHARE_IMAGE_URL, privacyUrl: TEST_ENV.PRIVACY_URL, cookiesUrl: TEST_ENV.COOKIES_URL, feedbackUrl: TEST_ENV.FEEDBACK_URL,
-    cookieDomain: TEST_ENV.COOKIE_DOMAIN, countUrl: TEST_ENV.COUNT_URL, analyticsToken: TEST_ENV.ANALYTICS_TOKEN,
+    cookieDomain: TEST_ENV.COOKIE_DOMAIN, countUrl: TEST_ENV.COUNT_URL,
     appsUrl: TEST_ENV.APPS_URL, appDownloadUrl: TEST_ENV.APP_DOWNLOAD_URL,
   })
 })
@@ -73,11 +72,6 @@ test('COOKIE_DOMAIN must be a lower-case bare host name', () => {
     refuses('COOKIE_DOMAIN', bad)
   }
   assert.equal(readSettings({ COOKIE_DOMAIN: 'example.org' }).cookieDomain, 'example.org')
-})
-
-test('ANALYTICS_TOKEN must hold letters, digits, - and _ only', () => {
-  for (const bad of ['bad token', 'a.b', 'a/b', 'a+b', 'a=b']) refuses('ANALYTICS_TOKEN', bad)
-  assert.equal(readSettings({ ANALYTICS_TOKEN: 'test-Token_1' }).analyticsToken, 'test-Token_1')
 })
 
 test('pageSettings fills both addresses when set and keeps the page otherwise as it is', () => {

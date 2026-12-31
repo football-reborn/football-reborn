@@ -33,14 +33,13 @@ A build reads these environment variables. All are empty by default, and an empt
 
 | Variable | Value | Empty |
 |---|---|---|
-| `PLAY_URL` | The address the game is served at, `https://play.example.org/`. Counting and analytics on the web run only there | No `og:url`; the online game neither counts nor measures |
+| `PLAY_URL` | The address the game is served at, `https://play.example.org/`. Counting on the web runs only there | No `og:url`; the online game does not count |
 | `SITE_URL` | The website's address, which page 140's guide to unofficial banks names | The guide's line is hidden |
 | `SHARE_IMAGE_URL` | The picture of a shared link, 1200 × 630 | No picture tags in the page |
 | `PRIVACY_URL`, `COOKIES_URL` | The two policies | Their links are hidden |
 | `FEEDBACK_URL` | The page that says where to send feedback, linked from Home's foot | The link is hidden |
-| `COOKIE_DOMAIN` | The domain, `example.org`, whose subdomains share the language and the analytics choice in a cookie | Both are kept in the browser's storage |
-| `COUNT_URL` | The address that receives the daily count of devices, from the web game, the Android app and the desktop app | Nothing is counted. With no `ANALYTICS_TOKEN` either, the game asks for no consent |
-| `ANALYTICS_TOKEN` | The site token of Cloudflare Web Analytics, public in every page | No analytics script |
+| `COOKIE_DOMAIN` | The domain, `example.org`, whose subdomains share the language and the statistics choice in a cookie | Both are kept in the browser's storage |
+| `COUNT_URL` | The address that receives the daily count of devices, from the web game, the Android app and the desktop app | Nothing is counted and the game asks for no consent |
 | `APPS_URL`, `APP_DOWNLOAD_URL` | The online `apps.json` the Android and desktop apps compare themselves with, and the address their Update link opens (it must end with `/`) | The apps look for no update |
 | `SPONSORS_URL` | A sponsors list the open game reads each hour (runtime-design §12.10) | The build's own list alone |
 | `SPONSORS_DIR` | A folder with `list.json` and logos that replaces the bundled sponsors; a relative path starts at the repository's root | The 43 invented sponsors |

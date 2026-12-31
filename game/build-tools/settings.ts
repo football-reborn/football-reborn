@@ -43,9 +43,6 @@ const isCookieDomain = (value: string): boolean => {
   return value.length <= 253 && value.split('.').every((label) => label.length <= 63)
 }
 
-/** Letters, digits, hyphens and underscores. */
-const isAnalyticsToken = (value: string): boolean => /^[A-Za-z0-9_-]+$/.test(value)
-
 const SETTINGS: readonly { key: keyof GameSettings; variable: string; check?: (value: string) => boolean; expectation?: string }[] = [
   { key: 'sponsorsUrl', variable: 'SPONSORS_URL', check: isHttpsUrl },
   { key: 'playUrl', variable: 'PLAY_URL', check: isSiteAddress, expectation: 'an https address ending with / at the root' },
@@ -56,7 +53,6 @@ const SETTINGS: readonly { key: keyof GameSettings; variable: string; check?: (v
   { key: 'feedbackUrl', variable: 'FEEDBACK_URL', check: isHttpsUrl },
   { key: 'cookieDomain', variable: 'COOKIE_DOMAIN', check: isCookieDomain, expectation: 'a lower-case host name' },
   { key: 'countUrl', variable: 'COUNT_URL', check: isHttpsUrl },
-  { key: 'analyticsToken', variable: 'ANALYTICS_TOKEN', check: isAnalyticsToken, expectation: 'letters, digits, - and _' },
   { key: 'appsUrl', variable: 'APPS_URL', check: isHttpsUrl },
   { key: 'appDownloadUrl', variable: 'APP_DOWNLOAD_URL', check: isHttpsFolder, expectation: 'an https address ending with /' },
 ]

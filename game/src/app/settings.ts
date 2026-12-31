@@ -19,8 +19,6 @@ export interface GameSettings {
   cookieDomain: string
   /** the address that receives the daily count; '' counts nothing */
   countUrl: string
-  /** the site token of the analytics beacon; '' loads no beacon */
-  analyticsToken: string
   /** the online apps.json the apps read; '' looks for no update */
   appsUrl: string
   /** the address the app download links start from, ending with /; '' looks for no update */
@@ -29,7 +27,7 @@ export interface GameSettings {
 
 export const EMPTY_SETTINGS: GameSettings = {
   sponsorsUrl: '', playUrl: '', siteUrl: '', shareImageUrl: '', privacyUrl: '', cookiesUrl: '', feedbackUrl: '',
-  cookieDomain: '', countUrl: '', analyticsToken: '', appsUrl: '', appDownloadUrl: '',
+  cookieDomain: '', countUrl: '', appsUrl: '', appDownloadUrl: '',
 }
 
 export const SETTINGS: GameSettings = typeof __GAME_SETTINGS__ === 'object' ? __GAME_SETTINGS__ : EMPTY_SETTINGS

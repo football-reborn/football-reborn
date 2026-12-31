@@ -100,10 +100,10 @@ test('opened completes an entry counted earlier the same day and keeps its count
 
 test('counted adds a career or season to today, caps them and keeps 31 days', () => {
   assert.deepEqual(counted({ days: [] }, TODAY, 'careers').days, [day(TODAY, { careers: 1 })])
-  assert.deepEqual(counted({ days: [] }, TODAY, 'seasons').days, [day(TODAY, { seasons: 1 })])
+  assert.deepEqual(counted({ days: [] }, TODAY, 'seasons').days, [day(TODAY, { seasons: 1, played: [1] })])
   const existing: CountState = { last: TODAY, days: [day(TODAY, { open: true, new: true, week: true, month: true, careers: 2 })] }
   assert.deepEqual(counted(existing, TODAY, 'careers').days, [day(TODAY, { open: true, new: true, week: true, month: true, careers: 3 })])
-  assert.deepEqual(counted(existing, TODAY, 'seasons').days, [day(TODAY, { open: true, new: true, week: true, month: true, careers: 2, seasons: 1 })])
+  assert.deepEqual(counted(existing, TODAY, 'seasons').days, [day(TODAY, { open: true, new: true, week: true, month: true, careers: 2, seasons: 1, played: [1] })])
 
   let careers = { days: [] as DayCount[] }
   for (let i = 0; i < 60; i++) careers = counted(careers, TODAY, 'careers')
@@ -320,7 +320,7 @@ test('countCareer and countSeason add one to today and send it', async () => {
   assert.deepEqual(m.state()?.days, [day(today, { careers: 1 })])
   assert.equal(JSON.parse(calls[0]!.init!.body as string).days[0].careers, 1)
   await countSeason(deps)
-  assert.deepEqual(m.state()?.days, [day(today, { careers: 1, seasons: 1 })])
+  assert.deepEqual(m.state()?.days, [day(today, { careers: 1, seasons: 1, played: [1] })])
   assert.equal(JSON.parse(calls[1]!.init!.body as string).days[0].seasons, 1)
 })
 

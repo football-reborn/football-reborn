@@ -1,6 +1,6 @@
-// every font and script the game loads comes from its own server. The online build's analytics script is appended at
-// run time after consent, so no build's HTML or CSS names another origin. vite.config.ts fails the build on any other origin in
-// the built HTML and CSS; GitHub's API for the DNA banks is fetched at run time by the worker and is named in no HTML or CSS.
+// every font and script the game loads comes from its own server, so no build's HTML or CSS names another origin.
+// vite.config.ts fails the build on any other origin in the built HTML and CSS; GitHub's API for the DNA banks is fetched at
+// run time by the worker and is named in no HTML or CSS.
 // node game/build-tools/origins.ts <build folder> the same check on a build already made: exit 0 clean, 1 naming each load
 import fs from 'node:fs'
 import path from 'node:path'

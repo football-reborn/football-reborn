@@ -1,6 +1,6 @@
 // Executor for specs/game-ui-start.tsv: Start's footer (the publisher, Privacy, Cookies, Licences and Privacy
-// settings, the version and build), the consent notice and the analytics choice, the Licences page, the online build's analytics
-// script and the local almanac's copy it leaves out, each row a Playwright test of game/e2e/start-footer.spec.ts read from the same
+// settings, the version and build), the consent notice and its switches, the Licences page, the builds' no analytics address and
+// the local almanac's copy it leaves out, each row a Playwright test of game/e2e/start-footer.spec.ts read from the same
 // report as specs/game-ui.tsv; UI-642, UI-3415 and UI-3417 run once a screen size.
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { passed, passedEach } from './game-ui.ts'

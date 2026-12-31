@@ -255,8 +255,8 @@ for (const [tag, device] of SIZES) {
       const notice = page.getByTestId('notice')
       await expect(notice).toBeVisible()
       await expect(page.getByTestId('notice-title')).toHaveText('Football Reborn uses cookies')
-      await expect(page.getByTestId('btn-notice-decline')).toHaveText('Only technical')
-      await expect(page.getByTestId('btn-notice-accept')).toHaveText('Accept all')
+      await expect(page.getByTestId('switch-notice-analytics')).toHaveAttribute('aria-checked', 'true')
+      await expect(page.getByTestId('btn-notice-accept')).toHaveText('Accept')
       const rect = (selector: string) => page.locator(selector).evaluate((el) => {
         const r = el.getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }

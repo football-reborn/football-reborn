@@ -91,26 +91,26 @@ for (const { tag, device } of SIZES) {
     test.use(device)
 
     for (const n of [0, 1]) {
-      test(`UI-810: with ${n ? 'one career' : 'no career'}, the dialog is centred and the footer and careers stand at the same place with it and after All (${tag})`, async ({ page }) => {
+      test(`UI-810: with ${n ? 'one career' : 'no career'}, the dialog is centred and the footer and careers stand at the same place with it and after Accept (${tag})`, async ({ page }) => {
         await startWith(page, n)
-        // with the dialog: the footer and the careers stand where they stand after All
+        // with the dialog: the footer and the careers stand where they stand after Accept
         await expect(page.getByTestId('notice')).toBeVisible()
         let l = await layout(page)
         expect(l.page, 'the page is no taller than the screen').toBeLessThanOrEqual(l.viewport + 1)
         expectCentred(l, `${tag} notice`)
         const under = { top: l.top, bottom: l.bottom, listBottom: l.listBottom }
         await shot(page, `start-foot-${n}-notice-${tag}`)
-        // after All: the footer rests on the screen's bottom, less the column's padding
+        // after Accept: the footer rests on the screen's bottom, less the column's padding
         await page.getByTestId('btn-notice-accept').tap()
         await expect(page.getByTestId('notice')).toHaveCount(0)
         l = await layout(page)
-        expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'All moves neither the footer nor the careers').toEqual(under)
+        expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'Accept moves neither the footer nor the careers').toEqual(under)
         expect(Math.abs(l.bottom - (l.viewport - l.pad)), `no dialog: the footer's bottom ${l.bottom} against ${l.viewport - l.pad}`).toBeLessThanOrEqual(1)
         await shot(page, `start-foot-${n}-${tag}`)
       })
     }
 
-    test(`UI-811: with more careers than the screen holds, the dialog is centred, the footer and careers stand at the same place with it and after All, and the footer ends the page (${tag})`, async ({ page }) => {
+    test(`UI-811: with more careers than the screen holds, the dialog is centred, the footer and careers stand at the same place with it and after Accept, and the footer ends the page (${tag})`, async ({ page }) => {
       await startWith(page, 8)
       let l = await layout(page)
       expect(l.page, 'the page is taller than the screen').toBeGreaterThan(l.viewport)
@@ -120,7 +120,7 @@ for (const { tag, device } of SIZES) {
       await page.getByTestId('btn-notice-accept').tap()
       await expect(page.getByTestId('notice')).toHaveCount(0)
       l = await layout(page)
-      expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'All moves neither the footer nor the careers').toEqual(under)
+      expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'Accept moves neither the footer nor the careers').toEqual(under)
       // at the page's foot: the list, then the footer at most 48 px under it, ending the page
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       l = await layout(page)

@@ -1,9 +1,9 @@
 // specs/game-ui-start.tsv: Start's footer names the open-source community project and its technical sponsor and links the website's
 // Privacy and Cookie policies and the game's Licences page; the consent notice is a blocking dialog in the middle of the screen
-// over a dark layer, the footer and the careers do not move for it, Privacy settings opens it again and gets the focus back when it
-// closes; the build that goes online appends Cloudflare Web Analytics' script only after All; no build loads a font or a script
-// from another origin; the footer ends with the version and the build's commit and date. The build that goes online holds none of
-// the local almanac's copy.
+// over a dark layer, the footer and the careers do not move for it, its technical row is locked on and its statistics switch
+// starts on and can be turned off, one Accept key saves what it says, Privacy settings opens it again and gets the focus back when
+// it closes; no request ever goes to Cloudflare Web Analytics; no build loads a font or a script from another origin; the footer
+// ends with the version and the build's commit and date. The build that goes online holds none of the local almanac's copy.
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -28,29 +28,24 @@ const PLAY = new URL(TEST_ENV.PLAY_URL!)
 const PLAY_ORIGIN = PLAY.origin
 const SITE_ORIGIN = new URL(TEST_ENV.SITE_URL!).origin
 const COOKIE_DOMAIN = TEST_ENV.COOKIE_DOMAIN!
-const ANALYTICS_TOKEN = TEST_ENV.ANALYTICS_TOKEN!
 const PUBLISHER = 'An open-source community project · Hosting and domain: Guidance Srl, technical sponsor'
 const TITLE = 'Football Reborn uses cookies'
-const NOTICE = 'Technical cookies make the website and the game work. If you accept all, we also use analytics to improve the game. You can change your choice at any time in Privacy settings, on the first screen.'
-const NOTICE_APP = 'Technical cookies make the game work. If you accept all, we also use analytics to improve the game. You can change your choice at any time in Privacy settings, on the first screen.'
-const DECLINE = 'Only technical'
-const ACCEPT = 'Accept all'
+const NOTICE = 'Technical cookies make the website and the game work. Anonymous statistics help us improve the game: you can switch them off here, or later in Privacy settings, on the first screen.'
+const NOTICE_APP = 'Technical cookies make the game work. Anonymous statistics help us improve it: you can switch them off here, or later in Privacy settings, on the first screen.'
+const ACCEPT = 'Accept'
 const TECHNICAL = 'Technical'
 const ALWAYS_ON = 'Always on'
 const TECHNICAL_DESC = 'Your cookie choice, your careers and your settings, kept on your device.'
 const ANALYTICS = 'Analytics'
-const OPTIONAL = 'Optional'
 const ANALYTICS_DESC = 'Anonymous statistics to improve the gameplay. No marketing cookies.'
 const PRIVACY_POLICY = 'Privacy policy'
 const COOKIES_POLICY = 'Cookie policy'
 const PRIVACY_SETTINGS = 'Privacy settings'
-const STATE_ON = 'Analytics are on.'
-const STATE_OFF = 'Analytics are off.'
 const PRIVACY = TEST_ENV.PRIVACY_URL!
 const COOKIES = TEST_ENV.COOKIES_URL!
 const COUNT_URL = TEST_ENV.COUNT_URL!
 const COUNT = new URL(COUNT_URL)
-const BEACON_URL = 'https://static.cloudflareinsights.com/beacon.min.js'
+const CLOUDFLARE = 'https://static.cloudflareinsights.com'
 const EMPTY = { cookies: [], origins: [] }
 
 // this file's tests are the notice's own; every other test starts from the config's declined device
@@ -136,8 +131,8 @@ function holding(dir: string, texts: string[]): string[] {
   return out
 }
 
-/** Serves a build folder at `origin` through routes; answers the count and beacon addresses and records them, aborts every other origin. */
-async function serveBuild(context: BrowserContext, dir: string, origin: string, hooks: { count?: (req: Request) => void; beacon?: (req: Request) => void } = {}): Promise<void> {
+/** Serves a build folder at `origin` through routes; answers the count and Cloudflare addresses and records them, aborts every other origin. */
+async function serveBuild(context: BrowserContext, dir: string, origin: string, hooks: { count?: (req: Request) => void; cloudflare?: (req: Request) => void } = {}): Promise<void> {
   await context.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -146,8 +141,8 @@ async function serveBuild(context: BrowserContext, dir: string, origin: string, 
       await route.fulfill({ status: 204, body: '' })
       return
     }
-    if (url.origin === 'https://static.cloudflareinsights.com') {
-      hooks.beacon?.(req)
+    if (url.origin === CLOUDFLARE) {
+      hooks.cloudflare?.(req)
       await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' })
       return
     }
@@ -181,41 +176,67 @@ const overlaps = (a: { x: number; y: number; width: number; height: number }, b:
 
 const footerBox = async (page: Page) => (await page.getByTestId('start-footer').boundingBox())!
 
-/** the two large keys name their labels, stand on one row at equal width and height, 64 px high in 16 px type, Only technical left
- *  of Accept all, inside the plate, and no label is cut or overflows its key. */
+/** the switch is a role switch labelled by its row's name, at least 44 px each way, square, its knob right when on and left when
+ *  off, its track accent when on and muted when off; a locked switch is dimmed and cannot be focused. */
+async function expectNoticeSwitch(page: Page, tag: string, which: 'technical' | 'analytics', on: boolean, locked: boolean): Promise<void> {
+  const sw = page.getByTestId(`switch-notice-${which}`)
+  await expect(sw, `${tag}: ${which} switch`).toBeVisible()
+  await expect(sw, `${tag}: ${which} switch type`).toHaveAttribute('type', 'button')
+  await expect(sw, `${tag}: ${which} switch role`).toHaveAttribute('role', 'switch')
+  await expect(sw, `${tag}: ${which} switch state`).toHaveAttribute('aria-checked', String(on))
+  await expect(sw, `${tag}: ${which} switch label`).toHaveAttribute('aria-labelledby', `notice-${which}-name`)
+  if (locked) await expect(sw, `${tag}: ${which} switch locked`).toBeDisabled()
+  else await expect(sw, `${tag}: ${which} switch free`).toBeEnabled()
+  const box = (await sw.boundingBox())!
+  expect(box.width, `${tag}: ${which} switch tap width`).toBeGreaterThanOrEqual(44)
+  expect(box.height, `${tag}: ${which} switch tap height`).toBeGreaterThanOrEqual(44)
+  const look = await sw.evaluate((el) => {
+    const style = getComputedStyle(el)
+    const knob = el.querySelector('.notice-switch-knob')!.getBoundingClientRect()
+    const b = el.getBoundingClientRect()
+    return {
+      radius: style.borderTopLeftRadius,
+      track: getComputedStyle(el, '::before').backgroundColor,
+      knobLeft: knob.left - b.left,
+      knobRight: b.right - knob.right,
+      opacity: Number(style.opacity),
+    }
+  })
+  expect(look.radius, `${tag}: ${which} switch square corners`).toBe('0px')
+  expect(look.track, `${tag}: ${which} switch track colour`).toBe(on ? 'rgb(255, 174, 46)' : 'rgb(85, 69, 58)')
+  if (on) expect(look.knobRight, `${tag}: ${which} switch knob right when on`).toBeLessThanOrEqual(12)
+  else expect(look.knobLeft, `${tag}: ${which} switch knob left when off`).toBeLessThanOrEqual(12)
+  if (locked) expect(look.opacity, `${tag}: ${which} switch dimmed when locked`).toBeLessThan(1)
+  else expect(look.opacity, `${tag}: ${which} switch full contrast`).toBe(1)
+}
+
+/** the one large key spans the window's width, 64 px high in 16 px type, inside the plate, and its label is not cut or overflows. */
 async function expectNoticeKeys(page: Page, tag: string): Promise<void> {
-  const decline = page.getByTestId('btn-notice-decline')
   const accept = page.getByTestId('btn-notice-accept')
-  await expect(decline, `${tag}: decline key`).toBeVisible()
   await expect(accept, `${tag}: accept key`).toBeVisible()
-  await expect(decline, `${tag}: decline label`).toHaveText(DECLINE)
   await expect(accept, `${tag}: accept label`).toHaveText(ACCEPT)
-  await expect(decline).toHaveClass(/(^|\s)btn(\s|$)/)
-  await expect(decline).not.toHaveClass(/(^|\s)btn-primary(\s|$)/)
   await expect(accept).toHaveClass(/(^|\s)btn(\s|$)/)
   await expect(accept).toHaveClass(/(^|\s)btn-primary(\s|$)/)
-  await expect(decline).toHaveCSS('font-size', '16px')
   await expect(accept).toHaveCSS('font-size', '16px')
-  const d = (await decline.boundingBox())!
   const a = (await accept.boundingBox())!
   const view = page.viewportSize()!
   const plate = (await page.getByTestId('notice').boundingBox())!
-  expect(d.x + d.width, `${tag}: Only technical stands left of Accept all`).toBeLessThanOrEqual(a.x + 0.5)
-  expect(Math.abs(d.y - a.y), `${tag}: the keys stand on one row`).toBeLessThanOrEqual(1)
-  expect(Math.abs(d.height - a.height), `${tag}: the keys have one height`).toBeLessThanOrEqual(1)
-  expect(Math.abs(d.width - a.width), `${tag}: the keys have one width`).toBeLessThanOrEqual(1)
-  expect(Math.abs(d.height - 64), `${tag}: Only technical is 64 px high`).toBeLessThanOrEqual(0.5)
-  expect(Math.abs(a.height - 64), `${tag}: Accept all is 64 px high`).toBeLessThanOrEqual(0.5)
-  for (const [name, b] of [['decline', d], ['accept', a]] as const) {
-    expect(b.x, `${tag}: ${name} starts inside the screen`).toBeGreaterThanOrEqual(-0.5)
-    expect(b.x + b.width, `${tag}: ${name} ends inside the screen`).toBeLessThanOrEqual(view.width + 0.5)
-    expect(b.y, `${tag}: ${name} is inside the screen`).toBeGreaterThanOrEqual(0)
-    expect(b.y + b.height, `${tag}: ${name} ends inside the screen`).toBeLessThanOrEqual(view.height + 0.5)
-    expect(b.x, `${tag}: ${name} starts inside the plate`).toBeGreaterThanOrEqual(plate.x - 0.5)
-    expect(b.x + b.width, `${tag}: ${name} ends inside the plate`).toBeLessThanOrEqual(plate.x + plate.width + 0.5)
-    expect(b.y, `${tag}: ${name} starts inside the plate`).toBeGreaterThanOrEqual(plate.y - 0.5)
-    expect(b.y + b.height, `${tag}: ${name} ends inside the plate`).toBeLessThanOrEqual(plate.y + plate.height + 0.5)
-  }
+  const keys = (await page.locator('.notice-keys').boundingBox())!
+  const pad = await page.locator('.notice-keys').evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { left: parseFloat(s.paddingLeft), right: parseFloat(s.paddingRight) }
+  })
+  expect(Math.abs(a.height - 64), `${tag}: Accept is 64 px high`).toBeLessThanOrEqual(0.5)
+  expect(a.x, `${tag}: Accept starts at the window's left edge`).toBeCloseTo(keys.x + pad.left, 0)
+  expect(a.x + a.width, `${tag}: Accept ends at the window's right edge`).toBeCloseTo(keys.x + keys.width - pad.right, 0)
+  expect(a.x, `${tag}: Accept starts inside the screen`).toBeGreaterThanOrEqual(-0.5)
+  expect(a.x + a.width, `${tag}: Accept ends inside the screen`).toBeLessThanOrEqual(view.width + 0.5)
+  expect(a.y, `${tag}: Accept is inside the screen`).toBeGreaterThanOrEqual(0)
+  expect(a.y + a.height, `${tag}: Accept ends inside the screen`).toBeLessThanOrEqual(view.height + 0.5)
+  expect(a.x, `${tag}: Accept starts inside the plate`).toBeGreaterThanOrEqual(plate.x - 0.5)
+  expect(a.x + a.width, `${tag}: Accept ends inside the plate`).toBeLessThanOrEqual(plate.x + plate.width + 0.5)
+  expect(a.y, `${tag}: Accept starts inside the plate`).toBeGreaterThanOrEqual(plate.y - 0.5)
+  expect(a.y + a.height, `${tag}: Accept ends inside the plate`).toBeLessThanOrEqual(plate.y + plate.height + 0.5)
   const spills = await page.locator('.notice-key').evaluateAll((els) => els.filter((e) => {
     const range = document.createRange()
     range.selectNodeContents(e)
@@ -227,8 +248,8 @@ async function expectNoticeKeys(page: Page, tag: string): Promise<void> {
   expect(spills, `${tag}: a label cut, off-centre or overflowing its key`).toEqual([])
 }
 
-/** the dialog is the website's window in the game's tokens: wordmark, title, text, two rows, links, widths and keys. */
-async function expectNoticeOnStart(page: Page, tag: string, opts: { app?: boolean; scroll?: boolean } = {}): Promise<void> {
+/** the dialog is the website's window in the game's tokens: wordmark, title, text, two rows with switches, links, widths and key. */
+async function expectNoticeOnStart(page: Page, tag: string, opts: { app?: boolean; scroll?: boolean; analyticsOn?: boolean } = {}): Promise<void> {
   const notice = page.getByTestId('notice')
   await expect(notice, `${tag}: notice shown`).toBeVisible()
   await expect(notice, `${tag}: dialog role`).toHaveAttribute('role', 'dialog')
@@ -240,13 +261,16 @@ async function expectNoticeOnStart(page: Page, tag: string, opts: { app?: boolea
   expect(Math.abs((await mark.boundingBox())!.height - 28), `${tag}: wordmark is 28 px high`).toBeLessThanOrEqual(1)
   await expect(page.getByTestId('notice-title'), `${tag}: notice title`).toHaveText(TITLE)
   await expect(page.getByTestId('notice-text'), `${tag}: notice text`).toHaveText(opts.app ? NOTICE_APP : NOTICE)
-  await expect(page.getByTestId('notice-state'), `${tag}: no state before the first choice`).toHaveCount(0)
+  await expect(page.getByTestId('notice-state'), `${tag}: no state line`).toHaveCount(0)
+  await expect(page.getByTestId('btn-notice-decline'), `${tag}: no decline key`).toHaveCount(0)
   await expect(page.getByTestId('notice-technical').locator('b'), `${tag}: Technical row`).toHaveText(TECHNICAL)
   await expect(page.getByTestId('notice-technical-tag'), `${tag}: Always on tag`).toHaveText(ALWAYS_ON)
   await expect(page.getByTestId('notice-technical-desc'), `${tag}: Technical description`).toHaveText(TECHNICAL_DESC)
   await expect(page.getByTestId('notice-analytics').locator('b'), `${tag}: Analytics row`).toHaveText(ANALYTICS)
-  await expect(page.getByTestId('notice-analytics-tag'), `${tag}: Optional tag`).toHaveText(OPTIONAL)
+  await expect(page.getByTestId('notice-analytics-tag'), `${tag}: no analytics tag`).toHaveCount(0)
   await expect(page.getByTestId('notice-analytics-desc'), `${tag}: Analytics description`).toHaveText(ANALYTICS_DESC)
+  await expectNoticeSwitch(page, tag, 'technical', true, true)
+  await expectNoticeSwitch(page, tag, 'analytics', opts.analyticsOn ?? true, false)
   await expectNoticeLink(page.getByTestId('notice-privacy'), PRIVACY, PRIVACY_POLICY)
   await expectNoticeLink(page.getByTestId('notice-cookies'), COOKIES, COOKIES_POLICY)
   const view = page.viewportSize()!
@@ -264,8 +288,9 @@ async function expectNoticeOnStart(page: Page, tag: string, opts: { app?: boolea
     const p = plate.getBoundingClientRect()
     const body = plate.querySelector('[data-testid="notice-body"]')!
     const inside = (e: Element) => { const b = e.getBoundingClientRect(); return b.left >= p.left - 0.5 && b.right <= p.right + 0.5 && b.top >= p.top - 0.5 && b.bottom <= p.bottom + 0.5 }
-    const ids = ['notice-wordmark', 'notice-title', 'notice-text', 'notice-technical', 'notice-analytics', 'notice-technical-tag', 'notice-analytics-tag',
-      'notice-technical-desc', 'notice-analytics-desc', 'notice-privacy', 'notice-cookies', 'btn-notice-decline', 'btn-notice-accept']
+    const ids = ['notice-wordmark', 'notice-title', 'notice-text', 'notice-technical', 'notice-analytics', 'notice-technical-tag',
+      'switch-notice-technical', 'switch-notice-analytics', 'notice-technical-desc', 'notice-analytics-desc', 'notice-privacy', 'notice-cookies',
+      'btn-notice-accept']
     return {
       scrolls: body.scrollHeight > body.clientHeight + 1,
       bodyWidth: body.scrollWidth > body.clientWidth + 1,
@@ -323,7 +348,7 @@ test.describe('phone', () => {
   })
 })
 
-test('UI-641: the notice shows on a new device, All closes it and a reload keeps it closed', async ({ page }) => {
+test('UI-641: the notice shows on a new device with the statistics switch on, Accept closes it and a reload keeps it closed', async ({ page }) => {
   await freshStart(page)
   await expectNoticeOnStart(page, 'phone')
   const notice = page.getByTestId('notice')
@@ -340,7 +365,7 @@ test('UI-641: the notice shows on a new device, All closes it and a reload keeps
 for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LANDSCAPE], ['matepad-portrait', MATEPAD_PORTRAIT]] as const) {
   test.describe(tag, () => {
     test.use(device)
-    test(`UI-642: at ${tag} the dialog is centred, the footer and Start's keys stand at the same place with it and after All, and the footer shows whole`, async ({ page }, info) => {
+    test(`UI-642: at ${tag} the dialog is centred, the footer and Start's keys stand at the same place with it and after Accept, and the footer shows whole`, async ({ page }, info) => {
       await freshStart(page)
       const notice = page.getByTestId('notice')
       await expectNoticeOnStart(page, tag)
@@ -353,9 +378,9 @@ for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LAN
       await shot(page, info, `start-notice-${tag}`)
       await page.getByTestId('btn-notice-accept').tap()
       await expect(notice).toHaveCount(0)
-      expect(await footerBox(page), 'All does not move the footer').toEqual(footer)
-      expect(await page.getByTestId('btn-new-career').boundingBox(), 'All does not move New career').toEqual(key)
-      expect(await page.getByTestId('btn-import-career').boundingBox(), 'All does not move Import a career').toEqual(imported)
+      expect(await footerBox(page), 'Accept does not move the footer').toEqual(footer)
+      expect(await page.getByTestId('btn-new-career').boundingBox(), 'Accept does not move New career').toEqual(key)
+      expect(await page.getByTestId('btn-import-career').boundingBox(), 'Accept does not move Import a career').toEqual(imported)
       for (const id of ['start-publisher', 'start-version', 'link-licences', 'btn-privacy-settings']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 })
       await shot(page, info, `start-${tag}`)
     })
@@ -364,7 +389,7 @@ for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LAN
 
 test.describe('short screen', () => {
   test.use({ ...PHONE, viewport: { width: 360, height: 560 } })
-  test('UI-3418: at 360×560 both keys stay in view and the body scrolls', async ({ page }, info) => {
+  test('UI-3418: at 360×560 the key stays in view and the body scrolls', async ({ page }, info) => {
     await freshStart(page)
     await expectNoticeOnStart(page, '360×560', { scroll: true })
     const body = page.getByTestId('notice-body')
@@ -373,7 +398,7 @@ test.describe('short screen', () => {
     await shot(page, info, 'notice-360x560')
     await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
     expect(await body.evaluate((el) => el.scrollTop), 'the body scrolls').toBeGreaterThan(0)
-    for (const id of ['btn-notice-decline', 'btn-notice-accept']) {
+    for (const id of ['btn-notice-accept']) {
       const b = (await page.getByTestId(id).boundingBox())!
       expect(b.y, `${id} stays in view`).toBeGreaterThanOrEqual(0)
       expect(b.y + b.height, `${id} stays in view`).toBeLessThanOrEqual(560.5)
@@ -389,47 +414,55 @@ for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LAN
     const context = await browser.newContext({ ...device, baseURL: 'https://localhost', serviceWorkers: 'block', storageState: EMPTY })
     try {
       const counted: { method: string; body: string }[] = []
-      const beacons: string[] = []
+      const cloudflare: string[] = []
       await serveBuild(context, dir, 'https://localhost', {
         count: (req) => counted.push({ method: req.method(), body: req.postData() ?? '' }),
-        beacon: (req) => beacons.push(req.url()),
+        cloudflare: (req) => cloudflare.push(req.url()),
       })
       const page = await context.newPage()
       await freshStart(page)
       await expectNoticeOnStart(page, `${tag} app`, { app: true })
       await shot(page, info, `start-app-${tag}`)
       expect(counted, `${tag}: no count before the choice`).toEqual([])
-      expect(beacons, `${tag}: no beacon before the choice`).toEqual([])
+      expect(cloudflare, `${tag}: no request to static.cloudflareinsights.com before the choice`).toEqual([])
       expect(await context.cookies(), `${tag}: the app writes no cookie before the choice`).toEqual([])
       await page.getByTestId('btn-notice-accept').tap()
       await expect(page.getByTestId('notice')).toHaveCount(0)
-      expect(await context.cookies(), `${tag}: the app writes no cookie on All`).toEqual([])
+      expect(await context.cookies(), `${tag}: the app writes no cookie on Accept`).toEqual([])
       expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: the app keeps the choice in localStorage`).toBe('accepted')
       await expect.poll(() => counted.length, { timeout: 10_000 }).toBe(1)
       // the answer has been read: a page left before it sends the same day again
       await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('fr-count') ?? '{}') as { days?: unknown[] }).days?.length), { timeout: 10_000 }).toBe(0)
       expect(counted[0]!.method).toBe('POST')
       expect(JSON.parse(counted[0]!.body).app, `${tag}: the app sends app android`).toBe('android')
-      expect(beacons, `${tag}: the app never loads the beacon`).toEqual([])
+      expect(cloudflare, `${tag}: no request ever to static.cloudflareinsights.com`).toEqual([])
       await page.reload()
       await bootReady(page)
       await expect(page.getByTestId('screen-start')).toBeVisible()
       await expect(page.getByTestId('notice'), `${tag}: a reload keeps the notice closed`).toHaveCount(0)
       expect(counted.length, `${tag}: a reload sends no further count`).toBe(1)
-      // Privacy settings then Decline, then a reload: no further request
+      // Privacy settings shows the saved on state; switching it off then Accept declines, and a reload sends no further request
       await page.getByTestId('btn-privacy-settings').tap()
       await expect(page.getByTestId('notice')).toBeVisible()
-      await expect(page.getByTestId('notice-state')).toHaveText(STATE_ON)
-      await page.getByTestId('btn-notice-decline').tap()
+      await expectNoticeSwitch(page, `${tag} reopened`, 'analytics', true, false)
+      await page.getByTestId('switch-notice-analytics').tap()
+      await expect(page.getByTestId('switch-notice-analytics')).toHaveAttribute('aria-checked', 'false')
+      await page.getByTestId('btn-notice-accept').tap()
       await expect(page.getByTestId('notice')).toHaveCount(0)
-      expect(await context.cookies(), `${tag}: the app writes no cookie on Only technical`).toEqual([])
-      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: the app keeps Decline in localStorage`).toBe('declined')
+      expect(await context.cookies(), `${tag}: the app writes no cookie when declined`).toEqual([])
+      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: the app keeps the declined choice in localStorage`).toBe('declined')
       await page.reload()
       await bootReady(page)
       await expect(page.getByTestId('screen-start')).toBeVisible()
       await expect(page.getByTestId('notice')).toHaveCount(0)
-      expect(counted.length, `${tag}: after Decline a reload sends no further count`).toBe(1)
-      expect(beacons, `${tag}: no request ever to static.cloudflareinsights.com`).toEqual([])
+      expect(counted.length, `${tag}: after declining a reload sends no further count`).toBe(1)
+      // a device that had declined earlier opens Privacy settings with the switch off
+      await page.getByTestId('btn-privacy-settings').tap()
+      await expect(page.getByTestId('notice')).toBeVisible()
+      await expectNoticeSwitch(page, `${tag} declined`, 'analytics', false, false)
+      await page.getByTestId('btn-notice-accept').tap()
+      await expect(page.getByTestId('notice')).toHaveCount(0)
+      expect(cloudflare, `${tag}: no request ever to static.cloudflareinsights.com`).toEqual([])
       expect(await context.cookies(), `${tag}: still no cookie after a reload`).toEqual([])
     } finally {
       await context.close()
@@ -454,126 +487,130 @@ const expectSiteConsent = async (context: BrowserContext, value: 'all' | 'techni
 }
 const visible = async (page: Page): Promise<void> => { await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')) }) }
 
-test('UI-3416: the online build shares one choice in fr-consent across the shared domain, loads neither beacon nor count before it, and accepts a choice made outside', async ({ browser }) => {
+test('UI-3416: the online build shares one choice in fr-consent across the shared domain, sends no count or Cloudflare request before it, and accepts a choice made outside', async ({ browser }) => {
   test.setTimeout(300_000)
   const dir = onlineBuild()
   const origin = PLAY_ORIGIN
-  // first new device: All, written as the website's shared cookie, with no fr-notice in localStorage
+  // first new device: Accept with the switch on, written as the website's shared cookie, with no fr-notice in localStorage
   const first = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await serveBuild(first, dir, origin, {
       count: (req) => counted.push(req.postData() ?? ''),
-      beacon: (req) => beacons.push(req.url()),
+      cloudflare: (req) => cloudflare.push(req.url()),
     })
     const page = await first.newPage()
     await freshStart(page)
     await expectNoticeOnStart(page, 'online')
     expect(counted, 'no count before the choice').toEqual([])
-    expect(beacons, 'no beacon before the choice').toEqual([])
+    expect(cloudflare, 'no request to static.cloudflareinsights.com before the choice').toEqual([])
     expect(await siteConsent(first), 'no fr-consent cookie before the choice').toBeUndefined()
     await page.getByTestId('btn-notice-accept').tap()
     await expect(page.getByTestId('notice')).toHaveCount(0)
     await expect.poll(() => counted.length, { timeout: 10_000 }).toBe(1)
-    await expect.poll(() => beacons.length, { timeout: 10_000 }).toBe(1)
     // the answer has been read: a page left before it sends the same day again
     await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('fr-count') ?? '{}') as { days?: unknown[] }).days?.length), { timeout: 10_000 }).toBe(0)
     expect(JSON.parse(counted[0]!).app, 'the web build sends app web').toBe('web')
-    expect(beacons[0]).toBe(BEACON_URL)
-    await expect(page.locator(`script[src="${BEACON_URL}"]`), 'the beacon script is appended once').toHaveCount(1)
-    const beacon = await page.locator(`script[src="${BEACON_URL}"]`).getAttribute('data-cf-beacon')
-    expect(JSON.parse(beacon!), 'the beacon carries the site token').toEqual({ token: ANALYTICS_TOKEN })
-    await expectSiteConsent(first, 'all', 'All')
+    expect(cloudflare, 'no request ever to static.cloudflareinsights.com').toEqual([])
+    await expectSiteConsent(first, 'all', 'accepted')
     expect(await page.evaluate(() => localStorage.getItem('fr-notice')), 'fr-notice is not written on the website domain').toBeNull()
     await page.reload()
     await bootReady(page)
     await expect(page.getByTestId('screen-start')).toBeVisible()
     await expect(page.getByTestId('notice'), 'a reload keeps the notice closed').toHaveCount(0)
     expect(counted.length, 'a reload sends no further count').toBe(1)
-    await expectSiteConsent(first, 'all', 'All after reload')
+    await expectSiteConsent(first, 'all', 'accepted after reload')
   } finally {
     await first.close()
   }
-  // a second new device: Only technical, no count and no beacon, also after a reload
+  // a second new device: switch off then Accept, no count and no Cloudflare request, also after a reload
   const second = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await serveBuild(second, dir, origin, {
       count: (req) => counted.push(req.postData() ?? ''),
-      beacon: (req) => beacons.push(req.url()),
+      cloudflare: (req) => cloudflare.push(req.url()),
     })
     const page = await second.newPage()
     await freshStart(page)
     await expect(page.getByTestId('notice')).toBeVisible()
+    await expectNoticeSwitch(page, 'online declined', 'analytics', true, false)
     expect(counted, 'a new device sends no count before the choice').toEqual([])
-    expect(beacons, 'a new device loads no beacon before the choice').toEqual([])
-    await page.getByTestId('btn-notice-decline').tap()
+    expect(cloudflare, 'a new device sends no Cloudflare request before the choice').toEqual([])
+    await page.getByTestId('switch-notice-analytics').tap()
+    await expect(page.getByTestId('switch-notice-analytics')).toHaveAttribute('aria-checked', 'false')
+    await page.getByTestId('btn-notice-accept').tap()
     await expect(page.getByTestId('notice')).toHaveCount(0)
-    await expectSiteConsent(second, 'technical', 'Only technical')
+    await expectSiteConsent(second, 'technical', 'switch off then Accept')
     expect(await page.evaluate(() => localStorage.getItem('fr-notice')), 'fr-notice is not written on the website domain').toBeNull()
     await page.reload()
     await bootReady(page)
     await expect(page.getByTestId('screen-start')).toBeVisible()
     await expect(page.getByTestId('notice')).toHaveCount(0)
     expect(counted, 'a declined device sends no count, also after a reload').toEqual([])
-    expect(beacons, 'a declined device loads no beacon, also after a reload').toEqual([])
-    await expectSiteConsent(second, 'technical', 'Only technical after reload')
+    expect(cloudflare, 'a declined device sends no Cloudflare request, also after a reload').toEqual([])
+    await expectSiteConsent(second, 'technical', 'declined after reload')
+    // a device that had declined earlier opens Privacy settings with the switch off
+    await page.getByTestId('btn-privacy-settings').tap()
+    await expect(page.getByTestId('notice')).toBeVisible()
+    await expectNoticeSwitch(page, 'online declined reopened', 'analytics', false, false)
+    await page.getByTestId('btn-notice-accept').tap()
+    await expect(page.getByTestId('notice')).toHaveCount(0)
+    expect(counted, 'accepting with the switch off sends no count').toEqual([])
+    expect(cloudflare, 'no request ever to static.cloudflareinsights.com').toEqual([])
   } finally {
     await second.close()
   }
-  // a new context that already holds All on the shared domain, as if chosen on the website: no window, counted as new, beacon loaded
+  // a new context that already holds accepted on the shared domain, as if chosen on the website: no window, counted as new
   const all = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await siteChoice(all, 'all')
     await serveBuild(all, dir, origin, {
       count: (req) => counted.push(req.postData() ?? ''),
-      beacon: (req) => beacons.push(req.url()),
+      cloudflare: (req) => cloudflare.push(req.url()),
     })
     const page = await all.newPage()
     await freshStart(page)
-    await expect(page.getByTestId('notice'), 'All chosen on www shows no window').toHaveCount(0)
+    await expect(page.getByTestId('notice'), 'accepted chosen on www shows no window').toHaveCount(0)
     await expect.poll(() => counted.length, { timeout: 10_000 }).toBe(1)
-    await expect.poll(() => beacons.length, { timeout: 10_000 }).toBe(1)
-    expect(JSON.parse(counted[0]!).days[0].new, 'a new device that chose All on www is counted as new').toBe(true)
-    expect(beacons[0]).toBe(BEACON_URL)
-    await expect(page.locator(`script[src="${BEACON_URL}"]`), 'the beacon script is appended once').toHaveCount(1)
+    expect(JSON.parse(counted[0]!).days[0].new, 'a new device that accepted on www is counted as new').toBe(true)
+    expect(cloudflare, 'no request ever to static.cloudflareinsights.com').toEqual([])
     expect(await page.evaluate(() => localStorage.getItem('fr-notice')), 'fr-notice is not written on the website domain').toBeNull()
-    await expectSiteConsent(all, 'all', 'All chosen on www')
+    await expectSiteConsent(all, 'all', 'accepted chosen on www')
   } finally {
     await all.close()
   }
-  // a new context that already holds Only technical on the shared domain: no window and neither request
+  // a new context that already holds declined on the shared domain: no window and no request
   const technical = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await siteChoice(technical, 'technical')
     await serveBuild(technical, dir, origin, {
       count: (req) => counted.push(req.postData() ?? ''),
-      beacon: (req) => beacons.push(req.url()),
+      cloudflare: (req) => cloudflare.push(req.url()),
     })
     const page = await technical.newPage()
     await freshStart(page)
-    await expect(page.getByTestId('notice'), 'Only technical chosen on www shows no window').toHaveCount(0)
-    expect(counted, 'Only technical sends no count').toEqual([])
-    expect(beacons, 'Only technical loads no beacon').toEqual([])
-    await expect(page.locator(`script[src="${BEACON_URL}"]`), 'no beacon script').toHaveCount(0)
+    await expect(page.getByTestId('notice'), 'declined chosen on www shows no window').toHaveCount(0)
+    expect(counted, 'declined sends no count').toEqual([])
+    expect(cloudflare, 'declined sends no Cloudflare request').toEqual([])
     expect(await page.evaluate(() => localStorage.getItem('fr-notice')), 'fr-notice is not written on the website domain').toBeNull()
   } finally {
     await technical.close()
   }
-  // a choice made outside closes an open window and is applied on visibilitychange; a later All counts and loads the beacon
+  // a choice made outside closes an open window and is applied on visibilitychange; a later accept counts and sends nothing to Cloudflare
   const outside = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await serveBuild(outside, dir, origin, {
       count: (req) => counted.push(req.postData() ?? ''),
-      beacon: (req) => beacons.push(req.url()),
+      cloudflare: (req) => cloudflare.push(req.url()),
     })
     const page = await outside.newPage()
     await freshStart(page)
@@ -581,15 +618,13 @@ test('UI-3416: the online build shares one choice in fr-consent across the share
     await siteChoice(outside, 'technical')
     await visible(page)
     await expect(page.getByTestId('notice'), 'a choice made outside closes the open window').toHaveCount(0)
-    expect(counted, 'Only technical sends no count').toEqual([])
-    expect(beacons, 'Only technical loads no beacon').toEqual([])
+    expect(counted, 'declined sends no count').toEqual([])
+    expect(cloudflare, 'declined sends no Cloudflare request').toEqual([])
     await siteChoice(outside, 'all')
     await visible(page)
     await expect.poll(() => counted.length, { timeout: 10_000 }).toBe(1)
-    await expect.poll(() => beacons.length, { timeout: 10_000 }).toBe(1)
-    expect(JSON.parse(counted[0]!).days[0].new, 'a device whose window was open without a choice is counted as new on All').toBe(true)
-    expect(beacons[0]).toBe(BEACON_URL)
-    await expect(page.locator(`script[src="${BEACON_URL}"]`), 'the beacon script is appended once').toHaveCount(1)
+    expect(JSON.parse(counted[0]!).days[0].new, 'a device whose window was open without a choice is counted as new on accept').toBe(true)
+    expect(cloudflare, 'no request ever to static.cloudflareinsights.com').toEqual([])
   } finally {
     await outside.close()
   }
@@ -630,18 +665,35 @@ test('UI-3428: the online build shares the language with the website through the
 for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LANDSCAPE], ['matepad-portrait', MATEPAD_PORTRAIT]] as const) {
   test.describe(tag, () => {
     test.use(device)
-    test(`UI-3417: the consent dialog is centred, blocks the screen, stays inside its focus, and is gone from every screen after a key (${tag})`, async ({ page }, info) => {
+    test(`UI-3417: the consent dialog is centred, blocks the screen, stays inside its focus, Tab reaches the statistics switch and Space toggles it, and is gone from every screen after Accept (${tag})`, async ({ page }, info) => {
       test.setTimeout(240_000)
       const saved = await savedCareer()
       await freshStart(page)
       const notice = page.getByTestId('notice')
       await expectNoticeOnStart(page, tag)
       await expect(notice).toBeFocused()
-      // the focus stays inside the plate, cycling through its links and keys
+      // the focus stays inside the plate, cycling through its links, switch and key
       await page.keyboard.press('Shift+Tab')
       await expect(page.getByTestId('btn-notice-accept')).toBeFocused()
+      // Tab reaches the statistics switch, it shows a focus mark, and Space toggles it
+      await page.keyboard.press('Tab')
+      const sw = page.getByTestId('switch-notice-analytics')
+      await expect(sw).toBeFocused()
+      const focusMark = await sw.evaluate((el) => {
+        const s = getComputedStyle(el)
+        return { visible: el.matches(':focus-visible'), style: s.outlineStyle, width: parseFloat(s.outlineWidth) }
+      })
+      expect(focusMark.visible, `${tag}: the switch shows its focus`).toBe(true)
+      expect(focusMark.style, `${tag}: the switch focus mark is drawn`).not.toBe('none')
+      expect(focusMark.width, `${tag}: the switch focus mark is at least 2 px`).toBeGreaterThanOrEqual(2)
+      await page.keyboard.press('Space')
+      await expect(sw).toHaveAttribute('aria-checked', 'false')
+      await page.keyboard.press('Space')
+      await expect(sw).toHaveAttribute('aria-checked', 'true')
       await page.keyboard.press('Tab')
       await expect(page.getByTestId('notice-privacy')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId('notice-cookies')).toBeFocused()
       // a click at New career's centre does not leave Start
       const newBox = (await page.getByTestId('btn-new-career').boundingBox())!
       await page.mouse.click(newBox.x + newBox.width / 2, newBox.y + newBox.height / 2)
@@ -667,8 +719,8 @@ for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LAN
       await expect(page.getByTestId('screen-home')).toBeVisible({ timeout: 60_000 })
       await expectNoticeOnStart(page, `${tag} Home`)
       await shot(page, info, `notice-home-${tag}`)
-      // after a key it is on none of Home, Squad, Market and Tables, nor after a reload
-      await page.getByTestId('btn-notice-decline').tap()
+      // after Accept it is on none of Home, Squad, Market and Tables, nor after a reload
+      await page.getByTestId('btn-notice-accept').tap()
       await expect(notice).toHaveCount(0)
       await expect(page.getByTestId('screen-home')).toBeVisible()
       for (const [label, tab, screen] of [['Home', 'tab-home', 'screen-home'], ['Squad', 'tab-squad', 'screen-squad'], ['Market', 'tab-market', 'screen-market'], ['Tables', 'tab-league', 'screen-league']] as const) {
@@ -709,11 +761,11 @@ test('UI-643: /licences lists the bundled fonts and packages with their licences
   expect(outside).toEqual([])
 })
 
-test('UI-644: no build carries the analytics tag or loads from another origin, and the app and served builds hold no beacon address', async () => {
+test('UI-644: no build carries a Cloudflare Web Analytics address or tag or loads from another origin', async () => {
   test.setTimeout(300_000)
   const env = buildEnv()
   const tmp = scratchDir()
-  // the build deploy.yml makes: no page carries an analytics tag; the script is appended at run time after consent
+  // the build deploy.yml makes: no page and no file carries an analytics address or tag
   const online = onlineBuild()
   const pages = fs.readdirSync(online).filter((f) => f.endsWith('.html')).sort()
   expect(pages).toEqual(['bench.html', 'index.html', 'intro-page.html', 'licences.html', 'match-page.html'])
@@ -722,8 +774,9 @@ test('UI-644: no build carries the analytics tag or loads from another origin, a
     expect(html, p).not.toContain('cloudflareinsights')
     expect(html, p).not.toContain('data-cf-beacon')
   }
+  expect(holding(online, ['cloudflareinsights', 'data-cf-beacon']), 'the online build holds no analytics address').toEqual([])
   expect(foreignLoadsIn(online)).toEqual([])
-  // the app build has no bench page, no analytics script and no service worker; its bundle holds no beacon address
+  // the app build has no bench page and no service worker; its bundle holds no beacon address
   const app = appBuild()
   const appPages = fs.readdirSync(app).filter((f) => f.endsWith('.html')).sort()
   expect(appPages).toEqual(['index.html', 'intro-page.html', 'licences.html', 'match-page.html'])
@@ -765,7 +818,7 @@ test('UI-651: the build that goes online holds none of the local almanac\'s copy
 test('UI-3434: a build with no settings links only Licences and sends nothing off its own origin', async ({ browser }) => {
   test.setTimeout(300_000)
   const dir = bareBuild()
-  expect(holding(dir, ['example.org', ANALYTICS_TOKEN]), 'no file of the build holds a setting').toEqual([])
+  expect(holding(dir, ['example.org']), 'no file of the build holds a setting').toEqual([])
   const origin = 'https://localhost'
   const context = await browser.newContext({ ...PHONE, baseURL: origin, serviceWorkers: 'block', storageState: EMPTY })
   try {
@@ -789,55 +842,63 @@ test('UI-3434: a build with no settings links only Licences and sends nothing of
   }
 })
 
-test('UI-3410: a new device shows the notice, Decline closes it and a reload keeps it closed, Privacy settings says analytics are off then on, the footer does not move, nothing overflows and a local build sends nothing', async ({ browser, baseURL }) => {
+test('UI-3410: a new device shows the notice with the switch on, switching it off and Accept declines, a reload keeps it closed, Privacy settings shows the saved state and can change it, the footer does not move, nothing overflows and a local build sends nothing', async ({ browser, baseURL }) => {
   for (const [tag, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LANDSCAPE], ['matepad-portrait', MATEPAD_PORTRAIT]] as const) {
     const context = await browser.newContext({ ...device, baseURL, storageState: EMPTY })
     const page = await context.newPage()
     const counted: string[] = []
-    const beacons: string[] = []
+    const cloudflare: string[] = []
     await context.route(`${SITE_ORIGIN}/**`, async (route) => {
       const url = new URL(route.request().url())
       if (url.pathname === COUNT.pathname) counted.push(route.request().url())
       await route.fulfill({ status: url.pathname === COUNT.pathname ? 204 : 404, body: '' })
     })
     await context.route('https://static.cloudflareinsights.com/**', async (route) => {
-      beacons.push(route.request().url())
+      cloudflare.push(route.request().url())
       await route.abort()
     })
     try {
       await freshStart(page)
       await expectNoticeOnStart(page, tag)
       const notice = page.getByTestId('notice')
+      const sw = page.getByTestId('switch-notice-analytics')
       expect(await page.evaluate(() => localStorage.getItem('fr-count')), `${tag}: a local build stores no day`).toBeNull()
       const footer = await footerBox(page)
-      await page.getByTestId('btn-notice-decline').tap()
-      await expect(notice, `${tag}: Decline closes the notice`).toHaveCount(0)
-      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: Decline stores the choice`).toBe('declined')
-      expect(JSON.parse((await page.evaluate(() => localStorage.getItem('fr-count')))!), `${tag}: Decline empties the count`).toEqual({ off: true, days: [] })
-      expect(await footerBox(page), `${tag}: Decline does not move the footer`).toEqual(footer)
+      // the switch starts on; switching it off then Accept declines
+      await expectNoticeSwitch(page, tag, 'analytics', true, false)
+      await sw.tap()
+      await expect(sw, `${tag}: the switch is off`).toHaveAttribute('aria-checked', 'false')
+      await expectNoticeSwitch(page, tag, 'analytics', false, false)
+      await page.getByTestId('btn-notice-accept').tap()
+      await expect(notice, `${tag}: Accept closes the notice`).toHaveCount(0)
+      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: Accept with the switch off stores declined`).toBe('declined')
+      expect(JSON.parse((await page.evaluate(() => localStorage.getItem('fr-count')))!), `${tag}: declining empties the count`).toEqual({ off: true, days: [] })
+      expect(await footerBox(page), `${tag}: Accept does not move the footer`).toEqual(footer)
       await page.reload()
       await bootReady(page)
       await expect(page.getByTestId('screen-start')).toBeVisible()
       await expect(page.getByTestId('notice'), `${tag}: a reload shows no notice`).toHaveCount(0)
-      // Privacy settings opens the notice again, saying analytics are off
+      // Privacy settings opens the notice again: the declined device shows the switch off
       await page.getByTestId('btn-privacy-settings').tap()
       await expect(notice, `${tag}: Privacy settings opens the notice`).toBeVisible()
-      await expect(page.getByTestId('notice-state'), `${tag}: analytics are off`).toHaveText(STATE_OFF)
+      await expectNoticeSwitch(page, `${tag} reopened`, 'analytics', false, false)
       expect(await footerBox(page), `${tag}: reopening does not move the footer`).toEqual(footer)
       await expectNoticeKeys(page, `${tag} reopened`)
-      // Accept closes it; again it says analytics are on
+      // the switch can be turned on again, and Accept accepts
+      await sw.tap()
+      await expect(sw, `${tag}: the switch is on`).toHaveAttribute('aria-checked', 'true')
       await page.getByTestId('btn-notice-accept').tap()
       await expect(notice, `${tag}: Accept closes the notice`).toHaveCount(0)
       await expect(page.getByTestId('btn-privacy-settings'), `${tag}: Accept gives the focus back to Privacy settings`).toBeFocused()
-      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: Accept stores the choice`).toBe('accepted')
+      expect(await page.evaluate(() => localStorage.getItem('fr-notice')), `${tag}: Accept stores accepted`).toBe('accepted')
       expect(await footerBox(page), `${tag}: Accept does not move the footer`).toEqual(footer)
       await page.getByTestId('btn-privacy-settings').tap()
       await expect(notice, `${tag}: Privacy settings opens the notice again`).toBeVisible()
-      await expect(page.getByTestId('notice-state'), `${tag}: analytics are on`).toHaveText(STATE_ON)
+      await expectNoticeSwitch(page, `${tag} accepted`, 'analytics', true, false)
       expect(await footerBox(page), `${tag}: reopening again does not move the footer`).toEqual(footer)
       // a local build sends nothing and stores no day
       expect(counted, `${tag}: opening the game, choosing and reloading send no count`).toEqual([])
-      expect(beacons, `${tag}: a local build loads no analytics script`).toEqual([])
+      expect(cloudflare, `${tag}: no request ever to static.cloudflareinsights.com`).toEqual([])
       expect(JSON.parse((await page.evaluate(() => localStorage.getItem('fr-count')))!), `${tag}: a local build still stores no day`).toEqual({ days: [] })
     } finally {
       await context.close()
@@ -850,7 +911,7 @@ test('UI-645: Start\'s footer ends with the version and the build\'s commit and 
   const git = (...args: string[]) => execFileSync('git', args, { cwd: GAME, encoding: 'utf8' }).trim()
   const commit = git('rev-parse', 'HEAD')
   const version = (JSON.parse(fs.readFileSync(path.join(GAME, 'package.json'), 'utf8')) as { version: string }).version
-  expect(version).toBe('0.8.22')
+  expect(version).toBe('0.8.23')
   await freshStart(page)
   await expect(page.getByTestId('start-version')).toHaveText(`Version ${version} · Build ${commit.slice(0, 7)}, ${git('show', '-s', '--format=%cs', commit)}`)
 })

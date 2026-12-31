@@ -1,20 +1,27 @@
-// the consent notice, a blocking dialog centred over a dark layer on every screen from Start on. All accepts analytics and counts
-// today's open; Only technical declines and stops counting. Opened again from Privacy settings it says whether analytics are on or
-// off and gives the focus back there when it closes. The intro before Start does not show it.
-import { useEffect, useRef } from 'react'
+// the consent notice, a blocking dialog centred over a dark layer on every screen from Start on. Two rows: technical cookies,
+// always on and locked, and anonymous statistics, a switch that starts on and can be turned off. One key, Accept, saves what the
+// switch says: on accepts analytics, off declines. Opened again from Privacy settings it shows the saved choice and gives the focus
+// back there when it closes. The intro before Start does not show it.
+import { useEffect, useRef, useState } from 'react'
 
 import wordmark from '../assets/marks/game-wordmark.svg'
 import { accept, consent, decline } from '../app/count.ts'
 import { COOKIES_URL, PRIVACY_URL } from '../app/publisher.ts'
 import { t } from '../i18n/t.ts'
 import { useNotice } from '../stores/notice.ts'
-import { APP, ONLINE } from '../worker/release.ts'
+import { APP } from '../worker/release.ts'
 import { OutLink } from './OutLink.tsx'
 
 export function ConsentNotice() {
   const open = useNotice((s) => s.open)
   const returnTo = useNotice((s) => s.returnTo)
   const plate = useRef<HTMLDivElement>(null)
+  const [analyticsOn, setAnalyticsOn] = useState(() => consent() !== 'declined')
+
+  // a choice made before opens the switch in its saved state: on when none was made or accepted, off when declined.
+  useEffect(() => {
+    if (open) setAnalyticsOn(consent() !== 'declined')
+  }, [open])
 
   // block the page under the dialog, keep its scroll where it was, focus the plate and keep the focus inside it.
   useEffect(() => {
@@ -64,8 +71,6 @@ export function ConsentNotice() {
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return
       const now = consent()
-      // an All chosen on the website turns the beacon on too, for a page already open
-      if (now === 'accepted' && ONLINE) void import('../app/analytics.ts').then((m) => m.startAnalytics())
       const state = useNotice.getState()
       if (!state.open) return
       if (now !== null && now !== state.choiceAtOpen) state.setOpen(false)
@@ -75,17 +80,12 @@ export function ConsentNotice() {
   }, [])
 
   if (!open) return null
-  const choice = consent()
   const close = () => useNotice.getState().setOpen(false)
   const onAccept = () => {
+    const on = analyticsOn
     close()
-    void accept()
-    // the analytics script loads only in the online web build on its origin, and startAnalytics checks the accepted choice
-    if (ONLINE) void import('../app/analytics.ts').then((m) => m.startAnalytics())
-  }
-  const onDecline = () => {
-    close()
-    decline()
+    if (on) void accept()
+    else decline()
   }
   return (
     <div className="notice-layer" data-testid="notice-layer">
@@ -99,16 +99,30 @@ export function ConsentNotice() {
         <div className="notice-body" data-testid="notice-body">
           <h2 id="notice-title" className="notice-title" data-testid="notice-title">{t('notice.title')}</h2>
           <p id="notice-text" data-testid="notice-text">{t(APP ? 'notice.text.app' : 'notice.text')}</p>
-          {choice !== null && <p className="notice-state" data-testid="notice-state">{t(choice === 'accepted' ? 'notice.on' : 'notice.off')}</p>}
           <ul className="notice-kinds">
             <li data-testid="notice-technical">
-              <b>{t('notice.technical')}</b>
-              <span className="notice-tag notice-tag-on" data-testid="notice-technical-tag">{t('notice.technical.tag')}</span>
+              <div className="notice-kind-head">
+                <b id="notice-technical-name">{t('notice.technical')}</b>
+                <span className="notice-tag notice-tag-on" data-testid="notice-technical-tag">{t('notice.technical.tag')}</span>
+              </div>
+              <button
+                type="button" role="switch" aria-checked={true} aria-labelledby="notice-technical-name"
+                className="notice-switch" data-testid="switch-notice-technical" disabled
+              >
+                <span className="notice-switch-knob" aria-hidden="true" />
+              </button>
               <p data-testid="notice-technical-desc">{t('notice.technical.desc')}</p>
             </li>
             <li data-testid="notice-analytics">
-              <b>{t('notice.analytics')}</b>
-              <span className="notice-tag" data-testid="notice-analytics-tag">{t('notice.analytics.tag')}</span>
+              <div className="notice-kind-head">
+                <b id="notice-analytics-name">{t('notice.analytics')}</b>
+              </div>
+              <button
+                type="button" role="switch" aria-checked={analyticsOn} aria-labelledby="notice-analytics-name"
+                className="notice-switch" data-testid="switch-notice-analytics" onClick={() => setAnalyticsOn((on) => !on)}
+              >
+                <span className="notice-switch-knob" aria-hidden="true" />
+              </button>
               <p data-testid="notice-analytics-desc">{t('notice.analytics.desc')}</p>
             </li>
           </ul>
@@ -120,7 +134,6 @@ export function ConsentNotice() {
           )}
         </div>
         <div className="notice-keys">
-          <button type="button" className="btn notice-key" data-testid="btn-notice-decline" onClick={onDecline}>{t('notice.decline')}</button>
           <button type="button" className="btn btn-primary notice-key" data-testid="btn-notice-accept" onClick={onAccept}>{t('notice.accept')}</button>
         </div>
       </div>

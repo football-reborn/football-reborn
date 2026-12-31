@@ -1,5 +1,5 @@
-// whether the consent notice is open. It is drawn once at the app's root and stays over every screen until one of its keys is
-// pressed; Start's Privacy settings opens it again, and gets the focus back when the dialog closes. A device with no choice opens
+// whether the consent notice is open. It is drawn once at the app's root and stays over every screen until its key is pressed;
+// Start's Privacy settings opens it again, and gets the focus back when the dialog closes. A device with no choice opens
 // it; a refusal, an acceptance or an old fr-count off true keeps it closed.
 import { create } from 'zustand'
 
