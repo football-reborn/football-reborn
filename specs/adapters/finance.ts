@@ -193,7 +193,7 @@ function seasonOneFactors(w: World, d: Derived): Map<ClubId, number> {
   const out = new Map<ClubId, number>()
   for (const k of clubsOf(w)) {
     const held = clonesAt(w, k).filter((c) => c.contract)
-    const senior = held.filter((c) => !c.contract!.academy).reduce((t, c) => t + demandOf(d, c), 0)
+    const senior = held.filter((c) => !c.contract!.academy).reduce((t, c) => t + demandOf(w, d, c), 0)
     const youth = held.filter((c) => c.contract!.academy).reduce((t, c) => t + c.contract!.wageK, 0)
     const f = w.clubs[k].finance
     const room = WM108.wageShare * f.expectedRevenueK + WM108.fromBudget * Math.max(0, f.budgetK - (WM108.reservePct / 100) * f.expectedRevenueK) - MD * (senior + youth)
@@ -202,7 +202,7 @@ function seasonOneFactors(w: World, d: Derived): Map<ClubId, number> {
   return out
 }
 /** WM-85's season-1 wage: the demand, or max(3, floor(demand × f)) at a club with a factor below 1. */
-const seasonOneWage = (d: Derived, c: Clone, f: number) => (f === 1 ? demandOf(d, c) : Math.max(WM96.min, Math.floor(demandOf(d, c) * f)))
+const seasonOneWage = (w: World, d: Derived, c: Clone, f: number) => (f === 1 ? demandOf(w, d, c) : Math.max(WM96.min, Math.floor(demandOf(w, d, c) * f)))
 /** WM-309: the club's share of its division's commercial pot, unrounded. */
 function commercialShare(w: World, k: ClubId): number {
   const d = divisionOfClub(w, k)
@@ -226,10 +226,11 @@ export function roleFactor(slot: Slot): number {
 }
 const fair = (d: Derived, c: Clone) =>
   Math.max(100, 625 * roleFactor(c.mainPosition) * (slotValue(d, c.id, c.mainPosition) / 150) ** 7) / MD
-function demandOf(d: Derived, c: Clone): number {
+function demandOf(w: World, d: Derived, c: Clone): number {
   const z = cloneZ(c.potential[ATTR_INDEX.ambition], WM96.ambMean, WM96.ambSd)
   const free = c.clubId === null ? Math.max(WM96.freeFloor, 1 - WM96.freePer * c.freeSeasons) : 1
-  return Math.round(Math.max(WM96.min, fair(d, c) * Math.min(WM96.hi, Math.max(WM96.lo, 1 + WM96.ambPerZ * z)) * free * popFactor(c)))
+  const old = Math.max(0.3, 1 - 0.05 * Math.max(0, ageOf(c, w.season) - 31))   // WM-96: a veteran's
+  return Math.round(Math.max(WM96.min, fair(d, c) * Math.min(WM96.hi, Math.max(WM96.lo, 1 + WM96.ambPerZ * z)) * free * old * popFactor(c)))
 }
 const preferred = (age: number) => (age <= 25 ? 4 : age <= 30 ? 3 : age <= 32 ? 2 : 1)
 const lengthBand = (age: number) => (age <= WM85.young.toAge ? WM85.young : age <= WM85.prime.toAge ? WM85.prime : WM85.old)
@@ -435,12 +436,12 @@ function roomOf(w: World, k: ClubId): number {
 function upkeepPick(w: World, d: Derived, k: ClubId, role: string | null): Clone | null {
   const pool = Object.values(w.clones).filter((c) => c.clubId === null && ageOf(c, w.season) >= WM39.eligibleAge && (role === null || c.role === role))
   const room = roomOf(w, k)
-  const fit = pool.filter((c) => demandOf(d, c) * MD <= room).sort((a, b) => draftScore(w, d, b.id) - draftScore(w, d, a.id) || a.id - b.id)
-  return fit[0] ?? pool.sort((a, b) => demandOf(d, a) - demandOf(d, b) || a.id - b.id)[0] ?? null
+  const fit = pool.filter((c) => demandOf(w, d, c) * MD <= room).sort((a, b) => draftScore(w, d, b.id) - draftScore(w, d, a.id) || a.id - b.id)
+  return fit[0] ?? pool.sort((a, b) => demandOf(w, d, a) - demandOf(w, d, b) || a.id - b.id)[0] ?? null
 }
 /** Signs `c` for club `k` at its demand as a free agent; its upkeep item. */
 function signAtDemand(w: World, d: Derived, k: ClubId, c: Clone) {
-  const wageK = demandOf(d, c), years = preferred(ageOf(c, w.season))
+  const wageK = demandOf(w, d, c), years = preferred(ageOf(c, w.season))
   c.clubId = k
   clubsChanged(w)
   c.contract = { wageK, untilSeason: w.season + years - 1, academy: false }
@@ -550,7 +551,7 @@ export const rows: RowExecutors = {
       if (age < 16) continue
       const band = lengthBand(age)
       const years = stream(w.seed, 'contract', c.id).int(band.min, band.max)
-      assert.deepEqual(c.contract, { wageK: seasonOneWage(s.derived, c, factors.get(c.clubId)!), untilSeason: w.season + years - 1, academy: false }, `clone ${c.id} aged ${age}`)
+      assert.deepEqual(c.contract, { wageK: seasonOneWage(s.world, s.derived, c, factors.get(c.clubId)!), untilSeason: w.season + years - 1, academy: false }, `clone ${c.id} aged ${age}`)
       signed++
     }
     assert.equal(signed, 20 * WM41.season1)
@@ -582,14 +583,14 @@ export const rows: RowExecutors = {
       for (const c of ten) {
         assert.ok(Math.abs(fairWage(w, d, c.id) - fair(d, c)) < 1e-9, `fair wage of ${c.id}`)
         const at = demand(w, d, c.id)
-        assert.deepEqual(at, { wageK: demandOf(d, c), years: preferred(ageOf(c, w.season)) }, `demand of ${c.id}`)
+        assert.deepEqual(at, { wageK: demandOf(w, d, c), years: preferred(ageOf(c, w.season)) }, `demand of ${c.id}`)
         const home = c.clubId!
         setClub(w, c, clubs.find((k) => k !== home)!)
         assert.deepEqual(demand(w, d, c.id), at, `demand of ${c.id} at another club`)
         setClub(w, c, null)
         for (let n = 0; n <= 4; n++) {
           c.freeSeasons = n
-          assert.equal(demand(w, d, c.id).wageK, demandOf(d, c), `demand of ${c.id} free ${n} seasons`)
+          assert.equal(demand(w, d, c.id).wageK, demandOf(w, d, c), `demand of ${c.id} free ${n} seasons`)
         }
       }
     }
@@ -1006,7 +1007,7 @@ export const rows: RowExecutors = {
     for (const [role, n] of [['P', 1], ['D', 3], ['M', 3], ['F', 3]] as const) for (const c of eligibleAt(u.world, k).filter((x) => x.role === role).slice(0, n)) keep.add(c.id)
     for (const c of clonesAt(u.world, k)) c.injuredFor = keep.has(c.id) ? 0 : 5
     const pick = upkeepPick(structuredClone(u.world), u.derived, k, 'D')!
-    const wage = demandOf(u.derived, pick)
+    const wage = demandOf(u.world, u.derived, pick)
     assert.deepEqual(emergencySign(u.world, u.derived, k, 0), [pick.id], 'one defender by the upkeep choice')
     assert.deepEqual(u.world.clones[pick.id].contract, { wageK: wage, untilSeason: u.world.season + preferred(ageOf(pick, u.world.season)) - 1, academy: false })
 
@@ -1022,7 +1023,7 @@ export const rows: RowExecutors = {
     for (const id of picks) {
       const c = f.world.clones[id], was = before[id]
       const unsigned = was.clubId === null ? was.freeSeasons + 1 : 0
-      const wageK = demandOf(d, { ...c, clubId: null, freeSeasons: unsigned })
+      const wageK = demandOf(w, d, { ...c, clubId: null, freeSeasons: unsigned })
       assert.deepEqual(c.contract, { wageK, untilSeason: f.world.season + preferred(ageOf(c, f.world.season)) - 1, academy: false }, `entry pick ${id}`)
     }
   },
@@ -1272,11 +1273,11 @@ export const rows: RowExecutors = {
       const w = s.world, factors = seasonOneFactors(w, s.derived)
       for (const k of clubsOf(w)) {
         const f = factors.get(k)!, senior = clonesAt(w, k).filter((c) => c.contract && !c.contract.academy)
-        for (const c of senior) assert.equal(c.contract!.wageK, seasonOneWage(s.derived, c, f), `clone ${c.id} at club ${k} (f = ${f})`)
+        for (const c of senior) assert.equal(c.contract!.wageK, seasonOneWage(s.world, s.derived, c, f), `clone ${c.id} at club ${k} (f = ${f})`)
         if (f === 1) { assert.ok(roomOf(w, k) >= 0, `club ${k}'s room at demand`); continue }
         scaled++
         assert.ok(f > 0 && f < 1, `club ${k}'s factor ${f}`)
-        const floorLeft = senior.reduce((t, c) => t + Math.max(0, WM96.min - demandOf(s.derived, c) * f), 0)
+        const floorLeft = senior.reduce((t, c) => t + Math.max(0, WM96.min - demandOf(s.world, s.derived, c) * f), 0)
         assert.ok(roomOf(w, k) >= -MD * floorLeft - 1e-6, `club ${k}'s room ${roomOf(w, k)} beyond the 3k floor's ${-MD * floorLeft}`)
         assert.ok(roomOf(w, k) < MD * senior.length, `club ${k}'s room is about 0 (${roomOf(w, k)})`)
       }

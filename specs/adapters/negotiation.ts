@@ -155,7 +155,8 @@ const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <
 function demandOf(s: Session, c: Clone): number {
   const fair = Math.max(100, 625 * roleFactor(c.mainPosition) * (slotValue(s.derived, c.id, c.mainPosition) / 150) ** 7) / MD
   const free = c.clubId === null ? Math.max(0.7, 1 - 0.15 * c.freeSeasons) : 1
-  return Math.round(Math.max(3, fair * Math.min(1.25, Math.max(0.8, 1 + 0.15 * zAmb(c))) * free * (0.9 + (0.3 * c.popularity) / 255)))   // WM-244
+  const old = Math.max(0.3, 1 - 0.05 * Math.max(0, age(s, c) - 31))   // WM-96: a veteran's
+  return Math.round(Math.max(3, fair * Math.min(1.25, Math.max(0.8, 1 + 0.15 * zAmb(c))) * free * old * (0.9 + (0.3 * c.popularity) / 255)))   // WM-244
 }
 const preferred = (a: number) => (a <= 25 ? 4 : a <= 30 ? 3 : a <= 32 ? 2 : 1)
 /** WM-97: the hidden floor factor from age, ambition and place (a renewal's starter or reserve), written from the row's numbers. */

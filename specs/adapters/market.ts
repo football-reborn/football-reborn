@@ -168,7 +168,11 @@ export function lineupOf(s: Session, k: ClubId): Lineup {
 /** The engine's market day as the career builds it, the AI clubs' managers included (WM-228). */
 const dayOf = (s: Session, userAi = false) => engine.marketDay(s.world, s.derived, userAi, managersOf(s.world, s.pack))
 const squadOf = (s: Session, k: ClubId): Clone[] => keep(s, `s${k}`, () => Object.values(s.world.clones).filter((c) => c.clubId === k && eligible(s, c)).sort(byId))
-const billOf = (s: Session, k: ClubId): number => keep(s, `b${k}`, () => Object.values(s.world.clones).reduce((a, c) => a + (c.clubId === k && c.contract ? c.contract.wageK : 0), 0))
+const billOf = (s: Session, k: ClubId): number => keep(s, `b${k}`, () => Object.values(s.world.clones).reduce((a, c) => {
+  if (!c.contract) return a
+  const wage = c.contract.wageK, part = c.loan ? Math.round((wage * c.loan.share) / 100) : wage   // WM-87: a loanee's borrower pays the share, his owner the rest
+  return a + (c.clubId === k ? part : c.loan?.ownerId === k ? wage - part : 0)
+}, 0))
 /** WM-97: aged WM97.unsettledFrom or more, z(ambition) > 0.5 and starts below 30% of the matchdays of this season and the last. */
 function unsettledOf(s: Session, c: Clone): boolean {
   const w = s.world

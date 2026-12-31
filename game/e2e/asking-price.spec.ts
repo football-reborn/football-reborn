@@ -659,7 +659,7 @@ test.describe('the asking price of a listed clone, on the phone and the MatePad'
         await closeFilters(p, 'market')
         const list = p.getByTestId('market-list')
         await expect.poll(async () => list.locator('li:has([data-testid="row-club"])').count(), { timeout: 60_000 }).toBeGreaterThan(0)
-        const row = list.locator('li:has([data-testid="row-club"]):not(:has([data-testid="row-listed"])):not(:has([data-testid="row-loan-listed"]))').first()
+        const row = list.locator('li:has([data-testid="row-club"]):not(:has([data-testid="row-listed"])):not(:has([data-testid="row-loan-listed"])):not(:has([data-testid="row-not-for-sale"]))').first()
         await expect(row).toBeVisible({ timeout: 30_000 })
         await row.locator('[data-testid^="row-clone-"]').tap()
         const aiCard = p.getByTestId('dialog-card')

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { fairWageOf } from '../src/contracts.ts'
+import { fairWageOf, veteranFactor } from '../src/contracts.ts'
 import { WM43, WM46, WM84, WM86, WM96, WM99, WM100, WM101, WM106, WM107, WM129, WM130, WM133 } from '../src/constants.ts'
 
 const season = (sv: number) => fairWageOf(sv) * 38
@@ -15,6 +15,10 @@ test('WM-84: the fair wage a season is max(100, 625 × (slot value / 150)^7) k',
   assert.equal(season(110), 100)
   assert.ok(season(233) >= 10_000, `slot value 233 earns ${season(233).toFixed(0)}k a season`)   // the strongest clones, Cr 10M and more
   assert.ok(season(218) > 7_800 && season(218) < 9_300)
+})
+
+test('WM-96: a demand falls with the years past 31, to 30% from 45', () => {
+  assert.deepEqual([18, 32, 33, 35, 38, 40, 45, 50].map((a) => Math.round(1000 * veteranFactor(a))), [1000, 950, 900, 800, 650, 550, 300, 300])
 })
 
 test('WM-96, WM-99, WM-86: the demand floor and the smallest wage are 3k a matchday, the youth agreement 1k', () => {

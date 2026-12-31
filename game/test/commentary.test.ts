@@ -158,7 +158,7 @@ function followedMinutes(seed: string): MatchEventView[][] {
 }
 
 test('a followed match reads one line a minute with every placeholder filled', () => {
-  for (const seed of ['g16d-1', 'g16d-2']) {
+  for (const seed of ['g16d-1', 'g16d-3']) {
     const c = createCommentary(seed), minutes = followedMinutes(seed)
     assert.ok(minutes.length >= 90, `${seed}: ${minutes.length} minutes`)
     let told = 0

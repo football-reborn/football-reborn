@@ -25,21 +25,22 @@ const MAIN_GOLDEN_1 = {
   // what makes the world at createWorld: the clubs' revenue and popularity (WM-43, WM-104, WM-309), the academies' intakes (WM-37),
   // the boards and the coaches' reputations (WM-280–WM-285), and each AI club's stored eleven, the fewest clones Awkward and then the
   // highest total (WM-24)
-  createWorld: 'fd607a23c6658bcce1fd5d258ea5da86',   // the AI's draft score with no drawn projection (WM-10, WM-11)
+  createWorld: 'cbf89d5d88a0be6ff792570c257ac455',   // the AI's draft score with no drawn projection (WM-10, WM-11)
   // the summer window's deals: purchases on matchdays and pre-agreements (WM-109, WM-245), the summer upkeep (WM-42), a sale that waits
   // for the seller's replacement (WM-99, DEC-103), no approach to a clone who would refuse it (WM-97, DEC-106), the answers' draws
   // (WM-93, WM-94, WM-97, WM-109, WM-110, DEC-107), rival talks for one clone (WM-92), withdrawn offers (WM-258), listed clones
   // approached first (WM-109), open bench bids counted in the bench cover, asking prices the sellers hold to
   // (WM-93, WM-310), and the value a long injury lowers (WM-106)
   // the numbers of arrivals (WM-147), and in the matches the changes made only when play is stopped (WM-160, WM-161, WM-162)
-  matchday1: '169aecc575e4f43798afd2a9d69b4351',
+  matchday1: '45c4456618a6c9a24d7d6af439cd2fd8',
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
   // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
-  lastMatchday: '3914171de54f7b4ed069b8951b6b13c8',
+  // a veteran asks 5% less for each year past 31 (WM-96)
+  lastMatchday: 'e9fd2562ee5a6c4a18cc1a3f0ae710cb',
   // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: '78edcbaf0f4528831675dad3e2a924ae',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: '80e153806a5e21741f950190a8510cd9',
+  rollover: 'c4859e96f7c84074aa112011963509a9',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: 'b51133edfcbbbe4621bb939d3ae15c6a',
 }
 
 /**

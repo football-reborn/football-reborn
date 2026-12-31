@@ -35,16 +35,20 @@ export const preferredYears = (age: number): number => WM96.prefer.find((p) => a
 /** WM-96: z(ambition) from the clone's own potential on the clones' scale; the clone's own answers read it (WM-97, WM-10). */
 export const ambitionZ = (c: Clone): number => cloneZ(c.potential[ATTR_INDEX.ambition], WM96.ambMean, WM96.ambSd)
 
+/** WM-96: the factor of the years on a veteran's demand: 1 up to 31, 5% less for each year past it, never under 0.3 (from 45). */
+export const veteranFactor = (age: number): number => Math.max(WM96.oldFloor, 1 - WM96.oldPer * Math.max(0, age - WM96.oldAfter))
+
 /**
- * WM-96: the wage a clone asks for, round(max(3, fairWage × clamp(1 + 0.15 × z(ambition), 0.8, 1.25) × free)) k per
- * matchday, the same at every club, and its preferred length; `free` = max(0.7, 1 − 0.15 × unsigned seasons) for a free agent.
+ * WM-96: the wage a clone asks for, round(max(3, fairWage × clamp(1 + 0.15 × z(ambition), 0.8, 1.25) × free × old)) k per
+ * matchday, the same at every club, and its preferred length; `free` = max(0.7, 1 − 0.15 × unsigned seasons) for a free agent,
+ * `old` his veteranFactor.
  */
 export function demand(world: World, d: Derived, cloneId: CloneId): { wageK: number; years: number } {
   const c = world.clones[cloneId]
-  const z = ambitionZ(c)
+  const z = ambitionZ(c), age = ageOf(c, world.season)
   const free = c.clubId === null ? Math.max(WM96.freeFloor, 1 - WM96.freePer * c.freeSeasons) : 1
-  const wageK = Math.round(Math.max(WM96.min, fairWage(world, d, cloneId) * clamp(1 + WM96.ambPerZ * z, WM96.lo, WM96.hi) * free * popularityFactor(c.popularity)))   // WM-244
-  return { wageK, years: preferredYears(ageOf(c, world.season)) }
+  const wageK = Math.round(Math.max(WM96.min, fairWage(world, d, cloneId) * clamp(1 + WM96.ambPerZ * z, WM96.lo, WM96.hi) * free * veteranFactor(age) * popularityFactor(c.popularity)))   // WM-244
+  return { wageK, years: preferredYears(age) }
 }
 
 /** A contract at the clone's demand for its preferred length from the current season (WM-42, WM-90, WM-128). */

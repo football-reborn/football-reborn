@@ -15,12 +15,15 @@ import { en } from '../src/i18n/en.ts'
 import { contractEnd, formatDate, positionCode, summerDayDate, winterDayDate } from '../src/i18n/t.ts'
 import { MATCHDAYS } from '../src/worker/protocol.ts'
 import { careerOn } from './boards-saves.ts'
+import { firstSeed } from './career-seed.ts'
 import { newChosenContext } from './context.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import { answerDecisions, expectFits, homeAfter, nextWindowDay, openOwnSquad, resumeSave } from './flow.ts'
 import { save, type Saved } from './season-saves.ts'
 
 const SEED = 'e2e-1'
+/** The career whose club holds a clone with few starts on winter-window day 1. */
+const PLACE_SEED = 'e2e-2'
 const SIZES = [['phone', PHONE], ['landscape', MATEPAD_LANDSCAPE]] as const
 const BASE = (baseURL?: string) => baseURL ?? process.env.GAME_URL ?? 'http://127.0.0.1:2101'
 const fill = (text: string, params: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k]))
@@ -128,19 +131,22 @@ async function play(): Promise<RenewalSaves> {
   const academySave = await save(academy.s, 'career-3458', academy.start, academy.fingerprint)
 
   // a clone made ambitious and in his last season, aged 20 or more and with few starts, who refuses a renewal for his place on winter-window day 2
-  const place = careerOn(SEED)
-  must(place.s, { type: 'auto-complete-draft' })
-  toWinterDay1(place.s)
-  const placeUser = place.s.world.userClubId as ClubId
-  const few = (c: Clone): boolean => {
-    const potential = c.potential.slice()
-    potential[ATTR_INDEX.ambition] = 250
-    return unsettled(place.s.world, { ...c, potential })
-  }
-  const unsettledClone = Object.values(place.s.world.clones)
-    .filter((c) => c.clubId === placeUser && c.contract && !c.contract.academy && !c.loan && c.contract.renewalWageK === undefined && few(c))
-    .sort((a, b) => a.contract!.untilSeason - b.contract!.untilSeason || a.id - b.id)[0]
-  if (!unsettledClone) throw new Error(`${SEED}: no last-season clone to refuse a renewal on winter-window day 1`)
+  let place!: ReturnType<typeof careerOn>, unsettledClone!: Clone
+  firstSeed('a clone with few starts on winter-window day 1', (seed) => {
+    place = careerOn(seed)
+    must(place.s, { type: 'auto-complete-draft' })
+    toWinterDay1(place.s)
+    const { world } = place.s
+    const few = (c: Clone): boolean => {
+      const potential = c.potential.slice()
+      potential[ATTR_INDEX.ambition] = 250
+      return unsettled(world, { ...c, potential })
+    }
+    unsettledClone = Object.values(world.clones)
+      .filter((c) => c.clubId === world.userClubId && c.contract && !c.contract.academy && !c.loan && c.contract.renewalWageK === undefined && few(c))
+      .sort((a, b) => a.contract!.untilSeason - b.contract!.untilSeason || a.id - b.id)[0]
+    return world.userClubId !== null && !!unsettledClone
+  }, PLACE_SEED)
   unsettledClone.potential[ATTR_INDEX.ambition] = 250
   unsettledClone.contract!.untilSeason = place.s.world.season
   place.s.derived = buildDerived(place.s.world)

@@ -186,11 +186,12 @@ function rawValue(w: World, d: Derived, c: Clone): number {
   const contract = left <= 1 ? 0.7 : left === 2 ? 0.85 : 1
   return 4000 * (draftScore(w, d, c.id) / 150) ** 7.25 * roleFactor(c.mainPosition) * mult * form * contract
 }
-function demandOf(d: Derived, c: Clone): number {
+function demandOf(w: World, d: Derived, c: Clone): number {
   const z = cloneZ(c.potential[ATTR_INDEX.ambition], WM96.ambMean, WM96.ambSd)
   const free = c.clubId === null ? Math.max(WM96.freeFloor, 1 - WM96.freePer * c.freeSeasons) : 1
+  const old = Math.max(0.3, 1 - 0.05 * Math.max(0, ageOf(c, w.season) - 31))   // WM-96: a veteran's
   const fair = Math.max(100, 625 * roleFactor(c.mainPosition) * (slotValue(d, c.id, c.mainPosition) / 150) ** 7) / 38
-  return Math.round(Math.max(3, fair * Math.min(1.25, Math.max(0.8, 1 + 0.15 * z)) * free * factor(c.popularity)))
+  return Math.round(Math.max(3, fair * Math.min(1.25, Math.max(0.8, 1 + 0.15 * z)) * free * old * factor(c.popularity)))
 }
 
 export const rows: RowExecutors = {
@@ -272,7 +273,7 @@ export const rows: RowExecutors = {
       c.popularity = p
       const v = fundamentalValue(w, d, c.id)
       assert.ok(Math.abs(v - Math.min(99900, Math.max(80, rawValue(w, d, c) * factor(p)))) < 1e-6, `V* at ${p}`)
-      assert.equal(demand(w, d, c.id).wageK, demandOf(d, c), `demand at ${p}`)
+      assert.equal(demand(w, d, c.id).wageK, demandOf(w, d, c), `demand at ${p}`)
     }
     c.popularity = 0
     const low = demand(w, d, c.id).wageK

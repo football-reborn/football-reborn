@@ -25,7 +25,7 @@ const SEED = 'e2e-1'
 /** the Android career of UI-221…UI-235 plays seed e2e-1. On e2e-2 the first purchase of UI-234 waits for its seller to sign a
  * replacement, so no fee is committed; e2e-3 draws no bid for UI-224's clone, and on e2e-4 UI-234 is still waiting after eight
  * minutes. */
-const OFFER_SEED = 'e2e-1'
+const OFFER_SEED = 'e2e-5'
 
 /** How a purchase's talks end with no answer of the user's: turned down, refused by the clone, or another club's deal for him. */
 const TALKS_LOST = /^(refused|rejected|outbid|chose-other|lent|sold)$/
@@ -629,7 +629,7 @@ test.describe('a purchase\'s talks on Home at 360×780', () => {
   })
 })
 
-// a career of its own on seed e2e-1 (OFFER_SEED) on an Android phone (360×780, DPR 3): the card's action bar stays at its foot,
+// a career of its own on seed e2e-5 (OFFER_SEED) on an Android phone (360×780, DPR 3): the card's action bar stays at its foot,
 // every row of the search has its own Offer, and outside a window the card says why no offer can be made.
 const ANDROID = {
   viewport: { width: 360, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,

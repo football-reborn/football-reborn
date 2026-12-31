@@ -1517,7 +1517,7 @@ export function loan015(): void {
  */
 export function loan016(): void {
   // a seed of its own; on g130 every AI club at its quotas holds open talks at day 2, since a seller agrees several bids
-  const s = career('loan-016-a', { kind: 'summer-window', day: 2 }), w0 = s.world, user = w0.userClubId!
+  const s = career('loan-016-b', { kind: 'summer-window', day: 2 }), w0 = s.world, user = w0.userClubId!
   rich(w0, [user, ...ais(w0)])
   const roles: readonly Role[] = ['P', 'D', 'M', 'F']
   const d0 = buildDerived(w0), day0 = marketDay(w0, d0)

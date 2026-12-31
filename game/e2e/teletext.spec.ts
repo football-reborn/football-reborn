@@ -221,6 +221,8 @@ test.describe('stars on the teletext', () => {
     const problems: string[] = []
     problems.push(...await starRows(page, 'tt-100', 'home'))
     problems.push(...await halfStarFont(page, 'tt-100', 'home'))
+    // the issue on the page once the days before the matchday are played: the loop may have read one of theirs
+    issue = await news.getAttribute('data-issue')
     await page.getByTestId('btn-open-archive').tap()
     await expect(page.getByTestId('screen-newspaper-archive')).toBeVisible()
     await page.getByTestId(`archive-issue-1-${issue}`).tap()

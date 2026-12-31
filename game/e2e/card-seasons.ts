@@ -120,7 +120,8 @@ export async function seasonsCareer(): Promise<SeasonsCareer> {
   const listed = new Set((runQuery(s, { type: 'market', filter: {} }) as MarketView).rows.map((r) => r.cloneId))
   const living = Object.values(w.clones).filter((c) => c.clubId !== null && c.clubId !== w.userClubId && listed.has(c.id))
     .sort((a, b) => b.birthSeason - a.birthSeason || a.id - b.id)
-  const rated = living.find((c) => c.seasonStats.starts > 0 && c.seasons.some((r) => r.season === 1 && r.starts > 0))
+  // at one club through season 1: a season split between two clubs has a row for each
+  const rated = living.find((c) => c.seasonStats.starts > 0 && c.seasons.some((r) => r.season === 1 && r.starts > 0 && !r.clubs?.length))
   const idle = living.find((c) => c.seasons.some((r) => r.season === 1 && r.starts === 0))
   const retired = Object.values(w.history.retired).sort((a, b) => a.cloneId - b.cloneId).find((r) => r.seasons.some((x) => x.starts > 0))
   if (!rated || !idle || !retired) throw new Error('no clone with starts in seasons 1 and 2, none with a season 1 of no start, or no retired clone with starts')

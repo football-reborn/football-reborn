@@ -48,18 +48,22 @@ async function nextDay(p: Page, day: number): Promise<void> {
   await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day }), { timeout: 60_000 })
 }
 
-/** Market › Search filtered to the clone's role and up to his market value; his row brought into the list. */
+/** Market › Search filtered to the clone's role and up to a tenth over his market value; his row brought into the list. */
 async function marketRow(p: Page, c: Found): Promise<Locator> {
   await p.getByTestId('tab-market').tap()
   await expect(p.getByTestId('screen-market')).toBeVisible()
   await p.getByTestId('tab-market-search').tap()
+  // a clone the list Within your reach leaves out stands in All clones
+  const all = p.getByTestId('btn-market-reach-all')
+  if ((await all.getAttribute('aria-pressed')) !== 'true') await all.tap()
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
   // the role chips stand outside the sheet, so tap the chip before opening it
   const role = p.getByTestId(`btn-market-role-${c.role}`)
   if ((await role.getAttribute('aria-pressed')) !== 'true') await role.tap()
   await expect(role).toHaveAttribute('aria-pressed', 'true')
   await openFilters(p, 'market')
-  // the highest value field takes millions
-  await p.getByTestId('input-market-max-value').fill(String(c.valueK / 1000))
+  // the highest value field takes millions; a tenth over his value on the window's first day, which moves from day to day
+  await p.getByTestId('input-market-max-value').fill(String(Math.ceil(c.valueK * 1.1) / 1000))
   await closeFilters(p, 'market')
   const row = p.getByTestId(`row-clone-${c.cloneId}`)
   for (let i = 0; i < 80 && !(await row.count()); i++) {

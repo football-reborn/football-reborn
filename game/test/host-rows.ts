@@ -94,10 +94,9 @@ async function allQueries(h: ReturnType<typeof fixtureHost>): Promise<void> {
 }
 
 export async function prt009(): Promise<void> {
-  // prt-009-4 is the first after prt-009 whose board keeps the user at his club through season 1 (new-career through the host
-  // cannot set boardKeepsUser): on prt-009 and prt-009-1 the board sacks him with no offer, on 2 and 3 he ends the season at
-  // another club
-  const h = await inWindow('prt-009-4')
+  // prt-009-5 keeps the user at his club through season 1 (new-career through the host cannot set boardKeepsUser); on
+  // prt-009-4 he does not finish it there
+  const h = await inWindow('prt-009-5')
   await allQueries(h)
   for (let stop = ''; stop !== 'target-reached';) {
     const r = resultOf<{ stop: string; career: CareerView }>(await h.session({ type: 'simulate-to', target: 'season-end' }))

@@ -1,5 +1,5 @@
 // Squad, Market and the match screens say each thing once (specs UI-284…UI-299 but UI-288), with one two-line head over Squad's
-// list (UI-300…UI-302). One career on seed e2e-1 on the phone (360×780 at DPR 3, an Android browser, touch) from the season-1 draft
+// list (UI-300…UI-302). One career on seed e2e-2 on the phone (360×780 at DPR 3, an Android browser, touch) from the season-1 draft
 // through summer window day 1 to matchday 1, followed on the chronicle to its result (UI-299 then plays on by Result). Every check
 // is soft and comes after the steps the next row needs, so the serial career reaches each row; `G13V_RED=1` marks every row as
 // expected to fail, for the run on main's code.
@@ -12,7 +12,7 @@ import { en } from '../src/i18n/en.ts'
 import { bootReady, closeFilters, goKey, homeSettled, lineupAutoPick, newCareer, nextWindowDay, openFilters, openTransfers, playCupDay, playMatchday, resumeStop, transfersToHome } from './flow.ts'
 import { newChosenContext } from './context.ts'
 
-const SEED = 'e2e-1'
+const SEED = 'e2e-2'
 const MATCH_MS = 180_000
 const H = 780
 const ANDROID = {

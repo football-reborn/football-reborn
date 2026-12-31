@@ -281,12 +281,13 @@ export const WM86 = { wage: 1, toAge: 18 } as const
 /** WM-88: the release cost, `share` of the wages left; `perSeason` matchdays for each season left at the rollover. */
 export const WM88 = { share: 0.5, perSeason: 38 } as const
 /**
- * WM-96: demand = max(min, fairWage × clamp(1 + ambPerZ × z(ambition), lo, hi) × free) k per matchday, z(ambition) on the clones'
+ * WM-96: demand = max(min, fairWage × clamp(1 + ambPerZ × z(ambition), lo, hi) × free × old) k per matchday, z(ambition) on the clones'
  * scale (the DNA mean and sd × the mean fidelity of WM-2); free = max(freeFloor, 1 − freePer × unsigned seasons) for a free agent;
+ * old = max(oldFloor, 1 − oldPer × years past `oldAfter`), 1 up to that age;
  * the preferred length by age band, `preferOld` past the last.
  */
 export const WM96 = {
-  min: 3, ambPerZ: 0.15, lo: 0.8, hi: 1.25, ambMean: 176.0, ambSd: 35.6, freePer: 0.15, freeFloor: 0.7,
+  min: 3, ambPerZ: 0.15, lo: 0.8, hi: 1.25, ambMean: 176.0, ambSd: 35.6, freePer: 0.15, freeFloor: 0.7, oldAfter: 31, oldPer: 0.05, oldFloor: 0.3,
   prefer: [{ toAge: 25, years: 4 }, { toAge: 30, years: 3 }, { toAge: 32, years: 2 }], preferOld: 1,
 } as const
 // Windows and negotiations.
