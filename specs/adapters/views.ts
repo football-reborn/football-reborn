@@ -10,7 +10,7 @@ import { answer, harnessCareer } from '../../packages/engine/harness/metrics.ts'
 import {
   ATTRS, CATEGORY_OF, FORBIDDEN_KEYS, SLOTS, VIEW_KEYS, VISIBLE_CATEGORIES, WM15, WM18, WM39, WM41, WM91, WM92, WM136,
   applyCommand, assertViewShape, wageRoomK, buildDerived, buildPackIndex, categoryStars, createCareer, cupDateMatches, cupState, demand, draftTurn, eventView, eventViews, fixtureList, freeOfRole, managersOf, marketDay,
-  FORMATION_IDS, foldName, learnedLevel, pendingDecisions, validateLineup, proficiency, roundRole, runQuery, slotValue, squadProblems, standings, startPopularity, tieOf, worldHash,
+  FORMATION_IDS, foldName, learnedLevel, pendingDecisions, validateLineup, proficiency, roundRole, runQuery, slotValue, squadProblems, standings, startPopularity, tieOf, weightedHeritage, worldHash,
   type Clone, type CloneId, type CloneName, type ClubId, type CoachRecord, type Command, type CupId, type EngineEvent, type Lineup, type PackIndex, type Phase, type Query, type SeasonRow,
   type SeasonStats, type Session, type Slot, type World,
 } from '../../packages/engine/src/index.ts'
@@ -1109,7 +1109,7 @@ export const rows: RowExecutors = {
       assert.equal(c.meritK, club.finance.season.mediaMeritK)
       assert.equal(c.popularityShareK, club.finance.season.mediaPopularityK)
       assert.equal(c.popularityTo, stars(club.popularity))
-      assert.equal(c.popularityFrom, stars(startPopularity(club.heritage)), 'season 1 starts from the popularity a club enters with')
+      assert.equal(c.popularityFrom, stars(startPopularity(weightedHeritage(club.heritage, sw.heritagePct))), 'season 1 starts from the popularity a club enters with')
     }
     assert.ok((view.clubs as Obj[]).some((c) => c.popularityFrom !== c.popularityTo), 'WM-104 moved a popularity')
     assert.ok((view.clubs as Obj[]).every((c) => (c.meritK as number) > 0))

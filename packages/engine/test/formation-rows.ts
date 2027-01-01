@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 
 import {
-  ATTR_INDEX, WM18, WM194, applyCommand, bestCaptains, bestTakers, buildPackIndex, carryLineup, createCareer, divisionOf, formationLineup, pickBench,
+  ATTR_INDEX, WM18, WM194, applyCommand, buildPackIndex, carryLineup, createCareer, divisionOf, formationLineup, pickBench,
   validateLineup, worldHash,
   type CloneId, type Command, type FormationId, type Lineup, type Session,
 } from '../src/index.ts'
@@ -71,15 +71,18 @@ export function car045(): void {
 }
 
 /**
- * CAR-046: auto-pick-lineup keeps the formation the user holds, fills its eleven by WM-24, the WM-180 bench, the 3 best leaders as
- * captains and the takers' lists from the eleven; a listed captain twice, outside the eleven or a fourth is a captain problem.
+ * CAR-046: auto-pick-lineup keeps the formation the user holds, fills its eleven by WM-24 and the WM-180 bench, keeps the
+ * held captains by place while they start and leaves the takers' lists as they were; a listed captain twice, outside the
+ * eleven or a fourth is a captain problem.
  */
 export function car046(): void {
   const s = inSummer('g15e-auto')
+  const k0 = user(s), takers = structuredClone(s.world.clubs[k0].takers!)
   ok(s, { type: 'auto-pick-lineup', rotation: false })
   for (const f of ['3-4-3', '5-3-2', '4-1-2-1-2'] as FormationId[]) {
     ok(s, { type: 'set-formation', formation: f })
     for (const rotation of [false, true]) {
+      const before = structuredClone(stored(s)), places = s.world.clubs[k0].captainPlaces ?? before.captains ?? []
       ok(s, { type: 'auto-pick-lineup', rotation })
       const l = stored(s), k = user(s), competition = divisionOf(s.world, k)
       assert.equal(l.formation, f, 'the auto-pick never changes the formation')
@@ -87,17 +90,21 @@ export function car046(): void {
       assert.equal(l.starters.length, 11)
       if (!rotation) assert.deepEqual(new Set(l.starters).size, 11)
       assert.deepEqual(l.bench, pickBench(s.world, s.derived, k, { formation: f, starters: l.starters }, competition))
-      assert.deepEqual(l.captains, bestCaptains(s.derived, l.starters))
-      assert.deepEqual(s.world.clubs[k].takers, bestTakers(s.derived, l))
+      assert.equal(l.captains!.length, WM194.list)
+      assert.equal(new Set(l.captains).size, WM194.list, 'captains listed once')
+      for (const id of l.captains!) assert.ok(l.starters.includes(id), 'captains start')
+      for (let i = 0; i < WM194.list; i++) {
+        const id = places[i]
+        if (id !== undefined && l.starters.includes(id)) assert.equal(l.captains![i], id, `captain ${i} keeps his place`)
+      }
+      assert.deepEqual(s.world.clubs[k].takers, takers, 'the takers stay as they were')
       assert.equal(want.formation, f)
     }
   }
-  const l = stored(s), lead = (id: CloneId) => s.derived.clones.get(id)!.current[ATTR_INDEX.leadership]
-  for (let i = 1; i < l.captains!.length; i++) assert.ok(lead(l.captains![i - 1]) >= lead(l.captains![i]), 'captains by leadership')
-  const keeper = l.starters[0]
+  const l = stored(s)
   for (const list of Object.values(s.world.clubs[user(s)].takers!)) {
     assert.equal(list.length, 3)
-    assert.ok(!list.includes(keeper) && list.every((id: CloneId) => l.starters.includes(id)), 'outfield starters')
+    assert.ok(list.every((id: CloneId) => s.world.clones[id]?.clubId === user(s)), 'clones of the club')
   }
   // the captains' list: starters, listed once, 3 at most
   const out = Object.values(s.world.clones).find((c) => c.clubId === user(s) && !l.starters.includes(c.id))!.id

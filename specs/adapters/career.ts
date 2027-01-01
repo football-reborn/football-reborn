@@ -481,10 +481,19 @@ export const rows: RowExecutors = {
     const means = s.world.seasonState.divisions[0].leagueMeans!
     for (const rotation of [true, false]) {
       const expected = autoLineup(s.world, s.derived, user(s), means, { rotation, manager: managersOf(s.world, s.pack)(user(s)) })
+      const before = structuredClone(s.world.clubs[user(s)].lineup!), takers = structuredClone(s.world.clubs[user(s)].takers)
+      const places = s.world.clubs[user(s)].captainPlaces ?? before.captains ?? []
       ok(s, { type: 'auto-pick-lineup', rotation })
       const { bench, captains, ...eleven } = s.world.clubs[user(s)].lineup!
       assert.deepEqual(eleven, expected)
-      assert.deepEqual(captains, bestCaptains(s.derived, expected.starters))   // WM-194: the 3 best leaders
+      assert.equal(captains!.length, WM194.list)
+      assert.equal(new Set(captains).size, WM194.list)
+      for (const id of captains!) assert.ok(expected.starters.includes(id), 'captains start')
+      for (let i = 0; i < WM194.list; i++) {
+        const id = places[i]
+        if (id !== undefined && expected.starters.includes(id)) assert.equal(captains![i], id, `captain ${i} keeps his place`)
+      }
+      assert.deepEqual(s.world.clubs[user(s)].takers, takers, 'the takers stay as they were')
       assert.deepEqual(bench, pickBench(s.world, s.derived, user(s), expected, divisionOf(s.world, user(s))))   // beside it, its WM-180 bench
     }
   },
@@ -511,10 +520,19 @@ export const rows: RowExecutors = {
     const fit = all.slice(16).map((c) => c.id)
     const kids = academy(s).map((c) => c.id).sort((a, b) => draftScore(s.world, s.derived, a) - draftScore(s.world, s.derived, b) || a - b)
     assert.ok(kids.length >= 3)
+    const before = structuredClone(s.world.clubs[user(s)].lineup!), places = s.world.clubs[user(s)].captainPlaces ?? before.captains ?? []
     const lineup: Lineup = { formation: '4-4-2', starters: [...fit, kids[0], kids[1]] }
     ok(s, { type: 'set-lineup', lineup })
-    // WM-24, WM-194: stored with its 3 captains; no fit clone is left for the bench
-    assert.deepEqual(s.world.clubs[user(s)].lineup, { ...lineup, captains: bestCaptains(s.derived, lineup.starters), bench: [] })
+    // WM-24, WM-194: stored with its captains kept by place while they start and the rest in bestCaptains' order; no fit clone is left for the bench
+    const slots: (CloneId | undefined)[] = Array.from({ length: WM194.list }), used = new Set<CloneId>()
+    places.forEach((id: CloneId | undefined, i: number) => { if (id !== undefined && lineup.starters.includes(id) && !used.has(id)) { slots[i] = id; used.add(id) } })
+    for (const id of bestCaptains(s.derived, lineup.starters)) {
+      if (used.has(id)) continue
+      const i = slots.indexOf(undefined)
+      if (i < 0) break
+      slots[i] = id; used.add(id)
+    }
+    assert.deepEqual(s.world.clubs[user(s)].lineup, { ...lineup, captains: slots.filter((id): id is CloneId => id !== undefined), bench: [] })
     // WM-39: a third academy clone in place of a fit eligible clone is the user's choice; an automatic lineup refuses him
     const third: Lineup = { formation: '4-4-2', starters: [...fit.slice(0, 8), kids[0], kids[1], kids[2]] }
     assert.deepEqual(validateLineup(s.world, user(s), third, 0, 'auto'), [{ code: 'academy', cloneId: kids[2], slotIndex: 10 }])
@@ -752,7 +770,8 @@ export const rows: RowExecutors = {
   'CAR-032'() {
     const s = career('car-032')
     toMatchday1(s)
-    const lineup = autoLineup(s.world, s.derived, user(s), s.world.seasonState.divisions[0].leagueMeans!, { rotation: false })
+    const held = s.world.clubs[user(s)].lineup!
+    const lineup: Lineup = { formation: held.formation, starters: [...held.starters] }
     // The weakest leader among the outfield starters, so that the name, not the default, decides.
     const lead = (id: CloneId) => s.derived.clones.get(id)!.current[ATTR_INDEX.leadership]
     const named = lineup.starters.slice(1).reduce((x, y) => (lead(y) < lead(x) ? y : x))

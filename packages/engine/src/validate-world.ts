@@ -204,7 +204,7 @@ const tactics = obj<Tactics>({ tempo: slider, width: slider, pressing: slider, l
 const takers = obj<Takers>({ penalty: ids, freeKick: ids, corner: ids })
 const clubCheck = obj<Club>({
   id: nat, heritage: nat, capacity: nat, popularity: byte, popularityRest: opt(intIn(0, 999)), popularityDue: opt(int), finance, sponsor: obj<SponsorDeal>({ brand: intIn(-1), feeK: nnum, until: int }),
-  lineup: nullable(lineup), tactics, takers: opt(takers), adaptation: byte,
+  lineup: nullable(lineup), tactics, takers: opt(takers), captainPlaces: opt(ids), adaptation: byte,
   familiarity: opt(rec(intIn(1, 255), new Set(Object.keys(WM18.formations)))),   // WM-254: absent only in a save made before it; a value under 38 of a save from an older version reads 38
 })
 
@@ -445,7 +445,7 @@ const worldVersion: Check = (v, p, r) => { if (v !== 2) r.add('version', p, `wor
 const worldCheck = obj<WorldJson>({
   worldVersion, seed: str, season: pos, userClubId: nullable(nat),
   noClub: opt(obj<NoClub>({ league: nat, offers: arr(obj<JobOffer>({ offerId: nat, clubId: nat, bench: opt(yes) })) })),
-  clubs: rec(clubCheck), leagues: arr(obj<WorldJson['leagues'][number]>({ clubIds: ids })), areas: opt(arr(nat)),
+  clubs: rec(clubCheck), leagues: arr(obj<WorldJson['leagues'][number]>({ clubIds: ids })), areas: opt(arr(nat)), heritagePct: opt(pos),
   divisions: arr(obj<WorldJson['divisions'][number]>({ clubIds: ids })), rank: rec(nat), clones: rec(cloneCheck),
   coaches: opt(rec(coachClone)), referees: opt(arr(obj<RefereeClone>({ dnaId: nat, name: cloneName }))),
   bank: obj<WorldJson['bank']>({ cooldownUntil: rec(int), generations: rec(pos) }),
@@ -604,6 +604,7 @@ function rules(w: WorldJson, r: Report): void {
       for (const id of l.captains ?? []) if (!l.starters.includes(id)) r.add('lineup', `${path}.captains`, `captain ${id} is not a starter`)
     }
     if (k.takers) for (const [list, members] of Object.entries(k.takers) as [string, CloneId[]][]) members.forEach((id) => own(id, `clubs.${k.id}.takers.${list}`))
+    if (k.captainPlaces) k.captainPlaces.forEach((id, i) => own(id, `clubs.${k.id}.captainPlaces.${i}`))
   }
 
   // phase: the calendar, the season state and the results played agree

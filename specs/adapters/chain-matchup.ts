@@ -36,11 +36,12 @@ const MAIN_GOLDEN_1 = {
   // the AI clubs also open purchases of clones who joined their club this season on the matchdays after the winter window (WM-109)
   // a clone who never plays reads the level of the move lower (WM-97), and the boards' objectives read the last three seasons (WM-280)
   // a veteran asks 5% less for each year past 31 (WM-96)
-  lastMatchday: '33a6f8f4d67e3cef187bf3b09fd6ce21',
+  // the user's captains keep their places when one of them is left out of the eleven (WM-194)
+  lastMatchday: 'c4ef4e339c6df3ced193e623e9c3ce58',
   // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
-  rollover: '55a6cd8b433267bbba7b50fe400092b0',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'df07624f9335bde4254dcb173b4a0ab5',
+  rollover: '8e655cc91109d6d1bac5f86d1f535e49',      // a DNA cools down 3 seasons (WM-40)
+  season2Day1: 'a7b863525949f04639673e49173b59c7',
 }
 
 /**
@@ -56,12 +57,13 @@ const MAIN_GOLDEN_1 = {
  * MAT-109 holds the AI's loans out (WM-275); the user's career opens none.
  * without the window day a renewal ended and why the clone refused it (WM-97, WM-98), which the world gained and no draw reads here.
  * without each club's mentality (WM-300), a key the world gained, which MAT-109 holds out of the match.
+ * without the user's captain places (WM-194), kept beside the lineup's captains, which are the ones a match reads.
  */
 const hashOf = (w: World): string => {
   // without the lineup fills (WM-24), which no draw or result reads.
   const { press: _, history, clubs, clones, ...rest } = withoutLineupFills(withoutSeasonAverage(withoutPenaltyMarks(withoutCoachRecords(w))))
   const seasons = history.seasons.map(({ champions: _c, ...s }) => s)
-  const bare = Object.fromEntries(Object.entries(clubs).map(([k, { adaptation: _a, familiarity: _f, tactics: { mentality: _m, ...tactics }, ...c }]) => [k, { ...c, tactics }]))
+  const bare = Object.fromEntries(Object.entries(clubs).map(([k, { adaptation: _a, familiarity: _f, tactics: { mentality: _m, ...tactics }, captainPlaces: _p, ...c }]) => [k, { ...c, tactics }]))
   const plain = Object.fromEntries(Object.entries(clones).map(([k, { popularity: _p, ...c }]) => [k, c]))   // without the clones' popularity (WM-242)
   const market = rest.market && { ...rest.market, negotiations: rest.market.negotiations.map(({ endedDay: _d, refusal, ...n }) => (n.kind === 'renewal' || refusal === undefined ? n : { ...n, refusal })) }
   return worldHash({ ...rest, ...(market ? { market } : {}), clones: plain, clubs: bare, history: { ...history, seasons } } as World)

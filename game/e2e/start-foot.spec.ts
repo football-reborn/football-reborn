@@ -1,6 +1,6 @@
 // specs/game-ui-start.tsv UI-810, UI-811: the consent dialog is a blocking window centred over the screen, and the footer and the
 // careers stand where they stand after it closes: at the screen's bottom on a Start shorter than the screen, and on a longer one at
-// the page's end, at most 48 px under the last career. The careers are pointers written into the device's store, the way a save
+// the page's end, at most 48 px under the links, which stand under the last career. The careers are pointers written into the device's store, the way a save
 // leaves them, so the list shows them with no career played. The phone (360×780, DPR 3) and the MatePad in landscape (1200×673).
 // Each case's screenshot goes to G162_SHOTS=<dir>, else to the test's output folder (fr-ci's artifact). The notice's own tests
 // start from an empty device.
@@ -65,7 +65,7 @@ const layout = (page: Page) => page.evaluate(() => {
   return {
     top: footer.top + scrollY, bottom: footer.bottom + scrollY, width: innerWidth, viewport: innerHeight, page: document.documentElement.scrollHeight,
     plate: notice ? { left: notice.left, top: notice.top, width: notice.width, height: notice.height } : null, pad: parseFloat(getComputedStyle(main).paddingBottom),
-    listBottom: list!.bottom + scrollY,
+    listBottom: list!.bottom + scrollY, linksBottom: box('.start-links')!.bottom + scrollY,
   }
 })
 
@@ -106,6 +106,13 @@ for (const { tag, device } of SIZES) {
         l = await layout(page)
         expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'Accept moves neither the footer nor the careers').toEqual(under)
         expect(Math.abs(l.bottom - (l.viewport - l.pad)), `no dialog: the footer's bottom ${l.bottom} against ${l.viewport - l.pad}`).toBeLessThanOrEqual(1)
+        // the saved careers stand under Quick start, and the three links under them
+        const tops = await page.evaluate(() => ['btn-quick-start', 'careers-list', 'btn-how-to', 'btn-start-intro', 'btn-import-career']
+          .map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect() ?? null))
+        const [quick, careers, ...links] = tops
+        const above = n ? careers! : quick!
+        if (n) expect(careers!.top, 'the careers under Quick start').toBeGreaterThanOrEqual(quick!.bottom)
+        for (const link of links) expect(link!.top, 'the links under what stands above them').toBeGreaterThanOrEqual(above.bottom)
         await shot(page, `start-foot-${n}-${tag}`)
       })
     }
@@ -121,11 +128,12 @@ for (const { tag, device } of SIZES) {
       await expect(page.getByTestId('notice')).toHaveCount(0)
       l = await layout(page)
       expect({ top: l.top, bottom: l.bottom, listBottom: l.listBottom }, 'Accept moves neither the footer nor the careers').toEqual(under)
-      // at the page's foot: the list, then the footer at most 48 px under it, ending the page
+      // at the page's foot: the list, the links, then the footer at most 48 px under them, ending the page
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
       l = await layout(page)
-      expect(l.top - l.listBottom, 'the gap over the footer').toBeGreaterThanOrEqual(0)
-      expect(l.top - l.listBottom, 'the gap over the footer').toBeLessThanOrEqual(48)
+      expect(l.linksBottom, 'the links under the list').toBeGreaterThan(l.listBottom)
+      expect(l.top - l.linksBottom, 'the gap over the footer').toBeGreaterThanOrEqual(0)
+      expect(l.top - l.linksBottom, 'the gap over the footer').toBeLessThanOrEqual(48)
       expect(Math.abs(l.bottom - (l.page - l.pad)), 'the footer ends the page').toBeLessThanOrEqual(1)
       await shot(page, `start-foot-8-${tag}`)
     })

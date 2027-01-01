@@ -89,6 +89,8 @@ test('UI-100: NewCareer shows four league tabs, each with a Liga Prima and a Lig
     // the list is measured again when its width changes
     await page.setViewportSize({ width: width > 400 ? 450 : width - 1, height: 844 })
     if (width > 400) {
+      // the narrow width is drawn before the page widens again: two changes in one frame are no change to the list
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       await page.setViewportSize({ width, height: 844 })
       await expect.poll(() => page.locator('[data-testid^="row-club-"]').first().getAttribute('data-long')).toBe('')
     }

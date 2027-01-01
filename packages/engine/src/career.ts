@@ -28,14 +28,18 @@ import { emptyPress, publishIssue } from './press.ts'
 import { userManagerFor } from './user-manager.ts'
 import { standings } from './standings.ts'
 import type { CareerError, CareerOptions, Command, Decision, Phase, Role, Session, SimulateTarget, SquadProblem, StopReason, World, WorldSize } from './types.ts'
-import { drawCoaches, drawReferees, drawWorld, exPlayerCandidates, FULL_WORLD, openEconomy, openingElevens, readsOwnAreas, seedAcademy, seedFourLeagueWorld, seedWorld, type WorldShape } from './world.ts'
+import { drawCoaches, drawReferees, drawWorld, exPlayerCandidates, FULL_WORLD, heritagePct, openEconomy, openingElevens, readsOwnAreas, seedAcademy, seedFourLeagueWorld, seedWorld, type WorldShape } from './world.ts'
 
 /**
- * WM-124, WM-125: the four-league world a career on `seed` plays, the one New Career shows before the user chooses. `redraws[l]`
- * counts the Redraws of league l: above 0, that league alone draws from `stream(seed, 'world', l, redraws[l])`.
+ * WM-124, WM-125, WM-315: the four-league world a career on `seed` plays, the one New Career shows before the user chooses.
+ * `redraws[l]` counts the Redraws of league l: above 0, that league alone draws from `stream(seed, 'world', l, redraws[l])`.
+ * The shape carries the world's heritage weight (heritagePct) unless it is 100.
  */
-export const careerWorld = (pack: PackIndex, seed: string, redraws: readonly number[] = [], size: WorldSize = FULL_WORLD): WorldShape =>
-  drawWorld(pack, stream(seed, 'world'), (l) => (redraws[l] ?? 0) > 0 ? stream(seed, 'world', l, redraws[l]) : null, size)
+export const careerWorld = (pack: PackIndex, seed: string, redraws: readonly number[] = [], size: WorldSize = FULL_WORLD): WorldShape => {
+  const shape = drawWorld(pack, stream(seed, 'world'), (l) => (redraws[l] ?? 0) > 0 ? stream(seed, 'world', l, redraws[l]) : null, size)
+  const pct = heritagePct(pack, size)
+  return pct === 100 ? shape : { ...shape, heritagePct: pct }
+}
 
 /**
  * Season 1 (WM-12…WM-16, DEC-64): the pool, its clones, every club's 18 and the AI picks up to the user's first turn. With

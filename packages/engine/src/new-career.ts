@@ -8,7 +8,7 @@ import { areaClubCounts, defaultAreas, defaultSize, fillsAlone, sizeFits, sizeNe
 import type { WorldSize } from './types.ts'
 import { FULL_WORLD, ROLES } from './world.ts'
 import { WM18, WM125 } from './constants.ts'
-import { capacityOf, startBudgetK, startPopularity } from './finance.ts'
+import { capacityOf, startBudgetK, startPopularity, weightedHeritage } from './finance.ts'
 import type { ClubId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { userCoachFirstName, userManagerFormations } from './user-manager.ts'
@@ -66,10 +66,10 @@ export function managerNameView(pack: PackIndex, seed: string, coachId: number, 
 export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly number[] = [], size: WorldSize = FULL_WORLD): WorldDrawView {
   const shape = careerWorld(pack, seed, redraws, size)
   const row = (clubId: ClubId, tier: number): DrawClubView => {
-    const fc = pack.clubById.get(clubId)!
+    const fc = pack.clubById.get(clubId)!, weighted = weightedHeritage(fc.heritage, shape.heritagePct)
     return {
       clubId, name: fc.name, shortName: fc.shortName, realName: realNameOf(pack, clubId), heritage: fc.heritage,
-      popularity: toStars(startPopularity(fc.heritage)), seats: capacityOf(fc.heritage), budgetK: startBudgetK(seed, clubId, fc.heritage, tier),
+      popularity: toStars(startPopularity(weighted)), seats: capacityOf(weighted), budgetK: startBudgetK(seed, clubId, weighted, tier),
       primaryColour: fc.primaryColour, secondaryColour: fc.secondaryColour, crestPartition: fc.crestPartition, crestCharge: fc.crestCharge,
       kitShirt: fc.kit?.shirt ?? null, kitSecond: fc.kit?.second ?? null,
     }

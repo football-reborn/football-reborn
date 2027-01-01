@@ -302,10 +302,14 @@ function autoPickOnce(): void {
   s.world.clones[x].condition = 76
   ok(s, { type: 'auto-pick-lineup', rotation: false, policy: 'turnover' })
   assert.ok(!s.world.clubs[user].lineup!.starters.includes(x), 'the policy decides over rotation false')
-  assert.equal(s.world.lineupPolicy, undefined)
+  assert.equal(s.world.lineupPolicy, 'turnover', 'auto-pick-lineup stores the policy with the career')
   ok(s, { type: 'auto-pick-lineup', rotation: true, policy: 'best' })
   assert.ok(s.world.clubs[user].lineup!.starters.includes(x), 'the policy decides over rotation true')
-  assert.equal(s.world.lineupPolicy, undefined, 'auto-pick-lineup never writes the world policy')
+  assert.equal(s.world.lineupPolicy, 'best', 'a later auto-pick stores its policy')
+  ok(s, { type: 'auto-pick-lineup', rotation: false })
+  assert.equal(s.world.lineupPolicy, 'best', 'without a policy the stored one stays')
+  ok(s, { type: 'auto-pick-lineup', rotation: false, policy: 'balanced' })
+  assert.equal(s.world.lineupPolicy, undefined, 'balanced clears the stored field')
 }
 
 function refusals(): void {

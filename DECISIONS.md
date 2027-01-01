@@ -559,3 +559,8 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Decision:** a club's starting budget is a third of its popularity stars squared, plus half its heritage in a Liga Prima and a third of it in a Liga Secunda, plus 2 million, with DEC-154's seeded draw and minimum (WM-46).
 **Why:** heritage counts for more than popularity, and for more in the first division than in the second.
 **Consequence:** the first divisions start with about as much as before and the second divisions with about a quarter less. A redraw that moves a club to the other division changes its budget.
+
+## DEC-156: Heritage is weighted by the DNA bank
+**Decision:** heritage is the number of a club's legends everywhere it is shown. The starting budget, popularity and seats read it weighted by one percentage for the whole world, which brings the mean of the world's clubs to the reference (WM-315).
+**Why:** a bank with few clubs gives each of them many legends, so its clubs started with two to three times the money of the same clubs in a large bank.
+**Consequence:** the two large banks at full size start as before. Smaller worlds and small banks start with budgets of the same level. Careers already started do not change.

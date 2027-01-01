@@ -8,11 +8,11 @@ import { boardsAfterMatchday } from './board.ts'
 import { chooseDraftPick } from './ai/draft.ts'
 import { defaultAskingK, listingRefusal, loanListingRefusal } from './ai/market.ts'
 import { aiUpkeep, emergencyChoice, emergencyFree, signAtDemand } from './ai/transfers.ts'
-import { keptLineup, keptTakers, pickBench } from './chain.ts'
+import { captainSlots, keepCaptainPlaces, keptLineup, keptTakers, pickBench } from './chain.ts'
 import { phaseAfterMatchday, phaseAfterWindowDay, pendingDecisions, runAiDraft, seasonEnded } from './career.ts'
 import { managersOf } from './coach.ts'
 import { DELEGATION_PARTS, delegatedParts, managerChooses, type ManagerMatch } from './delegation.ts'
-import { WM24, WM39, WM53, WM99, WM173 } from './constants.ts'
+import { WM24, WM39, WM53, WM99, WM173, WM194 } from './constants.ts'
 import { endLoanKeepsSquad, releaseKeepsSquad, userRelease } from './contracts.ts'
 import { cupDayMatch, cupMeans, lineupCompetition } from './cups.ts'
 import { fillMatchday } from './lineup-fills.ts'   // WM-24
@@ -133,10 +133,17 @@ const isLineupShape = (x: unknown): x is Lineup =>
 // WM-194: the captains the user lists travel with the lineup; with none listed the key stays absent. WM-180: so does the bench.
 const copyLineup = (l: Lineup): Lineup =>
   ({ formation: l.formation, starters: [...l.starters], ...(l.captains ? { captains: [...l.captains] } : {}), ...(l.bench ? { bench: [...l.bench] } : {}) })
+/** WM-313: stores the user's lineup policy on the world as delegate's lineup part does: balanced clears it. */
+function storeLineupPolicy(world: Session['world'], policy: LineupPolicy): void {
+  if (policy === 'balanced') delete world.lineupPolicy
+  else world.lineupPolicy = policy
+}
 /**
  * WM-24: the user's auto-pick, in `formation` when he holds one (it never changes the formation set on Tactics), else in the
- * formation WM-228 picks: the eleven, the WM-180 bench, the 3 best leaders as captains (WM-194) and the takers' lists (WM-173). Under
- * the harness (WM-114) the user's club is an AI club, which names its bench, captain and takers at each kick-off, so none is stored.
+ * formation WM-228 picks: the eleven and the WM-180 bench. With no lineup held (the end of the draft) it names the 3 best
+ * leaders as captains (WM-194) and the takers' lists (WM-173); a later auto-pick takes the held captains and leaves the takers
+ * alone (WM-194, WM-257). Under the harness (WM-114) the user's club is an AI club, which names its bench, captain and takers at
+ * each kick-off, so none is stored.
  */
 function userAutoPick(session: Session, rotation: boolean, formation: FormationId | null, policy?: LineupPolicy): Rejection | { apply: () => void } {
   const { world, derived } = session
@@ -147,12 +154,12 @@ function userAutoPick(session: Session, rotation: boolean, formation: FormationI
   const lineup = formation
     ? formationLineup(world, derived, k, formation, { rotation, competition, manager, policy })
     : autoLineup(world, derived, k, strengthMeans(session), { rotation, competition, manager, policy })
-  const ai = session.harness?.userAi === true
+  const ai = session.harness?.userAi === true, held = world.clubs[k].lineup
   if (!ai) {
     lineup.bench = pickBench(world, derived, k, lineup, competition)
-    lineup.captains = bestCaptains(derived, lineup.starters)
+    lineup.captains = held?.captains ? [...held.captains] : bestCaptains(derived, lineup.starters)
   }
-  return { apply: () => { world.clubs[k].lineup = lineup; if (!ai) world.clubs[k].takers = bestTakers(derived, lineup) } }
+  return { apply: () => { world.clubs[k].lineup = lineup; if (!ai && !held) world.clubs[k].takers = bestTakers(derived, lineup) } }
 }
 /**
  * WM-24: after every command the user's eleven, bench of 7, 3 captains and takers' lists are full (keptLineup, keptTakers);
@@ -205,6 +212,8 @@ export function fillUserLineup(session: Session): void {
       }
     }
     if (JSON.stringify(next) !== JSON.stringify(held)) world.clubs[k].lineup = next
+    // while a run's manager names the captains the user's places wait for its end, without the clones who left the club
+    if (!delegatedParts(session).captains || world.clubs[k].captainPlaces?.some((id) => world.clones[id]?.clubId !== k)) keepCaptainPlaces(world, k, held, next)
     const had = world.clubs[k].takers, lists = keptTakers(world, d, k, next, had)
     if (JSON.stringify(lists) !== JSON.stringify(had)) world.clubs[k].takers = lists
   }
@@ -340,16 +349,59 @@ const HANDLERS: Record<Command['type'], Validate> = {
     const lineup = copyLineup(cmd.lineup)
     const problems = validateLineup(session.world, club(session), lineup, lineupCompetition(session.world, club(session)), ruleOf(session))
     if (problems.length) return reject('lineup-invalid', { problems })
-    return { plan: () => { session.world.clubs[club(session)].lineup = lineup; return [] } }
+    return {
+      plan: () => {
+        const { world, derived } = session
+        const k = club(session), c = world.clubs[k], held = c.lineup
+        if (held && !delegatedParts(session).captains) {
+          // WM-194: with the eleven unchanged, the captains chosen by the command take their places and the places left as
+          // they were keep their stored clone; when the eleven changes the stored places stay, the incomer named standing in.
+          const old = (c.captainPlaces ?? held.captains ?? []).slice(0, WM194.list)
+          const eleven = new Set(held.starters)
+          const sameEleven = held.starters.length === lineup.starters.length && lineup.starters.every((id) => eleven.has(id))
+          const capsDiffer = JSON.stringify(lineup.captains ?? null) !== JSON.stringify(held.captains ?? null)
+          const places: (CloneId | undefined)[] = Array.from({ length: WM194.list }, (_, i) => old[i])
+          if (sameEleven && capsDiffer) {
+            for (let i = 0; i < WM194.list; i++) {
+              const next = lineup.captains?.[i]
+              if ((next ?? null) !== (held.captains?.[i] ?? null)) places[i] = next
+            }
+            for (let i = 0; i < WM194.list; i++) {
+              const id = lineup.captains?.[i]
+              if (id === undefined) continue
+              for (let j = 0; j < WM194.list; j++) if (j !== i && places[j] === id) places[j] = undefined
+            }
+          }
+          const slots = captainSlots(derived, places, lineup.captains ?? [], lineup.starters)
+          const stored: CloneId[] = []
+          for (let i = 0; i < WM194.list; i++) {
+            const id = places[i]
+            const place = id !== undefined && world.clones[id]?.clubId === k ? id : slots[i]
+            if (place !== undefined) stored.push(place)
+          }
+          if (stored.length > 0 && JSON.stringify(stored) !== JSON.stringify(lineup.captains ?? [])) c.captainPlaces = stored
+          else delete c.captainPlaces
+        }
+        c.lineup = lineup
+        return []
+      },
+    }
   },
 
   'auto-pick-lineup'(session, cmd) {
     if (typeof cmd.rotation !== 'boolean') return reject('invalid-command')
-    if (cmd.policy !== undefined && !isLineupPolicy(cmd.policy)) return reject('invalid-command')
+    const policy = cmd.policy
+    if (policy !== undefined && !isLineupPolicy(policy)) return reject('invalid-command')
     if (!SQUAD_PHASES.includes(session.world.phase.kind)) return reject('wrong-phase')
-    const picked = userAutoPick(session, cmd.rotation, session.world.clubs[club(session)].lineup?.formation ?? null, cmd.policy)
+    const picked = userAutoPick(session, cmd.rotation, session.world.clubs[club(session)].lineup?.formation ?? null, policy)
     if ('code' in picked) return picked
-    return { plan: () => { picked.apply(); return [] } }
+    return {
+      plan: () => {
+        picked.apply()
+        if (policy !== undefined) storeLineupPolicy(session.world, policy)
+        return []
+      },
+    }
   },
 
   // WM-24: the formation is set on Tactics; the eleven move onto its slots, nobody dropped, and the user swaps whom he wants
@@ -431,10 +483,8 @@ const HANDLERS: Record<Command['type'], Validate> = {
         else delete next[part]
         if (Object.keys(next).length) world.delegation = next
         else delete world.delegation
-        if (policy !== undefined) {
-          if (policy === 'balanced') delete world.lineupPolicy
-          else world.lineupPolicy = policy
-        }
+        if (on && part === 'captains') delete world.clubs[club(session)].captainPlaces   // WM-194: the manager's captains replace the user's places
+        if (policy !== undefined) storeLineupPolicy(world, policy)
         return []
       },
     }

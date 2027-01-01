@@ -4,7 +4,7 @@ import { ALMANAC_TEXT_MAX, coachAlmanacView, legendListView, legendPageView, ret
 import { WM15, WM16 } from '../constants.ts'
 import { cupCompetition } from '../cups.ts'
 import { draftTurn, freeOfRole, roundRole } from '../draft.ts'
-import { startPopularity } from '../finance.ts'
+import { startPopularity, weightedHeritage } from '../finance.ts'
 import { recordSeason } from '../history.ts'
 import { allTimeScorers, finalTable, honourSeasons, titles } from '../honours.ts'
 import type { CloneId, ClubId, DnaId } from '../ids.ts'
@@ -39,7 +39,7 @@ function seasonSummaryQuery(q: Asked<'season-summary'>, { session, world, user, 
     cups: structuredClone(record.cups ?? []),
     clubs: table.map((r) => {
       const club = world.clubs[r.clubId as ClubId]
-      const from = before?.finances.find((f) => f.clubId === r.clubId)?.popularity ?? startPopularity(club.heritage)
+      const from = before?.finances.find((f) => f.clubId === r.clubId)?.popularity ?? startPopularity(weightedHeritage(club.heritage, world.heritagePct))
       return { clubId: r.clubId, meritK: club.finance.season.mediaMeritK, popularityShareK: club.finance.season.mediaPopularityK, popularityFrom: stars(from), popularityTo: stars(club.popularity) }
     }),
   }

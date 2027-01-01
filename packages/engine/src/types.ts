@@ -299,6 +299,7 @@ export interface Club {
   lineup: Lineup | null   // the user's stored lineup; null plays the WM-24/WM-75 auto-lineup (AI clubs always)
   tactics: Tactics        // the user's sliders, set by `set-tactics` (WM-53); an AI club plays WM-57's at each kick-off instead
   takers?: Takers         // WM-173: the user's ordered takers, set by `set-takers`; absent until set, and at AI clubs always
+  captainPlaces?: CloneId[]   // WM-194: the user's captains by place, kept while they differ from the lineup's captains (a captain left out of the eleven keeps his place)
   adaptation: number      // WM-240: 0–255, the club's adaptation to its manager; 255 at New Career, 51 when a manager arrives
   familiarity?: Partial<Record<FormationId, number>>   // WM-254: 38–255 by formation, a formation at 38 or under left out; a value under 38 of a save from an older version reads 38; absent only in a save from an older version
 }
@@ -316,6 +317,7 @@ export interface World {
   clubs: Record<ClubId, Club>                         // every club of the divisions; the fixture's 20 fixed at career start (DEC-7)
   leagues: { clubIds: ClubId[] }[]                    // each league's clubs, ascending id (runtime-design §19.1); the fixture is one league
   areas?: number[]                                    // WM-248: each league's WM-124 area when the leagues are not the four areas in order
+  heritagePct?: number                                // WM-315: the world's heritage weight in percent; absent when 100 or in an older career
   divisions: { clubIds: ClubId[] }[]                  // each division's clubs by DivisionId, ascending id; the fixture is division 0 alone
   rank: Record<ClubId, number>                        // place in its league's ranking at the last season end (WM-127); season 1 the heritage order (WM-126);
                                                       // the fixture's league of one division keeps its season-1 order, its youth draft reading the final table (WM-38)
@@ -343,7 +345,7 @@ export interface World {
   ownAreas?: true                                     // the career reads its almanac's own areas and leaves out the clubs it keeps out (WM-124); absent when the almanac has neither,
                                                       // and in a career begun before the game read them, which plays the clubs by country
   delegation?: Delegation                             // WM-257: the parts the user leaves to his manager; absent when none is switched on
-  lineupPolicy?: LineupPolicy                         // WM-313: the user's lineup policy; absent reads as balanced
+  lineupPolicy?: LineupPolicy                         // WM-313: the user's lineup policy, stored by delegate's lineup part or auto-pick-lineup; absent reads as balanced
   simulation?: SimulationKeep                         // WM-259: a Simulate-to run's parts and the user's choices to give back at its end; absent without a run
   managerReport?: ManagerReport                       // WM-259: what the user's manager decided while Season end ran on autopilot; absent without a run
   boards?: Record<ClubId, Board>                      // WM-280…WM-285: every club's board; absent only before the first objectives day
@@ -675,7 +677,7 @@ export type Command =                           // runtime-design §8.2; later m
   | { type: 'auto-complete-draft' }
   | { type: 'redraw-squad' }                      // WM-220: the user's 18 drawn again, before his first pick
   | { type: 'set-lineup'; lineup: Lineup }
-  | { type: 'auto-pick-lineup'; rotation: boolean; policy?: LineupPolicy }
+  | { type: 'auto-pick-lineup'; rotation: boolean; policy?: LineupPolicy }   // WM-313: a policy given is stored with the career, as delegate's lineup part does
   | { type: 'set-formation'; formation: FormationId }   // WM-24: the user's formation, his eleven carried onto its slots
   | { type: 'set-tactics'; tactics: Tactics }
   | { type: 'play-matchday'; autopilot?: AutopilotMark }

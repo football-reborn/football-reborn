@@ -19,7 +19,7 @@ export { draftOnClock, draftOrder, draftStep, draftTiers, draftTurn, freeOfRole,
 export { chooseDraftPick, draftScore } from './ai/draft.ts'
 export {
   FULL_WORLD, ROLES, addClone, addCoach, addExPlayers, areaClubLists, areaClubs, areaCount, areaOf, areaOfClub, blockedDna, coachesFor, createWorld, drawClubs, drawCoachDna, drawCoaches, drawIntakeDna, drawWorld, emptyWorld, exPlayerCandidates, fillSquads,
-  freeAgents, heritageRank, managerOf, openEconomy, openingElevens, poolPerRole, readsOwnAreas, redrawSquad, samplePool, seedAcademy, seedFourLeagueWorld, seedWorld, worldFits, worldHash, worldShortfall, type WorldShape,
+  freeAgents, heritagePct, heritageRank, managerOf, openEconomy, openingElevens, poolPerRole, readsOwnAreas, redrawSquad, samplePool, seedAcademy, seedFourLeagueWorld, seedWorld, worldFits, worldHash, worldShortfall, type WorldShape,
 } from './world.ts'
 export { assignShirts, classicNumbers, leaveTakers, setClub, signClone } from './shirts.ts'
 export { endLoanCostK, lendClone, loansIn, loansOut, ownerOf, returnLoan, returnLoans } from './loans.ts'   // WM-270, WM-276; WM-92; WM-87
@@ -100,7 +100,7 @@ export {
 export { arrivalWagesK, committedK, dueAt, joinsWindow, pendingArrivals, pendingDepartures, pendingOf, pendingTransfers, preContractCrowd } from './pending.ts'   // WM-245
 export {
   attendanceOf, capacityOf, commercialShareK, divisionEconomy, earnK, expectAfterMoves, finalTables, matchAttendance, newClub, newLedger, openFinances, openLedgers, payCupTickets, payFee, payMatchday, payMerit, payRelease,
-  popularityWeight, reserveK, revenueK, seasonOneRevenueK, startBudgetK, startPopularity, ticketForm, wageBillK, wagePartK, wageRoomK,
+  popularityWeight, reserveK, revenueK, seasonOneRevenueK, startBudgetK, startPopularity, ticketForm, wageBillK, wagePartK, wageRoomK, weightedHeritage,
 } from './finance.ts'
 export { enterSponsor, openSponsors, paySponsorBonuses, renewSponsors, sponsorFeeK } from './sponsors.ts'
 export {

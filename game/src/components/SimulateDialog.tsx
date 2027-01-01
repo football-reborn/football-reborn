@@ -1,7 +1,7 @@
 // SimulateDialog (runtime-design §7.4): Simulate to's sheet, opened from Home's Next row or from a matchday of Tables › Fixtures.
 // It offers the choices simulateChoices gives for the phase and, opened from Fixtures, that matchday first, which stops with it next
 // to play. With a club its four switches say what the user's manager takes during the run, then the targets. A choice closes the
-// sheet and runs on Home (simulateTo), where the progress and Stop show. WM-259: while a decision waits on Home the sheet opens
+// sheet and runs on Home (simulateTo), where the progress and Stop show. The first target is the sheet's one primary key. WM-259: while a decision waits on Home the sheet opens
 // held, every target off unless the manager answers bids and talks, and the first enabled target (else that switch) focused. WM-313:
 // under Starters and bench, while it is on, the four lineup policies choose how the manager picks the lineup for this run alone;
 // the choice starts from the career's stored policy, lives in the dialog and is never kept on the device. One line under each choice
@@ -80,7 +80,7 @@ export function SimulateDialog({ season, matchday, held = false, club = true, ph
                 return (
                   <Fragment key={target}>
                     <button
-                      type="button" className="btn" data-testid={`btn-simulate-${target}`} disabled={!targetsOn}
+                      type="button" className={matchday === undefined && target === first ? 'btn btn-primary' : 'btn'} data-testid={`btn-simulate-${target}`} disabled={!targetsOn}
                       autoFocus={targetsOn && matchday === undefined && target === first}
                       aria-describedby={line ? id : undefined} onClick={() => go(target)}
                     >{t(label)}</button>

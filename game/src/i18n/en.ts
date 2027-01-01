@@ -342,6 +342,10 @@ export const en = {
   'draft.picks': 'The picks',
   'draft.ticker-pick': 'R{round} · {pick}',
   'draft.skip': 'Skip to your turn',
+  'draft.your-turn.P': 'Your turn: pick a goalkeeper.',
+  'draft.your-turn.D': 'Your turn: pick a defender.',
+  'draft.your-turn.M': 'Your turn: pick a midfielder.',
+  'draft.your-turn.F': 'Your turn: pick a forward.',
   'draft.turn-in.one': 'Your turn in {count} pick',
   'draft.turn-in.other': 'Your turn in {count} picks',
   // the draft's Restart, under the list, and its confirm sheet
@@ -1049,7 +1053,7 @@ export const en = {
   'tactics.familiarity': 'Squad\'s familiarity with {formation}',
   'tactics.familiarity.value': '{percent}%',
   'lineup.title': 'Lineup',
-  'lineup.auto-line': 'Fills the formation set on Tactics and never changes it: the eleven, the bench, the captains and the takers.',
+  'lineup.auto-line': 'Fills the formation set on Tactics and never changes it: the eleven and the bench.',
   'lineup.policy-line.best': 'The strongest eleven and bench for the next match.',
   'lineup.swap-hint': 'Tap a clone, then another or a slot: the two swap places.',
   'lineup.swap-hint-delegated': 'Tap a clone or a slot to take the lineup back.',   // while the manager picks the lineup

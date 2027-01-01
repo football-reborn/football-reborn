@@ -1,5 +1,5 @@
 // Start (runtime-design §12.1, §12.2, the start mockup): the game's wordmark, New career, and the careers saved on this device, the
-// last saved first. With no career one line says what the game is. New career opens page 140, where the DNA bank is chosen, then
+// last saved first, then the links: How to play, the intro again, Import a career. With no career one line says what the game is. New career opens page 140, where the DNA bank is chosen, then
 // page 150. Quick start, under New career, creates a career with the default choices and opens the first friendly's pre-match.
 //
 // A row names the coach, the club, the season and matchday, the game's date and the DNA bank with its version. Continue resumes the
@@ -236,7 +236,16 @@ export function Start() {
             <p id="quick-start-about" className="t-note m-0 text-muted" data-testid="quick-start-about">{t('start.quick-start-about')}</p>
           </div>
           {quickFailed && <ErrorPanel error={careerError} />}
-          <div className="flex flex-col gap-1">
+          {list && list.length > 0 && (
+            <section aria-labelledby="careers-title">
+              <h2 id="careers-title" className="t-label m-0 mb-1">{t('start.careers')}</h2>
+              <ul className="rows m-0 -mx-4 list-none p-0" data-testid="careers-list">
+                {list.map((c) => <CareerRow key={c.careerId} c={c} />)}
+              </ul>
+            </section>
+          )}
+          {/* unseen while the list is read, so the careers' arrival above does not move the links under a tap */}
+          <div className={`flex flex-col gap-1${list === null ? ' invisible' : ''}`}>
             <div className="start-links flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
               <button type="button" className="link-key" data-testid="btn-how-to" onClick={() => push({ name: 'how-to' })}>{t('how.title')}</button>
               {/* the intro again; its Continue comes back here */}
@@ -257,14 +266,6 @@ export function Start() {
             {importing === 'reading' && <Waiting id="import-reading" text={t('start.import-reading')} />}
             {!staged && importError && <p role="alert" className="m-0 text-danger" data-testid="import-error">{importFailure(importError)}</p>}
           </div>
-          {list && list.length > 0 && (
-            <section aria-labelledby="careers-title">
-              <h2 id="careers-title" className="t-label m-0 mb-1">{t('start.careers')}</h2>
-              <ul className="rows m-0 -mx-4 list-none p-0" data-testid="careers-list">
-                {list.map((c) => <CareerRow key={c.careerId} c={c} />)}
-              </ul>
-            </section>
-          )}
         </div>
       </div>
       {doomed && (

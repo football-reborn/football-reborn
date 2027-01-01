@@ -35,6 +35,9 @@ export function divisionEconomy(world: World, division: DivisionId): DivisionEco
   throw new Error(`division ${division} is in no league`)
 }
 
+/** WM-315: a club's heritage weighted by the world's whole percentage: 0 for 0, else max(1, round(heritage × pct / 100)); absent `pct` counts 100. */
+export const weightedHeritage = (heritage: number, pct = 100): number =>
+  heritage === 0 ? 0 : Math.max(1, Math.round((heritage * pct) / 100))
 /** WM-104: P₀ = clamp(round(51 + 15.3 × √heritage), 26, 230), on 0–255. */
 export const startPopularity = (heritage: number): number =>
   clamp(Math.round(WM104.base + WM104.perSqrt * sqrt(heritage)), WM104.min, WM104.startMax)
@@ -64,13 +67,15 @@ export const revenueK = (l: Ledger): number =>
   l.mediaEqualK + l.mediaPopularityK + l.mediaMeritK + l.ticketsK + (l.cupsK ?? 0) + l.sponsorK + (l.commercialK ?? 0)
 
 /**
- * A club as it enters the world (WM-46, WM-103…WM-105): its pack heritage, popularity and capacity from it, no league match
- * yet, no lineup and neutral tactics. Its budget and expected revenue wait for openFinances.
+ * A club as it enters the world (WM-46, WM-103…WM-105, WM-315): its pack heritage unweighted, popularity and capacity from
+ * its weighted heritage (`pct`, absent 100), no league match yet, no lineup and neutral tactics. Its budget and expected
+ * revenue wait for openFinances.
  */
-export function newClub(id: ClubId, heritage: number): Club {
+export function newClub(id: ClubId, heritage: number, pct?: number): Club {
   const finance: Finance = { budgetK: 0, expectedRevenueK: 0, season: newLedger(0), negativeMatchdays: 0, lastPoints: [] }
+  const weighted = weightedHeritage(heritage, pct)
   // WM-239: the sponsor is signed once the club has a division (openSponsors, enterSponsor)
-  return { id, heritage, capacity: capacityOf(heritage), popularity: startPopularity(heritage), popularityRest: 0, finance, sponsor: { brand: -1, feeK: 0, until: 0 as Season }, lineup: null, tactics: { ...NEUTRAL_TACTICS }, adaptation: WM240.start, familiarity: {} }
+  return { id, heritage, capacity: capacityOf(weighted), popularity: startPopularity(weighted), popularityRest: 0, finance, sponsor: { brand: -1, feeK: 0, until: 0 as Season }, lineup: null, tactics: { ...NEUTRAL_TACTICS }, adaptation: WM240.start, familiarity: {} }
 }
 
 /** WM-101: a home match's attendance before rounding, at ticket `form` against a visitor of `visitorPopularity`. */
@@ -140,7 +145,7 @@ export function seasonOneRevenueK(world: World, clubId: ClubId): number {
 export function openFinances(world: World, clubIds: readonly ClubId[] = clubIdsOf(world), startK?: number): void {
   for (const k of clubIds) {
     const f = world.clubs[k].finance
-    f.budgetK = startK ?? startBudgetK(world.seed, k, world.clubs[k].heritage, divisionTier(world, divisionOf(world, k)))
+    f.budgetK = startK ?? startBudgetK(world.seed, k, weightedHeritage(world.clubs[k].heritage, world.heritagePct), divisionTier(world, divisionOf(world, k)))
     f.season = newLedger(f.budgetK)
     f.expectedRevenueK = seasonOneRevenueK(world, k)
   }

@@ -35,7 +35,7 @@ while (live.world.phase.kind === 'summer-window') {
 }
 for (let i = 0; i < Number(n); i++) {
   declineBids()
-  if (fixed === 'fixed' && (i === 0 || pendingDecisions(live).some((d) => d.kind === 'lineup-invalid'))) step({ type: 'auto-pick-lineup', rotation: false })
+  if (fixed === 'fixed' && (i === 0 || pendingDecisions(live).some((d) => d.kind === 'lineup-invalid'))) step({ type: 'auto-pick-lineup', rotation: false, policy: 'best' })   // as Squad's sheet sends it: the policy stays for the run on (WM-313)
   step({ type: 'play-matchday' })
   playCupDay()
 }
@@ -51,7 +51,10 @@ if (window) {
   // one run, as the browser test makes it: its bids declined before it, and the manager given the lineup, the captains and the
   // tactics, as the sheet's switches stand at first (WM-259)
   declineBids()
-  if (live.world.userClubId !== null) step({ type: 'simulation-start', parts: ['lineup', 'captains', 'tactics'] })
+  if (live.world.userClubId !== null) {
+    if (pendingDecisions(live).some((d) => d.kind === 'lineup-invalid')) step({ type: 'auto-pick-lineup', rotation: false, policy: 'best' })
+    step({ type: 'simulation-start', parts: ['lineup', 'captains', 'tactics'] })
+  }
   for (let i = 0; i < 5000; i++) {
     const next = nextStep(live, 'next-window', false)
     if ('stop' in next) break

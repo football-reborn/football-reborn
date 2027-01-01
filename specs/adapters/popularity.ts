@@ -8,7 +8,7 @@ import { answer, apply as applyHarness } from '../../packages/engine/harness/met
 import * as engine from '../../packages/engine/src/index.ts'
 import {
   ATTR_INDEX, FIRST_CUP, FRIENDLY, WM96, ageOf, applyCommand, buildDerived, buildPackIndex, careerWorld, cloneZ, clubStrength, createCareer, cupMeans,
-  demand, draftScore, enterSummary, friendliesDue, fundamentalValue, nextStep, passDeadline, runQuery, schedule, signingGain, slotValue, startPopularity, stream, teamPhases,
+  demand, draftScore, enterSummary, friendliesDue, fundamentalValue, nextStep, passDeadline, runQuery, schedule, signingGain, slotValue, startPopularity, stream, teamPhases, weightedHeritage,
   type Clone, type ClubId, type Command, type Derived, type MatchResult, type MatchState, type PackIndex, type Session, type World,
 } from '../../packages/engine/src/index.ts'
 import { syntheticRuntimePack, testUser } from '../../packages/engine/test/synthetic-pack.ts'
@@ -452,7 +452,7 @@ export const rows: RowExecutors = {
     // WM-104: the re-centre of each division's popularity on entering the summary, m₀ held by the season state.
     const s = copy(fixture().start), w = s.world
     const ids = [...w.divisions[0].clubIds].sort((a, b) => a - b)
-    const meanP0 = ids.reduce((t, k) => t + startPopularity(w.clubs[k].heritage), 0) / ids.length
+    const meanP0 = ids.reduce((t, k) => t + startPopularity(weightedHeritage(w.clubs[k].heritage, w.heritagePct)), 0) / ids.length
     const st0 = w.seasonState.divisions[0]
     assert.equal(typeof divisionStartOf(st0), 'number', 'division 0: popularityStart is a number')
     const m0 = divisionStartOf(st0)!
@@ -511,7 +511,7 @@ export const rows: RowExecutors = {
       const st: World['seasonState']['divisions'][number] = four.world.seasonState.divisions[d]
       assert.equal(typeof divisionStartOf(st), 'number', `division ${d}: popularityStart is a number`)
       const clubIds = four.world.divisions[d].clubIds
-      const mean = clubIds.reduce((t, k) => t + startPopularity(four.world.clubs[k].heritage), 0) / clubIds.length
+      const mean = clubIds.reduce((t, k) => t + startPopularity(weightedHeritage(four.world.clubs[k].heritage, four.world.heritagePct)), 0) / clubIds.length
       assert.ok(Math.abs(divisionStartOf(st)! - mean) < 1e-9, `division ${d}: popularityStart is the mean P₀ (${divisionStartOf(st)} vs ${mean})`)
     }
   },

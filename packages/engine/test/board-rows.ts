@@ -221,14 +221,13 @@ function fourCareer(): Session {
   return copySession(fourBase)
 }
 
-// seed brd-user-16, whose matchday 19 round asks the user for the empty bench; brd-user's has another club sack a coach
-// of the user's reputation on matchday 19 once WM-199 cuts a lead of two or more as one, and WM-285's tie goes to the coach.
-// brd-user-16 is the first of brd-user, brd-user-0… on which every row of this career passes.
+// seed brd-user-33: every row of this career passes on it. Its matchday 10 and matchday 19 rounds fill one empty bench each, so no
+// other club asks the row's nearest coach first.
 let twoPack: PackIndex | null = null
 let twoClubs: ReturnType<typeof generateWorld>['clubs'] | null = null
 const twoGenerated = (): { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] } => {
   if (!twoPack || !twoClubs) {
-    const seed = 'brd-user-16'
+    const seed = 'brd-user-33'
     const g = generateWorld({ almanac: SMALL, almanacClubs: CLUBS, official: OFFICIAL, officialClubs: OFFICIAL_CLUBS, size: TWO, seed })
     twoPack = buildPackIndex(g.pack, `${seed}-small`)
     twoClubs = g.clubs
@@ -240,7 +239,7 @@ let twoBase: Session | null = null
 function twoCareer(): Session {
   if (!twoBase) {
     const { pack, clubs } = twoGenerated()
-    const seed = 'brd-user-16'
+    const seed = 'brd-user-33'
     const s = createCareer(pack, { seed, league: 0, userClubId: harnessUserClub(pack, careerWorld(pack, seed, [], TWO)), clubs, coach: testCoach(pack), size: TWO })
     assert.ok(!('error' in s), JSON.stringify(s))
     ok(s, { type: 'auto-complete-draft' })

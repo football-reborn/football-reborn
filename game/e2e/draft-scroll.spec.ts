@@ -162,3 +162,45 @@ for (const [name, device] of [['phone', PHONE], ['matepad-landscape', MATEPAD_LA
     })
   })
 }
+
+test.describe('the draft read by a screen reader', () => {
+  test.use(PHONE)
+  test('UI-3487: the line for a screen reader is empty while the other clubs\' picks play and names the round\'s role at each of the user\'s turns', async ({ page }) => {
+    test.setTimeout(240_000)
+    await toNewCareer(page, SEED)
+    await page.getByTestId('btn-start-career').tap()
+    const play = page.getByTestId('btn-play-draft')
+    await expect(play).toBeEnabled({ timeout: 120_000 })
+    const line = page.getByTestId('draft-your-turn'), picks = page.getByTestId('draft-picks')
+    await expect(line).toHaveAttribute('role', 'status')
+    await expect(line).toHaveText('')
+    const roles: Record<string, string> = { Goalkeepers: 'goalkeeper', Defenders: 'defender', Midfielders: 'midfielder', Forwards: 'forward' }
+    // every text the line takes, with whether the other clubs' picks played then
+    await line.evaluate((el) => {
+      const said: { text: string; playing: boolean }[] = []
+      Object.assign(window, { said })
+      new MutationObserver(() => said.push({ text: el.textContent ?? '', playing: document.querySelector('[data-testid="draft-picks"]')?.getAttribute('data-playing') === 'true' }))
+        .observe(el, { childList: true, characterData: true, subtree: true })
+    })
+    await play.tap()
+    const turns = 3
+    for (let i = 0; i < turns; i++) {
+      await expect(page.getByTestId('btn-auto-pick')).toBeEnabled({ timeout: 60_000 })
+      await expect(picks).toHaveAttribute('data-playing', 'false')
+      await expect(line).toHaveText(/^Your turn: pick a (goalkeeper|defender|midfielder|forward)\.$/)
+      const title = await page.getByTestId('screen-draft').evaluate((el, names) => names.find((n) => (el.querySelector('.draft-side')?.textContent ?? '').toLowerCase().includes(n.toLowerCase())), Object.keys(roles))
+      expect(title, `turn ${i + 1}: the round's role on the page`).toBeDefined()
+      await expect(line, `turn ${i + 1}: the round's role`).toHaveText(`Your turn: pick a ${roles[title!]}.`)
+      const box = (await line.boundingBox())!
+      expect(box.width <= 1 && box.height <= 1, 'the line takes no room on the screen').toBe(true)
+      if (i === turns - 1) break
+      await page.getByTestId('btn-auto-pick').tap()
+      await expect(line, `after pick ${i + 1}: nothing to say`).toHaveText('')
+      await page.keyboard.press('Escape')   // a legend's reveal, if the pick took one
+    }
+    const said = await page.evaluate(() => (window as unknown as { said: { text: string; playing: boolean }[] }).said)
+    const spoken = said.filter((x) => x.text !== '')
+    expect(spoken.length, `one line a turn ${JSON.stringify(said)}`).toBe(turns)
+    expect(spoken.every((x) => !x.playing), 'never while the picks play').toBe(true)
+  })
+})

@@ -330,9 +330,10 @@ export function sack(session: Session, clubId: ClubId, matchday: number | null, 
   }
   const events: EngineEvent[] = []
   if (manager === 'user') {
-    // WM-282, WM-283, WM-173: the club he leaves drops the user's stored lineup and takers, so its AI manager plays its own
+    // WM-282, WM-283, WM-173, WM-194: the club he leaves drops the user's stored lineup, takers and captain places, so its AI manager plays its own
     world.clubs[clubId].lineup = null
     delete world.clubs[clubId].takers
+    delete world.clubs[clubId].captainPlaces
     events.push({ type: 'manager-sacked', clubId, coachId: null, matchday, reasons })
     events.push(sackUser(world, leagueOf(world, clubId), { clubId, matchday, reasons }))
   } else if (manager) {

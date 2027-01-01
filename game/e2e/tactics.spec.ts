@@ -140,7 +140,7 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
 
   test('UI-152: Auto-pick\'s sheet offers the four lineup policies, each with its line, under the Auto-pick line; the captains and the takers are lists of 3 on Squad and not on Tactics; no None or Automatic anywhere', async () => {
     await openLineup(page)
-    // the key under the pitch opens a sheet holding the catalogue's lines, each policy's on its option; Cancel closes it
+    // the key under the pitch opens a sheet holding the catalogue's lines, each policy's on its option; Close closes it
     await page.getByTestId('btn-auto-open').tap()
     const sheet = page.getByTestId('auto-sheet')
     await expect(sheet.getByTestId('auto-pick-line')).toHaveText(en['lineup.auto-line'])

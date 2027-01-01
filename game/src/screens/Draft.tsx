@@ -164,6 +164,17 @@ function Candidates({ view, userClubId, sort, onSort, onPick, onOpen, disabled }
   )
 }
 
+/** said by a screen reader once the other clubs' picks have played; the picks themselves are not read out. It is written a moment
+ *  after the turn comes, so the tap on Skip answers first (P6). */
+function TurnLine({ text }: { text: string }) {
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setSaid(text), text ? 300 : 0)
+    return () => clearTimeout(id)
+  }, [text])
+  return <p className="sr-only" role="status" data-testid="draft-your-turn">{said}</p>
+}
+
 export function Draft() {
   const { view, started, sort, reveal, playing, picksLeft, pending, act, load, start, setSort, skip, clearReveal, reset } = useDraft(useShallow((s) => ({
     view: s.view, started: s.started, sort: s.sort, reveal: s.reveal, playing: s.played < s.log.length, picksLeft: s.log.length - s.played,
@@ -200,6 +211,8 @@ export function Draft() {
   const pick = useCallback((row: CloneRowView) => void act({ type: 'draft-pick', cloneId: row.cloneId as CloneId }, 'pick'), [act])
 
   useTickerPlayback(reveal !== null)
+  // the board read since the last command; before it the clock is still the one the user's own pick was made on
+  const fresh = useDraft((s) => s.version) === career?.version
   const onClock = view && view.onTheClock === userClubId && !busy && !playing
   // Play the draft: the board drawn in place of the intro opens at its anchor, the ticker's top at the top of the screen, kept
   // while the board draws (the candidates and the squad a task later) with the browser's scroll anchoring off (it would follow the
@@ -308,6 +321,7 @@ export function Draft() {
       )}
       {reveal && <DraftReveal level={reveal.level} name={reveal.name} onDone={onRevealDone} />}
       <HeldTurn held={held} last={lastTurn} />
+      <TurnLine text={turn === 'turn' && fresh && view && !reveal ? t(`draft.your-turn.${view.role}` as Key) : ''} />
     </ScreenFrame>
   )
 }

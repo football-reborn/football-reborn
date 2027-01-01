@@ -3,12 +3,13 @@
 // packages/engine/test/generate-packs.ts: an official almanac with 50 clubs in each area and a small almanac cut from it.
 import assert from 'node:assert/strict'
 
-import { DNA_CODE_PATTERN, RATING_FIELDS, type RuntimePack } from '@football-reborn/contract'
+import { DNA_CODE_PATTERN, RATING_FIELDS, toStars, type RuntimePack } from '@football-reborn/contract'
 import {
-  WORLD_SIZES, applyCommand, areaClubLists, areaOf, areaOfClub, buildPackIndex, careerWorld, clubsNeeded, coachesNeeded, continentalPlaces, createCareer,
-  cupGroupFixtures, defaultSize, drawWorld, exPlayerCandidates, generateWorld, generatedPartProblem, harnessUserClub, leagueCupPlan, playersNeeded, runQuery,
-  sizeNeeds, sizesOf, stream, worldSizesView,
-  type ClubId, type CupGroup, type GeneratedWorld, type Role,
+  FULL_WORLD, WORLD_SIZES, applyCommand, areaClubLists, areaOf, areaOfClub, buildPackIndex, capacityOf, careerWorld, clubsNeeded, coachesNeeded, continentalPlaces, createCareer,
+  cupGroupFixtures, decodeWorld, defaultSize, divisionOf, divisionTier, drawWorld, emptyWorld, encodeWorld, exPlayerCandidates, generateWorld, generatedPartProblem,
+  harnessUserClub, heritagePct, leagueCupPlan, newClub, playersNeeded, runQuery, sizeNeeds, sizesOf, startBudgetK, startPopularity, stream, validateWorld,
+  weightedHeritage, worldDrawView, worldSizesView,
+  type ClubId, type CupGroup, type GeneratedWorld, type PackIndex, type Role, type World, type WorldSize,
 } from '../../packages/engine/src/index.ts'
 import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, OWN, SMALL, TWO } from '../../packages/engine/test/generate-packs.ts'
 import { testUser } from '../../packages/engine/test/synthetic-pack.ts'
@@ -26,6 +27,18 @@ const generated = () => (gen ??= generateWorld({ almanac: SMALL, almanacClubs: C
 const OWN_TWO = { areas: [0, 1], secunda: false }
 let own: GeneratedWorld | null = null
 const ownGenerated = () => (own ??= generateWorld({ almanac: OWN, almanacClubs: OFFICIAL_CLUBS, official: OFFICIAL, officialClubs: OFFICIAL_CLUBS, size: OWN_TWO, seed: 'wsz-own' }))
+
+/** WM-315 recomputed: the percentage from the mean heritage of the clubs of 20 worlds of `size`, and 100 from 90 to 110. */
+function pctByRule(pack: PackIndex, size: WorldSize): number {
+  let sum = 0, n = 0
+  for (let i = 0; i < 20; i++) {
+    const shape = drawWorld(pack, stream('heritage-weight', 'world', i), () => null, size)
+    for (const k of shape.leagues.flatMap((l) => l.clubIds)) { sum += pack.clubById.get(k)!.heritage; n++ }
+  }
+  const reference = size.secunda ? 28.8 : 47.8
+  const raw = Math.round((100 * reference) / (sum / n))
+  return raw >= 90 && raw <= 110 ? 100 : Math.max(1, raw)
+}
 
 export const rows: RowExecutors = {
   'WSZ-001'() {
@@ -225,5 +238,80 @@ export const rows: RowExecutors = {
     const ov = runQuery(o, { type: 'career' })
     assert.ok(ov.kind === 'career')
     assert.deepEqual(ov.areaNames, ['', ''])
+  },
+  'WSZ-012'() {
+    const tripled = buildPackIndex({ ...OFFICIAL, fictionalClubs: OFFICIAL.fictionalClubs.map((c) => ({ ...c, heritage: c.heritage * 3 })) }, 'wsz-012-tripled')
+    const plain = buildPackIndex(OFFICIAL, 'wsz-012-plain')
+    const pct = heritagePct(tripled, TWO)
+    assert.equal(pct, pctByRule(tripled, TWO), 'the percentage follows WM-315')
+    assert.notEqual(pct, 100, 'the tripled pack is weighted')
+    assert.equal(careerWorld(tripled, 'wsz-012-a', [], TWO).heritagePct, pct, 'seed a')
+    assert.equal(careerWorld(tripled, 'wsz-012-b', [], TWO).heritagePct, pct, 'seed b')
+    assert.equal(careerWorld(tripled, 'wsz-012-a', [0, 1], TWO).heritagePct, pct, 'after a redraw')
+    const shape = careerWorld(tripled, 'wsz-012', [], TWO), plainShape = careerWorld(plain, 'wsz-012', [], TWO)
+    assert.deepEqual(shape.leagues, plainShape.leagues, 'the clubs drawn are those of the unchanged pack')
+    assert.deepEqual(shape.divisions, plainShape.divisions, 'the divisions drawn are those of the unchanged pack')
+    const view = worldDrawView(tripled, 'wsz-012', [], TWO)
+    const session = createCareer(tripled, { seed: 'wsz-012', league: 0, userClubId: harnessUserClub(tripled, shape), clubs: OFFICIAL_CLUBS, ...testUser(tripled), size: TWO })
+    if ('error' in session) assert.fail(session.error)
+    let clubs = 0
+    for (const league of view.leagues) for (const division of league.divisions) for (const row of division.clubs) {
+      const k = row.clubId as ClubId, fc = tripled.clubById.get(k)!
+      const weighted = weightedHeritage(fc.heritage, pct), tier = divisionTier(session.world, divisionOf(session.world, k))
+      assert.equal(row.heritage, fc.heritage, `club ${k} heritage shown`)
+      assert.equal(row.seats, capacityOf(weighted), `club ${k} seats`)
+      assert.equal(row.popularity, toStars(startPopularity(weighted)), `club ${k} popularity`)
+      assert.equal(row.budgetK, startBudgetK('wsz-012', k, weighted, tier), `club ${k} budget`)
+      const worldClub: World['clubs'][ClubId] = session.world.clubs[k]
+      assert.equal(worldClub.heritage, row.heritage, `club ${k} world heritage`)
+      assert.equal(worldClub.capacity, row.seats, `club ${k} world seats`)
+      assert.equal(toStars(worldClub.popularity), row.popularity, `club ${k} world popularity`)
+      assert.equal(worldClub.finance.budgetK, row.budgetK, `club ${k} world budget`)
+      clubs++
+    }
+    assert.equal(clubs, 40, 'two leagues of 20 clubs')
+  },
+  'WSZ-013'() {
+    const balanced = buildPackIndex({ ...OFFICIAL, fictionalClubs: OFFICIAL.fictionalClubs.map((c) => ({ ...c, heritage: c.heritage > 0 ? 48 : 0 })) }, 'wsz-013-balanced')
+    assert.equal(heritagePct(balanced, TWO), 100, 'a mean within 10% of the reference counts 100')
+    const shape = careerWorld(balanced, 'wsz-013', [], TWO)
+    assert.equal('heritagePct' in shape, false, 'no heritagePct when 100')
+    const session = createCareer(balanced, { seed: 'wsz-013', league: 0, userClubId: harnessUserClub(balanced, shape), clubs: OFFICIAL_CLUBS, ...testUser(balanced), size: TWO })
+    if ('error' in session) assert.fail(session.error)
+    const w = session.world
+    assert.equal('heritagePct' in w, false, 'no heritagePct on the world')
+    for (const k of Object.keys(w.clubs).map(Number) as ClubId[]) {
+      const c = w.clubs[k], h = balanced.clubById.get(k)!.heritage
+      assert.equal(c.heritage, h, `club ${k} heritage`)
+      assert.equal(c.popularity, startPopularity(h), `club ${k} popularity`)
+      assert.equal(c.capacity, capacityOf(h), `club ${k} seats`)
+      assert.equal(c.finance.budgetK, startBudgetK('wsz-013', k, h, divisionTier(w, divisionOf(w, k))), `club ${k} budget`)
+    }
+    // a saved world from before WM-315 holds no heritagePct and reads 100
+    const plain = buildPackIndex(OFFICIAL, 'wsz-013-plain')
+    const oldShape = drawWorld(plain, stream('wsz-013-old', 'world'), () => null, TWO)
+    const old = emptyWorld(plain, { seed: 'wsz-013-old', userClubId: oldShape.leagues[0].clubIds[0], shape: oldShape })
+    assert.equal('heritagePct' in old, false, 'a world made without the weight holds none')
+    for (const k of Object.keys(old.clubs).map(Number) as ClubId[]) {
+      const c = old.clubs[k], h = plain.clubById.get(k)!.heritage
+      assert.equal(c.popularity, startPopularity(h), `old club ${k} popularity`)
+      assert.equal(c.capacity, capacityOf(h), `old club ${k} seats`)
+      assert.equal(c.finance.budgetK, startBudgetK('wsz-013-old', k, h, divisionTier(old, divisionOf(old, k))), `old club ${k} budget`)
+    }
+    const encoded = JSON.parse(JSON.stringify(encodeWorld(old)))
+    assert.deepEqual(validateWorld(encoded), [], 'the save without heritagePct validates')
+    const decoded = decodeWorld(encoded)
+    assert.ok('world' in decoded, 'the save without heritagePct decodes')
+    assert.equal('heritagePct' in decoded.world, false, 'the decoded world holds no heritagePct')
+    // WM-315: an entering club reads the world's percentage (newClub)
+    const weighted = buildPackIndex(OFFICIAL, 'wsz-013-weighted')
+    const pct = heritagePct(weighted, FULL_WORLD)
+    assert.notEqual(pct, 100, 'the official pack is weighted')
+    for (const fc of weighted.pack.fictionalClubs.filter((c) => c.heritage > 0).slice(0, 5)) {
+      const entering = newClub(fc.id as ClubId, fc.heritage, pct)
+      assert.equal(entering.heritage, fc.heritage, `entering club ${fc.id} heritage`)
+      assert.equal(entering.popularity, startPopularity(weightedHeritage(fc.heritage, pct)), `entering club ${fc.id} popularity`)
+      assert.equal(entering.capacity, capacityOf(weightedHeritage(fc.heritage, pct)), `entering club ${fc.id} seats`)
+    }
   },
 }

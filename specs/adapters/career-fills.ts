@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 
 import { car076 } from '../../packages/engine/test/bench-order-rows.ts'
+import { car077, car078 } from '../../packages/engine/test/captain-places-rows.ts'
 import { applyCommand, buildDerived, careerWorld, createCareer, type ClubId, type Command, type Session, type World } from '../../packages/engine/src/index.ts'
 import { playThrough } from '../../packages/engine/test/cup-day-rows.ts'
 import { car070, car071, car072 } from '../../packages/engine/test/lineup-fills-rows.ts'
@@ -53,4 +54,6 @@ export const rows: RowExecutors = {
   'CAR-071': car071,
   'CAR-076': car076,
   'CAR-072': () => car072(before3, declineBids),
+  'CAR-077': car077,
+  'CAR-078': car078,
 }

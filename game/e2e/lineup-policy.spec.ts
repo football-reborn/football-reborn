@@ -153,7 +153,7 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
   })
   test.afterAll(async () => { await p.context().close() })
 
-  test('UI-3476: Auto-pick offers the four policies in order with their lines as one radio group, its keyboard moves the choice; with the switch off Pick now fills the lineup once and stores no policy, while with the switch on a choice is saved and survives a resume', async () => {
+  test('UI-3476: Auto-pick offers the four policies in order with their lines as one radio group, its keyboard moves the choice; with the switch off Pick now fills the lineup and stores the policy, while with the switch on a choice is saved and survives a resume', async () => {
     test.setTimeout(300_000)
     await openOwnSquad(p)
     const sheet = p.getByTestId('auto-sheet')
@@ -165,6 +165,8 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
       await p.getByTestId('btn-auto-cancel').tap()
       await expect(sheet).toHaveCount(0)
     }
+    const takersShown = () => p.locator('[data-testid^="taker-"][data-clone]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-testid')}:${e.getAttribute('data-clone')}`))
+    const elevenShown = () => p.locator('.pitch-slot').evaluateAll((els) => els.map((e) => e.textContent))
     await open()
     await expectPolicies(sheet, 'balanced', true)
     // one tab stop: only the checked option is tabbable
@@ -186,36 +188,37 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     await press('ArrowLeft', 'best')
     await press('End', 'youth')
     await press('Home', 'balanced')
-    // with the switch off, a choice only selects; Pick now fills the lineup with it once and keeps the stored policy balanced
+    // with the switch off, a choice only selects; Pick now fills the lineup with it, stores it and leaves the takers alone
     await sheet.getByTestId('auto-policy-youth').tap()
     await expect(sheet.getByTestId('auto-policy-youth')).toHaveAttribute('aria-checked', 'true')
     await expect(sheet.getByTestId('switch-delegate-lineup')).toHaveAttribute('aria-checked', 'false')
     await expect(sheet.getByTestId('btn-auto-now')).toBeEnabled()
+    const takers = await takersShown()
     await sheet.getByTestId('btn-auto-now').tap()
     await expect(sheet).toHaveCount(0)
     await expect(p.getByTestId('lineup')).toHaveAttribute('data-busy', 'false')
     await expect(p.getByTestId('tactics-unsaved')).toHaveCount(0)
-    // leaving for Start writes the save: the lineup is filled and the stored policy is still balanced
+    // leaving for Start writes the save: the lineup is filled and its policy stored, the lineup still the user's
     await p.getByTestId('tab-home').tap()
     await expect(p.getByTestId('screen-home')).toBeVisible()
     await p.getByTestId('btn-to-start').tap()
     await expect(p.locator('[data-testid^="career-row-"]')).toHaveCount(1, { timeout: 30_000 })
-    const afterPick = await waitSaved(p, (s) => s.lineup.starters.length === 11 && s.policy === 'balanced' && s.delegation === null,
-      'Pick now saved the lineup with the stored policy still balanced')
+    const afterPick = await waitSaved(p, (s) => s.lineup.starters.length === 11 && s.policy === 'youth' && s.delegation === null,
+      'Pick now saved the lineup and the policy chosen')
     expect(afterPick.lineup.starters).toHaveLength(11)
     await p.locator('[data-testid^="btn-resume-"]').first().tap()
     await expect(p.getByTestId('screen-home')).toBeVisible({ timeout: 60_000 })
-    // the stored policy is still balanced when the sheet opens again
+    // the sheet opens again on the policy Pick now used
     await openOwnSquad(p)
+    expect(await takersShown(), 'Pick now leaves the takers alone').toEqual(takers)
     await open()
-    await expectPolicies(sheet, 'balanced', true)
-    // choosing Develop the young and turning the switch on sends delegate with it; Pick now is disabled
-    await sheet.getByTestId('auto-policy-youth').tap()
+    await expectPolicies(sheet, 'youth', true)
+    // turning the switch on sends delegate with it; Pick now stays on
     await sheet.getByTestId('switch-delegate-lineup').tap()
     await expect(sheet.getByTestId('switch-delegate-lineup')).toHaveAttribute('aria-checked', 'true')
     await expect(sheet.getByTestId('switch-delegate-lineup')).toHaveText(en['delegation.on'], { ignoreCase: true })
     await expect(sheet).toBeVisible()
-    await expect(sheet.getByTestId('btn-auto-now')).toBeDisabled()
+    await expect(sheet.getByTestId('btn-auto-now')).toBeEnabled()
     await close()
     await expect(p.getByTestId('delegated-lineup')).toHaveText(en['delegation.line.lineup'])
     // Start writes the save: the switch on stored youth with the lineup delegated, and it survives a resume
@@ -238,9 +241,16 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
       await expect(sheet, `${tag}: the sheet`).toBeVisible()
       await expect(sheet.getByTestId('switch-delegate-lineup'), `${tag}: the switch`).toHaveAttribute('aria-checked', 'true')
       await expectPolicies(sheet, 'turnover', true)
-      await expect(sheet.getByTestId('btn-auto-now'), `${tag}: Pick now`).toBeDisabled()
+      await expect(sheet.getByTestId('btn-auto-now'), `${tag}: Pick now`).toBeEnabled()
     })
-    await close()
+    // the eleven already follow the choice: Pick now closes the sheet on them
+    await expect(p.getByTestId('lineup')).toHaveAttribute('data-busy', 'false')
+    const eleven = await elevenShown()
+    await sheet.getByTestId('btn-auto-now').tap()
+    await expect(sheet).toHaveCount(0)
+    await expect(p.getByTestId('lineup')).toHaveAttribute('data-busy', 'false')
+    expect(await elevenShown(), 'Pick now with the switch on').toEqual(eleven)
+    expect(await takersShown(), 'the switch leaves the takers alone').toEqual(takers)
     await expect(p.getByTestId('delegated-lineup')).toHaveText(en['delegation.line.lineup'])
     // Start writes the save with turnover, and a reload and resume show it again
     await p.getByTestId('tab-home').tap()
@@ -257,7 +267,7 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     await open()
     await expect(sheet.getByTestId('switch-delegate-lineup')).toHaveAttribute('aria-checked', 'true')
     await expectPolicies(sheet, 'turnover', true)
-    await expect(sheet.getByTestId('btn-auto-now')).toBeDisabled()
+    await expect(sheet.getByTestId('btn-auto-now')).toBeEnabled()
     await close()
   })
 
@@ -301,6 +311,9 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     await expect(dialog.getByTestId('switch-simulate-lineup')).toHaveAttribute('aria-checked', 'true')
     await expectPolicies(dialog, 'turnover', false)
     await expect(dialog.getByTestId('btn-simulate-matchday')).toHaveAttribute('data-matchday', '2')
+    // one primary key: the matchday's from Fixtures
+    const primary = (d: Locator) => d.locator('[data-testid^="btn-simulate-"].btn-primary').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+    expect(await primary(dialog)).toEqual(['btn-simulate-matchday'])
     await atSizes(p, 'simulate', async (tag) => {
       await expect(dialog, `${tag}: the Simulate dialog`).toBeVisible()
       await expect(dialog.getByTestId('switch-simulate-lineup'), `${tag}: the lineup switch`).toHaveAttribute('aria-checked', 'true')
@@ -338,6 +351,11 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     await expect(homeDialog).toBeVisible()
     await expect(homeDialog.getByTestId('switch-simulate-lineup')).toHaveAttribute('aria-checked', 'true')
     await expectPolicies(homeDialog, 'turnover', false)
+    // and the first target from Home
+    await atSizes(p, 'simulate-home', async (tag) => {
+      await homeDialog.locator('[data-testid^="btn-simulate-"]').first().scrollIntoViewIfNeeded()
+      expect(await primary(homeDialog), `${tag}: the primary key`).toEqual(['btn-simulate-next-window'])
+    })
     await homeDialog.getByTestId('btn-simulate-close').tap()
     await expect(homeDialog).toHaveCount(0)
   })

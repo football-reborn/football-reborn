@@ -329,7 +329,7 @@ export function replaceLeavers(session: Session): { entered: ClubId[]; events: E
     const secunda = world.divisions[divisions[1]]
     out.forEach((k, i) => {
       const e = ins[i]
-      world.clubs[e] = newClub(e, pack.clubById.get(e)?.heritage ?? 0)   // WM-103…WM-105; its budget opens below (WM-129)
+      world.clubs[e] = newClub(e, pack.clubById.get(e)?.heritage ?? 0, world.heritagePct)   // WM-103…WM-105, WM-315; its budget opens below (WM-129)
       world.rank[e] = world.rank[k]
       for (const c of Object.values(world.clones).filter((c) => c.clubId === k && ageOf(c, world.season) < WM39.eligibleAge).sort((a, b) => a.id - b.id)) {
         recordMove(world, c.id, k, e)   // WM-128: the leaving club's academy passes to the entering club

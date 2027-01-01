@@ -229,6 +229,14 @@ export const WM72 = { fromAge: 30, perUnit: 0.25, max: 2 } as const
 export const WM73 = { perZ: 0.3, min: 0.5, max: 1.5 } as const
 /** WM-314: at a club with a manager, a clone aged 21 or less (WM-75) multiplies the matchday's growth by 1 + sign(u) × perZ × z_D, z_D the manager's developing (WM-226). */
 export const WM314 = { perZ: 0.15 } as const
+/**
+ * WM-315: the weight of heritage. Where the starting budget (WM-46), the starting popularity (WM-104) and the seats (WM-105)
+ * read a club's heritage, they read max(1, round(heritage × pct / 100)), 0 for 0, with one whole percentage `pct` for the world:
+ * round(100 × reference / mean), `reference` legends a club with Liga Secunda (`secunda`) or without (`alone`), `mean` the mean
+ * heritage of the clubs of `draws` worlds of the career's size drawn from stream('heritage-weight', 'world', i); from `keepFrom`
+ * to `keepTo` it is 100.
+ */
+export const WM315 = { reference: { secunda: 28.8, alone: 47.8 }, draws: 20, keepFrom: 90, keepTo: 110 } as const
 /** WM-75: AI lineup policy: rest below `rest`, bonus for clones up to youthMaxAge. */
 export const WM75 = { rest: 70, youthMaxAge: 21, bonus: 6 } as const
 /** WM-313: the user's lineup policies' numbers (slot-value points, condition points): turnover rests below `rest` and adds `fresh` × the share of league matchdays not started; youth adds `bonus` on top of the manager's youth bonus (WM-230) up to WM75.youthMaxAge. */

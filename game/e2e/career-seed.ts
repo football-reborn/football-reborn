@@ -106,7 +106,7 @@ const INJURY_PLAIN_SEED = 'e2e-4'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const LATER_SEED = 'e2e-3'
 /** The seed that held when this was last run; another is found when it no longer does. */
-const NEWS_SEED = 'e2e-14'
+const NEWS_SEED = 'e2e-3'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const SCORER_SEED = 'e2e-1'
 
@@ -210,7 +210,7 @@ export function findNewsSeed(known = NEWS_SEED, max = 24): FoundNews {
 
 /** the first seed whose fixed-lineup career of matchdays.spec.ts' first career runs from matchday 4 to the winter window in one go,
  *  the user still at his club. */
-export function findFirstCareerSeed(known = 'e2e-1', max = MAX_SEEDS): string {
+export function findFirstCareerSeed(known = 'e2e-2', max = MAX_SEEDS): string {
   return firstSeed('a fixed-lineup career kept at its club to the winter window', (s) => {
     const start = suggestedStart(s)
     const out = execFileSync('node', [LEAGUE, s, '0', String(start.clubId), String(start.coachId), start.firstName, '3', 'fixed', 'window'], { encoding: 'utf8', maxBuffer: 1 << 24 }).trim().split('\n').at(-1)!

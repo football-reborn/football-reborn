@@ -3,7 +3,7 @@
 // WM-194, WM-228, WM-230, WM-254, WM-255, WM-57, WM-234): WM-255's formation against the opponent at a league or cup match, WM-228's
 // at a friendly. Nothing is drawn here, so two careers on one seed with the same commands choose alike (P4).
 import { aiTactics } from './ai/sliders.ts'
-import { keptLineup, pickBench } from './chain.ts'
+import { keepCaptainPlaces, keptLineup, pickBench } from './chain.ts'
 import { managersOf } from './coach.ts'
 import { WM24 } from './constants.ts'
 import type { ClubId } from './ids.ts'
@@ -61,10 +61,11 @@ export function managerFormation(session: Session, match: ManagerMatch): Formati
  * is managerFormation's against the match's means (read only when it is needed): WM-255's against the opponent at a league or cup
  * match, WM-228's at a friendly; the lineup is WM-24's assignment in the formation he holds with WM-75's rotation and WM-230's
  * youth bonus, and WM-180's bench; with the tactics his and the lineup the user's, the user's eleven are carried onto his formation
- * by WM-24's carry rule. The captains and takers are WM-194's and WM-173's auto-pick on the eleven that plays; the sliders WM-57's
- * on that eleven's fit against `sliderMeans`, shifted by his style (WM-234): with the lineup the user's, the eleven that plays is
- * the one he holds with those who cannot play replaced as the kick-off replaces them, and what he holds stays as it is, his
- * captains chosen among its starters. With no part on, under the harness (WM-114) or with
+ * by WM-24's carry rule. With the captains delegated they are WM-194's auto-pick on the eleven that plays and the takers are
+ * WM-173's; with the captains not delegated the user's captains keep their places as WM-194 says and his takers' lists stay as
+ * they are. The sliders are WM-57's on that eleven's fit against `sliderMeans`, shifted by his style (WM-234): with the lineup
+ * the user's, the eleven that plays is the one he holds with those who cannot play replaced as the kick-off replaces them, and
+ * what he holds stays as it is, his captains chosen among its starters. With no part on, under the harness (WM-114) or with
  * no lineup held it writes nothing.
  */
 export function managerChooses(session: Session, match: ManagerMatch, sliderMeans: SliderMeans | null): void {
@@ -90,6 +91,11 @@ export function managerChooses(session: Session, match: ManagerMatch, sliderMean
   }
   if (parts.captains) lineup = { ...lineup, captains: bestCaptains(d, lineup.starters) }
   if (JSON.stringify(lineup) !== JSON.stringify(held)) world.clubs[k].lineup = lineup
+  if (parts.captains) {
+    // WM-194: the manager's captains replace the user's places; a Simulate-to run with the captains delegated leaves them for its end
+    const sim = world.simulation
+    if (!(sim && sim.clubId === k && sim.parts.captains === true)) delete world.clubs[k].captainPlaces
+  } else keepCaptainPlaces(world, k, held, lineup)
   const plays = full ? keptLineup(world, d, k, lineup, competition) : lineup
   if (parts.captains) world.clubs[k].takers = bestTakers(d, plays)
   if (parts.tactics) world.clubs[k].tactics = aiTactics(fitSet(d, plays, sliderMeans), manager?.style ?? null)

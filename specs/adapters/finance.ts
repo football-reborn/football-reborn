@@ -132,6 +132,8 @@ function toNextSummer(s: Session): EngineEvent[] {
 const clonesAt = (w: World, k: ClubId) => Object.values(w.clones).filter((c) => c.clubId === k)
 const clubsOf = (w: World): ClubId[] => (Object.keys(w.clubs).map(Number) as ClubId[]).sort((a, b) => a - b)
 const divisionOfClub = (w: World, k: ClubId) => w.divisions.findIndex((v) => v.clubIds.includes(k))
+/** WM-315: heritage weighted by the world's whole percentage; absent counts 100. */
+const weightedHeritage = (h: number, pct = 100) => (h === 0 ? 0 : Math.max(1, Math.round((h * pct) / 100)))
 const startPopularity = (h: number) => Math.min(WM104.startMax, Math.max(WM104.min, Math.round(WM104.base + WM104.perSqrt * Math.sqrt(h))))
 /** WM-46: the starting budget in k, recomputed from the rule: max(1, ceil(stars² / 3 + heritage / 2 + 2) + e) million in a Liga Prima, heritage / 3 in a Liga Secunda, stars from the popularity and e one of −2…2 from stream(seed, 'start-budget', club). */
 const startBudget = (seed: string, k: ClubId, h: number, tier: number) => {
@@ -242,11 +244,11 @@ const lengthBand = (age: number) => (age <= WM85.young.toAge ? WM85.young : age 
 
 function checkCreation(w: World, pack: PackIndex): void {
   for (const k of clubsOf(w)) {
-    const club = w.clubs[k], h = pack.clubById.get(k)!.heritage
+    const club = w.clubs[k], h = pack.clubById.get(k)!.heritage, hw = weightedHeritage(h, w.heritagePct)
     assert.equal(club.heritage, h, `club ${k} heritage`)
-    assert.equal(club.popularity, startPopularity(h), `club ${k} popularity`)
-    assert.equal(club.capacity, capacity(h), `club ${k} capacity`)
-    const start = startBudget(w.seed, k, h, engine.divisionTier(w, divisionOfClub(w, k)))
+    assert.equal(club.popularity, startPopularity(hw), `club ${k} popularity`)
+    assert.equal(club.capacity, capacity(hw), `club ${k} capacity`)
+    const start = startBudget(w.seed, k, hw, engine.divisionTier(w, divisionOfClub(w, k)))
     assert.equal(club.finance.budgetK, start, `club ${k} budget`)
     const l = club.finance.season
     assert.equal(l.startK, start, `club ${k} ledger startK`)

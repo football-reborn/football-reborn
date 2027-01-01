@@ -133,7 +133,7 @@ test.describe('Tactics\' shape and sliders and Squad\'s Auto-pick, on an Android
     }
   })
 
-  test('UI-325: Auto-pick\'s key opens the full text of Auto-pick and the four lineup policies in its sheet, and Cancel closes it, at 360×780 and at the MatePad\'s landscape width', async () => {
+  test('UI-325: Auto-pick\'s key opens the full text of Auto-pick and the four lineup policies in its sheet, and Close closes it, at 360×780 and at the MatePad\'s landscape width', async () => {
     for (const size of [PHONE, TABLET]) {
       await p.setViewportSize(size)
       await openSquad(p)

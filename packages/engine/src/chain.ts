@@ -2117,9 +2117,36 @@ function benchChoice(world: World, d: Derived, clubId: ClubId, lineup: Lineup, c
 }
 
 /**
+ * WM-194: the user's captains by place from `places` (the club's stored places, or the held list when none is stored): each
+ * place's clone when he starts; else the held captain at that place when he starts and has no own place; remaining places are
+ * completed in bestCaptains' order. Never a duplicate, and a clone who stands in does not displace a captain who has his own
+ * place and starts.
+ */
+export function captainSlots(d: Derived, places: readonly (CloneId | undefined)[], held: readonly CloneId[], starters: readonly CloneId[]): (CloneId | undefined)[] {
+  const xi = new Set(starters), slots: (CloneId | undefined)[] = Array.from({ length: WM194.list }), used = new Set<CloneId>()
+  for (let i = 0; i < WM194.list; i++) {
+    const id = places[i]
+    if (id !== undefined && xi.has(id) && !used.has(id)) { slots[i] = id; used.add(id) }
+  }
+  for (let i = 0; i < WM194.list; i++) {
+    if (slots[i] !== undefined) continue
+    const id = held[i]
+    if (id === undefined || !xi.has(id) || used.has(id) || places.includes(id)) continue
+    slots[i] = id; used.add(id)
+  }
+  for (const id of bestCaptains(d, starters)) {
+    if (used.has(id)) continue
+    const i = slots.indexOf(undefined)
+    if (i < 0) break
+    slots[i] = id; used.add(id)
+  }
+  return slots
+}
+
+/**
  * WM-24: the user's held lineup made full. A starter who cannot play gives his slot to fillLineup's choice; the bench keeps its
- * clones who can sit there and is completed in benchChoice's order to 7, a bench held by position staying so; the captains keep the
- * listed starters and are completed in bestCaptains' order to 3.
+ * clones who can sit there and is completed in benchChoice's order to 7, a bench held by position staying so; the captains
+ * follow WM-194's places, a captain left out of the eleven keeping his place.
  */
 export function keptLineup(world: World, d: Derived, clubId: ClubId, held: Lineup, competition: Competition): Lineup {
   const lineup = fillLineup(world, d, clubId, held, competition, 'user')   // WM-39: the user's academy clones keep their places
@@ -2133,9 +2160,26 @@ export function keptLineup(world: World, d: Derived, clubId: ClubId, held: Lineu
   }
   const had = (held.bench ?? []).filter((id) => world.clones[id])
   const inOrder = byPosition(world, had).every((id, i) => id === had[i])
-  const caps = (lineup.captains ?? []).filter((id, i, a) => xi.has(id) && a.indexOf(id) === i).slice(0, WM194.list)
-  for (const id of bestCaptains(d, lineup.starters)) if (caps.length < WM194.list && !caps.includes(id)) caps.push(id)
+  const places = (world.clubs[clubId].captainPlaces ?? held.captains ?? []).slice(0, WM194.list)
+  const caps = captainSlots(d, places, held.captains ?? [], lineup.starters).filter((id): id is CloneId => id !== undefined)
   return { formation: lineup.formation, starters: lineup.starters, captains: caps, bench: inOrder ? byPosition(world, kept) : kept }
+}
+
+/**
+ * WM-194: the user's captain places kept with the club while they differ from the lineup's captains: the previous places (or
+ * the held captains) without clones no longer at the club, the place of such a clone going to who stands there now.
+ */
+export function keepCaptainPlaces(world: World, clubId: ClubId, held: Lineup, next: Lineup): void {
+  const c = world.clubs[clubId], caps = next.captains ?? []
+  const previous = c.captainPlaces ?? held.captains ?? []
+  const places: CloneId[] = []
+  for (let i = 0; i < WM194.list; i++) {
+    const id = previous[i]
+    const place = id !== undefined && world.clones[id]?.clubId === clubId ? id : caps[i]
+    if (place !== undefined) places.push(place)
+  }
+  if (places.length > 0 && JSON.stringify(places) !== JSON.stringify(caps)) c.captainPlaces = places
+  else delete c.captainPlaces
 }
 
 /** WM-173: each takers' list keeps its clones of the club and is completed in bestTakers' order to 3. */

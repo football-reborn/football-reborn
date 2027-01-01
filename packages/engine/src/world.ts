@@ -13,7 +13,7 @@ import { markPopularityStart } from './club-popularity.ts'
 import { managersOf, type Managers } from './coach.ts'
 import { seedFamiliarity } from './familiarity.ts'
 import { seasonOneContracts } from './contracts.ts'
-import { LEAGUE_SIZE, WM12, WM13, WM14, WM15, WM16, WM37, WM38, WM39, WM124, WM125, WM128, WM144, WM222 } from './constants.ts'
+import { LEAGUE_SIZE, WM12, WM13, WM14, WM15, WM16, WM37, WM38, WM39, WM124, WM125, WM128, WM144, WM222, WM315 } from './constants.ts'
 import { buildDerived, deriveClone, type Derived } from './derived.ts'
 import { freeOfRole, runDraft, startDraft } from './draft.ts'
 import { newClub, openFinances } from './finance.ts'
@@ -262,6 +262,32 @@ export function drawWorld(pack: PackIndex, rng: Rng, redrawOf: (league: number) 
   return shape
 }
 
+const pctCache = new WeakMap<PackIndex, Map<string, number>>()
+
+/**
+ * WM-315: the world's heritage weight in whole percent: round(100 × reference / mean), `reference` legends a club with Liga
+ * Secunda or without, `mean` the mean heritage of the clubs of WM315.draws worlds of `size` drawn from
+ * stream('heritage-weight', 'world', i); from WM315.keepFrom to WM315.keepTo it is 100, and never under 1. Cached by pack and
+ * size, as New Career asks at every redraw.
+ */
+export function heritagePct(pack: PackIndex, size: WorldSize): number {
+  const key = `${size.areas.join(',')}|${size.secunda}`
+  let cache = pctCache.get(pack)
+  if (!cache) { cache = new Map(); pctCache.set(pack, cache) }
+  const hit = cache.get(key)
+  if (hit !== undefined) return hit
+  let sum = 0, n = 0
+  for (let i = 0; i < WM315.draws; i++) {
+    const shape = drawWorld(pack, stream('heritage-weight', 'world', i), () => null, size)
+    for (const k of shape.leagues.flatMap((l) => l.clubIds)) { sum += pack.clubById.get(k)?.heritage ?? 0; n++ }
+  }
+  const reference = size.secunda ? WM315.reference.secunda : WM315.reference.alone
+  const raw = Math.round((100 * reference) / (sum / n))
+  const pct = raw >= WM315.keepFrom && raw <= WM315.keepTo ? 100 : Math.max(1, raw)
+  cache.set(key, pct)
+  return pct
+}
+
 /** WM-144: each pack club's candidates, the people of the legends `clubs` lists at one of its originals, ascending. */
 export function exPlayerCandidates(pack: PackIndex, clubs: AlmanacClubs): ReadonlyMap<ClubId, readonly DnaId[]> {
   const fictionalOf = new Map<number, ClubId>()
@@ -316,8 +342,8 @@ export function addExPlayers(world: World, pack: PackIndex, candidates: Readonly
   return taken
 }
 
-/** A world's leagues, its divisions by DivisionId, its season-1 ranking (runtime-design §19.1) and, WM-248, its leagues' areas. */
-export type WorldShape = Pick<World, 'leagues' | 'divisions' | 'rank' | 'areas'>
+/** A world's leagues, its divisions by DivisionId, its season-1 ranking (runtime-design §19.1), its leagues' areas (WM-248) and its heritage weight (WM-315). */
+export type WorldShape = Pick<World, 'leagues' | 'divisions' | 'rank' | 'areas' | 'heritagePct'>
 
 /** WM-248: today's world, four leagues of two divisions, the four areas in order. */
 export const FULL_WORLD: WorldSize = { areas: [0, 1, 2, 3], secunda: true }
@@ -329,10 +355,10 @@ export const FULL_WORLD: WorldSize = { areas: [0, 1, 2, 3], secunda: true }
  */
 export function emptyWorld(pack: PackIndex, opts: { seed: string; userClubId: ClubId; shape: WorldShape; userManager?: UserManager }): World {
   const clubs: Record<ClubId, Club> = {}
-  for (const id of opts.shape.divisions.flatMap((v) => v.clubIds)) clubs[id] = newClub(id, pack.clubById.get(id)?.heritage ?? 0)
+  for (const id of opts.shape.divisions.flatMap((v) => v.clubIds)) clubs[id] = newClub(id, pack.clubById.get(id)?.heritage ?? 0, opts.shape.heritagePct)
   const world: World = {
     worldVersion: 2, seed: opts.seed, season: 1, userClubId: opts.userClubId,
-    clubs, leagues: opts.shape.leagues, ...(opts.shape.areas ? { areas: opts.shape.areas } : {}), divisions: opts.shape.divisions, rank: opts.shape.rank,
+    clubs, leagues: opts.shape.leagues, ...(opts.shape.areas ? { areas: opts.shape.areas } : {}), ...(opts.shape.heritagePct !== undefined ? { heritagePct: opts.shape.heritagePct } : {}), divisions: opts.shape.divisions, rank: opts.shape.rank,
     clones: {}, bank: { cooldownUntil: {}, generations: {} }, history: { seasons: [], lastRollover: null, retired: {}, retiredCoaches: [] }, nextCloneId: 1,
     userManager: opts.userManager ?? null,
     seasonState: newSeasonState(opts.seed, 1, opts.shape.divisions.map((v) => v.clubIds)),   // WM-34 season-1 positions

@@ -1,12 +1,12 @@
 // New Career's world (runtime-design §19.6): the `world-draw` view page 300 reads lists the four leagues' 160 clubs in 8 divisions
-// of 20, each club with its heritage, its popularity in stars and its seats as it enters the world (WM-104, WM-105, P7); the same
+// of 20, each club with its heritage, its popularity in stars and its seats as it enters the world (WM-104, WM-105, WM-315, P7); the same
 // seed answers the same world and another seed another. Page 150's `coaches` view gives every coach the formation his clone plays
 // on the seed and his characteristics.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { toStars } from '@football-reborn/contract'
-import { capacityOf, eraFormations, startPopularity } from '@football-reborn/engine'
+import { FULL_WORLD, capacityOf, eraFormations, heritagePct, startPopularity, weightedHeritage } from '@football-reborn/engine'
 
 import type { CoachListView, WorldDrawView } from '../src/worker/protocol.ts'
 import { fixtureHost, fourAreaPack, resultOf, syntheticPack } from './fixture.ts'
@@ -26,9 +26,11 @@ test('the world-draw view lists 160 clubs in 8 divisions of 20, each with its he
   assert.ok(divisions.every((d) => d.clubs.length === 20))
   const clubs = divisions.flatMap((d) => d.clubs)
   assert.equal(new Set(clubs.map((c) => c.clubId)).size, 160)
+  const four = fourAreaPack(), pct = heritagePct(four, FULL_WORLD)
   for (const c of clubs) {
-    assert.equal(c.popularity, toStars(startPopularity(c.heritage)))
-    assert.equal(c.seats, capacityOf(c.heritage))
+    assert.equal(c.heritage, four.pack.fictionalClubs.find((f) => f.id === c.clubId)!.heritage)
+    assert.equal(c.popularity, toStars(startPopularity(weightedHeritage(c.heritage, pct))))
+    assert.equal(c.seats, capacityOf(weightedHeritage(c.heritage, pct)))
     assert.ok(c.popularity >= 0.5 && c.popularity <= 7 && Number.isInteger(c.popularity * 2))
   }
 })

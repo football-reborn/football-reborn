@@ -114,13 +114,13 @@ test.describe('Auto-pick is one key under the pitch whose sheet holds the four l
     await resize(p, PHONE.viewport)
   })
 
-  test('UI-412: Cancel, a tap outside the sheet and the browser\'s Back each close it with the lineup as it was, and Squad still shown', async () => {
+  test('UI-412: Close, a tap outside the sheet and the browser\'s Back each close it with the lineup as it was, and Squad still shown', async () => {
     test.setTimeout(120_000)
     await openOwnSquad(p)
     const before = await held(p)
     const sheet = p.getByTestId('auto-sheet')
     const ways: [string, () => Promise<void>][] = [
-      ['Cancel', () => p.getByTestId('btn-auto-cancel').tap()],
+      ['Close', () => p.getByTestId('btn-auto-cancel').tap()],
       ['a tap outside', async () => { const b = await box(sheet); await p.touchscreen.tap(b.x + b.width / 2, Math.max(4, b.y - 20)) }],
       ['Back', () => p.goBack().then(() => undefined)],
     ]

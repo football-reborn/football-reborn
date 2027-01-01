@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { toStars } from '@football-reborn/contract'
 import {
-  assertViewShape, buildPackIndex, careerWorld, createCareer, divisionOf, divisionTier, harnessUserClub, startBudgetK, startPopularity, worldDrawView,
+  assertViewShape, buildPackIndex, careerWorld, createCareer, divisionOf, divisionTier, harnessUserClub, startBudgetK, startPopularity, weightedHeritage, worldDrawView,
   type ClubId, type Finance,
 } from '../src/index.ts'
 import { OFFICIAL, OFFICIAL_CLUBS, TWO } from './generate-packs.ts'
@@ -56,7 +56,7 @@ function checkCareer(seed: string, redraws: readonly number[]): void {
   assert.equal(rows.length, Object.keys(session.world.clubs).length)
   for (const row of rows) {
     const k = row.clubId as ClubId, f: Finance = session.world.clubs[k].finance
-    assert.equal(row.budgetK, startBudgetK(seed, k, row.heritage, divisionTier(session.world, divisionOf(session.world, k))), `club ${k} view budget`)
+    assert.equal(row.budgetK, startBudgetK(seed, k, weightedHeritage(row.heritage, session.world.heritagePct), divisionTier(session.world, divisionOf(session.world, k))), `club ${k} view budget`)
     assert.equal(f.budgetK, row.budgetK, `club ${k} budget`)
     assert.equal(f.season.startK, row.budgetK, `club ${k} ledger opening`)
   }
