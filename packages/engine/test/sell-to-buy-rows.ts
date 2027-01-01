@@ -81,7 +81,7 @@ function controlled(seed: string, opts: { season?: number; day?: number; targetF
   for (const c of clubIds(w)) if (c !== CHASER && c !== RICH_CLUB) setBudget(w, c, -1)
   w.clubs[RICH_CLUB].finance.expectedRevenueK = RICH
   setBudget(w, RICH_CLUB, RICH)
-  if (opts.chaserBudget !== undefined) setBudget(w, CHASER, opts.chaserBudget)
+  setBudget(w, CHASER, opts.chaserBudget ?? 16_000)
   w.clubs[CHASER].popularity = 255
   rebase(s)
   let day = dayOf(s)

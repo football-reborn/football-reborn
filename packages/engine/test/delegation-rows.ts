@@ -28,7 +28,7 @@ import { syntheticRuntimePack, testCoach } from './synthetic-pack.ts'
 const SEED = 'g155'
 // UMG-023's own seed: on it coach 51562 knows several formations, the club kicks off in more than one and WM-255's formation differs from
 // WM-228's at a league or cup kick-off
-const UMG023_SEED = 'g156'
+const UMG023_SEED = 'g159'
 // a seed on which the test coach's manager keeps one formation to the cup kick-off and the banned pair moves the sliders; a change of the
 // market changes the club's squad, and then the seed may no longer hold (WM-255)
 const UMG031_SEED = 'g158'
@@ -74,10 +74,9 @@ function multiCoach(pack: PackIndex, seed: string, id: number): number {
 }
 
 /**
- * UMG-023 on UMG023_SEED g156 and UMG-030 on SEED g155: the user's manager, coach 51562. Of the pack's coaches whose person has no
- * player profile, he is the lowest id from 17 who knows several formations on the seed (3), makes the club kick off in more than one
- * formation across the run and plays WM-255's formation against a different WM-228's at a league or cup kick-off (the lowest coach
- * from 17 to pass both rows).
+ * UMG-023 on UMG023_SEED g159 and UMG-030 on SEED g155: the user's manager, coach 51562. Of the pack's coaches whose person has no
+ * player profile, he knows several formations on g159 (3), makes the club kick off in more than one formation across the run and
+ * plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 const TWO_LEAGUE_COACH = 51562
 /**
@@ -247,7 +246,7 @@ export function umg022(): void {
  * UMG-023: the tactics left to the manager. The user holds a formation his manager does not know and his sliders; after `delegate`
  * and at every kick-off the formation is the one an AI club's manager chooses for the same match, WM-255's against the opponent at a
  * league or cup match and WM-228's at a friendly, his eleven carried onto it, and the sliders WM-57's on the eleven that plays,
- * shifted by the manager's style. On UMG023_SEED g156 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes
+ * shifted by the manager's style. On UMG023_SEED g159 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes
  * the club kick off in more than one and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 export function umg023(): void {
@@ -633,8 +632,8 @@ function officialWorld(): { pack: PackIndex; clubs: AlmanacClubs } {
 }
 
 /**
- * UMG-032: over the 640 lineups of the four-league world's matchday-1 league matches (seeds 1 to 4; 1 and 2 before,
- * where a share of 10% has a sampling error of 1.7 points against the 2 allowed; every club under
+ * UMG-032: over the 1,280 lineups of the four-league world's matchday-1 league matches (seeds 1 to 8; 1 to 4 before,
+ * where a share of 11% has a sampling error of 1.2 points against the 2 allowed; every club under
  * the AI rule), the class of the first clone of WM-173's auto-pick lists matches WM-173's shares for penalties (composure),
  * direct free kicks (longShots) and corners (crossing), within 4 points for MF and FW and within 2 for CB and FB (WM-210).
  */
@@ -646,7 +645,7 @@ export function umg032(): void {
     corner: { CB: 0, FB: 0, MF: 0, FW: 0, GK: 0 },
   }
   let lineups = 0
-  for (const seed of ['1', '2', '3', '4']) {
+  for (const seed of ['1', '2', '3', '4', '5', '6', '7', '8']) {
     const session = harnessCareer(pack, seed, clubs)
     const observer = (m: MatchState) => {
       if (!(m.ctx.competition < FIRST_CUP && m.ctx.fixture.matchday === 1)) return
@@ -665,7 +664,7 @@ export function umg032(): void {
       apply(session, 'stop' in step ? answer(session) : step)
     }
   }
-  assert.equal(lineups, 640, 'the matchday-1 league lineups of the four seeds')
+  assert.equal(lineups, 1280, 'the matchday-1 league lineups of the eight seeds')
   const kinds = [
     ['penalty', WM173.share.penalty],
     ['freeKick', WM173.share.freeKickShot],

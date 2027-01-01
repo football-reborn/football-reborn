@@ -802,7 +802,7 @@ export const rows: RowExecutors = {
   },
 
   'CAR-020'() {
-    const s = career('car-020-c')
+    const s = career('car-020-b')
     ok(s, { type: 'auto-complete-draft' })
     s.harness = { answerU: plainSeller(s) }   // the seller's draw pinned to a yes from R (90% of R on the deadline day), else a counter
     for (let d = 1; d < WM91.summer - 1; d++) { declineBids(s); ok(s, { type: 'advance-window-day' }) }

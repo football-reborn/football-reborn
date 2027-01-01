@@ -15,7 +15,7 @@ export type Screen =
   | { name: 'first-name'; next?: true }
   | { name: 'draw' }
   | { name: 'new-career' }
-  | { name: 'loading' }
+  | { name: 'loading'; quick?: true }           // `quick`, the quick start's own line while it creates the career
   | { name: 'draft' }
   | { name: 'home' }
   | { name: 'board' }                           // WM-280, WM-281: the user's board, opened from Home's Board confidence row

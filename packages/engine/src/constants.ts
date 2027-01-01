@@ -264,8 +264,8 @@ export const K_PER_M = 1000
  * the league revenue factor: each division's media pot and ticket price × 0.76 in the 20-club fixture, 0.75 in a Liga Prima,
  * 0.73 in a Liga Secunda, so that with WM-309's commercial income its mean revenue stays at its level without that income. */
 export const WM43 = { factor: 0.8, league: { fixture: 0.76, tier: [0.75, 0.73] } } as const
-/** WM-46: a club's season-1 budget in Cr M = max(minM, ceil(stars² + heritage × perHeritage) + e), stars its WM-104 popularity in stars and e uniform in [−spread, spread] from stream(seed, 'start-budget', club); the same in every division. */
-export const WM46 = { perHeritage: 0.25, spread: 2, minM: 1 } as const
+/** WM-46: a club's season-1 budget in Cr M = max(minM, ceil(stars² / starsDiv + heritage / heritageDiv + plusM) + e), heritageDiv and plusM by its division's tier (0 a Liga Prima, 1 a Liga Secunda), stars its WM-104 popularity in stars and e uniform in [−spread, spread] from stream(seed, 'start-budget', club). */
+export const WM46 = { starsDiv: 3, tier: [{ heritageDiv: 2, plusM: 2 }, { heritageDiv: 3, plusM: 2 }], spread: 2, minM: 1 } as const
 /** WM-130: by division tier (0 every Liga Prima, 1 every Liga Secunda), the media pot a season in Cr M and the ticket price in Cr. */
 export const WM130 = { potM: [578.0, 353.6], price: [16, 11.2] } as const
 /** WM-129: an entering club's budget, Cr M. */

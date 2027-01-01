@@ -28,7 +28,10 @@ function refused(s: Session, cmd: unknown, code: string) {
 function atMatchday(seed: string): Session {
   const s = career(seed)
   ok(s, { type: 'auto-complete-draft' })
-  while (s.world.phase.kind !== 'matchday') { ok(s, { type: 'advance-window-day' }) }
+  while (s.world.phase.kind !== 'matchday') {
+    for (const d of pendingDecisions(s)) if (d.kind === 'negotiation-reply') ok(s, { type: 'walk-away', negotiationId: d.negotiationId })
+    ok(s, { type: 'advance-window-day' })
+  }
   return s
 }
 const user = (s: Session) => s.world.userClubId!

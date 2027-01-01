@@ -461,11 +461,11 @@ WM-43, WM-46 and WM-50 are in force; the other rules of this section are retired
 - **Rationale:** the market value follows a hidden fundamental value (WM-106, WM-107).
 
 ### WM-46: Budgets
-- **Value:** every club starts season 1 with a budget of `max(1, ceil(stars² + heritage × 0.25) + e)` million Cr, `stars` its WM-104 popularity in stars and `e` one of −2, −1, 0, 1, 2 at equal chance from `stream(seed, 'start-budget', club)`; the same in every division and for the user's club, so a redraw of a league keeps each club's budget; an entering club starts with Cr 9.6M (WM-129); income is media rights (WM-100) and tickets (WM-101); costs are wages (WM-87), running costs (WM-102) and release costs (WM-88); transfer fees move between clubs; free agents cost no fee; the budget carries over with no cap and may fall below 0 (WM-90)
+- **Value:** every club starts season 1 with a budget of `max(1, ceil(stars² / 3 + heritage / 2 + 2) + e)` million Cr in a Liga Prima and `max(1, ceil(stars² / 3 + heritage / 3 + 2) + e)` in a Liga Secunda, `stars` its WM-104 popularity in stars and `e` one of −2, −1, 0, 1, 2 at equal chance from `stream(seed, 'start-budget', club)`; the same for the user's club; a redraw of a league changes a club's budget only when it changes its division; an entering club starts with Cr 9.6M (WM-129); income is media rights (WM-100) and tickets (WM-101); costs are wages (WM-87), running costs (WM-102) and release costs (WM-88); transfer fees move between clubs; free agents cost no fee; the budget carries over with no cap and may fall below 0 (WM-90)
 - **Unit:** Cr (k)
 - **Mechanic:** `budgets`
 - **Used by:** `finance.ts`, `types.ts`, `world.ts`
-- **Rationale:** a club's starting budget follows its popularity and heritage, with a seeded spread, so the bigger clubs can buy from the start while every club begins with at least Cr 1.0M, and wages drain money every matchday (DEC-18); WM-119 bounds the revenue gap.
+- **Rationale:** a club's starting budget follows its popularity and, more, its heritage, which counts half in a Liga Prima and a third in a Liga Secunda, with a seeded spread, so the bigger clubs can buy from the start while every club begins with at least Cr 1.0M, and wages drain money every matchday (DEC-18); WM-119 bounds the revenue gap.
 
 ### WM-47: Prize money (retired)
 - **Value:** retired; replaced by WM-100

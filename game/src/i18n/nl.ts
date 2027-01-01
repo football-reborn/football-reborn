@@ -26,6 +26,8 @@ export const nl: Partial<Record<Key, string>> = {
   'intro.frame': 'Football Reborn: de intro',
 
   'start.new-career': 'Nieuwe carrière',
+  'start.quick-start': 'Snel starten',
+  'start.quick-start-about': 'Wij kiezen je club en trainer en brengen je naar je eerste wedstrijd.',
   'start.careers': 'Carrières op dit apparaat',
   'start.about': 'Een voetbalmanager met klonen van voetballegendes als spelers.',
   'start.career-no-coach': 'Geen trainer',
@@ -143,6 +145,7 @@ export const nl: Partial<Record<Key, string>> = {
   'loading.title': 'Laden',
   'loading.pack': 'DNA-bank van de legendes lezen',
   'loading.world': 'Wereld maken',
+  'loading.quick': 'Je eerste wedstrijd voorbereiden',
   'loading.stage.fetch': 'Data ophalen',
   'loading.stage.decompress': 'Data uitpakken',
   'loading.stage.parse': 'Data controleren',

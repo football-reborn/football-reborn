@@ -282,7 +282,7 @@ export const useSession = create<Session>((set, get) => {
 })
 
 /** Resolves once the boot has ended, the pack read or refused. */
-const booted = (): Promise<void> => new Promise((resolve) => {
+export const booted = (): Promise<void> => new Promise((resolve) => {
   if (useSession.getState().boot !== 'booting') { resolve(); return }
   const off = useSession.subscribe((s) => { if (s.boot !== 'booting') { off(); resolve() } })
 })

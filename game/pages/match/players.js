@@ -458,7 +458,7 @@ function clearLane(tau) {
     const D = fig(q.D), s = 1 - q.act.s, ax = q.P0.x, ay = q.P0.y, dx = q.W.x - ax, dy = q.W.y - ay, L = Math.hypot(dx, dy); if (L < .5) continue;
     const nx = -dy / L, ny = dx / L, kOf = (x, y) => clamp(((x - ax) * dx + (y - ay) * dy) / (L * L), 0, 1), dOf = (x, y) => { const k = kOf(x, y); return Math.hypot(x - ax - dx * k, y - ay - dy * k) }, nOf = (x, y) => (x - ax) * nx + (y - ay) * ny;
     for (const f of T.figs) {
-      if (f.s !== s || f === D || f === ringFig || duel.has(f) || f.lying || !onPitch(f, tau) || tau >= f.exitStart) continue; // UI-448: never the clone with the ball, as a keeper about to take the goal kick that leads to the pass
+      if (f.s !== s || f === D || f === ringFig || duel.has(f) || walled.has(f) || f.lying || !onPitch(f, tau) || tau >= f.exitStart) continue; // UI-448: never the clone with the ball, as a keeper about to take the goal kick that leads to the pass; nor one in a free kick's wall, until the kick has reached it
       const df = nOf(f.x, f.y), dt = nOf(f.tx, f.ty), sf = Math.sign(df) || Math.sign(dt) || 1, inside = dOf(f.tx, f.ty) < LANE_CLEAR;
       const across = df * dt < 0 && (() => { const c = df / (df - dt), x = f.x + (f.tx - f.x) * c, y = f.y + (f.ty - f.y) * c, kk = ((x - ax) * dx + (y - ay) * dy) / (L * L); return kk > -.1 && kk < 1.1 })(); // his straight way to the target crosses it
       if (!inside && !across) continue;

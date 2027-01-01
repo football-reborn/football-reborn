@@ -166,8 +166,9 @@ interface Seen { md: number; competition: Competition; club: ClubId; opp: ClubId
 
 export function coa028(): void {
   const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
-  // the row's own seed coa-017; the board keeps the user (boardKeepsUser), so the sacking that moved it to coa-028-3 no longer ends the walk
-  const created = createCareer(pack, { seed: 'coa-017', userClubId: pack.league.clubIds[0], ...testUser(pack) })
+  // a synthetic career on seed coa-017-1 (the starting budgets of WM-46 leave no AI club fielding a lineup other than WM-228's on
+  // coa-017); the board keeps the user (boardKeepsUser), so the sacking that moved it to coa-028-3 no longer ends the walk
+  const created = createCareer(pack, { seed: 'coa-017-1', userClubId: pack.league.clubIds[0], ...testUser(pack) })
   assert.ok(!('error' in created), `createCareer: ${'error' in created ? created.error : ''}`)
   const s = created as Session
   ok(s, { type: 'auto-complete-draft' })

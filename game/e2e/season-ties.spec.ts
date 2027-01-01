@@ -1,5 +1,5 @@
 // specs/game-ui-boards.tsv UI-3445 (G368): the season page of a career that ends level on points says with whom and what decided it.
-// On seed e2e-7 season-saves.ts's summary has the user's club 2nd, level on points with the 1st, and other clubs level elsewhere. Each language
+// On seed e2e-28 season-saves.ts's summary has the user's club 7th, level on points with the 6th, and other clubs level elsewhere. Each language
 // of the game opens it on the phone (360×780) and the MatePad in landscape (1200×673). `FR_SHOTS=<folder>` saves each as
 // `ties-<language>-<phone|landscape>.png`.
 import { expect, test } from '@playwright/test'
@@ -16,7 +16,7 @@ const atSizes = atSizesOf([{ tag: 'phone', size: PHONE.viewport }, { tag: 'lands
 
 test('UI-3445: the season page names the club level on points with the user\'s and what decided it, and states the order for the other ties, in every language', async ({ browser, baseURL }) => {
   test.setTimeout(900_000)
-  const saves = await seasonOneSaves('e2e-7')
+  const saves = await seasonOneSaves('e2e-28')
   const open = async (lang: string): Promise<void> => {
     const context = await newChosenContext(browser, { ...PHONE, baseURL, locale: lang })
     try {

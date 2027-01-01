@@ -10,8 +10,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { en } from '../src/i18n/en.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import { closeMoments, goKey, homeSettled, openOwnSquad, resumeSave, simulate } from './flow.ts'
-import { seasonSaves, type Saved } from './season-saves.ts'
+import { seasonOneSaves, seasonSaves, type Saved } from './season-saves.ts'
 import { newChosenContext } from './context.ts'
+
+/** A career whose eleven at season 1's end holds clones who leave as it closes (UI-3465). */
+const LEFT_SEED = 'e2e-4'
 
 const SIZES = [['phone', PHONE.viewport], ['landscape', MATEPAD_LANDSCAPE.viewport]] as const
 
@@ -160,7 +163,7 @@ test('UI-3463: after the season\'s end the Auto-pick key works again', async ({ 
 
 test('UI-3465: a clone who left at the season\'s end is named above the lineup until the new season fills his place', async ({ browser, baseURL }) => {
   test.setTimeout(900_000)
-  const save = (await seasonSaves()).last
+  const save = (await seasonOneSaves(LEFT_SEED)).last
   const context = await newChosenContext(browser, { ...PHONE, baseURL })
   const page = await context.newPage()
   try {

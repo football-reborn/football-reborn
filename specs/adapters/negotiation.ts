@@ -723,7 +723,7 @@ export const rows: RowExecutors = {
   'NEG-012'() {
     // the user holds WM92.maxOpenUser (12) open purchases,
     // signings and loans, an AI club WM92.maxOpen (3)
-    const s = fixture('neg-012'), w = s.world
+    const s = fixture('neg-012-b'), w = s.world
     assert.deepEqual([WM92.maxOpenUser, WM92.maxOpen], [12, 3])
     const [f] = freedCalm(s, 1)
     const buys = dearCalm(s).slice(0, WM92.maxOpenUser), next = buys.pop()!, fa = [...freeAgents(w)].sort(byId).find((c) => c.id !== f.id)!
@@ -742,7 +742,7 @@ export const rows: RowExecutors = {
     ok(s, { type: 'walk-away', negotiationId: 1 })
     openBuy(s, w.clones[next.id], w.clones[next.id].marketValueK)
     // an AI club with every role below its WM-41 minimum opens one negotiation a turn, up to 3, then none
-    const a = fixture('neg-012'), k = a.world.leagues[0].clubIds.find((x) => x !== user(a))!
+    const a = fixture('neg-012-b'), k = a.world.leagues[0].clubIds.find((x) => x !== user(a))!
     const byRole = (r: string) => Object.values(a.world.clones).filter((c) => c.clubId === k && eligible(a, c) && c.role === r).sort(byId)
     for (const [r, keep] of [['P', 1], ['D', 5], ['M', 5], ['F', 3]] as const) free(a, byRole(r).slice(keep))
     const openBy = () => negs(a).filter((n) => n.status === 'open' && n.buyerId === k && n.kind !== 'renewal').length

@@ -133,10 +133,11 @@ const clonesAt = (w: World, k: ClubId) => Object.values(w.clones).filter((c) => 
 const clubsOf = (w: World): ClubId[] => (Object.keys(w.clubs).map(Number) as ClubId[]).sort((a, b) => a - b)
 const divisionOfClub = (w: World, k: ClubId) => w.divisions.findIndex((v) => v.clubIds.includes(k))
 const startPopularity = (h: number) => Math.min(WM104.startMax, Math.max(WM104.min, Math.round(WM104.base + WM104.perSqrt * Math.sqrt(h))))
-/** WM-46: the starting budget in k, recomputed from the rule: max(1, ceil(stars² + heritage × 0.25) + e) million, stars from the popularity and e one of −2…2 from stream(seed, 'start-budget', club). */
-const startBudget = (seed: string, k: ClubId, h: number) => {
+/** WM-46: the starting budget in k, recomputed from the rule: max(1, ceil(stars² / 3 + heritage / 2 + 2) + e) million in a Liga Prima, heritage / 3 in a Liga Secunda, stars from the popularity and e one of −2…2 from stream(seed, 'start-budget', club). */
+const startBudget = (seed: string, k: ClubId, h: number, tier: number) => {
   const stars = Math.min(7, Math.max(0.5, Math.ceil(startPopularity(h) / 19 + 0.3) / 2))
-  return 1000 * Math.max(1, Math.ceil(stars * stars + h * 0.25) + stream(seed, 'start-budget', k).int(-2, 2))
+  const share = tier === 0 ? 2 : 3   // one fraction over 3 × share, so that the ceil is exact
+  return 1000 * Math.max(1, Math.ceil((stars * stars * share + h * 3) / (3 * share)) + 2 + stream(seed, 'start-budget', k).int(-2, 2))
 }
 const capacity = (h: number) => Math.round((WM105.perSqrt * Math.sqrt(h)) / WM105.round) * WM105.round
 /** WM-101: a home match's attendance, unrounded, at `form` against a visitor of `visitorPopularity`. */
@@ -245,7 +246,7 @@ function checkCreation(w: World, pack: PackIndex): void {
     assert.equal(club.heritage, h, `club ${k} heritage`)
     assert.equal(club.popularity, startPopularity(h), `club ${k} popularity`)
     assert.equal(club.capacity, capacity(h), `club ${k} capacity`)
-    const start = startBudget(w.seed, k, h)
+    const start = startBudget(w.seed, k, h, engine.divisionTier(w, divisionOfClub(w, k)))
     assert.equal(club.finance.budgetK, start, `club ${k} budget`)
     const l = club.finance.season
     assert.equal(l.startK, start, `club ${k} ledger startK`)

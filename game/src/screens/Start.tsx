@@ -1,6 +1,6 @@
 // Start (runtime-design §12.1, §12.2, the start mockup): the game's wordmark, New career, and the careers saved on this device, the
 // last saved first. With no career one line says what the game is. New career opens page 140, where the DNA bank is chosen, then
-// page 150.
+// page 150. Quick start, under New career, creates a career with the default choices and opens the first friendly's pre-match.
 //
 // A row names the coach, the club, the season and matchday, the game's date and the DNA bank with its version. Continue resumes the
 // career, Delete asks first, Export writes its save as a .frsave file; a save that cannot be opened says why. A career whose
@@ -17,10 +17,12 @@ import { useEffect, useRef, useState } from 'react'
 
 import wordmark from '../assets/marks/game-wordmark.svg'
 import { ASKS_CONSENT, COOKIES_URL, GAME_BUILD, GAME_VERSION, LICENCES_URL, PRIVACY_URL } from '../app/publisher.ts'
+import { quickStart, useQuickStart } from '../app/quick-start.ts'
 import { checkUpdate, putOffUpdate, updateUrl, type NewerVersion } from '../app/update.ts'
 import { APP } from '../worker/release.ts'
 import { useNav } from '../app/screens.ts'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
+import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { LanguageKey } from '../components/LanguageKey.tsx'
 import { OutLink } from '../components/OutLink.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
@@ -31,6 +33,7 @@ import type { Key } from '../i18n/en.ts'
 import { LOCAL_COPY } from '../i18n/local-almanac.ts'
 import { cupDate, formatDate, matchdayDate, summerDayDate, t, winterDayDate } from '../i18n/t.ts'
 import { withShown } from '../i18n/row-label.ts'
+import { useCareer } from '../stores/career.ts'
 import { useCareers } from '../stores/careers.ts'
 import { useNotice } from '../stores/notice.ts'
 import { useSession } from '../stores/session.ts'
@@ -202,6 +205,8 @@ export function Start() {
   const staged = useCareers((s) => s.staged)
   const importing = useCareers((s) => s.importing)
   const importError = useCareers((s) => s.importError)
+  const quickFailed = useQuickStart((s) => s.failed)
+  const careerError = useCareer((s) => s.error)
   useEffect(() => { void useCareers.getState().load() }, [])
   useEffect(() => {
     if (!APP) return
@@ -216,7 +221,7 @@ export function Start() {
       {update && <UpdateNotice version={update.version} onLater={() => { putOffUpdate(); setUpdate(null) }} />}
       <div className="flex flex-1 flex-col justify-center gap-8">
         <h1 className="m-0"><img src={wordmark} alt={t('app.title')} className="block h-auto w-full max-w-[360px]" /></h1>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {/* the line held, unseen, while the list is read, so New career does not move under a tap when a device with no career
               gets its answer (the column is centred, and the line's arrival lifted the button by more than half its height) */}
           {(!list || list.length === 0) && (
@@ -226,6 +231,14 @@ export function Start() {
             type="button" className="btn btn-primary" data-testid="btn-new-career"
             onClick={() => { useCareers.getState().clearImported(); push({ name: 'almanacs' }) }}
           >{t('start.new-career')}</button>
+          <div className="flex flex-col gap-1">
+            <button
+              type="button" className="btn" data-testid="btn-quick-start" aria-describedby="quick-start-about"
+              onClick={() => { void quickStart() }}
+            >{t('start.quick-start')}</button>
+            <p id="quick-start-about" className="t-note m-0 text-muted" data-testid="quick-start-about">{t('start.quick-start-about')}</p>
+          </div>
+          {quickFailed && <ErrorPanel error={careerError} />}
           <div className="flex flex-col gap-1">
             <button
               type="button" className="btn" data-testid="btn-import-career" disabled={importing === 'reading'}

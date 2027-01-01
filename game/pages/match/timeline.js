@@ -966,9 +966,15 @@ function buildMatch(m) {
             const th = deadK === 'throw-in', R = expect(a.sh, t0 + .3, P0, a.s, kickoff), vK = V_RUSH * .85, spT = (d) => (kickoff ? passT(d) : fly(d, clamp(d / 24, .35, .6) * PACE)); // from a kick-off the ball is played into his run, as far as the pass a move makes
             // straight from a kick-off the shooter may not leave his half before the kick: the ball goes where he can meet it, and he runs on with it (as koOn)
             const koMeet = (p) => { const D0 = hyp(R, p); let x = 0; for (let i = 1; i <= 24; i++) { const xi = D0 * i / 24, Q = toward(R, p, xi), dq = hyp(P0, Q); if (xi / vK + .15 <= spT(dq)) x = xi } const Qf = toward(R, p, x), Qc = carryCap(p, p, R); return clampField(hyp(R, Qf) >= hyp(R, Qc) ? Qf : Qc) }; // further than a carry from where he strikes it: played longer, into his run
-            const sP = (p) => (kickoff && !ownOg ? koMeet(p) : th ? clampField(towardM(from, p, THROW_M)) : weak ? outW(p) : p); // a throw-in carries at most THROW_M m
+            const sP = (p) => (kickoff && !ownOg ? koMeet(p) : th && !relay ? clampField(towardM(from, p, THROW_M)) : weak ? outW(p) : p); // a throw-in carries at most THROW_M m
             // an own goal: the ball is played to where its author meets it, OG_PASS m or more from the clone who plays it in, so the author alone is at it
-            const P = ownOg ? strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && hypM(from, p) >= OG_PASS && (!th || hypM(from, p) <= THROW_M)) || strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && (!th || hypM(from, p) <= THROW_M))
+            const ogAt = (far) => strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && hypM(from, p) >= OG_PASS && (far || hypM(from, p) <= THROW_M)) || strikeAt(a.s, sk, ku, R, (p) => areaOk(p) && (far || hypM(from, p) <= THROW_M));
+            let ogP = ownOg ? ogAt(!th) : null;
+            if (ownOg && th && !ogP) { // the throw does not reach the area: it goes to the team-mate nearest the point THROW_R m on the way, who plays the ball in
+              const Q = clampField(towardM(from, { x: CX, y: gyS }, THROW_R)), M = mateNear(a.s, [a.a, a.sh], Q, t0 + .5, P0);
+              if (M) { addSeg({ type: 'travel', from, to: Q, via: null, h0: THROW_H, recv: M, carry: null, loft: 1.2, dur: spT(hyp(from, Q)) }); relay = { Q, M }; from = Q; ogP = ogAt(true) }
+            }
+            const P = ownOg ? ogP
               : sk && strikeAt(a.s, sk, ku, weak ? inW(R) : R, (p) => areaOk(p) && !tooFar(sP(p), p));
             if (P) { Pk = P; Ps = sP(P); cutK = weak && !kickoff }
             else {
@@ -977,9 +983,9 @@ function buildMatch(m) {
               if (th && hypM(from, Ps) > THROW_M) Ps = clampField(towardM(from, Ps, THROW_M));
               Pk = weak ? intoZone(a.s, a.z, inW(Ps)) : Ps; cutK = weak;
             }
-            const dp = hyp(P0, Ps); t1 = Math.max(spT(dp), kickoff ? hyp(R, Ps) / vK + .3 : ownOg ? hyp(R, Ps) / V_RUSH : 0); loft = dp > 20 ? Math.min(4, dp * .09) : 0;
+            const dp = hyp(from, Ps); t1 = Math.max(spT(dp), kickoff ? hyp(R, Ps) / vK + .3 : ownOg ? hyp(R, Ps) / V_RUSH : 0); loft = dp > 20 ? Math.min(4, dp * .09) : 0;
           }
-          addSeg({ type: 'pass', from, to: Ps, loft, endH, h0: deadK === 'throw-in' ? THROW_H : 0, dur: t1, recv: a.sh, head, setp: deliv && setp ? { ...setp, gatherOnly: true } : null });
+          addSeg({ type: 'pass', from, to: Ps, loft, endH, h0: deadK === 'throw-in' && !relay ? THROW_H : 0, dur: t1, recv: a.sh, head, ...(relay ? { ca: relay.M, relay: true, pre: null } : {}), setp: deliv && setp ? { ...setp, gatherOnly: true } : null });
           if (crossBall) Pk = Ps;
         } else if (sk && !(selfK && deadK)) { // he shoots himself: he runs with the ball to where he strikes it, no further than a carry goes from where he got it
           const P = strikeAt(a.s, sk, ku, weak ? inW(P0) : P0, (p) => areaOk(p) && !tooFar(sp0, p));

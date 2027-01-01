@@ -8,7 +8,7 @@ import { toStars } from '@football-reborn/contract'
 import { clonesLentBy, clonesOfClub, clubIdsOf } from './club-index.ts'
 import { CR_PER_K, K_PER_M, WM34, WM43, WM46, WM100, WM101, WM102, WM104, WM105, WM108, WM130, WM240, WM309 } from './constants.ts'
 import type { EngineEvent } from './events.ts'
-import { divisionOf, leagueDivisions, schedule } from './fixtures.ts'
+import { divisionOf, divisionTier, leagueDivisions, schedule } from './fixtures.ts'
 import type { ClubId, FixtureIndex, Season } from './ids.ts'
 import { clamp, sqrt } from './math.ts'
 import { NEUTRAL_TACTICS } from './lineup.ts'
@@ -39,13 +39,16 @@ export function divisionEconomy(world: World, division: DivisionId): DivisionEco
 export const startPopularity = (heritage: number): number =>
   clamp(Math.round(WM104.base + WM104.perSqrt * sqrt(heritage)), WM104.min, WM104.startMax)
 /**
- * WM-46: a club's season-1 budget in k: K_PER_M × max(minM, ceil(stars² + heritage × perHeritage) + e), stars its WM-104
- * popularity in stars and e one draw of stream(seed, 'start-budget', clubId).int(−spread, spread).
+ * WM-46: a club's season-1 budget in k: K_PER_M × max(minM, ceil(stars² / starsDiv + heritage / heritageDiv + plusM) + e), the
+ * last two by `tier` (divisionTier), stars its WM-104 popularity in stars and e one draw of
+ * stream(seed, 'start-budget', clubId).int(−spread, spread). The sum is one division, so the ceil is exact.
  */
-export function startBudgetK(seed: string, clubId: ClubId, heritage: number): number {
+export function startBudgetK(seed: string, clubId: ClubId, heritage: number, tier: number): number {
   const stars = toStars(startPopularity(heritage))
   const e = stream(seed, 'start-budget', clubId).int(-WM46.spread, WM46.spread)
-  return K_PER_M * Math.max(WM46.minM, Math.ceil(stars * stars + heritage * WM46.perHeritage) + e)
+  const { heritageDiv, plusM } = WM46.tier[tier]
+  const parts = (stars * stars * heritageDiv + heritage * WM46.starsDiv) / (WM46.starsDiv * heritageDiv)
+  return K_PER_M * Math.max(WM46.minM, Math.ceil(parts) + plusM + e)
 }
 /** WM-105: 5,500 × √heritage seats, rounded to the nearest 100. */
 export const capacityOf = (heritage: number): number => Math.round((WM105.perSqrt * sqrt(heritage)) / WM105.round) * WM105.round
@@ -132,12 +135,12 @@ export function seasonOneRevenueK(world: World, clubId: ClubId): number {
 
 /**
  * Each of `clubIds` (every club by default) starts with `startK`, by default its WM-46 starting budget (startBudgetK) from the
- * world seed and its heritage, its season ledger opening there, and expects WM-108's season-1 revenue in its division.
+ * world seed, its heritage and its division's tier, its season ledger opening there, and expects WM-108's season-1 revenue in its division.
  */
 export function openFinances(world: World, clubIds: readonly ClubId[] = clubIdsOf(world), startK?: number): void {
   for (const k of clubIds) {
     const f = world.clubs[k].finance
-    f.budgetK = startK ?? startBudgetK(world.seed, k, world.clubs[k].heritage)
+    f.budgetK = startK ?? startBudgetK(world.seed, k, world.clubs[k].heritage, divisionTier(world, divisionOf(world, k)))
     f.season = newLedger(f.budgetK)
     f.expectedRevenueK = seasonOneRevenueK(world, k)
   }

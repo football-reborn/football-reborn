@@ -1,5 +1,5 @@
-// Loading (runtime-design §12.1): the pack's progress by stage while it loads, then "Creating the world" while new-career runs.
-// Announced through the polite live region.
+// Loading (runtime-design §12.1): the pack's progress by stage while it loads, then "Creating the world" while new-career runs,
+// or the quick start's line while it prepares the first match. Announced through the polite live region.
 import { Spinner } from '../components/Spinner.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import type { Key } from '../i18n/en.ts'
@@ -8,10 +8,10 @@ import { useSession } from '../stores/session.ts'
 
 const STAGES = ['fetch', 'decompress', 'parse', 'index'] as const
 
-export function Loading({ task }: { task: 'pack' | 'world' }) {
+export function Loading({ task, quick = false }: { task: 'pack' | 'world'; quick?: boolean }) {
   const stage = useSession((s) => s.stage)
   const ready = useSession((s) => s.boot === 'ready')
-  const label = task === 'world' ? t('loading.world') : t('loading.pack')
+  const label = quick ? t('loading.quick') : task === 'world' ? t('loading.world') : t('loading.pack')
   const done = task === 'world' || ready ? STAGES.length : stage ? STAGES.indexOf(stage) : 0
   return (
     <ScreenFrame name="loading" title={t('loading.title')} names={false}>

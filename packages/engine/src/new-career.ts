@@ -65,11 +65,11 @@ export function managerNameView(pack: PackIndex, seed: string, coachId: number, 
  */
 export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly number[] = [], size: WorldSize = FULL_WORLD): WorldDrawView {
   const shape = careerWorld(pack, seed, redraws, size)
-  const row = (clubId: ClubId): DrawClubView => {
+  const row = (clubId: ClubId, tier: number): DrawClubView => {
     const fc = pack.clubById.get(clubId)!
     return {
       clubId, name: fc.name, shortName: fc.shortName, realName: realNameOf(pack, clubId), heritage: fc.heritage,
-      popularity: toStars(startPopularity(fc.heritage)), seats: capacityOf(fc.heritage), budgetK: startBudgetK(seed, clubId, fc.heritage),
+      popularity: toStars(startPopularity(fc.heritage)), seats: capacityOf(fc.heritage), budgetK: startBudgetK(seed, clubId, fc.heritage, tier),
       primaryColour: fc.primaryColour, secondaryColour: fc.secondaryColour, crestPartition: fc.crestPartition, crestCharge: fc.crestCharge,
       kitShirt: fc.kit?.shirt ?? null, kitSecond: fc.kit?.second ?? null,
     }
@@ -78,7 +78,7 @@ export function worldDrawView(pack: PackIndex, seed: string, redraws: readonly n
   const tiers = size.secunda ? [0, 1] : [0]
   const leagues = shape.leagues.map((_, league) => ({
     league, area: size.areas[league], name: pack.pack.areas?.[size.areas[league]] ?? null,
-    divisions: tiers.map((tier) => ({ division: league * tiers.length + tier, clubs: byHeritage(shape.divisions[league * tiers.length + tier].clubIds).map(row) })),
+    divisions: tiers.map((tier) => ({ division: league * tiers.length + tier, clubs: byHeritage(shape.divisions[league * tiers.length + tier].clubIds).map((k) => row(k, tier)) })),
   }))
   return { kind: 'world-draw', seed, redraws: leagues.map((l) => redraws[l.league] ?? 0), suggested: byHeritage(shape.leagues[0].clubIds)[0], leagues }
 }

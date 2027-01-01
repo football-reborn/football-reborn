@@ -211,6 +211,14 @@ test.describe.serial('the managers and the referees', () => {
     await expect(keys).toHaveCount(2, { timeout: 30_000 })
     const ref = onPage(page).getByTestId('match-referee')
     await expect(ref).toHaveAttribute('data-code', md1.code)
+    // the match paused first: a goal, a card or a change adds a line above the names and moves them under the tap. A card closed
+    // leaves the match as it was, so it stays paused for the second name
+    const play = onPage(page).locator('#play')
+    await expect(async () => {
+      if ((await play.innerText()) !== '▶') await tapOnPage(page, play)
+      await expect(page.getByTestId('stop-sheet')).toBeHidden({ timeout: 1_000 })
+      await expect(play).toHaveText('▶', { timeout: 1_000 })
+    }).toPass({ timeout: 60_000 })
     await tapOnPage(page, ref)
     await expectCard(page, referee(page))
     await expect(referee(page).getByTestId('referee-card-name')).toHaveText(md1.name)
@@ -223,6 +231,7 @@ test.describe.serial('the managers and the referees', () => {
     await shots(page, 'manager-card-match')
     await closeCard(page)
     await expect(page.getByTestId('screen-match-chronicle')).toBeVisible()
+    await tapOnPage(page, play)
   })
 
   test('UI-714: the matchday result names both managers and the referee; the referee\'s card lists the match with its score, cards and penalties', async () => {

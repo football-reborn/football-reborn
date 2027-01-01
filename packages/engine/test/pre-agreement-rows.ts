@@ -62,9 +62,11 @@ function atMatchday(seed: string, n: number): Session {
   return copy(worlds.get(key)!)
 }
 // the rows' own seed g17e; the board keeps the user (boardKeepsUser), so the sacking that moved it to g17e-50 no longer
-// ends the walk. MKT-020 stays on g17e-1.
+// ends the walk. MKT-018 uses g17e-1 (its seller has no other sale on summer-window day 1 with the starting budgets of
+// WM-46); MKT-020 uses g17e-5 (g17e-1's open matchdays draw no bid, g17e-5's matchday 6 draws one).
 const SEED = 'g17e'
-const SEED_020 = 'g17e-1'
+const SEED_018 = 'g17e-1'
+const SEED_020 = 'g17e-5'
 const MD = 17
 
 /** AI clubs' settled clones (no refusal, WM-97) in no talks, not moved this season, whose sale keeps their club legal; by market value highest first. */
@@ -324,7 +326,7 @@ export function mkt017(): void {
  * with season 1 skipped the expiry and completes on the agreed terms, the fee paid then; none is left.
  */
 export function mkt018(): void {
-  const s = atMatchday(SEED, MD), w = s.world
+  const s = atMatchday(SEED_018, MD), w = s.world
   delete w.pendingTransfers   // the AI clubs' own pre-agreements of matchdays 1-16 stay out of the count
   const ks = aiClubs(w)
   const young = targets(w).filter((x) => ageOf(x, w.season) < 27 && x.role !== 'P')
@@ -418,7 +420,8 @@ export function mkt020(): void {
   // AI club bids for no clone who would refuse it (WM-97), which changes the summer window's deals again; g17e-1's open matchdays
   // draw none, g17e-10's matchday 7 draws one (on main's code 4 bids over the open matchdays 5–12 of 12 seeds, now 3). The
   // sellers' and the clones' draws change the deals again; g17e-10's open matchdays draw none, g17e-1's draw one (seeds g17e-1 to
-  // g17e-16: 4 bids over 3 seeds)
+  // g17e-16: 4 bids over 3 seeds). The starting budgets of WM-46 change the summer's deals once more; g17e-1's open matchdays
+  // draw none, g17e-5's matchday 6 draws one.
   const md = 5, base = atMatchday(SEED_020, md), bw = base.world, user = bw.userClubId!
   rich(bw, aiClubs(bw))
   for (const c of squad(bw, user)) c.listed = true

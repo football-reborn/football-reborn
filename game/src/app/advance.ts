@@ -93,6 +93,11 @@ function overHome(screen: 'pre-match' | 'match-chronicle'): void {
   nav.push({ name: screen })
 }
 
+/** The pre-match over Home, so that Back from it returns to Home. */
+export function openPreMatch(): void {
+  overHome('pre-match')
+}
+
 /** the pre-match's Watch: the chronicle with the user's match playing, under the matchday's guards. */
 export function watchMatch(): void {
   const career = useCareer.getState().career

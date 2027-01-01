@@ -757,9 +757,10 @@ export function car062(): void {
   const seen = { refused: false, noDeal: false, outbidOrTakenOver: false }
   let kept: Session | null = null
   let totalBidLines = 0, totalCollected = 0
-  // the row's own ten seeds, the board keeping the user (boardKeepsUser) through the season and its review; before, each
-  // change of the match results moved the row to the first ten seeds whose boards happened to keep him.
-  const seeds = Array.from({ length: 10 }, (_, i) => `car-062-${i}`)
+  // the row's own ten seeds, car-062-0 to car-062-8 and car-062-12 (car-062-12 replaces car-062-9, whose sale talk no
+  // longer ends outbid with the starting budgets of WM-46), the board keeping the user (boardKeepsUser) through the season
+  // and its review; before, each change of the match results moved the row to the first ten seeds whose boards happened to keep him.
+  const seeds = [...Array.from({ length: 9 }, (_, i) => `car-062-${i}`), 'car-062-12']
   for (const seed of seeds) {
     const s = afterDraft(seed, 0), user = s.world.userClubId!
     s.boardKeepsUser = true

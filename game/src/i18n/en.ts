@@ -27,6 +27,8 @@ export const en = {
 
   // Start
   'start.new-career': 'New career',
+  'start.quick-start': 'Quick start',
+  'start.quick-start-about': 'We pick your club and manager and take you to your first match.',
   'start.careers': 'Careers on this device',
   // what the game is, on Start with no career
   'start.about': 'A football manager whose players are clones of football’s legends.',
@@ -152,6 +154,7 @@ export const en = {
   'loading.title': 'Loading',
   'loading.pack': 'Reading the legends’ DNA bank',
   'loading.world': 'Creating the world',
+  'loading.quick': 'Preparing your first match',
   'loading.stage.fetch': 'Fetching the pack',
   'loading.stage.decompress': 'Unpacking the pack',
   'loading.stage.parse': 'Checking the pack',

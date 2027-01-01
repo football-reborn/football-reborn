@@ -85,7 +85,10 @@ async function noBuyerLine(p: Page, day: string): Promise<void> {
   await p.getByTestId('btn-negotiations-open').tap()
   const open = await openSales.evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-negotiation'))))
   for (const id of open) {
-    await p.getByTestId(`btn-negotiate-${id}`).tap()
+    // brought to the centre first: a key half under the tab bar takes the tap on the bar's edge, which goes to the bar
+    const key = p.getByTestId(`btn-negotiate-${id}`)
+    await key.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+    await key.tap()
     const sheet = p.locator('[data-testid="negotiation-dialog"], [data-testid="terms-sheet"]')
     await expect(sheet).toHaveCount(1)
     const text = await sheet.innerText()

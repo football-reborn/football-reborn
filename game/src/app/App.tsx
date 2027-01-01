@@ -368,7 +368,7 @@ export function App() {
       {screen.name === 'first-name' && <FirstName next={screen.next === true} />}
       {screen.name === 'draw' && <Draw />}
       {screen.name === 'new-career' && <NewCareer onStart={() => void startCareer()} />}
-      {screen.name === 'loading' && <Loading task="world" />}
+      {screen.name === 'loading' && <Loading task="world" quick={screen.quick} />}
       {screen.name === 'draft' && <Draft />}
       {screen.name === 'home' && <Home />}
       {screen.name === 'board' && <Board />}

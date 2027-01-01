@@ -554,3 +554,8 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Decision:** a club's starting budget follows its popularity and its heritage, with a seeded draw of up to 2 million either way and at least 1 million (WM-46), in both divisions and for the user's club too. AI clubs buy upgrades of their starters from the first summer (WM-109).
 **Why:** with equal budgets, and upgrades from season 2 alone, none of the 50 most valued clones changed club in season 1.
 **Consequence:** squads change more after matchday 1, so the final table follows the strength of matchday 1 less: WM-64's lower limit is 0.50.
+
+## DEC-155: Starting budgets by division
+**Decision:** a club's starting budget is a third of its popularity stars squared, plus half its heritage in a Liga Prima and a third of it in a Liga Secunda, plus 2 million, with DEC-154's seeded draw and minimum (WM-46).
+**Why:** heritage counts for more than popularity, and for more in the first division than in the second.
+**Consequence:** the first divisions start with about as much as before and the second divisions with about a quarter less. A redraw that moves a club to the other division changes its budget.
