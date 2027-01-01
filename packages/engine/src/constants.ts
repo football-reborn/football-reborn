@@ -227,6 +227,8 @@ export const WM71 = { rates: [{ to: 19, rate: 0.30 }, { to: 22, rate: 0.24 }, { 
 export const WM72 = { fromAge: 30, perUnit: 0.25, max: 2 } as const
 /** WM-73: conversion = clamp(1 + sign(u) × perZ × z(G), min, max), z(G) as in WM-6. */
 export const WM73 = { perZ: 0.3, min: 0.5, max: 1.5 } as const
+/** WM-314: at a club with a manager, a clone aged 21 or less (WM-75) multiplies the matchday's growth by 1 + sign(u) × perZ × z_D, z_D the manager's developing (WM-226). */
+export const WM314 = { perZ: 0.15 } as const
 /** WM-75: AI lineup policy: rest below `rest`, bonus for clones up to youthMaxAge. */
 export const WM75 = { rest: 70, youthMaxAge: 21, bonus: 6 } as const
 /** WM-313: the user's lineup policies' numbers (slot-value points, condition points): turnover rests below `rest` and adds `fresh` × the share of league matchdays not started; youth adds `bonus` on top of the manager's youth bonus (WM-230) up to WM75.youthMaxAge. */

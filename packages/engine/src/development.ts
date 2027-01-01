@@ -2,7 +2,8 @@
 // randomness: experience comes from the match facts, and the growth Intangibles act only inside the engine.
 import { ageOf, seasonPoint, spareDecline } from './ageing.ts'
 import { growthZ } from './clone.ts'
-import { WM39, WM69, WM70, WM71, WM72, WM73, WM190 } from './constants.ts'
+import { managersOf } from './coach.ts'
+import { WM39, WM69, WM70, WM71, WM72, WM73, WM75, WM190, WM314 } from './constants.ts'
 import { buildDerived } from './derived.ts'
 import type { EngineEvent } from './events.ts'
 import type { CloneId } from './ids.ts'
@@ -30,13 +31,16 @@ const growthRate = (age: number) => WM71.rates.find((b) => age <= b.to)?.rate ??
 export function applyDevelopment(session: Session, xp: ReadonlyMap<CloneId, number>): EngineEvent[] {
   const { world } = session
   const was = session.derived.point, now = seasonPoint(world)
+  const managerAt = managersOf(world, session.pack)
   for (const c of Object.values(world.clones)) {
     const age = ageOf(c, world.season)
     if (age < WM39.eligibleAge && !xp.has(c.id)) continue
     const dev = c.development
     const u = ((xp.get(c.id) ?? 0) - baselineShare(age)) / WM70.matchdays
     const conversion = clamp(1 + Math.sign(u) * WM73.perZ * growthZ(c.potential), WM73.min, WM73.max)
-    dev.growthYears = clamp(dev.growthYears + growthRate(age) * conversion * u, -WM71.min, WM71.max)
+    // WM-314: the manager of the club he belongs to, whoever picks the lineup; an average one changes nothing
+    const develop = age <= WM75.youthMaxAge && c.clubId !== null ? managerAt(c.clubId)?.develop ?? 0 : 0
+    dev.growthYears = clamp(dev.growthYears + growthRate(age) * conversion * (1 + Math.sign(u) * WM314.perZ * develop) * u, -WM71.min, WM71.max)
     if (age >= WM72.fromAge && u > 0) dev.declineDelay = Math.min(WM72.max, dev.declineDelay + WM72.perUnit * conversion * u)
     if (age >= WM190.fromAge) {
       dev.e30 += xp.get(c.id) ?? 0

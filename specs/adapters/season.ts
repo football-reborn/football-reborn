@@ -5,17 +5,18 @@ import { clubsChanged } from '../../packages/engine/src/club-index.ts'   // a fi
 import assert from 'node:assert/strict'
 
 import {
-  ATTR_INDEX, CATEGORY_SLICE, FIRST_CUP, VISIBLE_CATEGORIES, WM2, WM5, WM6, WM8, WM30, WM34, WM35, WM39, WM41, WM53, WM69, WM70, WM71, WM72, WM73, WM78, WM79, WM80, WM159, WM190, WM191,
+  ATTR_INDEX, CATEGORY_SLICE, FIRST_CUP, VISIBLE_CATEGORIES, WM2, WM5, WM6, WM8, WM30, WM34, WM35, WM39, WM41, WM53, WM69, WM70, WM71, WM72, WM73, WM75, WM78, WM79, WM80, WM159, WM190, WM191,
   applyMatchLoad, recoverMatchday, recoveryRate,
   advanceMatch, matchTactics, autoLineup, available, buildDerived, chainMeans, demand, draftScore, emergencySign, freeAgents, halfRating, nextForm,
   openMatch, pickBench, playMatch, settleMatch, buildPackIndex, categoryStars, clubStrength, createWorld,   formationLineup, injure, injuryDuration, injuryProbability, matchdayLineups, nextMatchday, openSession,
   familiarityOf, managersOf, withCoach, openingLineups, playMatchday, schedule, scorers, seasonPoint, seasonPositions, standings, startSeason, stream, teamPhases, tieOf,
-  validateLineup, worldHash, WM33, applyCommand, newSeasonState, nextStep, pendingDecisions,
+  validateLineup, worldHash, WM33, WM314, applyCommand, newSeasonState, nextStep, pendingDecisions,
   type Clone, type CloneId, type ClubId, type Derived, type EngineEvent, type Fixture, type Lineup, type MatchResult,
   type MatchContext, type Role, type Session, type World,
 } from '../../packages/engine/src/index.ts'
 import { syntheticRuntimePack } from '../../packages/engine/test/synthetic-pack.ts'
 import { declineBids } from './market.ts'
+import { sea033 } from '../../packages/engine/test/coach-growth-rows.ts'
 import { sea026 } from '../../packages/engine/test/academy-rows.ts'
 import { sea031, sea032 } from '../../packages/engine/test/honours-rows.ts'
 import { refChoice } from '../../packages/engine/test/opponent-rows.ts'
@@ -184,6 +185,7 @@ const recovery = (w: World, c: Clone) => WM79.recovery
 
 export const rows: RowExecutors = {
   'SEA-031': sea031, 'SEA-032': sea032,   // (packages/engine/test/honours-rows.ts)
+  'SEA-033': sea033,   // (packages/engine/test/coach-growth-rows.ts)
   'SEA-026': sea026,   // (packages/engine/test/academy-rows.ts)
   'SEA-001'() {
     const fx = schedule(CLUBS)
@@ -502,6 +504,8 @@ export const rows: RowExecutors = {
     assert.ok(xp.size > CLUBS.length * 11, 'substitutes gain experience')
     const share = (age: number) => age >= WM70.adultFrom ? WM70.adultShare : WM70.shares.find((b) => age <= b.to)!.share
     const rate = (age: number) => WM71.rates.find((b) => age <= b.to)?.rate ?? 0
+    const managerAt = managersOf(w, s.pack)
+    const develop = (c: Clone, age: number) => age <= WM75.youthMaxAge && c.clubId !== null ? managerAt(c.clubId)?.develop ?? 0 : 0
     let moved = 0, gained = 0, spared = 0
     for (const c of Object.values(w.clones)) {
       const b = before.get(c.id)!, age = ageIn(w, c)
@@ -510,7 +514,7 @@ export const rows: RowExecutors = {
       if (age >= WM39.eligibleAge || xp.has(c.id)) {   // an academy clone who played develops as any other
         const u = ((xp.get(c.id) ?? 0) - share(age)) / WM70.matchdays
         const conv = clamp(1 + Math.sign(u) * WM73.perZ * zG(c), WM73.min, WM73.max)
-        growth = clamp(growth + rate(age) * conv * u, -WM71.min, WM71.max)
+        growth = clamp(growth + rate(age) * conv * (1 + Math.sign(u) * WM314.perZ * develop(c, age)) * u, -WM71.min, WM71.max)
         if (age >= WM72.fromAge && u > 0) delay = Math.min(WM72.max, delay + WM72.perUnit * conv * u)
         if (age >= WM190.fromAge) {
           e30 += xp.get(c.id) ?? 0

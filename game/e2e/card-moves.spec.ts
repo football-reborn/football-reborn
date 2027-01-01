@@ -165,7 +165,11 @@ test.describe('the player card\'s Stats table shows each move in its season\'s r
         names.add((await row.locator('.stats-club').innerText()).trim())
         await expect.soft(row.locator('td').nth(1), `${s.tag}, row ${i}: the starts`).toHaveText(String(c.starts))
         await expect.soft(row.locator('td').nth(2), `${s.tag}, row ${i}: the goals`).toHaveText(String(c.goals))
-        if (i > 0) await expect.soft(row.locator('th'), `${s.tag}, row ${i}: the season written once`).toHaveText('')
+        if (i === 0) continue
+        // the season is written on the first row; a later row holds it for screen readers alone
+        await expect.soft(row.locator('th > *'), `${s.tag}, row ${i}: the season for screen readers`).toHaveClass('sr-only')
+        await expect.soft(row.locator('th'), `${s.tag}, row ${i}: the season`).toHaveText(await p.getByTestId(ids[0]).locator('th').innerText())
+        expect.soft(await row.locator('th').evaluate((e) => [...e.childNodes].filter((n) => n.nodeType === 3).length), `${s.tag}, row ${i}: the season written once`).toBe(0)
       }
       expect.soft(names.size, `${s.tag}: each row names its own club`).toBe(split.clubs.length)
       if (SHOTS) { await p.getByTestId('card-past-1').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/split-${s.tag}.png` }) }

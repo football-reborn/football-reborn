@@ -2457,6 +2457,13 @@ A coach clone carries two attributes measured on his career in the almanac, deve
 - **Used by:** `commands.ts`, `delegation.ts`, `lineup.ts`, `opponent.ts`
 - **Rationale:** over 12 to 13 simulated seasons a policy, the 11 clones used most made 82% of the starts under balanced, 84% under best, 73% under high rotation and 82% under develop the young, and clones aged 21 or less made 18%, 16%, 21% and 25% of them. The clubs' final positions stayed close to one another, high rotation's slightly lower.
 
+### WM-314: A manager who develops the young
+- **Value:** at a club with a manager, the user's included, a clone aged 21 or less multiplies WM-71's growth of the matchday by `1 + sign(u) × 0.15 × z_D`, with `u` the matchday score of WM-70 and `z_D` the manager's developing (WM-226), whoever picks the lineup; 1 at a club with no manager and for a free agent. `WM314 = { perZ: 0.15 }`
+- **Unit:** multiplier on the matchday's growth
+- **Mechanic:** `coach-development`, `development`
+- **Used by:** `development.ts`
+- **Rationale:** under the best developer (+2) a young clone who plays gains 30% more and one who sits out loses 30% less, as with a growth Intangible one standard deviation up (WM-73); under the worst (−1) the reverse by 15%, and an average manager changes nothing. A clone who starts at least 60% of the matchdays from 18 to 21 is then about 0.3 years further along his curve than under an average manager. The peak stays the same (WM-71).
+
 ## 52. Sources
 
 - [S1] Wikipedia season pages, Premier League, Serie A and La Liga, 2015–16 to 2024–25, e.g. <https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League>, <https://en.wikipedia.org/wiki/2023%E2%80%9324_Serie_A>, <https://en.wikipedia.org/wiki/2023%E2%80%9324_La_Liga> (goals per match, final tables).

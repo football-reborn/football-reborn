@@ -689,10 +689,10 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await homeSettled(p2, 60_000)
     await openOwnSquad(p2)
     // a clone may refuse at his own demand (WM-96, WM-98), and which one does depends on the matchday the run was cancelled on, so
-    // up to three are offered theirs and the deal read is one of those who signed
+    // up to six are offered theirs and the deal read is one of those who signed
     const offers: { id: string; wageK: number }[] = []
     for (const id of ending) {
-      if (offers.length === 3) break
+      if (offers.length === 6) break
       const row = p2.getByTestId(`open-card-${id}`)
       if (!(await row.isVisible())) continue
       await row.tap()

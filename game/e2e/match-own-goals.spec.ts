@@ -17,11 +17,11 @@ import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The matches (seed:club index:matchday) of the match scan's sample (scan-N, club N − 1) that hold an own goal: in open play
- *  (scan-5, scan-6, scan-14), with a header (scan-20, twice) and from a corner (scan-1). */
-const SEEDS = 'scan-5:4:7,scan-6:5:3,scan-14:13:10,scan-20:19:1,scan-20:19:9,scan-1:0:2'
-/** Matches whose goals from play are made own goals of the marker, each with one scored one on one with the keeper: round him (scan-13,
- *  scan-18) or with a shot (scan-12, scan-9). */
-const MADE = 'scan-13:12:4,scan-18:17:2,scan-12:11:5,scan-9:8:7'
+ *  (scan-6, scan-7, scan-11), with a header (scan-20, twice), from a corner (scan-8) and off a long ball (scan-1). */
+const SEEDS = 'scan-6:5:3,scan-7:6:3,scan-11:10:6,scan-20:19:1,scan-20:19:8,scan-8:7:8,scan-1:0:2'
+/** Matches whose goals from play are made own goals of the marker, each with one scored one on one with the keeper: round him (scan-11,
+ *  scan-18) or with a shot (scan-7, scan-9). */
+const MADE = 'scan-11:10:1,scan-18:17:2,scan-7:6:5,scan-9:8:1'
 
 /** Select match `i`, jump to `at`: 0.1 s after the own goal's touch starts, or 0.6 s into its goal segment. */
 const JUMP_OWN_GOAL = String.raw`(i, at) => {
