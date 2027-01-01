@@ -153,10 +153,9 @@ function CareerRow({ c }: { c: SavedCareerView }) {
 export const versionText = (): string =>
   GAME_BUILD.commit ? t('start.version', { version: GAME_VERSION, commit: GAME_BUILD.commit, date: GAME_BUILD.date }) : t('start.version-only', { version: GAME_VERSION })
 
-/** the publisher, the three links, Privacy settings, the intro's key and the version, the last thing on the page, at the screen's bottom. The
+/** the publisher, the three links, Privacy settings and the version, the last thing on the page, at the screen's bottom. The
  *  language flag closes the links' row at the right. */
 function StartFooter() {
-  const push = useNav((n) => n.push)
   return (
     <footer className="start-footer" data-testid="start-footer">
       <div className="flex items-start gap-2">
@@ -167,8 +166,6 @@ function StartFooter() {
           {ASKS_CONSENT && (
             <button type="button" className="link-key" data-testid="btn-privacy-settings" onClick={(e) => useNotice.getState().openNotice(e.currentTarget)}>{t('start.privacy-settings')}</button>
           )}
-          {/* the intro again; its Continue comes back here */}
-          <button type="button" className="link-key" data-testid="btn-start-intro" onClick={() => push({ name: 'intro' })}>{t('start.intro')}</button>
         </nav>
         <LanguageKey />
       </div>
@@ -240,8 +237,10 @@ export function Start() {
           </div>
           {quickFailed && <ErrorPanel error={careerError} />}
           <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-x-4">
+            <div className="start-links flex flex-col items-start sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
               <button type="button" className="link-key" data-testid="btn-how-to" onClick={() => push({ name: 'how-to' })}>{t('how.title')}</button>
+              {/* the intro again; its Continue comes back here */}
+              <button type="button" className="link-key" data-testid="btn-start-intro" onClick={() => push({ name: 'intro' })}>{t('start.intro')}</button>
               <button
                 type="button" className="link-key" data-testid="btn-import-career" disabled={importing === 'reading'}
                 onClick={() => { useCareers.getState().clearImported(); input.current?.click() }}

@@ -342,9 +342,9 @@ test.describe('phone', () => {
     expect(await look(settings)).toEqual(await look(footer.getByTestId('link-licences')))
     expect(await footer.locator('nav').evaluate((nav) => nav.querySelector('[data-testid="link-licences"]')?.nextElementSibling?.getAttribute('data-testid'))).toBe('btn-privacy-settings')
     await expect(page.getByTestId('counts-switch')).toHaveCount(0)
-    // no person is named: the footer's text is the links, Privacy settings, the intro's key, the publisher line and the version line
+    // no person is named: the footer's text is the links, Privacy settings, the publisher line and the version line
     const text = ((await footer.textContent()) ?? '').replace(/\s+/g, ' ').trim()
-    expect(text.replace(/Version \S+( · Build \S+, \S+)?$/, '').trim()).toBe(`PrivacyCookiesLicences${PRIVACY_SETTINGS}Watch the intro again${PUBLISHER}`)
+    expect(text.replace(/Version \S+( · Build \S+, \S+)?$/, '').trim()).toBe(`PrivacyCookiesLicences${PRIVACY_SETTINGS}${PUBLISHER}`)
   })
 })
 
@@ -911,7 +911,7 @@ test('UI-645: Start\'s footer ends with the version and the build\'s commit and 
   const git = (...args: string[]) => execFileSync('git', args, { cwd: GAME, encoding: 'utf8' }).trim()
   const commit = git('rev-parse', 'HEAD')
   const version = (JSON.parse(fs.readFileSync(path.join(GAME, 'package.json'), 'utf8')) as { version: string }).version
-  expect(version).toBe('0.9.3')
+  expect(version).toBe('0.9.4')
   await freshStart(page)
   await expect(page.getByTestId('start-version')).toHaveText(`Version ${version} · Build ${commit.slice(0, 7)}, ${git('show', '-s', '--format=%cs', commit)}`)
 })

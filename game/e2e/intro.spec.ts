@@ -156,7 +156,7 @@ test('UI-554: under reduced motion each scene and the title fit the phone and th
   }
 })
 
-test('UI-3472: the intro again from the first screen\'s footer, and Continue back to it', async ({ browser, baseURL }, info) => {
+test('UI-3472: the intro again from the first screen\'s links, and Continue back to it', async ({ browser, baseURL }, info) => {
   test.setTimeout(600_000)
   const save = (await seasonSaves()).summary
   for (const [tag, device] of [['phone', PHONE], ['landscape', MATEPAD_LANDSCAPE]] as const) {

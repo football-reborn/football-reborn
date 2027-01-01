@@ -94,11 +94,23 @@ test('UI-3484: How to play opens from Start with every section closed, each open
         await expect(key, `${tag}: ${id} visible`).toBeVisible()
         await expect(key, `${tag}: ${id} is a btn`).toHaveClass(/(^|\s)btn(\s|$)/)
       }
-      for (const id of ['btn-how-to', 'btn-import-career']) {
+      for (const id of ['btn-how-to', 'btn-start-intro', 'btn-import-career']) {
         const key = page.getByTestId(id)
         await expect(key, `${tag}: ${id} visible`).toBeVisible()
         await expect(key, `${tag}: ${id} is a link key`).toHaveClass(/(^|\s)link-key(\s|$)/)
         await expect(key, `${tag}: ${id} is not a btn`).not.toHaveClass(/(^|\s)btn(\s|$)/)
+      }
+      // the three links one under the other on the phone, on one row on the MatePad, in German, the longest, and in English
+      for (const lang of ['de', 'en']) {
+        await page.evaluate((l) => localStorage.setItem('fr-lang', l), lang)
+        await page.reload()
+        await bootReady(page)
+        await expect(page.locator('html')).toHaveAttribute('lang', lang)
+        const links = await Promise.all(['btn-how-to', 'btn-start-intro', 'btn-import-career'].map(async (id) => (await page.getByTestId(id).boundingBox())!))
+        for (let i = 1; i < links.length; i++) {
+          if (tag === 'phone') expect(links[i]!.y, `${tag} ${lang}: link ${i} under the one before`).toBeGreaterThanOrEqual(links[i - 1]!.y + links[i - 1]!.height - 0.5)
+          else expect(Math.abs(links[i]!.y - links[0]!.y), `${tag} ${lang}: link ${i} on the first's row`).toBeLessThanOrEqual(1)
+        }
       }
       await expectNoSideways(page, tag)
 
@@ -127,6 +139,12 @@ test('UI-3484: How to play opens from Start with every section closed, each open
         await summary.tap()
         await expect(details, `${tag} ${section.id}: open after tap`).toHaveJSProperty('open', true)
         await expect(details.locator('.how-body'), `${tag} ${section.id}: body visible`).toBeVisible()
+        await expect(page.locator('.how-section[open]'), `${tag} ${section.id}: the only one open`).toHaveCount(1)
+        // the title at the top of the screen, or the page at its end
+        await expect.poll(async () => summary.evaluate((el) => {
+          const y = el.getBoundingClientRect().top, root = document.documentElement
+          return y >= 0 && (y <= 12 || (root.scrollTop + window.innerHeight >= root.scrollHeight - 1 && y < window.innerHeight))
+        }), { message: `${tag} ${section.id}: the title at the top` }).toBe(true)
         if (section.text) await expect(details.locator('.how-text'), `${tag} ${section.id}: text`).toHaveCount(1)
         if (section.points) await expect(details.locator('.how-points li'), `${tag} ${section.id}: points`).toHaveCount(section.points.length)
         expect(await details.innerText(), `${tag} ${section.id}: no placeholder left`).not.toMatch(/\{[A-Za-z]\w*\}/)
