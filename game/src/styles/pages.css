@@ -174,7 +174,7 @@ button.link-key { background: none; border: 0; cursor: pointer; font-family: inh
 .how-group { display: flex; flex-direction: column; gap: 4px; }
 .how-group + .how-group { margin-top: 8px; }
 .how-group-title { margin: 8px 0 0; color: var(--color-muted); }
-.how-section { border-bottom: 1px solid var(--color-line); scroll-margin-top: 8px; }
+.how-section { border-bottom: 1px solid var(--color-line); }
 .how-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-min);
   padding: 8px 0; cursor: default; list-style: none; }
 .how-summary::-webkit-details-marker { display: none; }

@@ -182,6 +182,42 @@ test('UI-3484: How to play opens from Start with every section closed, each open
   }
 })
 
+test('UI-3486: in How to play a section opened below the open one scrolls smoothly to its title without a jump first, and at once under reduced motion', async ({ browser, baseURL }) => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    const context = await newChosenContext(browser, { ...PHONE, baseURL, reducedMotion })
+    const page = await context.newPage()
+    try {
+      await page.goto('/')
+      await bootReady(page)
+      await page.getByTestId('btn-how-to').tap()
+      const first = page.getByTestId(`how-${SECTIONS[2]!.id}-summary`), next = page.getByTestId(`how-${SECTIONS[3]!.id}-summary`)
+      await first.tap()
+      const top = () => next.evaluate((el) => el.getBoundingClientRect().top)
+      await next.scrollIntoViewIfNeeded()
+      await expect.poll(async () => { const a = await top(); await page.waitForTimeout(150); return Math.abs(await top() - a) }).toBeLessThan(1)
+      // the title's place at each frame of the second after the tap
+      const way = await next.evaluate((el: HTMLElement) => new Promise<number[]>((done) => {
+        const at = [el.getBoundingClientRect().top], t0 = performance.now()
+        const frame = () => { at.push(el.getBoundingClientRect().top); if (performance.now() - t0 > 1500) done(at); else requestAnimationFrame(frame) }
+        el.click()
+        requestAnimationFrame(frame)
+      }))
+      const from = way[0]!, places = new Set(way.map((y) => Math.round(y))).size
+      expect(from, `${reducedMotion}: the title starts away from the top`).toBeGreaterThan(150)
+      expect(Math.abs(way.at(-1)! - 8), `${reducedMotion}: the title ends at the top`).toBeLessThanOrEqual(4)
+      if (reducedMotion === 'reduce') expect(places, 'reduced motion: one move').toBeLessThanOrEqual(2)
+      else {
+        expect(places, 'smooth: many places on the way').toBeGreaterThan(6)
+        expect(from - way[1]!, 'no jump in the first frame').toBeLessThan(60)
+        expect(Math.min(...way), 'never above its final place').toBeGreaterThanOrEqual(4)
+        for (let i = 1; i < way.length; i++) expect(way[i]!, `frame ${i}: always upwards`).toBeLessThanOrEqual(way[i - 1]! + 1)
+      }
+    } finally {
+      await context.close()
+    }
+  }
+})
+
 test('UI-3485: How to play opens from Home\'s foot under Feedback, passes the screen audit, shows a focus mark on every summary, and Back returns to Home', async ({ browser, baseURL }) => {
   test.setTimeout(300_000)
   const context = await newChosenContext(browser, { ...PHONE, baseURL })
