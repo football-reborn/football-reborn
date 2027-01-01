@@ -1047,7 +1047,7 @@ export const en = {
   'tactics.familiarity.value': '{percent}%',
   'lineup.title': 'Lineup',
   'lineup.auto-line': 'Fills the formation set on Tactics and never changes it: the eleven, the bench, the captains and the takers.',
-  'lineup.best-line': 'The strongest eleven and bench for the next match.',
+  'lineup.policy-line.best': 'The strongest eleven and bench for the next match.',
   'lineup.swap-hint': 'Tap a clone, then another or a slot: the two swap places.',
   'lineup.swap-hint-delegated': 'Tap a clone or a slot to take the lineup back.',   // while the manager picks the lineup
   'lineup.closed': 'The season is over: the lineup and tactics open again with the next one.',   // at the season's end
@@ -1082,7 +1082,10 @@ export const en = {
   'lineup.leaves.next': 'Leaves next season',
   'lineup.joins.free': 'Joins on a free in the summer window',   // a pre-contract (WM-253)
   'lineup.leaves.free': 'Leaves on a free in the summer window',
-  'lineup.rotation-line': 'Rests clones in poor condition and gives clones aged 21 or under more starts.',
+  'lineup.policy-line.balanced': 'Rests clones in poor condition and gives clones aged 21 or under more starts.',
+  'lineup.policy-line.turnover': 'Rests tired clones sooner and gives starts to those who have played less.',
+  'lineup.policy-line.youth': 'Prefers clones aged 21 or under, unless they are much weaker.',
+  'lineup.auto-now': 'Pick now',
   // the four bands of a slot's proficiency, 0–255 inside (WM-20)
   'lineup.fit.4': 'Natural',
   'lineup.fit.3': 'Accomplished',
@@ -1090,9 +1093,11 @@ export const en = {
   'lineup.fit.1': 'Awkward',
   'tactics.pitch': 'The eleven in {formation}',
   'tactics.auto-pick': 'Auto-pick',
-  'tactics.auto-best': 'Best',
+  'lineup.policy.best': 'Always the best',
   'tactics.shape': 'The {formation} formation',
-  'tactics.rotation': 'Rotation',
+  'lineup.policy.balanced': 'Balanced',
+  'lineup.policy.turnover': 'High rotation',
+  'lineup.policy.youth': 'Develop the young',
   'tactics.captains': 'Captains',
   'tactics.captain-place': 'Captain {n}',
   'tactics.captain-title': 'Who is captain, place {n}',
@@ -1118,7 +1123,7 @@ export const en = {
   // question a control of a part left to him asks
   'delegation.on': 'On',
   'delegation.off': 'Off',
-  'delegation.switch.lineup': 'Let your manager pick before every match',
+  'delegation.switch.lineup': 'Apply automatically to every match',
   'delegation.switch.captains': 'Let your manager choose',
   'delegation.switch.tactics': 'Let your manager choose formation and style',
   'delegation.line.lineup': 'Your manager picks the lineup before every match.',
@@ -1940,6 +1945,9 @@ export const en = {
   'loan.your-counter': 'You asked them to pay',
   'loan.sends': 'You pay {share}% of his wage: {pay} a season',
   'loan.sends-ask': 'You ask {club} to pay {share}% of his wage; you pay {pay} a season',
+  'loan.sends-left': 'You pay {share}% of his wage: {pay} until the season\'s end',
+  'loan.sends-ask-left': 'You ask {club} to pay {share}% of his wage; you pay {pay} until the season\'s end',
+  'loan.cost-left': 'You would pay until the season\'s end',
   'loan.budget-negative': 'Your budget is below zero, so you can ask him on loan only with his club paying all his wage.',
   'loan.no-higher': 'They already pay all his wage: accept or decline.',
   'loan.accept-in': 'Accept, you pay {share}%',

@@ -1,6 +1,6 @@
 // Tactics' formation keys above a half-length pitch, one slider sentence for the slider last tapped, and Squad's Auto-pick keys
 // with one caption each and the full text behind a "?" key (specs/game-ui-lineup.tsv UI-320…UI-325). Auto-pick is one key under the
-// pitch whose sheet holds Best, Rotation and their lines (UI-324, UI-325). One career on seed e2e-1 on the phone (360×780 at DPR 3,
+// pitch whose sheet holds the four lineup policies and their lines (UI-324, UI-325). One career on seed e2e-1 on the phone (360×780 at DPR 3,
 // an Android browser, touch) reaches Home after the draft; the rows run on it in order, the last ones at the MatePad's landscape
 // width (1200 × 790).
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -128,12 +128,12 @@ test.describe('Tactics\' shape and sliders and Squad\'s Auto-pick, on an Android
     const [key, pitch] = [await box(p.getByTestId('btn-auto-open')), await box(p.locator('.lineup-pitch [data-testid="pitch"]'))]
     expect(Math.min(key.width, key.height)).toBeGreaterThanOrEqual(44)
     expect(key.y).toBeGreaterThanOrEqual(bottom(pitch) - 0.5)
-    for (const id of ['btn-auto-pick', 'btn-auto-rotation', 'best-short', 'rotation-short', 'auto-pick-line', 'btn-auto-help', 'auto-sheet']) {
+    for (const id of ['auto-policy-balanced', 'auto-policy-best', 'auto-policy-turnover', 'auto-policy-youth', 'auto-pick-line', 'btn-auto-help', 'auto-sheet']) {
       await expect(p.getByTestId(id), id).toHaveCount(0)
     }
   })
 
-  test('UI-325: Auto-pick\'s key opens the full text of Auto-pick, Best and Rotation in its sheet, and Cancel closes it, at 360×780 and at the MatePad\'s landscape width', async () => {
+  test('UI-325: Auto-pick\'s key opens the full text of Auto-pick and the four lineup policies in its sheet, and Cancel closes it, at 360×780 and at the MatePad\'s landscape width', async () => {
     for (const size of [PHONE, TABLET]) {
       await p.setViewportSize(size)
       await openSquad(p)
@@ -144,8 +144,11 @@ test.describe('Tactics\' shape and sliders and Squad\'s Auto-pick, on an Android
       await expect(key).toHaveAttribute('aria-expanded', 'true')
       await expect(sheet).toBeVisible()
       await expect(sheet.getByTestId('auto-pick-line')).toHaveText(en['lineup.auto-line'])
-      await expect(sheet.getByTestId('best-line')).toHaveText(en['lineup.best-line'])
-      await expect(sheet.getByTestId('rotation-line')).toHaveText(en['lineup.rotation-line'])
+      for (const policy of ['balanced', 'best', 'turnover', 'youth'] as const) {
+        await expect(sheet.getByTestId(`policy-line-${policy}`)).toHaveText(en[`lineup.policy-line.${policy}`])
+        await expect(sheet.getByTestId(`auto-policy-${policy}`).locator('.auto-option-name')).toHaveText(en[`lineup.policy.${policy}`], { ignoreCase: true })
+      }
+      await expect(sheet.getByTestId('btn-auto-now')).toHaveText(en['lineup.auto-now'], { ignoreCase: true })
       await p.getByTestId('btn-auto-cancel').tap()
       await expect(key).toHaveAttribute('aria-expanded', 'false')
       await expect(sheet).toHaveCount(0)

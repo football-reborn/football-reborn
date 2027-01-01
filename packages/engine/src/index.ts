@@ -34,10 +34,10 @@ export { aiMentality, aiTactics } from './ai/sliders.ts'
 export { solveAssignment } from './hungarian.ts'
 export { clubStrength, offence, resistance, teamPhases } from './strength.ts'
 export { NO_MANAGERS, characteristicZ, coachFormation, coachFormations, coachStyle, coachTerm, eraFormations, formationCount, knowledgeTerm, knownFormations, managerTerms, profileFormations, managersOf, sideCoach, styleTerm, withCoach, youthBonus, type FormationProfile, type ManagerTerms, type Managers, type SideCoach } from './coach.ts'
-export { DELEGATION_PARTS, delegatedParts, managerChooses, managerFormation, type ManagerMatch } from './delegation.ts'
+export { DELEGATION_PARTS, delegatedParts, managerChooses, managerFormation, userPolicy, type ManagerMatch } from './delegation.ts'
 export { reporting } from './manager-report.ts'
 export { familiarityGain, familiarityOf, familiarityReader, familiarityTerm, familiarityWeight, fallFamiliarity, joinFamiliarity, playFamiliarity, seedFamiliarity, startFamiliarity, type Familiarity, type FamiliarityReader } from './familiarity.ts'
-export { FIRST_CUP, FORMATION_IDS, FRIENDLY, LEAGUE, NEUTRAL_TACTICS, autoLineup, bestCaptains, bestLineup, bestTakers, cardKey, carryLineup, available, formationLineup, formationLineups, isSuspended, lineupMeans, openingLineups, ruleOf, validateLineup, type LineupRule } from './lineup.ts'
+export { FIRST_CUP, FORMATION_IDS, FRIENDLY, LEAGUE, LINEUP_POLICIES, NEUTRAL_TACTICS, autoLineup, bestCaptains, bestLineup, bestTakers, cardKey, carryLineup, available, formationLineup, formationLineups, isLineupPolicy, isSuspended, lineupMeans, openingLineups, ruleOf, validateLineup, type LineupRule } from './lineup.ts'
 export { againstOpponent, coverTerm, fixtureLineup, matchupWeight, shapeOf } from './opponent.ts'   // WM-255 
 export {
   CAUSES, STAT_ROW, STATS, adaptDip, addedTime, advanceMatch, bestLeader, chainMeans, flexMult, halfRating, lineupCaptain, lineupTerm, matchKey, nextForm, openMatch, pickBench, benchOf, takersOf, taker,

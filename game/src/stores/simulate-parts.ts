@@ -1,10 +1,11 @@
 // useSimulateParts (WM-259): the Simulate sheet's four switches, a preference of the app kept in localStorage and never sent to the
 // worker. Reading and writing are each in try/catch, so a storage that throws leaves the defaults: the manager takes the lineup, the
 // captains and the tactics, and answers no bids or talks. The device keeps them under `fr-simulate` as a JSON object of the four
-// booleans; any malformed value gives the defaults.
+// booleans; any malformed value gives the defaults. WM-313: the run's lineup policy is not kept on the device; `simulatePartsOf`
+// carries it for the run, and `simulateBody` sends it only while the lineup is left to the manager.
 import { create } from 'zustand'
 
-import type { DelegationPart } from '../worker/protocol.ts'
+import type { DelegationPart, LineupPolicy, SimulateTarget } from '../worker/protocol.ts'
 
 export const SIMULATE_KEY = 'fr-simulate'
 export const SIMULATE_PARTS = ['lineup', 'captains', 'tactics', 'talks'] as const
@@ -48,10 +49,17 @@ const storage = (): Storage | undefined => {
   }
 }
 
-export interface SimulateChoices { parts: DelegationPart[]; talks: boolean }
-/** The request's fields for the switches: the parts left to the manager and whether he answers bids and talks. */
-export function simulatePartsOf(p: SimulateParts): SimulateChoices {
-  return { parts: (['lineup', 'captains', 'tactics'] as const).filter((part) => p[part]), talks: p.talks }
+export interface SimulateChoices { parts: DelegationPart[]; talks: boolean; policy?: LineupPolicy }
+/** The request's fields for the switches: the parts left to the manager, whether he answers bids and talks, and the run's lineup
+ *  policy when one is given (WM-313). */
+export function simulatePartsOf(p: SimulateParts, policy?: LineupPolicy): SimulateChoices {
+  const parts = (['lineup', 'captains', 'tactics'] as const).filter((part) => p[part])
+  return { parts, talks: p.talks, ...(policy !== undefined ? { policy } : {}) }
+}
+/** WM-313: the `simulate-to` request's body: the target, the switches, and the lineup policy only while the lineup part is on. */
+export function simulateBody(target: SimulateTarget, choices: SimulateChoices): { type: 'simulate-to'; target: SimulateTarget; parts: DelegationPart[]; talks: boolean; policy?: LineupPolicy } {
+  const { policy, ...rest } = choices
+  return { type: 'simulate-to', target, ...rest, ...(policy !== undefined && choices.parts.includes('lineup') ? { policy } : {}) }
 }
 
 export interface SimulatePartsStore extends SimulateParts {

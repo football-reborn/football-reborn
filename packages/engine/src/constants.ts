@@ -229,6 +229,8 @@ export const WM72 = { fromAge: 30, perUnit: 0.25, max: 2 } as const
 export const WM73 = { perZ: 0.3, min: 0.5, max: 1.5 } as const
 /** WM-75: AI lineup policy: rest below `rest`, bonus for clones up to youthMaxAge. */
 export const WM75 = { rest: 70, youthMaxAge: 21, bonus: 6 } as const
+/** WM-313: the user's lineup policies' numbers (slot-value points, condition points): turnover rests below `rest` and adds `fresh` × the share of league matchdays not started; youth adds `bonus` on top of the manager's youth bonus (WM-230) up to WM75.youthMaxAge. */
+export const WM313 = { turnover: { rest: 88, fresh: 25 }, youth: { bonus: 18 } } as const
 /** WM-76: bands for the starters' rating mean and standard deviation, and for the share of ratings of highFrom or more, in percent. */
 export const WM76 = { mean: { min: 5.9, max: 6.3 }, sd: { min: 0.7, max: 1.2 }, highPct: { min: 2, max: 10 }, highFrom: 8.0 } as const
 /** WM-78: body load from stamina, game management and age; in-match phase loss; pressing term. */

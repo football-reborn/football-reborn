@@ -10,10 +10,18 @@ import type { ClubId } from './ids.ts'
 import { autoLineup, available, bestCaptains, bestTakers, carryLineup, formationLineup } from './lineup.ts'
 import { fixtureLineup } from './opponent.ts'
 import { fitSet } from './tactics.ts'
-import type { Competition, DelegationPart, FormationId, LeagueMeans, Lineup, Session, SliderMeans } from './types.ts'
+import type { Competition, DelegationPart, FormationId, LeagueMeans, Lineup, LineupPolicy, Session, SliderMeans } from './types.ts'
 
 /** WM-257: the three parts the user may leave to his manager, in the order the screens list them. */
 export const DELEGATION_PARTS: readonly DelegationPart[] = ['lineup', 'captains', 'tactics']
+
+/** WM-313: the lineup policy in force for the user's club: the running simulation's when it is for his club, else the world's, else balanced. */
+export function userPolicy(session: Pick<Session, 'world'>): LineupPolicy {
+  const { world } = session
+  const sim = world.simulation
+  if (sim && sim.clubId === world.userClubId && sim.policy) return sim.policy
+  return world.lineupPolicy ?? 'balanced'
+}
 
 /** WM-257, WM-259: the parts the user's manager chooses; a simulation's own parts, else all three under the autopilot, else the world's switches. */
 export function delegatedParts(session: Pick<Session, 'world' | 'autopilot'>): Record<DelegationPart, boolean> {
@@ -41,10 +49,11 @@ export function managerFormation(session: Session, match: ManagerMatch): Formati
   const { world, derived: d } = session
   const k = world.userClubId!
   const managers = managersOf(world, session.pack), manager = managers(k)
+  const policy = userPolicy(session)
   if (match.opponent === null || available(world, match.opponent, match.competition).length < WM24.size) {
-    return autoLineup(world, d, k, match.means(), { rotation: true, competition: match.competition, manager }).formation
+    return autoLineup(world, d, k, match.means(), { rotation: true, competition: match.competition, manager, policy }).formation
   }
-  return fixtureLineup(world, d, k, match.opponent, match.means(), managers, match.competition).formation
+  return fixtureLineup(world, d, k, match.opponent, match.means(), managers, match.competition, policy).formation
 }
 
 /**
@@ -73,7 +82,7 @@ export function managerChooses(session: Session, match: ManagerMatch, sliderMean
   if ((parts.lineup || parts.tactics) && full) {
     const formation = parts.tactics ? managerFormation(session, match) : held.formation
     if (parts.lineup) {
-      const chosen = formationLineup(world, d, k, formation, { rotation: true, competition, manager })
+      const chosen = formationLineup(world, d, k, formation, { rotation: true, competition, manager, policy: userPolicy(session) })
       lineup = { ...chosen, ...(held.captains ? { captains: [...held.captains] } : {}), bench: pickBench(world, d, k, chosen, competition) }
     } else if (formation !== held.formation) lineup = carryLineup(held, formation)
     // WM-24: every starter can play this competition, the bench holds 7 and the captains are starters

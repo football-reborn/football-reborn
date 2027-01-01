@@ -139,8 +139,8 @@ function lineupQuery(q: Asked<'lineup'>, { session, world, user, ctx }: Ask): Vi
         return c && c.clubId === user ? [{ cloneId, name: nameView(session.pack, c.name, c.dnaId) }] : []
       }),
     })),
-    // WM-257: the world's switches, as the user set them
-    delegation: { lineup: world.delegation?.lineup === true, captains: world.delegation?.captains === true, tactics: world.delegation?.tactics === true },
+    // WM-257: the world's switches, as the user set them; WM-313: the stored lineup policy, else balanced
+    delegation: { lineup: world.delegation?.lineup === true, captains: world.delegation?.captains === true, tactics: world.delegation?.tactics === true, policy: world.lineupPolicy ?? 'balanced' },
     fills: lineupFillViews(ctx),
   }
 }

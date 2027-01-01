@@ -4,8 +4,8 @@
 // non-negative integers, members of the engine's unions and a seed of at most MAX_SEED_LENGTH characters. The engine still
 // applies its own rules to what passes (§8.3).
 import {
-  ALMANAC_TEXT_MAX, DELEGATION_PARTS, FORMATION_IDS, ROLES, SLOTS, SQUAD_SORT_KEYS, WM34, WM124,
-  type CloneId, type ClubId, type DelegationPart, type Lineup, type MarketFilter, type Query, type SimulateTarget, type Tactics, type Takers, type TransferNews,
+  ALMANAC_TEXT_MAX, DELEGATION_PARTS, FORMATION_IDS, LINEUP_POLICIES, ROLES, SLOTS, SQUAD_SORT_KEYS, WM34, WM124,
+  type CloneId, type ClubId, type DelegationPart, type Lineup, type LineupPolicy, type MarketFilter, type Query, type SimulateTarget, type Tactics, type Takers, type TransferNews,
 } from '@football-reborn/engine'
 
 import { isRepoName } from './almanac-source.ts'
@@ -44,6 +44,8 @@ const countOf = (x: unknown, what: string): number => (Number.isSafeInteger(x) &
 /** WM-310: an asking price in k: a whole number, 0 at least (WM-99's range is the engine's). */
 const boolOf = (x: unknown, what: string): boolean => (typeof x === 'boolean' ? x : fail('invalid-field', what))
 const memberOf = <T>(list: readonly T[], x: unknown, what: string): T => (list.includes(x as T) ? (x as T) : fail('invalid-field', what))
+/** WM-313: one of the four lineup policies. */
+const policyOf = (x: unknown, what: string): LineupPolicy => memberOf(LINEUP_POLICIES, x, what)
 /** `{ [key]: check(value) }` when the body holds the key, `{}` otherwise. */
 const optional = <T>(b: Obj, key: string, check: (x: unknown, what: string) => T): Record<string, T> =>
   (b[key] === undefined ? {} : { [key]: check(b[key], key) })
@@ -207,8 +209,8 @@ const SESSION: Decoders<SessionRequest> = {
   'remove-almanac': (raw) => ({ type: 'remove-almanac', fingerprint: fingerprintOf(record(raw, 'remove-almanac', ['type', 'fingerprint']).fingerprint, 'fingerprint') }),
   'use-almanac': (raw) => ({ type: 'use-almanac', almanac: almanacChoiceOf(record(raw, 'use-almanac', ['type', 'almanac']).almanac) }),
   'simulate-to': (raw) => {
-    const b = record(raw, 'simulate-to', ['type', 'target'], ['parts', 'talks'])
-    return { type: 'simulate-to', target: simulateTargetOf(b.target), ...optional(b, 'parts', delegationPartsOf), ...optional(b, 'talks', boolOf) }
+    const b = record(raw, 'simulate-to', ['type', 'target'], ['parts', 'talks', 'policy'])
+    return { type: 'simulate-to', target: simulateTargetOf(b.target), ...optional(b, 'parts', delegationPartsOf), ...optional(b, 'talks', boolOf), ...optional(b, 'policy', policyOf) }
   },
 }
 
@@ -232,7 +234,10 @@ const COMMANDS: Decoders<CommandBody> = {
   'redraw-squad': bare('redraw-squad'),
   'set-lineup': (raw) => ({ type: 'set-lineup', lineup: lineupOf(record(raw, 'set-lineup', ['type', 'lineup']).lineup) }),
   'set-formation': (raw) => ({ type: 'set-formation', formation: memberOf(FORMATION_IDS, record(raw, 'set-formation', ['type', 'formation']).formation, 'formation') }),
-  'auto-pick-lineup': (raw) => ({ type: 'auto-pick-lineup', rotation: boolOf(record(raw, 'auto-pick-lineup', ['type', 'rotation']).rotation, 'rotation') }),
+  'auto-pick-lineup': (raw) => {
+    const b = record(raw, 'auto-pick-lineup', ['type', 'rotation'], ['policy'])   // WM-313: an optional policy decides
+    return { type: 'auto-pick-lineup', rotation: boolOf(b.rotation, 'rotation'), ...optional(b, 'policy', policyOf) }
+  },
   'set-tactics': (raw) => ({ type: 'set-tactics', tactics: tacticsOf(record(raw, 'set-tactics', ['type', 'tactics']).tactics) }),
   'play-matchday': bare('play-matchday'),
   'play-cup-day': bare('play-cup-day'),
@@ -315,9 +320,9 @@ const COMMANDS: Decoders<CommandBody> = {
   'sign-emergency': withClone('sign-emergency'),
   'auto-sign-emergency': bare('auto-sign-emergency'),
   'choose-forced-sale': withClone('choose-forced-sale'),   // WM-241
-  'delegate': (raw) => {   // WM-257: a part of the club left to the user's manager, or taken back
-    const b = record(raw, 'delegate', ['type', 'part', 'on'])
-    return { type: 'delegate', part: memberOf(DELEGATION_PARTS, b.part, 'part'), on: boolOf(b.on, 'on') }
+  'delegate': (raw) => {   // WM-257: a part of the club left to the user's manager, or taken back; WM-313: the lineup policy
+    const b = record(raw, 'delegate', ['type', 'part', 'on'], ['policy'])
+    return { type: 'delegate', part: memberOf(DELEGATION_PARTS, b.part, 'part'), on: boolOf(b.on, 'on'), ...optional(b, 'policy', policyOf) }
   },
 }
 

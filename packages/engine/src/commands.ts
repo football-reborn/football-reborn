@@ -22,7 +22,7 @@ import { divisionOf, matchdayOf, schedule } from './fixtures.ts'
 import { advanceWatched, endSummerDay, friendlyDaySteps, openWatch, playFriendlies, todaysFriendly, watchState } from './friendlies.ts'
 import { acceptOffer, declineOffer, drawOffers, holdsOffer, openOffer } from './offers.ts'
 import type { CloneId, ClubId } from './ids.ts'
-import { FIRST_CUP, FORMATION_IDS, FRIENDLY, autoLineup, available, bestCaptains, bestTakers, carryLineup, formationLineup, openingLineups, ruleOf, validateLineup } from './lineup.ts'
+import { FIRST_CUP, FORMATION_IDS, FRIENDLY, autoLineup, available, bestCaptains, bestTakers, carryLineup, formationLineup, isLineupPolicy, openingLineups, ruleOf, validateLineup } from './lineup.ts'
 import { endLoanCostK, endLoanNow } from './loans.ts'
 import { enterSummary, rollover, startYouthDraft, youthDraftAdvance, youthTurn } from './lifecycle.ts'
 import { capWaitingCounters, checkNegotiationCommand, inTalks, matchdayTalks, openWindowTransfers, settlePlaces, windowDay } from './negotiation.ts'
@@ -35,7 +35,7 @@ import {
 import { windowStep, valueStep } from './valuation.ts'
 import { redrawSquad } from './world.ts'
 import { appointUserManager, nextUserManager } from './user-manager.ts'
-import type { Command, Delegation, DelegationPart, FormationId, Lineup, LineupFill, Phase, Rejection, Session, Slot, Tactics, Takers } from './types.ts'
+import type { Command, Delegation, DelegationPart, FormationId, Lineup, LineupFill, LineupPolicy, Phase, Rejection, Session, Slot, Tactics, Takers } from './types.ts'
 
 type Plan = () => EngineEvent[]
 type Validate = (session: Session, cmd: Record<string, unknown>) => Rejection | { plan: Plan }
@@ -138,15 +138,15 @@ const copyLineup = (l: Lineup): Lineup =>
  * formation WM-228 picks: the eleven, the WM-180 bench, the 3 best leaders as captains (WM-194) and the takers' lists (WM-173). Under
  * the harness (WM-114) the user's club is an AI club, which names its bench, captain and takers at each kick-off, so none is stored.
  */
-function userAutoPick(session: Session, rotation: boolean, formation: FormationId | null): Rejection | { apply: () => void } {
+function userAutoPick(session: Session, rotation: boolean, formation: FormationId | null, policy?: LineupPolicy): Rejection | { apply: () => void } {
   const { world, derived } = session
   const k = club(session), competition = lineupCompetition(world, k)
   const fit = available(world, k, competition).length
   if (fit < WM24.size) return reject('lineup-invalid', { problems: [{ code: 'size', count: fit }] })
   const manager = managersOf(world, session.pack)(k)   // WM-233: the user's manager's formation by WM-228, his youth bonus by WM-230
   const lineup = formation
-    ? formationLineup(world, derived, k, formation, { rotation, competition, manager })
-    : autoLineup(world, derived, k, strengthMeans(session), { rotation, competition, manager })
+    ? formationLineup(world, derived, k, formation, { rotation, competition, manager, policy })
+    : autoLineup(world, derived, k, strengthMeans(session), { rotation, competition, manager, policy })
   const ai = session.harness?.userAi === true
   if (!ai) {
     lineup.bench = pickBench(world, derived, k, lineup, competition)
@@ -345,8 +345,9 @@ const HANDLERS: Record<Command['type'], Validate> = {
 
   'auto-pick-lineup'(session, cmd) {
     if (typeof cmd.rotation !== 'boolean') return reject('invalid-command')
+    if (cmd.policy !== undefined && !isLineupPolicy(cmd.policy)) return reject('invalid-command')
     if (!SQUAD_PHASES.includes(session.world.phase.kind)) return reject('wrong-phase')
-    const picked = userAutoPick(session, cmd.rotation, session.world.clubs[club(session)].lineup?.formation ?? null)
+    const picked = userAutoPick(session, cmd.rotation, session.world.clubs[club(session)].lineup?.formation ?? null, cmd.policy)
     if ('code' in picked) return picked
     return { plan: () => { picked.apply(); return [] } }
   },
@@ -415,10 +416,13 @@ const HANDLERS: Record<Command['type'], Validate> = {
   },
 
   // WM-257: a part of his club the user leaves to his manager, or takes back; in any phase with a club. Taken back, the part
-  // stays as the manager last chose it. The world holds the parts switched on, and no field when none is.
+  // stays as the manager last chose it. The world holds the parts switched on, and no field when none is. WM-313: the policy
+  // comes with the lineup part switched on, is stored on the world (balanced clears it), and stays when the lineup is switched off.
   delegate(session, cmd) {
     const part = cmd.part as DelegationPart
     if (!DELEGATION_PARTS.includes(part) || typeof cmd.on !== 'boolean') return reject('invalid-command')
+    const policy = cmd.policy
+    if (policy !== undefined && (!isLineupPolicy(policy) || part !== 'lineup' || cmd.on !== true)) return reject('invalid-command')
     const on = cmd.on
     return {
       plan: () => {
@@ -427,6 +431,10 @@ const HANDLERS: Record<Command['type'], Validate> = {
         else delete next[part]
         if (Object.keys(next).length) world.delegation = next
         else delete world.delegation
+        if (policy !== undefined) {
+          if (policy === 'balanced') delete world.lineupPolicy
+          else world.lineupPolicy = policy
+        }
         return []
       },
     }
@@ -436,6 +444,8 @@ const HANDLERS: Record<Command['type'], Validate> = {
   'simulation-start'(session, cmd) {
     const list = cmd.parts
     if (!Array.isArray(list) || !list.every((p) => DELEGATION_PARTS.includes(p as DelegationPart)) || new Set(list).size !== list.length) return reject('invalid-command')
+    const policy = cmd.policy
+    if (policy !== undefined && !isLineupPolicy(policy)) return reject('invalid-command')
     if (session.world.simulation) return reject('invalid-command')
     const k = club(session)
     const held = session.world.clubs[k].lineup   // null: his club plays its automatic eleven, and there is none to give back
@@ -449,6 +459,7 @@ const HANDLERS: Record<Command['type'], Validate> = {
           lineup: structuredClone(held),
           tactics: structuredClone(c.tactics),
           takers: structuredClone(c.takers ?? ({ penalty: [], freeKick: [], corner: [] } as Takers)),
+          ...(policy !== undefined ? { policy } : {}),
         }
         if (list.length > 0) openReport(world)
         return []

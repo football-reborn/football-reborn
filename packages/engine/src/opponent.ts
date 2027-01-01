@@ -9,7 +9,7 @@ import type { ClubId } from './ids.ts'
 import { bestLineup, formationLineups } from './lineup.ts'
 import { clamp } from './math.ts'
 import { clubStrength, teamPhases } from './strength.ts'
-import type { Competition, FormationId, LeagueMeans, Lineup, Slot, Tactics, World } from './types.ts'
+import type { Competition, FormationId, LeagueMeans, Lineup, LineupPolicy, Slot, Tactics, World } from './types.ts'
 
 const DEF = new Set<Slot>(['LDF', 'CDF', 'RDF', 'LIB'])
 const DM = new Set<Slot>(['LDM', 'CDM', 'RDM'])
@@ -74,13 +74,14 @@ export function againstOpponent(
 /**
  * WM-255: the lineup `clubId` fields against `oppId` in a match of `competition` under `means`, from the two clubs'
  * WM-228 formation lineups and auto-lineups. Used by the probable-lineup query and by the user's manager (WM-257).
+ * WM-313: `policy` is the policy of `clubId` alone, never of the opponent.
  */
 export function fixtureLineup(
   world: World, d: Derived, clubId: ClubId, oppId: ClubId, means: LeagueMeans,
-  managers: Managers, competition: Competition,
+  managers: Managers, competition: Competition, policy?: LineupPolicy,
 ): Lineup {
   const own = managers(clubId), theirs = managers(oppId)
-  const ownForms = formationLineups(world, d, clubId, { rotation: true, competition, manager: own })
+  const ownForms = formationLineups(world, d, clubId, { rotation: true, competition, manager: own, policy })
   const oppForms = formationLineups(world, d, oppId, { rotation: true, competition, manager: theirs })
   const ownAuto = bestLineup(world, d, ownForms, means, own, familiarityReader(world, clubId))
   const oppAuto = bestLineup(world, d, oppForms, means, theirs, familiarityReader(world, oppId))

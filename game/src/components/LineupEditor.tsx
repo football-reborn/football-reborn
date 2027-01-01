@@ -8,8 +8,9 @@
 // An unavailable clone selects and swaps nothing, unless he is in the eleven or on the bench. Each row ends in a button that opens
 // the clone's card.
 //
-// Auto-pick's key opens AutoPickSheet, with Best and Rotation (WM-24, WM-75). Below the list, the captains (WM-194) and the
-// set-piece takers (WM-173), ordered lists of three. The engine keeps all of it full (WM-24).
+// Auto-pick's key opens AutoPickSheet, with the four lineup policies (WM-313: balanced, best, turnover and youth) and their lines.
+// Below the list, the captains (WM-194) and the set-piece takers (WM-173), ordered lists of three. The engine keeps all of it
+// full (WM-24).
 //
 // WM-257: the user may leave the lineup, and apart from it the captains and takers, to his manager. While they are his, the told
 // line stands at their head and a tap that would change them asks to take them back (TakeBack); the card keys still open cards.
@@ -219,7 +220,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   useEffect(() => { void open(version) }, [open, version])
   // an old save may hold no eleven yet: Auto-pick fills it once (WM-24, always full)
   const noEleven = view !== null && !view.formation && !view.draft
-  useEffect(() => { if (noEleven && !closed) void autoPick(false) }, [noEleven, closed, autoPick])
+  useEffect(() => { if (noEleven && !closed) void autoPick('best') }, [noEleven, closed, autoPick])
   const lineup = view ? lineupOf(view) : null
   const slots = useMemo(() => (view && lineup ? pitchSlots(view) : []), [view, lineup])
   const [sel, setSel] = useState<number | null>(null)
@@ -244,11 +245,6 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
   useEffect(() => { if (closed && auto) closeAuto() }, [closed, auto, closeAuto])
   // the part whose take-back question is open; a control of a part the manager chooses opens it instead of acting
   const [asking, setAsking] = useState<DelegationPart | null>(null)
-  const pickAuto = useCallback((rotation: boolean) => {
-    if (delegated('lineup')) return setAsking('lineup')   // the sheet stays open under the question, its switch in view
-    closeAuto()
-    void autoPick(rotation)
-  }, [closeAuto, autoPick])
   // the order of the stands and the academy, the table's: by position first, a tap on a head sorts, a second the other way
   const [order, setOrder] = useState<TableSort>(DEFAULT_SORT)
   const onSort = useCallback((key: TableSortKey) => setOrder((o) => nextSort(o, key)), [])
@@ -449,7 +445,7 @@ export function LineupEditor({ pitchHead }: { pitchHead?: ReactNode } = {}) {
           />}
         </>
       )}
-      {auto && <AutoPickSheet onPick={pickAuto} onClose={closeAuto} />}
+      {auto && <AutoPickSheet onClose={closeAuto} />}
       {asking && <TakeBack part={asking} onClose={() => setAsking(null)} />}
       {listSheet && view && (
         <SlotSheet

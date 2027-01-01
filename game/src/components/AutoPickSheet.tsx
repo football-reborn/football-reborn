@@ -1,17 +1,39 @@
-// AutoPickSheet: the sheet the Auto-pick key under Squad's pitch opens. It says what Auto-pick does and holds its two options, Best
-// and Rotation (WM-24, WM-75), each a key with its whole line; a tap on one fills the lineup and closes the sheet. Cancel, a tap
-// outside it, Escape and the system Back close it with nothing changed (the Back through the history entry LineupEditor adds on
-// opening it). WM-257: under the two options, below a line, the switch that leaves the lineup to the user's manager, who picks it
-// before every match; while it is on, Best and Rotation ask to take the lineup back (LineupEditor's TakeBack) instead of filling
-// it.
-import { useEffect, useRef } from 'react'
+// AutoPickSheet: the sheet the Auto-pick key under Squad's pitch opens. It says what Auto-pick does and offers the four ways to
+// pick the lineup (WM-313: balanced, best, turnover and youth), each with its whole line, then the switch that leaves the lineup
+// to the user's manager before every match (WM-257), then Pick now. Opening it, the policy chosen is the stored one. With the
+// switch off, choosing an option only selects it and Pick now fills the lineup with that policy once, never changing the stored
+// one; turning the switch on sends delegate with the selected policy, choosing another policy while it is on sends delegate at
+// once, and Pick now is disabled. The take-back question no longer opens from this sheet. Cancel, a tap outside it, Escape and the
+// system Back close it with nothing changed (the Back through the history entry LineupEditor adds on opening it).
+import { useEffect, useRef, useState } from 'react'
 
-import { DelegateSwitch } from './Delegation.tsx'
+import { DelegateSwitch, useDelegated } from './Delegation.tsx'
+import { PolicyChoice } from './PolicyChoice.tsx'
 import { t } from '../i18n/t.ts'
+import { useTactics } from '../stores/tactics.ts'
+import type { LineupPolicy } from '../worker/protocol.ts'
 
-export function AutoPickSheet({ onPick, onClose }: { onPick: (rotation: boolean) => void; onClose: () => void }) {
+export function AutoPickSheet({ onClose }: { onClose: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null)
+  const delegated = useDelegated('lineup')
+  const stored = useTactics((s) => s.view?.delegation.policy ?? 'balanced')
+  const [policy, setPolicy] = useState<LineupPolicy>(stored)
+  const delegate = useTactics((s) => s.delegate)
+  const autoPick = useTactics((s) => s.autoPick)
   useEffect(() => { cancel.current?.focus() }, [])
+  const choose = (next: LineupPolicy) => {
+    setPolicy(next)
+    if (!delegated || next === policy) return
+    void delegate('lineup', true, next).then((refused) => {
+      if (!refused) return
+      useTactics.setState({ error: refused })
+      setPolicy(useTactics.getState().view?.delegation.policy ?? 'balanced')
+    })
+  }
+  const pickNow = () => {
+    onClose()
+    void autoPick(policy)
+  }
   return (
     <div className="sheet-backdrop" data-testid="auto-backdrop" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div
@@ -23,17 +45,9 @@ export function AutoPickSheet({ onPick, onClose }: { onPick: (rotation: boolean)
           <button ref={cancel} type="button" className="btn-text" data-testid="btn-auto-cancel" onClick={onClose}>{t('app.cancel')}</button>
         </div>
         <p id="auto-line" className="m-0 mb-3" data-testid="auto-pick-line">{t('lineup.auto-line')}</p>
-        <div className="auto-options" role="group" aria-label={t('tactics.auto-pick')}>
-          <button type="button" className="btn auto-option" data-testid="btn-auto-pick" aria-describedby="best-line" onClick={() => onPick(false)}>
-            <span className="auto-option-name">{t('tactics.auto-best')}</span>
-            <span id="best-line" className="auto-option-line" data-testid="best-line">{t('lineup.best-line')}</span>
-          </button>
-          <button type="button" className="btn auto-option" data-testid="btn-auto-rotation" aria-describedby="rotation-line" onClick={() => onPick(true)}>
-            <span className="auto-option-name">{t('tactics.rotation')}</span>
-            <span id="rotation-line" className="auto-option-line" data-testid="rotation-line">{t('lineup.rotation-line')}</span>
-          </button>
-        </div>
-        <div className="auto-delegate"><DelegateSwitch part="lineup" /></div>
+        <PolicyChoice value={policy} onChange={choose} lines label={t('tactics.auto-pick')} />
+        <div className="auto-delegate"><DelegateSwitch part="lineup" policy={policy} /></div>
+        <button type="button" className="btn btn-primary mt-3 w-full" data-testid="btn-auto-now" disabled={delegated} onClick={pickNow}>{t('lineup.auto-now')}</button>
       </div>
     </div>
   )

@@ -138,15 +138,19 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
     await expect.poll(() => formation(page)).toBe(start.formation)
   })
 
-  test('UI-152: Auto-pick\'s sheet offers Best and Rotation, each with its line, under the Auto-pick line; the captains and the takers are lists of 3 on Squad and not on Tactics; no None or Automatic anywhere', async () => {
+  test('UI-152: Auto-pick\'s sheet offers the four lineup policies, each with its line, under the Auto-pick line; the captains and the takers are lists of 3 on Squad and not on Tactics; no None or Automatic anywhere', async () => {
     await openLineup(page)
-    // the key under the pitch opens a sheet holding the catalogue's lines, Best's and Rotation's on their keys; Cancel closes it
+    // the key under the pitch opens a sheet holding the catalogue's lines, each policy's on its option; Cancel closes it
     await page.getByTestId('btn-auto-open').tap()
     const sheet = page.getByTestId('auto-sheet')
     await expect(sheet.getByTestId('auto-pick-line')).toHaveText(en['lineup.auto-line'])
-    await expect(sheet.locator('.auto-options').getByRole('button')).toHaveCount(2)
-    await expect(sheet.getByTestId('btn-auto-pick').getByTestId('best-line')).toHaveText(en['lineup.best-line'])
-    await expect(sheet.getByTestId('btn-auto-rotation').getByTestId('rotation-line')).toHaveText(en['lineup.rotation-line'])
+    await expect(sheet.locator('.auto-options').getByRole('radio')).toHaveCount(4)
+    for (const policy of ['balanced', 'best', 'turnover', 'youth'] as const) {
+      const option = sheet.getByTestId(`auto-policy-${policy}`)
+      await expect(option.locator('.auto-option-name')).toHaveText(en[`lineup.policy.${policy}`], { ignoreCase: true })
+      await expect(option.getByTestId(`policy-line-${policy}`)).toHaveText(en[`lineup.policy-line.${policy}`])
+    }
+    await expect(sheet.getByTestId('btn-auto-now')).toHaveText(en['lineup.auto-now'], { ignoreCase: true })
     await page.getByTestId('btn-auto-cancel').tap()
     await expect(sheet).toHaveCount(0)
     for (const id of ['captain', 'taker-penalty', 'taker-freeKick', 'taker-corner']) {
@@ -165,7 +169,7 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
     await expect(page.getByTestId('slot-sheet')).not.toContainText(/\bNone\b|Automatic|Remove/)
     await page.getByTestId('btn-sheet-close').tap()
     await openTactics(page)
-    for (const id of ['set-pieces', 'btn-auto-open', 'btn-auto-pick', 'btn-auto-rotation', 'lineup-list']) await expect(page.getByTestId(id)).toHaveCount(0)
+    for (const id of ['set-pieces', 'btn-auto-open', 'auto-policy-balanced', 'auto-policy-best', 'auto-policy-turnover', 'auto-policy-youth', 'btn-auto-now', 'lineup-list']) await expect(page.getByTestId(id)).toHaveCount(0)
     await expect(page.getByTestId('sliders')).toBeVisible()
   })
 

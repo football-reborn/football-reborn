@@ -16,6 +16,7 @@ import { syntheticRuntimePack, testCoach, testUser } from '../../packages/engine
 import { eraDraws } from './coaches.ts'
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import * as delegation from '../../packages/engine/test/delegation-rows.ts'
+import * as policies from '../../packages/engine/test/lineup-policy-rows.ts'
 import { almanacClubs, official } from './draft.ts'
 import { sackingCareer } from './lifecycle.ts'
 
@@ -626,4 +627,11 @@ export const rows: RowExecutors = {
   'UMG-031': () => delegation.umg031(),
   'UMG-032': () => delegation.umg032(),
   'UMG-033': () => delegation.umg033(),
+  'UMG-034': () => policies.umg034(),
+  'UMG-035': () => policies.umg035(),
+  'UMG-036': () => policies.umg036(),
+  'UMG-037': () => policies.umg037(),
+  'UMG-038': () => policies.umg038(),
+  'UMG-039': () => policies.umg039(),
+  'UMG-040': () => policies.umg040(),
 }

@@ -9,7 +9,7 @@ import { create } from 'zustand'
 import { request } from '../app/engine.ts'
 import { EngineError } from '../worker/client.ts'
 import type {
-  CareerView, ClubId, CloneId, CloneNameView, CloneRowView, CommandBody, DelegationPart, EventView, FormationId, Lineup, LineupStarterView, LineupView,
+  CareerView, ClubId, CloneId, CloneNameView, CloneRowView, CommandBody, DelegationPart, EventView, FormationId, Lineup, LineupPolicy, LineupStarterView, LineupView,
   LoanRowView, LoansView, ProtocolError, SlotCandidatesView, SliderLevel, SquadView, TakerList, TakerKind, Tactics as Sliders,
 } from '../worker/protocol.ts'
 import { useCareer } from './career.ts'
@@ -44,12 +44,13 @@ export interface TacticsStore {
   setCaptains(cloneIds: number[]): Promise<void>
   /** Saves one set-piece list at once (WM-173): up to 3 clones of the club, `names` read for the ones the view does not hold yet. */
   setTakers(kind: TakerKind, cloneIds: number[], names: Map<number, CloneNameView>): Promise<void>
-  /** Auto-pick in the formation held: Best, or Rotation (WM-75). */
-  autoPick(rotation: boolean): Promise<void>
+  /** Auto-pick in the formation held under `policy` (WM-313: best, balanced, turnover or youth; rotation is any but best). */
+  autoPick(policy: LineupPolicy): Promise<void>
   setSlider(key: keyof Sliders, level: SliderLevel): Promise<void>
   /** WM-257: leaves `part` to the user's manager, or takes it back; the switch answers at once and the screen then shows his choice.
-   *  Resolves to the engine's refusal, the switch put back, or null. */
-  delegate(part: DelegationPart, on: boolean): Promise<ProtocolError | null>
+   *  WM-313: with the lineup part on, `policy` is the policy to store and the optimistic view shows it. Resolves to the engine's
+   *  refusal, the switch and policy put back, or null. */
+  delegate(part: DelegationPart, on: boolean, policy?: LineupPolicy): Promise<ProtocolError | null>
 }
 
 export interface Place { bench: boolean; index: number }
@@ -287,8 +288,8 @@ export const useTactics = create<TacticsStore>((set, get) => {
         set({ error: errorOf(e), view: { ...get().view!, takers: view.takers } })
       }
     },
-    async autoPick(rotation) {
-      await send({ type: 'auto-pick-lineup', rotation })
+    async autoPick(policy) {
+      await send({ type: 'auto-pick-lineup', rotation: policy !== 'best', policy })
     },
     async setSlider(key, level) {
       const view = get().view
@@ -304,17 +305,17 @@ export const useTactics = create<TacticsStore>((set, get) => {
         set({ error: errorOf(e), view: { ...get().view!, tactics: view.tactics } })
       }
     },
-    async delegate(part, on) {
+    async delegate(part, on, policy) {
       const view = get().view
       if (!view) return null
       const mine = ++seq
-      set({ view: { ...view, delegation: { ...view.delegation, [part]: on } }, error: null })
+      set({ view: { ...view, delegation: { ...view.delegation, [part]: on, ...(part === 'lineup' && policy !== undefined ? { policy } : {}) } }, error: null })
       try {
-        await held(async () => reread(mine, await command({ type: 'delegate', part, on })))
+        await held(async () => reread(mine, await command({ type: 'delegate', part, on, ...(policy !== undefined ? { policy } : {}) })))
         return null
       } catch (e) {
         const now = get().view
-        if (mine === seq && now) set({ view: { ...now, delegation: { ...now.delegation, [part]: view.delegation[part] } } })
+        if (mine === seq && now) set({ view: { ...now, delegation: { ...now.delegation, [part]: view.delegation[part], policy: view.delegation.policy } } })
         return errorOf(e)
       }
     },

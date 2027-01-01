@@ -433,8 +433,10 @@ const managerReportLine = obj<ManagerReportLine>({
   share: opt(loanShare), refusal: opt(refusal),   // WM-259, WM-276: a loan line's share; a renewal line's refusal reason
 })
 const managerReport = obj<ManagerReport>({ season: pos, matches: nat, lines: arr(managerReportLine) })
+// WM-313: the four lineup policies; both optional fields accept only them.
+const lineupPolicy = oneOf('best', 'balanced', 'turnover', 'youth')
 const simulation = obj<SimulationKeep>({
-  clubId: nat, parts: obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) }), lineup: nullable(lineup), tactics, takers,
+  clubId: nat, parts: obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) }), lineup: nullable(lineup), tactics, takers, policy: opt(lineupPolicy),
 })
 // WM-24: the user's lineup fills; a clone who left may be gone, so none is checked against the world.
 const lineupFill = obj<LineupFill>({ season: pos, matchday: pos, outId: nat, inId: nat, reason: oneOf('injured', 'suspended', 'left') })
@@ -452,6 +454,7 @@ const worldCheck = obj<WorldJson>({
   news: opt(arr(transferNews)), transfers: opt(arr(transferMove)), answers: opt(arr(answerNews)), press: opt(press), almanac: opt(almanacRecord),
   ownAreas: opt(yes),
   delegation: opt(obj<Delegation>({ lineup: opt(yes), captains: opt(yes), tactics: opt(yes) })),   // WM-257: absent in a save made before it
+  lineupPolicy: opt(lineupPolicy),   // WM-313: absent in a save made before it
   simulation: opt(simulation),   // WM-259: absent without a run
   managerReport: opt(managerReport),   // WM-259: absent without a run
   boards: opt(rec(boardCheck)),   // WM-280…WM-285: absent only before the first objectives day

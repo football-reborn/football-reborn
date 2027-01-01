@@ -14,7 +14,7 @@ import { useEndedTalks } from './ended-talks.ts'
 import { useMoments } from './moments.ts'
 import { useLeague } from './league.ts'
 import { firstNameOf, useSession } from './session.ts'
-import { simulatePartsOf, useSimulateParts, type SimulateChoices } from './simulate-parts.ts'
+import { simulateBody, simulatePartsOf, useSimulateParts, type SimulateChoices } from './simulate-parts.ts'
 
 export interface Career {
   career: CareerView | null
@@ -114,7 +114,7 @@ export const useCareer = create<Career>((set, get) => ({
     const picked = current !== null && current.userClubId !== null ? choices ?? simulatePartsOf(useSimulateParts.getState()) : undefined
     try {
       const r = await request<Extract<ResultView, { stop: unknown; career: unknown }>>({
-        kind: 'session', body: { type: 'simulate-to', target, ...(picked ?? {}) },
+        kind: 'session', body: picked ? simulateBody(target, picked) : { type: 'simulate-to', target },
       })
       const before = get().career
       await settle(then, before, r.career, [])

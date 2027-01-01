@@ -29,7 +29,7 @@ import { seasonByClub, splitSeasonClubs } from './season-clubs.ts'
 import { slotValue } from './strength.ts'
 import { movesOf, type CloneMove } from './transfer-record.ts'
 import type {
-  AlmanacRecord, Clone, CloneName, CupId, CupObjective, Decision, FormationId, Level, LevelReached, LineupProblem, LoanShare, MoveKind, Negotiation, NegotiationEnd,
+  AlmanacRecord, Clone, CloneName, CupId, CupObjective, Decision, FormationId, Level, LevelReached, LineupPolicy, LineupProblem, LoanShare, MoveKind, Negotiation, NegotiationEnd,
   NegotiationKind, ObjectiveLevel, Phase, Role, Session, Slot, Stars, SeasonRow, SeasonStats, SquadProblem, Tactics, TransferNews, VisibleCategory, World, SackReason,
 } from './types.ts'
 import { VISIBLE_CATEGORIES, categoryStars } from './visible.ts'
@@ -244,6 +244,7 @@ export interface CareerView {
   board: UserBoardView | null   // WM-280, WM-281, WM-286: the user's board at his club; null without a club or a board
   sacking: UserSackingView | null   // WM-282, WM-283: his last sacking while he has no club; null with a club or with none
   moments: Moment[]   // the user's club's moments decided by the last league matchday played, in decision order; none before matchday 1 and without a club
+  lineupPolicy: LineupPolicy   // WM-313: the stored lineup policy, else balanced
 }
 /** one of the user's friendlies: the window day, the opponent, the venue and, once played, the score, the home side's goals first. */
 export interface UserFriendlyView { day: number; opponentId: number; home: boolean; homeGoals: number | null; awayGoals: number | null; referee: CloneNameView | null }   // WM-236's referee
@@ -279,8 +280,8 @@ export interface LineupView {
   delegation: DelegationView  // WM-257: the parts the user left to his manager, who chooses them before every match
   fills: LineupFillView[]     // WM-24: the lineup fills of the next match whose taker is still in the eleven
 }
-/** WM-257: each switch of the user's delegation, true while his manager chooses that part (`captains`: the captains and takers). */
-export interface DelegationView { lineup: boolean; captains: boolean; tactics: boolean }
+/** WM-257: each switch of the user's delegation, true while his manager chooses that part (`captains`: the captains and takers); WM-313: `policy` the stored lineup policy, else balanced. */
+export interface DelegationView { lineup: boolean; captains: boolean; tactics: boolean; policy: LineupPolicy }
 export interface TakerListView { kind: 'penalty' | 'freeKick' | 'corner'; clones: { cloneId: number; name: CloneNameView }[] }
 /** the eleven a club's auto-pick would field now (its held lineup for a club that holds one), each starter on his slot; no formation and no starter when it cannot field eleven before its kick-off signings (WM-185). */
 export interface ProbableLineupView { kind: 'probable-lineup'; clubId: number; formation: FormationId | null; starters: { slotIndex: number; slot: Slot; cloneId: number; name: CloneNameView; shirt: number | null }[]
@@ -964,7 +965,7 @@ const SHAPES = {
     areas: '[]int', areaNames: '[]str', secunda: 'bool', almanac: '@almanac-record?',
     manager: '@user-manager?',
     board: '@user-board?', sacking: '@user-sacking?',   // WM-280…WM-286
-    moments: '[]@moment',
+    moments: '[]@moment', lineupPolicy: 'str',   // WM-313
   },
   moment: { kind: 'str', season: 'int', clubId: 'int', division: 'int', matchday: 'int', date: 'int?', cup: '|cup-id?' },   // date: the calendar day
   'almanac-record': { name: 'str', repo: 'str?', commit: 'str?', fingerprint: 'str', version: 'str?', description: 'str' },
@@ -1002,7 +1003,7 @@ const SHAPES = {
     kind: 'str', formation: 'str?', auto: 'bool', starters: '[]@lineup-starter', captains: '[]int', problems: '[]|lineup-problem', left: '[]@lineup-left', tactics: '@tactics',
     slots: '[]str', formations: '[]str', known: '[]str', draft: 'bool', bench: '[]@bench-row', takers: '[]@taker-list', delegation: '@delegation', fills: '[]@lineup-fill',   // WM-24
   },
-  delegation: { lineup: 'bool', captains: 'bool', tactics: 'bool' },
+  delegation: { lineup: 'bool', captains: 'bool', tactics: 'bool', policy: 'str' },
   'slot-candidates': { kind: 'str', formation: 'str', slotIndex: 'int', slot: 'str', candidates: '[]@slot-candidate' },
   'probable-lineup': { kind: 'str', clubId: 'int', formation: 'str?', starters: '[]@probable-starter', bench: '[]@probable-bench' },
   'club-kits': { kind: 'str', clubId: 'int', home: '@match-kit?', away: '@match-kit?' },

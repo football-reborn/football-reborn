@@ -6,7 +6,7 @@ import { ageOf } from './ageing.ts'
 import { ATTR_INDEX } from './attrs.ts'
 import { draftScore } from './ai/draft.ts'
 import { NO_MANAGERS, knownFormations, youthBonus, type ManagerTerms, type Managers } from './coach.ts'
-import { WM18, WM24, WM39, WM53, WM75, WM173, WM180, WM194 } from './constants.ts'
+import { WM18, WM24, WM39, WM53, WM75, WM173, WM180, WM194, WM313 } from './constants.ts'
 import type { Derived } from './derived.ts'
 import { familiarityReader, familiarityWeight, type FamiliarityReader } from './familiarity.ts'
 import { matchFactorOf } from './fatigue.ts'
@@ -14,9 +14,23 @@ import { solveAssignment } from './hungarian.ts'
 import type { CloneId, ClubId } from './ids.ts'
 import { SLOTS, SLOT_INDEX, awkwardAt, awkwardSlots, classOf, slotLine, slotSide, type PlayClass } from './positions.ts'
 import { clubStrength, offence, resistance, slotValue, slotValues, teamPhases } from './strength.ts'
-import type { Clone, Competition, FormationId, LeagueMeans, Lineup, LineupProblem, Session, Slot, Tactics, Takers, World } from './types.ts'
+import type { Clone, Competition, FormationId, LeagueMeans, Lineup, LineupPolicy, LineupProblem, Session, Slot, Tactics, Takers, World } from './types.ts'
 
 export const FORMATION_IDS = Object.keys(WM18.formations) as FormationId[]
+/** WM-313: the four lineup policies the user's club may pick by. */
+export const LINEUP_POLICIES: readonly LineupPolicy[] = ['best', 'balanced', 'turnover', 'youth']
+/** WM-313: whether `x` is one of the four lineup policies. */
+export const isLineupPolicy = (x: unknown): x is LineupPolicy => typeof x === 'string' && (LINEUP_POLICIES as readonly string[]).includes(x)
+// WM-313: the policy a call uses: `policy` when given, else `rotation` decides as WM-75 did (false best, true balanced).
+const policyOf = (rotation: boolean, policy?: LineupPolicy): LineupPolicy => policy ?? (rotation ? 'balanced' : 'best')
+// WM-313: the league matchdays of the season the club has already played, from its division's results.
+function playedMatchdays(world: World, clubId: ClubId): number {
+  const d = world.divisions.findIndex((v) => v.clubIds.includes(clubId))
+  const st = d < 0 ? undefined : world.seasonState.divisions[d]
+  if (!st) return 0
+  const per = st.positions.length / 2
+  return per > 0 ? Math.floor(st.results.filter((r) => r !== null).length / per) : 0
+}
 export const NEUTRAL_TACTICS: Tactics = { tempo: WM53.neutral, width: WM53.neutral, pressing: WM53.neutral, lineHeight: WM53.neutral, passingStyle: WM53.neutral, mentality: WM53.neutral }
 
 /** Division 0's competition id, the default where a club's division is not given: the 20-club fixture plays it alone (runtime-design §5.3, §19.1). */
@@ -116,22 +130,25 @@ function benchProblems(world: World, clubId: ClubId, lineup: Lineup, bench: read
 }
 
 // WM-24 candidates in ascending clone id: fit eligible clones not suspended in the competition (WM-179), completed by
-// fit academy clones by draftScore; with rotation, WM-75 rests clones below the rest condition while 11 others remain.
-function candidates(world: World, d: Derived, clubId: ClubId, rotation: boolean, competition: Competition, clones?: readonly Clone[]): Clone[] {
+// fit academy clones by draftScore; under a policy that rests (balanced, turnover, youth) clones below the rest condition
+// are rested while 11 others remain (WM-75; WM-313's rest threshold for turnover).
+function candidates(world: World, d: Derived, clubId: ClubId, policy: LineupPolicy, competition: Competition, clones?: readonly Clone[]): Clone[] {
   const fit = available(world, clubId, competition, clones)
   let pool = [...fit.filter((c) => !inAcademy(world, c)), ...academyFill(world, d, fit)]
   if (pool.length < WM24.size) throw new Error(`club ${clubId} has fewer than 11 available clones`)
-  if (rotation) {
-    const tired = pool.filter((c) => c.condition < WM75.rest)
+  if (policy !== 'best') {
+    const rest = policy === 'turnover' ? WM313.turnover.rest : WM75.rest
+    const tired = pool.filter((c) => c.condition < rest)
     const back = new Set(tired.sort((a, b) => b.condition - a.condition || a.id - b.id)
       .slice(0, Math.max(0, WM24.size - (pool.length - tired.length))))
-    pool = pool.filter((c) => c.condition >= WM75.rest || back.has(c))
+    pool = pool.filter((c) => c.condition >= rest || back.has(c))
   }
   return pool.sort((a, b) => a.id - b.id)
 }
 
-// Each candidate's terms, read once per call: slot values in SLOTS order, match factor, with rotation the `youth` bonus of a
-// clone aged 21 or less (WM-75, WM-230), and the slots it fills Awkward as bits by SLOT_INDEX (WM-20).
+// Each candidate's terms, read once per call: slot values in SLOTS order, match factor, the bonus of the WM-313 policy
+// (WM-75's youth bonus under balanced, WM-230 under the club's manager; turnover adds WM-313's freshness for the starts share;
+// youth adds WM-313's bonus to the manager's), and the slots it fills Awkward as bits by SLOT_INDEX (WM-20).
 interface CandidateTerms {
   rows: Float64Array[]
   matchFactors: Float64Array
@@ -139,15 +156,20 @@ interface CandidateTerms {
   awkward: Uint32Array
 }
 
-function candidateTerms(world: World, d: Derived, cands: readonly Clone[], rotation: boolean, youth: number): CandidateTerms {
+function candidateTerms(world: World, d: Derived, cands: readonly Clone[], policy: LineupPolicy, youth: number, clubId: ClubId): CandidateTerms {
   const rows: Float64Array[] = []
   const matchFactors = new Float64Array(cands.length)
   const bonuses = new Float64Array(cands.length)
   const awkward = new Uint32Array(cands.length)
+  const played = policy === 'turnover' ? playedMatchdays(world, clubId) : 0
   cands.forEach((c, j) => {
     rows.push(slotValues(d, c.id))
     matchFactors[j] = matchFactorOf(world, d, c.id)
-    bonuses[j] = rotation && ageOf(c, world.season) <= WM75.youthMaxAge ? youth : 0
+    const young = ageOf(c, world.season) <= WM75.youthMaxAge
+    bonuses[j] = policy === 'balanced' ? (young ? youth : 0)
+      : policy === 'turnover' ? (young ? youth : 0) + (played > 0 ? WM313.turnover.fresh * (1 - Math.min(1, c.seasonStats.starts / played)) : 0)
+      : policy === 'youth' ? (young ? WM313.youth.bonus + youth : 0)
+      : 0
     awkward[j] = awkwardSlots(c)
   })
   return { rows, matchFactors, bonuses, awkward }
@@ -204,27 +226,29 @@ const sameNumbers = (a: Float64Array, b: Float64Array): boolean => {
   return true
 }
 
-/** The optimal assignment for one formation (WM-24, WM-75 with rotation, WM-230 under the club's `manager`). */
-export function formationLineup(world: World, d: Derived, clubId: ClubId, formation: FormationId, opts: { rotation: boolean; competition?: Competition; manager?: ManagerTerms | null }): Lineup {
-  const cands = candidates(world, d, clubId, opts.rotation, opts.competition ?? LEAGUE)
-  const terms = candidateTerms(world, d, cands, opts.rotation, youthBonus(opts.manager ?? null))
+/** The optimal assignment for one formation (WM-24, WM-75 with rotation, WM-230 under the club's `manager`; WM-313's `policy` when given). */
+export function formationLineup(world: World, d: Derived, clubId: ClubId, formation: FormationId, opts: { rotation: boolean; competition?: Competition; manager?: ManagerTerms | null; policy?: LineupPolicy }): Lineup {
+  const policy = policyOf(opts.rotation, opts.policy)
+  const cands = candidates(world, d, clubId, policy, opts.competition ?? LEAGUE)
+  const terms = candidateTerms(world, d, cands, policy, youthBonus(opts.manager ?? null), clubId)
   return assign(terms, cands, formation)
 }
 
 /**
  * The optimal assignment of each formation the club may choose (WM-228: its `manager`'s, else WM-18's first six) and of
- * 4-4-2, in FORMATION_IDS order (WM-24, WM-75 with rotation, WM-230 under the club's `manager`); none depends on the means.
+ * 4-4-2, in FORMATION_IDS order (WM-24, WM-75 with rotation, WM-230 under the club's `manager`; WM-313's `policy` when given); none depends on the means.
  * `pool` is as `available`'s.
  */
-export function formationLineups(world: World, d: Derived, clubId: ClubId, opts: { rotation: boolean; competition?: Competition; pool?: readonly Clone[]; manager?: ManagerTerms | null }): Lineup[] {
-  const cands = candidates(world, d, clubId, opts.rotation, opts.competition ?? LEAGUE, opts.pool)
+export function formationLineups(world: World, d: Derived, clubId: ClubId, opts: { rotation: boolean; competition?: Competition; pool?: readonly Clone[]; manager?: ManagerTerms | null; policy?: LineupPolicy }): Lineup[] {
+  const policy = policyOf(opts.rotation, opts.policy)
+  const cands = candidates(world, d, clubId, policy, opts.competition ?? LEAGUE, opts.pool)
   const youth = youthBonus(opts.manager ?? null), known = knownFormations(opts.manager ?? null)
-  const terms = candidateTerms(world, d, cands, opts.rotation, youth)
+  const terms = candidateTerms(world, d, cands, policy, youth, clubId)
   // the formations the club may choose (WM-228), and 4-4-2, which the division's means read (WM-17), in FORMATION_IDS order
   const formations = FORMATION_IDS.filter((f) => f === '4-4-2' || known.includes(f))
   let clubs = keptLineups.get(world.clones)
   if (!clubs) keptLineups.set(world.clones, (clubs = new Map()))
-  const from = termsRow(terms, cands), key = formations.join(' ')
+  const from = termsRow(terms, cands), key = `${policy} ${formations.join(' ')}`   // WM-313: the policy is part of the key
   let kept = clubs.get(clubId)
   if (!kept || kept.known !== key || !sameNumbers(kept.from, from)) {
     clubs.set(clubId, (kept = { from, known: key, lineups: formations.map((formation) => assign(terms, cands, formation)) }))
@@ -249,8 +273,8 @@ export function bestLineup(world: World, d: Derived, lineups: readonly Lineup[],
   return best
 }
 
-/** WM-24, WM-228: of the formations the club may choose, the one whose optimal lineup has the highest s against `means`, its familiarity weighed (WM-254). */
-export const autoLineup = (world: World, d: Derived, clubId: ClubId, means: LeagueMeans, opts: { rotation: boolean; competition?: Competition; manager?: ManagerTerms | null }): Lineup =>
+/** WM-24, WM-228: of the formations the club may choose, the one whose optimal lineup has the highest s against `means`, its familiarity weighed (WM-254); WM-313's `policy` when given. */
+export const autoLineup = (world: World, d: Derived, clubId: ClubId, means: LeagueMeans, opts: { rotation: boolean; competition?: Competition; manager?: ManagerTerms | null; policy?: LineupPolicy }): Lineup =>
   bestLineup(world, d, formationLineups(world, d, clubId, opts), means, opts.manager ?? null, familiarityReader(world, clubId))
 
 /** Means of O and Rs over lineups (WM-17, WM-25); `lineExp` as teamPhases' (WM-25's reference reads its own). */
@@ -367,7 +391,7 @@ export function fillLineup(world: World, d: Derived, clubId: ClubId, lineup: Lin
   const slots = WM18.formations[lineup.formation]
   const starters = [...lineup.starters]
   let pool: Clone[]
-  try { pool = candidates(world, d, clubId, false, competition) } catch { pool = available(world, clubId, competition) }
+  try { pool = candidates(world, d, clubId, 'best', competition) } catch { pool = available(world, clubId, competition) }
   for (const i of [...bad].sort((a, b) => a - b)) {
     const used = new Set(starters.filter((_, j) => j !== i && !bad.has(j)))
     let best: Clone | null = null, bv = -Infinity, bAwk = true

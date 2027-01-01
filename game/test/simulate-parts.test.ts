@@ -1,9 +1,10 @@
 // WM-259: the Simulate sheet's four switches, kept under fr-simulate as the four booleans; a storage that throws, holds nothing or
-// holds anything malformed gives the defaults (lineup, captains and tactics on, talks off). Also the request fields they give.
+// holds anything malformed gives the defaults (lineup, captains and tactics on, talks off). Also the request fields they give, and
+// WM-313: the simulate-to body carries a lineup policy only while the lineup part is on.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { DEFAULT_SIMULATE_PARTS, SIMULATE_KEY, readSimulateParts, simulatePartsOf, writeSimulateParts } from '../src/stores/simulate-parts.ts'
+import { DEFAULT_SIMULATE_PARTS, SIMULATE_KEY, readSimulateParts, simulateBody, simulatePartsOf, writeSimulateParts } from '../src/stores/simulate-parts.ts'
 
 test('the switches are kept under fr-simulate, defaulting to lineup, captains and tactics on and talks off', () => {
   const kept = new Map<string, string>()
@@ -33,4 +34,17 @@ test('the switches give the parts left to the manager and whether he answers bid
   assert.deepEqual(simulatePartsOf(DEFAULT_SIMULATE_PARTS), { parts: ['lineup', 'captains', 'tactics'], talks: false })
   assert.deepEqual(simulatePartsOf({ lineup: false, captains: true, tactics: false, talks: true }), { parts: ['captains'], talks: true })
   assert.deepEqual(simulatePartsOf({ lineup: false, captains: false, tactics: false, talks: false }), { parts: [], talks: false })
+})
+
+test('the simulate body carries the lineup policy only with the lineup part on', () => {
+  const target = { matchday: 3 }
+  assert.deepEqual(simulateBody(target, simulatePartsOf(DEFAULT_SIMULATE_PARTS, 'youth')), {
+    type: 'simulate-to', target, parts: ['lineup', 'captains', 'tactics'], talks: false, policy: 'youth',
+  })
+  assert.deepEqual(simulateBody(target, simulatePartsOf({ ...DEFAULT_SIMULATE_PARTS, lineup: false }, 'youth')), {
+    type: 'simulate-to', target, parts: ['captains', 'tactics'], talks: false,
+  })
+  assert.deepEqual(simulateBody(target, simulatePartsOf(DEFAULT_SIMULATE_PARTS)), {
+    type: 'simulate-to', target, parts: ['lineup', 'captains', 'tactics'], talks: false,
+  })
 })

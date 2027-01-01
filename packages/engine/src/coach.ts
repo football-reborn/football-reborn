@@ -1,6 +1,6 @@
 // what a club's manager brings to the AI's choices and to its matches (WM-227…WM-230). His developing and motivating
-// come from the pack (WM-226); his formations are those his coach profile stores (DEC-116), drawn per coach clone when it stores none. At
-// the user's club and at a club with no manager every rule reads its neutral value (DEC-78).
+// come from the pack (WM-226); his formations are those his coach profile stores (DEC-116), drawn per coach clone when it stores none.
+// The user's manager counts as any other (WM-233); at a club with no manager every rule reads its neutral value.
 import { WM18, WM53, WM75, WM162, WM227, WM228, WM229, WM230, WM234, WM240 } from './constants.ts'
 import { familiarityGain, familiarityTerm } from './familiarity.ts'
 import type { ClubId, CoachId } from './ids.ts'

@@ -93,8 +93,8 @@
   background: none; border: 0; color: var(--color-accent); cursor: pointer; }
 .pick-card:focus-visible { background: var(--color-raised); }
 .list-places { display: flex; flex-direction: column; gap: 4px; }
-/* Auto-pick is one key under the pitch, at its left edge; its sheet stacks Best and Rotation, each key its name over its whole
-   line, the line in the body's case and weight */
+/* Auto-pick is one key under the pitch, at its left edge; its sheet stacks the four lineup policies (WM-313), each option its
+   name over its whole line, the line in the body's case and weight */
 .auto-open { align-self: flex-start; }
 /* Auto-pick at the left and the Ratings/Contract switch at the right of one row under the pitch */
 /* where the pitch's column is too narrow for the three keys (the MatePad's side column), the switch goes under Auto-pick, at the right */
@@ -102,8 +102,18 @@
 .auto-row .auto-open { align-self: center; white-space: nowrap; flex-shrink: 0; }
 .view-switch { margin-left: auto; white-space: nowrap; }
 .auto-options { display: flex; flex-direction: column; gap: 8px; }
-.auto-option { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-top: 8px; padding-bottom: 8px; text-align: left; height: auto; }
+.auto-option { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding-top: 8px; padding-bottom: 8px; text-align: left; height: auto; min-height: var(--touch-min); }
+.auto-option-name { display: inline-flex; align-items: center; gap: 6px; }
+/* without their lines, in Simulate to, the four stand two by two; a long name takes two lines */
+.auto-options[data-lines='false'] { display: grid; grid-template-columns: 1fr 1fr; }
+.auto-options[data-lines='false'] .auto-option { padding-left: 14px; padding-right: 10px; }
+.auto-options[data-lines='false'] .auto-option-name { white-space: normal; line-height: 1.15; }
 .auto-option-line { text-transform: none; letter-spacing: normal; font-weight: 400; font-stretch: normal; font-size: 13px; color: var(--color-muted); }
+/* WM-313: the chosen policy wears the accent plate of a pressed chip and a tick, its focus rim in own while focused */
+.auto-option[aria-checked='true'] { color: var(--color-on-accent); }
+.auto-option[aria-checked='true']::before { background: var(--color-accent); }
+.auto-option[aria-checked='true'] .auto-option-line { color: inherit; }
+.auto-option[aria-checked='true']:focus-visible::before { background: var(--color-own); }
 /* WM-257: a part left to the manager, its sentence beside its switch, the key 44 px each way and as wide as its longer word; in
    Auto-pick's sheet under a 1 px line below Best and Rotation, on Set pieces under the heading, on Tactics above the sliders. The
    told line stands at the head of what the manager chooses: on Squad above the pitch on the phone and above the list beside the

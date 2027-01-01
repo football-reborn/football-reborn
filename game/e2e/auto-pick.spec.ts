@@ -1,8 +1,9 @@
-// Auto-pick is one small key under the pitch, and its two options open in a sheet with their lines (specs UI-410…UI-412). One
-// career on seed e2e-1 on an Android phone (360×780, DPR 3, touch) reaches Home after the draft; UI-410 and UI-411 read Squad at
-// the phone and the MatePad in landscape (1200×673) and in portrait (789×1084), the page resized on the same career; UI-412 closes
-// the sheet each way at the phone. `G13AH_RED=1` marks every row as expected to fail, for the run on main's code.
-// `G13AH_SHOTS=<folder>` saves Squad with the key as `lineup-<size>.png` and the open sheet as `sheet-<size>.png` there.
+// Auto-pick is one small key under the pitch, and its four lineup policies open in a sheet with their lines and Pick now
+// (specs UI-410…UI-412). One career on seed e2e-1 on an Android phone (360×780, DPR 3, touch) reaches Home after the draft;
+// UI-410 and UI-411 read Squad at the phone and the MatePad in landscape (1200×673) and in portrait (789×1084), the page resized
+// on the same career; UI-412 closes the sheet each way at the phone. `G13AH_RED=1` marks every row as expected to fail, for the
+// run on main's code. `G13AH_SHOTS=<folder>` saves Squad with the key as `lineup-<size>.png` and the open sheet as
+// `sheet-<size>.png` there.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
@@ -31,7 +32,7 @@ async function held(p: Page): Promise<string> {
   return `${await p.getByTestId('pitch').getAttribute('data-formation')} | ${await ids('starter')} | ${await ids('bench')}`
 }
 
-test.describe('Auto-pick is one key under the pitch whose sheet holds Best and Rotation with their lines, on the phone and the MatePad', () => {
+test.describe('Auto-pick is one key under the pitch whose sheet holds the four lineup policies with their lines, on the phone and the MatePad', () => {
   test.describe.configure({ mode: 'serial' })
   let p: Page
   test.beforeAll(async ({ browser }) => {
@@ -57,7 +58,7 @@ test.describe('Auto-pick is one key under the pitch whose sheet holds Best and R
       expect.soft(k.y, `${s.tag}: the key's top under the pitch's foot`).toBeGreaterThanOrEqual(pitch.y + pitch.height - 0.5)
       expect.soft(k.x, `${s.tag}: the key within the pitch's column`).toBeGreaterThanOrEqual(Math.max(0, pitch.x) - 0.5)
       expect.soft(k.x + k.width, `${s.tag}: the key within the pitch's column`).toBeLessThanOrEqual(pitch.x + pitch.width + 0.5)
-      for (const id of ['auto-sheet', 'btn-auto-pick', 'btn-auto-rotation', 'auto-pick-line', 'best-line', 'rotation-line', 'btn-auto-help', 'lineup-auto']) {
+      for (const id of ['auto-sheet', 'auto-policy-balanced', 'auto-policy-best', 'auto-policy-turnover', 'auto-policy-youth', 'auto-pick-line', 'policy-line-best', 'btn-auto-now', 'btn-auto-help', 'lineup-auto']) {
         await expect.soft(p.getByTestId(id), `${s.tag}: ${id} before the tap`).toHaveCount(0)
       }
       if (s.tag === 'landscape') {
@@ -72,7 +73,7 @@ test.describe('Auto-pick is one key under the pitch whose sheet holds Best and R
     await resize(p, PHONE.viewport)
   })
 
-  test('UI-411: the key opens a sheet with the Auto-pick line and Best and Rotation, each a key with its whole line; each option fills the lineup, saved, and closes the sheet, at the phone and the MatePad in landscape and in portrait', async () => {
+  test('UI-411: the key opens a sheet with the Auto-pick line and the four policies, each an option with its whole line; a choice then Pick now fills the lineup, saved, and closes the sheet, at the phone and the MatePad in landscape and in portrait', async () => {
     test.setTimeout(180_000)
     await openOwnSquad(p)
     for (const [i, s] of SIZES.entries()) {
@@ -82,28 +83,30 @@ test.describe('Auto-pick is one key under the pitch whose sheet holds Best and R
       await expect(sheet, `${s.tag}: the sheet`).toBeVisible({ timeout: 5_000 })
       await expect(p.getByTestId('btn-auto-open')).toHaveAttribute('aria-expanded', 'true')
       await expect(sheet.getByTestId('auto-pick-line')).toHaveText(en['lineup.auto-line'])
-      for (const [btn, line, label, text] of [
-        ['btn-auto-pick', 'best-line', 'tactics.auto-best', 'lineup.best-line'],
-        ['btn-auto-rotation', 'rotation-line', 'tactics.rotation', 'lineup.rotation-line'],
-      ] as const) {
-        const key = sheet.getByTestId(btn)
-        await expect(key.locator('.auto-option-name')).toHaveText(en[label], { ignoreCase: true })
-        await expect(key.getByTestId(line)).toHaveText(en[text])
-        const b = await box(key)
-        expect.soft(Math.min(b.width, b.height), `${s.tag}: ${btn}'s touch area`).toBeGreaterThanOrEqual(44)
+      for (const policy of ['balanced', 'best', 'turnover', 'youth'] as const) {
+        const option = sheet.getByTestId(`auto-policy-${policy}`)
+        const line = `policy-line-${policy}`
+        await expect(option.locator('.auto-option-name')).toHaveText(en[`lineup.policy.${policy}`], { ignoreCase: true })
+        await expect(option.getByTestId(line)).toHaveText(en[`lineup.policy-line.${policy}`])
+        const b = await box(option)
+        expect.soft(Math.min(b.width, b.height), `${s.tag}: ${policy}'s touch area`).toBeGreaterThanOrEqual(44)
         // the whole line: no ellipsis, nothing scrolled out of its box (1 px for the rounding of its fractional line height), and
-        // its box inside the key's
-        const fit = await key.getByTestId(line).evaluate((el) => ({
+        // its box inside the option's
+        const fit = await option.getByTestId(line).evaluate((el) => ({
           ellipsis: getComputedStyle(el).textOverflow === 'ellipsis', w: [el.scrollWidth, el.clientWidth], h: [el.scrollHeight, el.clientHeight],
         }))
         expect.soft(!fit.ellipsis && fit.w[0] <= fit.w[1] + 1 && fit.h[0] <= fit.h[1] + 1, `${s.tag}: ${line} shown whole (${JSON.stringify(fit)})`).toBe(true)
-        const l = await box(key.getByTestId(line))
-        expect.soft(l.y + l.height, `${s.tag}: ${line} inside its key`).toBeLessThanOrEqual(b.y + b.height + 0.5)
+        const l = await box(option.getByTestId(line))
+        expect.soft(l.y + l.height, `${s.tag}: ${line} inside its option`).toBeLessThanOrEqual(b.y + b.height + 0.5)
       }
       if (SHOTS) await p.screenshot({ path: `${SHOTS}/sheet-${s.tag}.png` })
-      // Rotation at one size, Best at the next: each closes the sheet and saves the lineup it fills
-      await sheet.getByTestId(i % 2 === 0 ? 'btn-auto-rotation' : 'btn-auto-pick').tap()
-      await expect(sheet, `${s.tag}: the sheet after the option`).toHaveCount(0)
+      // Balanced at one size, Best at the next: a choice only selects; Pick now closes the sheet and saves the lineup it fills
+      const chosen = i % 2 === 0 ? 'balanced' : 'best'
+      await sheet.getByTestId(`auto-policy-${chosen}`).tap()
+      await expect(sheet.getByTestId(`auto-policy-${chosen}`), `${s.tag}: the chosen policy`).toHaveAttribute('aria-checked', 'true')
+      await expect(sheet, `${s.tag}: the sheet before Pick now`).toBeVisible()
+      await sheet.getByTestId('btn-auto-now').tap()
+      await expect(sheet, `${s.tag}: the sheet after Pick now`).toHaveCount(0)
       await expect(p.getByTestId('lineup')).toHaveAttribute('data-busy', 'false')
       await expect(p.getByTestId('tactics-unsaved')).toHaveCount(0)
       await expect(p.getByTestId('btn-auto-open')).toHaveAttribute('aria-expanded', 'false')

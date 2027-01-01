@@ -1,7 +1,7 @@
 // LoanSheet (WM-271, WM-274, WM-275): the talks on a loan of a clone, from another club or of the user's own. The user asks another
 // club's clone on loan (open-negotiation with loanShare) or answers a club's loan offer, choosing the borrower's share of his wage
 // from 0% to 100%; the owner asks the club to pay a share, the borrower offers his own. The sheet shows the other side's offer and
-// counter, his wage a season, the user's part a season and the answer line, and sends counter, accept, walk-away or
+// counter, his wage a season, the user's part (a season in summer, until the season's end later) and the answer line, and sends counter, accept, walk-away or
 // open-negotiation, so the engine's checks apply unchanged and a rejection's copy shows on the sheet. Drawn on the body like the
 // fee sheet; opened from the player's card (`over`) it is drawn above it. Buying with a counter starts on the owner's counter;
 // selling at an offer of 100 has no higher share to ask, so the picker gives way to a line saying so. Also drawn as the offer
@@ -14,14 +14,14 @@ import { DealFrame } from './DealFrame.tsx'
 import { useClubName } from './club-name.ts'
 import { t } from '../i18n/t.ts'
 import { answerMoment, inSeason, marketSquadFull, waitsParams } from '../app/offer.ts'
-import { loanMayReturn } from '../app/pacing.ts'
+import { loanMatchdays, loanMayReturn } from '../app/pacing.ts'
 import { useNav } from '../app/screens.ts'
 import { useCareer } from '../stores/career.ts'
 import { useFinances } from '../stores/finances.ts'
 import { useMarket } from '../stores/market.ts'
 import { useNames } from '../stores/names.ts'
 import { useSquad } from '../stores/squad.ts'
-import { LOAN_SHARES, type CloneCardView, type CloneId, type CloneNameView, type NegotiationView } from '../worker/protocol.ts'
+import { LOAN_SHARES, MATCHDAYS, type CloneCardView, type CloneId, type CloneNameView, type NegotiationView } from '../worker/protocol.ts'
 import { lineWithName } from './CardName.tsx'
 import { AcceptRefused, DealFacts, MARK, withNode } from './DealFacts.tsx'
 import { errorText } from './ErrorPanel.tsx'
@@ -101,8 +101,15 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
   const titleKey: Key = selling ? 'loan.title-out' : owner ? 'loan.title-from' : 'loan.title'
   const listed = !selling && card?.loanOffer?.listed === true
   const wageK = card?.row.wageK ?? 0
-  const borrowerPartK = Math.round((wageK * share) / 100)
-  const userPartSeasonK = seasonK(selling ? wageK - borrowerPartK : borrowerPartK)
+  // the user's part until the season's end: the whole season's in summer, what is left of it once matchdays have been played
+  const matchdays = loanMatchdays(phase)
+  const userPartK = (at: number): number => {
+    const borrowerPartK = Math.round((wageK * at) / 100)
+    return selling ? wageK - borrowerPartK : borrowerPartK
+  }
+  const late = matchdays > 0 && matchdays < MATCHDAYS
+  const userPayK = late ? userPartK(share) * matchdays : seasonK(userPartK(share))
+  const waitingShare = loan !== null && !mine ? (selling ? loan.counter ?? loan.offer : loan.offer) : null
   const acceptShare = selling ? loan?.offer ?? null : loan?.counter ?? null
   const matchday = inSeason(phase)
   const cupDay = phase?.name === 'cup-day'
@@ -149,6 +156,10 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
                 <dd className="m-0" data-testid="loan-counter" data-share={loan.counter}>{t('loan.percent', { share: loan.counter })}</dd>
               </>}
             </>)}
+            {waitingShare !== null && matchdays > 0 && <>
+              <dt className="t-label text-muted">{t('loan.cost-left')}</dt>
+              <dd className="m-0" data-testid="loan-cost-left" data-k={userPartK(waitingShare) * matchdays}><Money k={userPartK(waitingShare) * matchdays} /></dd>
+            </>}
           </dl>
           {placeWait && (
             <p className="m-0 mb-3 font-semibold" data-testid="loan-waits" data-role={waits!.role} data-window={waits!.window ?? 'season'} data-place="true">
@@ -174,8 +185,8 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
             </>}
             <p className="m-0 mb-1" data-testid="loan-sends" data-share={share}>
               {withNode(
-                t(selling ? 'loan.sends-ask' : 'loan.sends', { club: buyer, share, pay: MARK }),
-                <span data-testid="loan-you-pay" data-k={userPartSeasonK}><Money k={userPartSeasonK} /></span>,
+                t(selling ? (late ? 'loan.sends-ask-left' : 'loan.sends-ask') : late ? 'loan.sends-left' : 'loan.sends', { club: buyer, share, pay: MARK }),
+                <span data-testid="loan-you-pay" data-k={userPayK}><Money k={userPayK} /></span>,
               )}
             </p>
             <p className="m-0 mb-2 text-muted" data-testid="loan-answer">{t(answerKey)}</p>

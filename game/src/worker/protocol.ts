@@ -1,7 +1,7 @@
 // The worker protocol (runtime-design §11, DEC-13): the messages between the UI and the engine's worker. The UI imports this file
 // and client.ts only; it holds types and constants, and takes from the engine its types alone (P3, DEC-14).
 import type {
-  AlmanacRecord, BoardReviewView, CareerView, CloneId, CoachListView, Command, EventView, LegendCareerView, LineupView, ManagerNameView, PhaseView, Query, QueryView, SimulateTarget,
+  AlmanacRecord, BoardReviewView, CareerView, CloneId, CoachListView, Command, EventView, LegendCareerView, LineupPolicy, LineupView, ManagerNameView, PhaseView, Query, QueryView, SimulateTarget,
   StandingsView, StopReason, TakerListView, UserBoardView, UserSackingView, WorldDrawView, WorldSizeView, WorldSizesView,
 } from '@football-reborn/engine'
 
@@ -18,7 +18,7 @@ export type {
 export type TakerKind = TakerListView['kind']
 export type TakerList = TakerListView
 /** WM-257: a part of the user's club he may leave to his manager: the lineup, the captains and takers, or the tactics. */
-export type DelegationPart = keyof LineupView['delegation']
+export type DelegationPart = Exclude<keyof LineupView['delegation'], 'policy'>
 /** the League tabs', the result screen's and the Season complete screen's views. */
 export type { FixtureRowView, FixturesView, FriendlyResultView, MatchdayResultView, CupDayResultView, MatchResultView, ResultFixtureView, ScorerRowView, ScorersView, SeasonSummaryView, StandingRowView, StandingsView } from '@football-reborn/engine'
 /** the season end's views. */
@@ -49,7 +49,7 @@ export type { CoachAlmanacView, RetiredCoachView } from '@football-reborn/engine
 export type { ClubManagerView, ManagerCardView, ManagerRecordView, ManagersView, RefereeCardView, RefereeMatchView } from '@football-reborn/engine'
 // the board's objectives, terms and sacking reasons, which the board's words read
 export type { BoardTerms, CupObjective, ObjectiveLevel, SackReason } from '@football-reborn/engine'
-export type { AlmanacRecord, BoardReviewView, CareerView, CloneId, CoachListView, Command, EventView, ManagerNameView, PhaseView, Query, QueryView, SimulateTarget, StopReason, UserBoardView, UserSackingView, WorldDrawView }
+export type { AlmanacRecord, BoardReviewView, CareerView, CloneId, CoachListView, Command, EventView, LineupPolicy, ManagerNameView, PhaseView, Query, QueryView, SimulateTarget, StopReason, UserBoardView, UserSackingView, WorldDrawView }
 export type { SizeAreaView, SizeNeedView, WorldSizeRowView, WorldSizeView, WorldSizesView } from '@football-reborn/engine'
 export type { Moment, MomentKind } from '@football-reborn/engine'   // the season's moments of the user's club
 
@@ -111,8 +111,8 @@ export type SessionRequest =
   // WM-233: the user's manager, any coach of the pack; `league` plays the four-league world with the user in that league, `redraws`
   // the Redraws of each league at New Career (WM-125)
   | { type: 'new-career'; clubId: number; seed: string | null; coachId: number; firstName?: string; league?: number; redraws?: number[] }
-  // WM-259: the parts the user's manager takes during the run, and whether he answers bids and talks (the sheet's switches)
-  | { type: 'simulate-to'; target: SimulateTarget; parts?: DelegationPart[]; talks?: boolean }
+  // WM-259: the parts the user's manager takes during the run, and whether he answers bids and talks (the sheet's switches); WM-313: its lineup policy
+  | { type: 'simulate-to'; target: SimulateTarget; parts?: DelegationPart[]; talks?: boolean; policy?: LineupPolicy }
   | { type: 'coaches'; seed: string }
   | { type: 'manager-name'; seed: string; coachId: number; n: number }
   | { type: 'world-draw'; seed: string; redraws?: number[] }

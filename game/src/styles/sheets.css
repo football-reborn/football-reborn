@@ -13,6 +13,8 @@
 @media (min-width: 900px) {
   .sheet-backdrop { align-items: center; background: rgb(0 0 0 / 0.6); }
   .sheet { max-width: 640px; max-height: 90dvh; }
+  /* Simulate to: what the manager takes beside the targets, so that every key is in view on a tablet in landscape */
+  .simulate-body[data-club='true'] { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); column-gap: 24px; }
 }
 /* the language sheet's nine rows: one column from 560 px high, three or more below it, the list scrolling inside itself */
 .sheet.lang-sheet { display: flex; flex-direction: column; overflow: hidden; }

@@ -5,12 +5,12 @@ import test from 'node:test'
 
 import { FRIENDLY } from '@football-reborn/engine'
 
-import { lastPlayed, matchClubOf, opensPreMatch, pacingOf, simulateFrom } from '../src/app/pacing.ts'
+import { lastPlayed, loanMatchdays, matchClubOf, opensPreMatch, pacingOf, simulateFrom } from '../src/app/pacing.ts'
 import { FRIENDLY_COMPETITION, type CareerView, type Decision } from '../src/worker/protocol.ts'
 
 const career = (phase: CareerView['phase'], decisions: Decision[] = [], lastCup: number | null = null): CareerView => ({
   kind: 'career', season: 1, phase, userClubId: 3, league: 0, division: 0, budgetK: 1000, nextFixture: null, nextCup: null, lastCup, followed: false, almanac: null, manager: null, board: null, sacking: null, moments: [],
-  decisions, offers: [], version: 1, squadProblems: [], friendlies: [], areas: [0, 1, 2, 3], areaNames: ['', '', '', ''], secunda: true,
+  decisions, offers: [], version: 1, squadProblems: [], friendlies: [], areas: [0, 1, 2, 3], areaNames: ['', '', '', ''], secunda: true, lineupPolicy: 'balanced',
 } as unknown as CareerView)
 const matchday = { name: 'matchday', day: null, matchday: 4 } as CareerView['phase']
 const summer = { name: 'summer-window', day: 3, matchday: null } as CareerView['phase']
@@ -196,4 +196,18 @@ test('on a cup day the action plays the cup match, held by its own guards, and o
   // the league cup's final on date 38 and the continental final on date 39, both after matchday 38
   assert.equal(opensPreMatch(onDay(38, 38, null)), true)
   assert.equal(opensPreMatch(onDay(38, 39, null)), true)
+})
+
+test('loanMatchdays gives the league matchdays left to pay: the season in summer, the second half in winter, the rest from a matchday, none in the draft or the summary', () => {
+  const md = (n: number) => ({ name: 'matchday', day: null, matchday: n }) as CareerView['phase']
+  const winter = { name: 'winter-window', day: 1, matchday: null } as CareerView['phase']
+  const cup = (n: number) => ({ name: 'cup-day', day: null, matchday: n }) as CareerView['phase']
+  assert.equal(loanMatchdays(summer), 38)
+  assert.equal(loanMatchdays(winter), 19)
+  for (const n of [1, 2, 19, 20, 37, 38]) assert.equal(loanMatchdays(md(n)), 38 + 1 - n)
+  assert.equal(loanMatchdays(cup(4)), 35)
+  assert.equal(loanMatchdays(draft), 0)
+  assert.equal(loanMatchdays(summary), 0)
+  assert.equal(loanMatchdays(null), 0)
+  assert.equal(loanMatchdays(undefined), 0)
 })

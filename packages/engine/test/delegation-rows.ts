@@ -312,7 +312,7 @@ export function umg024(): void {
   const lists: Takers = { penalty: [...best.penalty].reverse(), freeKick: [...best.freeKick].reverse(), corner: [...best.corner].reverse() }
   ok(s, { type: 'set-takers', takers: lists })
   ok(s, { type: 'set-tactics', tactics: SLIDERS })
-  assert.deepEqual((runQuery(s, { type: 'lineup' }) as LineupView).delegation, { lineup: false, captains: false, tactics: false }, 'the lineup view shows no part delegated')
+  assert.deepEqual((runQuery(s, { type: 'lineup' }) as LineupView).delegation, { lineup: false, captains: false, tactics: false, policy: 'balanced' }, 'the lineup view shows no part delegated')
   toMatchday(s)
   for (let md = 0; md < 3; md++) {
     decline(s)
@@ -453,7 +453,7 @@ export function umg028(): void {
   assert.deepEqual(delegatedParts(s), { lineup: false, captains: false, tactics: false })
   ok(s, { type: 'set-lineup', lineup: held(s) })
   const view = runQuery(s, { type: 'lineup' }) as LineupView
-  assert.deepEqual(view.delegation, { lineup: false, captains: false, tactics: false })
+  assert.deepEqual(view.delegation, { lineup: false, captains: false, tactics: false, policy: 'balanced' })
 }
 
 /**

@@ -131,6 +131,7 @@ function careerQuery(_q: Asked<'career'>, { session, world, user, ctx }: Ask): V
     board: userBoardView(session),   // WM-280, WM-281, WM-286
     sacking: userSackingView(session),   // WM-282, WM-283
     moments: momentsAt(world, lastPlayed(world) ?? 0),   // none before matchday 1 or without a club; the season's until the rollover
+    lineupPolicy: world.lineupPolicy ?? 'balanced',   // WM-313: the stored lineup policy, else balanced
   }
 }
 

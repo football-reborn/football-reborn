@@ -55,6 +55,17 @@ export function loanMayReturn(phase: PhaseView | null | undefined): boolean {
   return false
 }
 
+/**
+ * WM-87: the league matchdays a loan agreed now is paid for: the whole season in the summer window, the second half in the winter
+ * one, the matchdays still to play on a matchday or a cup day; none otherwise.
+ */
+export function loanMatchdays(phase: PhaseView | null | undefined): number {
+  if (phase?.name === 'summer-window') return MATCHDAYS
+  if (phase?.name === 'winter-window') return MATCHDAYS - WINTER_AFTER_MATCHDAY
+  if ((phase?.name === 'matchday' || phase?.name === 'cup-day') && phase.matchday !== null) return Math.max(0, MATCHDAYS + 1 - phase.matchday)
+  return 0
+}
+
 /** the cup match of the cup day, while the user has a club; null on any other day. */
 export function cupToday(c: CareerView): NextCupView | null {
   return c.phase.name === 'cup-day' && c.userClubId !== null ? c.nextCup : null

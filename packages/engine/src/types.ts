@@ -343,6 +343,7 @@ export interface World {
   ownAreas?: true                                     // the career reads its almanac's own areas and leaves out the clubs it keeps out (WM-124); absent when the almanac has neither,
                                                       // and in a career begun before the game read them, which plays the clubs by country
   delegation?: Delegation                             // WM-257: the parts the user leaves to his manager; absent when none is switched on
+  lineupPolicy?: LineupPolicy                         // WM-313: the user's lineup policy; absent reads as balanced
   simulation?: SimulationKeep                         // WM-259: a Simulate-to run's parts and the user's choices to give back at its end; absent without a run
   managerReport?: ManagerReport                       // WM-259: what the user's manager decided while Season end ran on autopilot; absent without a run
   boards?: Record<ClubId, Board>                      // WM-280…WM-285: every club's board; absent only before the first objectives day
@@ -355,8 +356,10 @@ export interface World {
  */
 export interface Delegation { lineup?: true; captains?: true; tactics?: true }
 export type DelegationPart = keyof Delegation
+/** WM-313: the four ways the user's club picks its lineup: best, balanced (today's rotation), high turnover and developing the young. */
+export type LineupPolicy = 'best' | 'balanced' | 'turnover' | 'youth'
 /** WM-259: a Simulate-to run: the club it runs for, the parts its manager chooses during the run, and the user's own choices at its start (`lineup` null when he held none). */
-export interface SimulationKeep { clubId: ClubId; parts: Delegation; lineup: Lineup | null; tactics: Tactics; takers: Takers }
+export interface SimulationKeep { clubId: ClubId; parts: Delegation; lineup: Lineup | null; tactics: Tactics; takers: Takers; policy?: LineupPolicy }
 
 /** WM-259: a command's autopilot mark: `start` opens a new manager report, `on` continues it. */
 export type AutopilotMark = 'start' | 'on'
@@ -672,7 +675,7 @@ export type Command =                           // runtime-design §8.2; later m
   | { type: 'auto-complete-draft' }
   | { type: 'redraw-squad' }                      // WM-220: the user's 18 drawn again, before his first pick
   | { type: 'set-lineup'; lineup: Lineup }
-  | { type: 'auto-pick-lineup'; rotation: boolean }
+  | { type: 'auto-pick-lineup'; rotation: boolean; policy?: LineupPolicy }
   | { type: 'set-formation'; formation: FormationId }   // WM-24: the user's formation, his eleven carried onto its slots
   | { type: 'set-tactics'; tactics: Tactics }
   | { type: 'play-matchday'; autopilot?: AutopilotMark }
@@ -712,8 +715,8 @@ export type Command =                           // runtime-design §8.2; later m
   | { type: 'watch-friendly'; index: number }     // another club's friendly of today (its place in the season's list), after the user's, from its kick-off
   // WM-173, WM-185: the user's set-piece takers and emergency signings
   | { type: 'set-takers'; takers: Takers }
-  | { type: 'delegate'; part: DelegationPart; on: boolean }   // WM-257: a part left to the user's manager, or taken back
-  | { type: 'simulation-start'; parts: DelegationPart[] }   // WM-259: a Simulate-to run leaves these parts to the manager for the run alone
+  | { type: 'delegate'; part: DelegationPart; on: boolean; policy?: LineupPolicy }   // WM-257: a part left to the user's manager, or taken back; WM-313: the lineup policy with the lineup part on
+  | { type: 'simulation-start'; parts: DelegationPart[]; policy?: LineupPolicy }   // WM-259: a Simulate-to run leaves these parts to the manager for the run alone; WM-313: its policy
   | { type: 'simulation-end' }                               // WM-259: gives the user's choices back and ends the run
   | { type: 'sign-emergency'; cloneId: CloneId }  // a free agent of the missing role, at its demand and with no fee
   | { type: 'auto-sign-emergency' }               // WM-185's choice for one place

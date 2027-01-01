@@ -505,6 +505,7 @@ const shownLabel = (shown, label) => {
   const fold = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   return fold(label).startsWith(fold(shown)) ? label : `${shown}, ${label}`;
 };
+$('names').setAttribute('aria-label', shownLabel(NAME_KEY.c[0], NAME_KEY.c[1])); // the page's own label, until the match is in and setMode writes it
 function setMode(v, morph = false) {
   was = mode; mode = v; if (HOSTED) { if (!HOST.quiet) HOST.post({ fr: 'names', legends: v === 'l' }) } else NAMES.save(v === 'l'); if (morph) NAMES.begin();
   $('names').setAttribute('aria-pressed', String(v === 'l')); $('names').setAttribute('aria-label', shownLabel(NAME_KEY[v][0], NAME_KEY[v][1])); $('namesT').textContent = NAME_KEY[v][0]; $('namesT').dataset.w = NAME_KEY[v === 'l' ? 'c' : 'l'][0];

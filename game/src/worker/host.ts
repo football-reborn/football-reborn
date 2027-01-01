@@ -26,7 +26,7 @@ import { decodeRequest, requestIdOf } from './decode.ts'
 import { PackLoadError, type PackProgress } from './pack-loader.ts'
 import {
   PROTOCOL_VERSION, isProtocolError,
-  type AlmanacChoice, type AlmanacEntryView, type AlmanacRefusal, type CareerBankView, type CommandBody, type DelegationPart, type LiveRoundView, type MatchRecordView, type ProtocolError, type Push, type Request, type Response,
+  type AlmanacChoice, type AlmanacEntryView, type AlmanacRefusal, type CareerBankView, type CommandBody, type DelegationPart, type LineupPolicy, type LiveRoundView, type MatchRecordView, type ProtocolError, type Push, type Request, type Response,
   type ResultView, type SavedCareerView, type SessionRequest,
 } from './protocol.ts'
 
@@ -783,7 +783,7 @@ export function createHost(deps: HostDeps): Host {
         return ok(id, { events: [], career: careerView(created), careerId: career?.id ?? null })
       }
       case 'simulate-to':
-        return simulate(id, body.target, body.parts, body.talks)
+        return simulate(id, body.target, body.parts, body.talks, body.policy)
       case 'end-career': {
         // the draft's Restart; the career and its look-ahead copy go, so the next career starts from nothing of this one, and its
         // save with it
@@ -1020,7 +1020,7 @@ export function createHost(deps: HostDeps): Host {
    * WM-259: with a user's club a run opens a simulation with the sheet's parts before its first step (none when that is a stop), and
    * closes it before every answer and the save. Talks on follows autopilotStep; off follows nextStep, stopping at each decision.
    */
-  async function simulate(id: number, target: SimulateTarget, parts?: DelegationPart[], talks?: boolean): Promise<Response> {
+  async function simulate(id: number, target: SimulateTarget, parts?: DelegationPart[], talks?: boolean, policy?: LineupPolicy): Promise<Response> {
     const s = session
     if (!s) return rejected(id, 'no-session')
     const run = (simulation = { cancelled: false }), at = calendarOf(s.world)
@@ -1044,7 +1044,7 @@ export function createHost(deps: HostDeps): Host {
           return ok(id, { stop: step.stop, career: careerView(s) })
         }
         if (withClub && !started) {
-          const r = engine(() => applyCommand(s, { type: 'simulation-start', parts: parts ?? [] }))
+          const r = engine(() => applyCommand(s, { type: 'simulation-start', parts: parts ?? [], ...(policy !== undefined ? { policy } : {}) }))
           if (!r.ok) {
             endSimulation()
             return rejected(id, r.rejection.code, r.rejection)

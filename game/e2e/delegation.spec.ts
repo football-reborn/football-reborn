@@ -356,7 +356,7 @@ test.describe('The user leaves the lineup, the captains and takers and the tacti
 
   test('UI-664: while a part is the manager\'s, a touch on any of its controls asks "Take back …?" and Cancel changes nothing; Take it back turns its switch off, keeps his choice on screen, and the control then acts', async () => {
     test.setTimeout(240_000)
-    // the lineup: a starter, a slot, a bench place, a clone in the stands, Best and Rotation
+    // the lineup: a starter, a slot, a bench place, a clone in the stands; the Auto-pick sheet's policies ask nothing and Pick now is off
     await openOwnSquad(p)
     const before = await lineupShown(p)
     const row = (section: string) => p.locator(`[data-testid="lineup-list"] li[data-section="${section}"] [data-testid^="pick-"]:not([disabled])`).first()
@@ -367,11 +367,13 @@ test.describe('The user leaves the lineup, the captains and takers and the tacti
       await expect(p.locator('[data-testid^="pick-"][aria-pressed="true"], .pitch-slot[aria-pressed="true"]'), `${what}: nobody selected`).toHaveCount(0)
     }
     const sheet = await openSheet(p)
-    for (const key of ['btn-auto-pick', 'btn-auto-rotation']) {
-      await sheet.getByTestId(key).tap()
-      await asks(p, 'lineup', key)
-      await cancelled(p)
-      await expect(sheet, `${key}: the sheet still open`).toBeVisible()
+    await expect(sheet.getByTestId('btn-auto-now')).toBeDisabled()
+    for (const policy of ['best', 'balanced'] as const) {
+      await sheet.getByTestId(`auto-policy-${policy}`).tap()
+      await expect(sheet.getByTestId(`auto-policy-${policy}`), `${policy}: the chosen policy`).toHaveAttribute('aria-checked', 'true')
+      await expect(dialog(p), `${policy}: no take-back question`).toHaveCount(0)
+      await expect(sheet, `${policy}: the sheet still open`).toBeVisible()
+      await settled(p)
     }
     await closeSheet(p)
     expect(await lineupShown(p)).toEqual(before)

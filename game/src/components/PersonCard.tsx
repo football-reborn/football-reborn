@@ -167,7 +167,7 @@ function ManagerCard({ card }: { card: ManagerCardView }) {
         <dd className="m-0" data-testid="manager-card-formations">
           {card.formations.map((f, i) => (
             <span key={f} data-testid="manager-card-formation" data-formation={f} data-preferred={i === 0 ? 'true' : undefined}>
-              {i > 0 && ', '}<span className={i === 0 ? 't-data text-own' : 't-data'}>{f}</span>{i === 0 && <span className="text-muted"> ({t('tactics.formation.preferred')})</span>}
+              {i > 0 && ', '}<span className={i === 0 ? 't-data whitespace-nowrap text-own' : 't-data whitespace-nowrap'}>{f}</span>{i === 0 && <span className="text-muted"> ({t('tactics.formation.preferred')})</span>}
             </span>
           ))}
         </dd>

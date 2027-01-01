@@ -493,10 +493,12 @@ export async function toLoanTab(page: Page): Promise<void> {
 // the clones joining in the next window are listed after the club's, not among them
 export const lineupCards = (page: Page) => page.locator('[data-testid="lineup-list"] li:not([data-section="arrivals"]) [data-testid^="open-card-"]')
 
-/** Squad's Auto-pick, Best or Rotation, from the key under the pitch and its sheet; returns once the sheet has closed. */
+/** Squad's Auto-pick, Best or Balanced, from the key under the pitch and its sheet; returns once the sheet has closed. */
 export async function lineupAutoPick(page: Page, rotation = false): Promise<void> {
   await page.getByTestId('btn-auto-open').tap()
-  await page.getByTestId('auto-sheet').getByTestId(rotation ? 'btn-auto-rotation' : 'btn-auto-pick').tap()
+  const sheet = page.getByTestId('auto-sheet')
+  await sheet.getByTestId(rotation ? 'auto-policy-balanced' : 'auto-policy-best').tap()
+  await sheet.getByTestId('btn-auto-now').tap()
   await expect(page.getByTestId('auto-sheet')).toHaveCount(0)
 }
 

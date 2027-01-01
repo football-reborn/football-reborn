@@ -11,7 +11,7 @@ import { useCareer } from '../stores/career.ts'
 import { useHeld } from '../stores/held.ts'
 import { useLeague } from '../stores/league.ts'
 import { simulatePartsOf, useSimulateParts } from '../stores/simulate-parts.ts'
-import type { EventView, SimulateTarget } from '../worker/protocol.ts'
+import type { EventView, LineupPolicy, SimulateTarget } from '../worker/protocol.ts'
 import { lastPlayed, opensPreMatch, pacingOf } from './pacing.ts'
 import { currentScreen, summaryOf, useNav, type Nav, type Round } from './screens.ts'
 
@@ -139,15 +139,16 @@ export function continueFromTab(): void {
  * Simulate to `target` on Home, from any screen; a run that stops on the season's summary opens Season complete (whatever its
  * target). A run that played a match of the user's ends on the round's results of the last one over Home, whose Continue then leads
  * to Home or, after the last matchday, Season complete. Next decision plays none of his matches; its stop before one opens that
- * match's pre-match over Home, as Play does, where Watch or Result only plays it.
+ * match's pre-match over Home, as Play does, where Watch or Result only plays it. WM-313: `policy` is the lineup policy for this
+ * run alone; without one the engine uses the career's stored policy.
  */
-export async function simulateTo(target: SimulateTarget): Promise<boolean> {
+export async function simulateTo(target: SimulateTarget, policy?: LineupPolicy): Promise<boolean> {
   const { career, busy, simulate } = useCareer.getState()
   if (!career || busy) return false
   const nav = useNav.getState()
   if (!onHome(nav)) nav.reset({ name: 'home' })
   let opened = false
-  const choices = career.userClubId !== null ? simulatePartsOf(useSimulateParts.getState()) : undefined
+  const choices = career.userClubId !== null ? simulatePartsOf(useSimulateParts.getState(), policy) : undefined
   const ran = await simulate(target, async (before, after) => {
     const round = lastPlayed(before, after)
     if (!round) return
