@@ -193,8 +193,8 @@ test('UI-211: on a 360 px Android phone every table\'s head cells start within 2
   await aligned(p, 'draft', p.getByTestId('draft-head'))
   // the draft's head: from its number labels to the first row's first line, no more than from a row's numbers to the next row
   const ink = (l: Locator) => l.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { top: b.top, bottom: b.bottom } })
-  const [label, pos1, age1, pos2] = await Promise.all([ink(p.getByTestId('sort-age')), ink(candidates(p).nth(0).getByTestId('row-position')),
-    ink(candidates(p).nth(0).getByTestId('row-age')), ink(candidates(p).nth(1).getByTestId('row-position'))])
+  const [label, pos1, age1, pos2] = await Promise.all([ink(p.getByTestId('sort-age')), ink(candidates(p).nth(0).getByTestId('row-position').locator('[aria-hidden="true"]')),
+    ink(candidates(p).nth(0).getByTestId('row-age')), ink(candidates(p).nth(1).getByTestId('row-position').locator('[aria-hidden="true"]'))])
   expect(pos1.top - label.bottom, 'the head over the first row').toBeLessThanOrEqual(pos2.top - age1.bottom + 6)
   await p.getByTestId('btn-auto-complete').tap()
   await expect(p.getByTestId('home-squad')).toContainText('goalkeepers', { timeout: 60_000 })

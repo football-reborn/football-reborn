@@ -138,7 +138,7 @@ async function expectAtCause(page: Page, how: string, inside: boolean): Promise<
  *  timed again for the new places; it stands at the end of the stop's action as the new build times it. Returns that point. */
 async function swapTwo(page: Page, how: string): Promise<number> {
   const sp = sheet(page).getByTestId('stop-pitch')
-  const now = await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!]))
+  const now = await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.sort((x, y) => Number(x.getAttribute('data-testid')!.slice(5)) - Number(y.getAttribute('data-testid')!.slice(5))).map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!]))
   // the page draws a libero on a centre-back's slot (record.ts's `pageSlot`), so a libero swapped with a centre-back leaves the
   // page's places as they were; a 1-2-5-2 holds one
   const line = (x: string) => (x === 'LIB' ? 'CDF' : x)
@@ -194,9 +194,9 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(500)
 }
 
-/** The sheet's pitch: each place's slot and clone ('' on an empty place). */
+/** The sheet's pitch: each place's slot and clone ('' on an empty place), by the place's number; the page holds them as they are read (UI-3481). */
 const places = (page: Page) => sheet(page).getByTestId('stop-pitch').locator('[data-testid^="slot-"][data-slot]')
-  .evaluateAll((els) => els.map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!] as [string, string]))
+  .evaluateAll((els) => els.sort((x, y) => Number(x.getAttribute('data-testid')!.slice(5)) - Number(y.getAttribute('data-testid')!.slice(5))).map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!] as [string, string]))
 
 /** the places of a side in its formation's slot order, keeper first, ties by place. */
 function formationOrder(formation: string, slots: readonly string[]): number[] {
@@ -210,7 +210,7 @@ async function expectPitchOrder(page: Page): Promise<[string, string][]> {
   const after = await places(page)
   const formation = (await sheet(page).getByTestId('stop-pitch').getByTestId('pitch').getAttribute('data-formation'))!
   const rows = await sheet(page).locator('[data-place="pitch"]').evaluateAll((els) => els.map((e) => ({
-    id: e.getAttribute('data-testid')!.replace('stop-clone-', ''), slot: e.querySelector('.stop-slot')!.textContent!.trim(),
+    id: e.getAttribute('data-testid')!.replace('stop-clone-', ''), slot: e.querySelector('.stop-slot [aria-hidden="true"]')!.textContent!.trim(),
   })))
   const sorted = formationOrder(formation, after.map(([x]) => x)), ids = new Set(rows.map((r) => r.id))
   const expected = sorted.filter((k) => after[k][1] !== '' && ids.has(after[k][1])).map((k) => after[k][1])
@@ -786,8 +786,8 @@ test.describe('an injury of the user\'s: the formations, the cards, the changes 
     await expect(sp.getByTestId(`slot-${a}`), 'each clone stays on his place').toHaveAttribute('data-clone', now[a][1])
     await expect(sp.getByTestId(`slot-${b}`)).toHaveAttribute('data-slot', now[a][0])
     await expect(sp.getByTestId(`slot-${b}`)).toHaveAttribute('data-clone', now[b][1])
-    await expect(rowA.locator('.stop-slot'), 'each row names his new slot').toHaveText(now[b][0])
-    await expect(rowB.locator('.stop-slot')).toHaveText(now[a][0])
+    await expect(rowA.locator('.stop-slot [aria-hidden="true"]'), 'each row names his new slot').toHaveText(now[b][0])
+    await expect(rowB.locator('.stop-slot [aria-hidden="true"]')).toHaveText(now[a][0])
     await expectPitchOrder(page)
     await expect(hint, 'nothing stays selected').toHaveAttribute('data-step', 'pick')
     await expect(rowB).toHaveAttribute('aria-pressed', 'false')

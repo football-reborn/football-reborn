@@ -21,7 +21,7 @@ import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { withShown } from '../i18n/row-label.ts'
 import { useClubName } from './club-name.ts'
-import { formatMoney, positionCode, t } from '../i18n/t.ts'
+import { formatMoney, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useDecisionDone } from '../stores/decision-done.ts'
 import { useNames } from '../stores/names.ts'
@@ -31,6 +31,7 @@ import { lineWithName } from './CardName.tsx'
 import { AcceptRefused, acceptAmount, BidFacts, DealFacts, MARK, Wage, withNode } from './DealFacts.tsx'
 import { decisionDone, type DecisionAnswer } from './decision-done.ts'
 import { Money } from './Money.tsx'
+import { PositionCode } from './PositionCode.tsx'
 import { NegotiationDialog } from './NegotiationDialog.tsx'
 import { decisionCards, isFeeBid, nextDecisionTarget, type AnsweredDecision } from './next-decision.ts'
 import { offerFacts } from './offer-text.ts'
@@ -80,7 +81,7 @@ function PurchaseRow({ n, choice, onChange }: { n: NegotiationView; choice: Purc
     <li className="py-1" data-testid="purchase-choice" data-clone={n.cloneId} data-negotiation={n.negotiationId}>
       <p className="m-0">
         {lineWithName((x) => x, n.cloneId, name)}
-        {row && <span className="text-muted"> · {positionCode(row.mainPosition)}</span>}
+        {row && <span className="text-muted"> · <PositionCode id={row.mainPosition} /></span>}
         <span className="text-muted"> · <Money k={fee} /> · <Wage wageK={wage} /></span>
       </p>
       <div className="chips mt-1" role="radiogroup" aria-label={t('decision.purchases.choice', { name })}>
@@ -423,7 +424,7 @@ export function DecisionsBlock({ negotiations }: { negotiations: NegotiationView
                         <li key={id} className="flex items-center justify-between gap-2 py-1" data-testid="sale-candidate" data-clone={id}>
                           <span className="min-w-0 truncate">
                             {lineWithName((x) => x, id, name)}
-                            {row && <span className="text-muted"> · {positionCode(row.mainPosition)} · <Money k={row.marketValueK} /></span>}
+                            {row && <span className="text-muted"> · <PositionCode id={row.mainPosition} /> · <Money k={row.marketValueK} /></span>}
                           </span>
                           <Act
                             id={`forced-sale-${id}`} primary={forced === id}

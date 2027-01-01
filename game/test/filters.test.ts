@@ -9,7 +9,7 @@ import { NO_MARKET_FILTER, availabilityRows, expiringRow, marketFilter } from '.
 import type { CloneRowView } from '../src/worker/protocol.ts'
 
 test('an empty Market panel counts nothing and says so', () => {
-  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, role: 'D' }), { count: 0, summary: en['filters.none'] })
+  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, role: 'D' }), { count: 0, summary: en['filters.none'], said: en['filters.none'] })
 })
 
 test('each Market filter set is counted once and named in the summary, in the panel\'s order', () => {
@@ -26,14 +26,14 @@ test('one age bound alone, and free agents (a switch beside For sale since the c
 })
 
 test('For loan is a third availability box, joined after the other two, still one filter', () => {
-  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, loanOnly: true }), { count: 1, summary: 'For loan' })
-  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, listedOnly: true, freeOnly: true, loanOnly: true }), { count: 1, summary: 'For sale, Free agents, For loan' })
+  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, loanOnly: true }), { count: 1, summary: 'For loan', said: 'For loan' })
+  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, listedOnly: true, freeOnly: true, loanOnly: true }), { count: 1, summary: 'For sale, Free agents, For loan', said: 'For sale, Free agents, For loan' })
 })
 
 test('Contract ending is a fourth availability box, OR\'d with the other three, and the engine gets no availability box', () => {
-  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, expiringOnly: true }), { count: 1, summary: 'Contract ending' })
+  assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, expiringOnly: true }), { count: 1, summary: 'Contract ending', said: 'Contract ending' })
   assert.deepEqual(marketFilters({ ...NO_MARKET_FILTER, listedOnly: true, freeOnly: true, loanOnly: true, expiringOnly: true }),
-    { count: 1, summary: 'For sale, Free agents, For loan, Contract ending' })
+    { count: 1, summary: 'For sale, Free agents, For loan, Contract ending', said: 'For sale, Free agents, For loan, Contract ending' })
   assert.deepEqual(marketFilter({ ...NO_MARKET_FILTER, expiringOnly: true }), {})
   assert.deepEqual(marketFilter({ ...NO_MARKET_FILTER, loanOnly: true, expiringOnly: true, listedOnly: true }), {})
   assert.deepEqual(marketFilter({ ...NO_MARKET_FILTER, listedOnly: true }), { listedOnly: true })
@@ -64,8 +64,8 @@ test('Contract ending keeps the clones at a club in their contract\'s last seaso
 })
 
 test('the Squad panel counts the position and names it; the sort is on the table\'s heads', () => {
-  assert.deepEqual(squadFilters(null), { count: 0, summary: en['filters.none'] })
-  assert.deepEqual(squadFilters('LMF'), { count: 1, summary: 'LMF' })
+  assert.deepEqual(squadFilters(null), { count: 0, summary: en['filters.none'], said: en['filters.none'] })
+  assert.deepEqual(squadFilters('LMF'), { count: 1, summary: 'LMF', said: en['position-name.LMF'] })
 })
 
 test('each role chip offers its own positions, the All chip every one, and the roles together cover the 17 slots once', async () => {

@@ -31,7 +31,7 @@ import { lineupOpen } from '../app/offer.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
 import { useClubName } from './club-name.ts'
-import { contractEnd, formatFixed, formatMoney, loanEnd, positionCode, t } from '../i18n/t.ts'
+import { contractEnd, formatFixed, formatMoney, loanEnd, positionName, t } from '../i18n/t.ts'
 import { seasonK } from './wage.ts'
 import { useCareer } from '../stores/career.ts'
 import { useNames } from '../stores/names.ts'
@@ -43,6 +43,7 @@ import { ErrorPanel } from './ErrorPanel.tsx'
 import { Icon } from './Icon.tsx'
 import { InjuryTag } from './InjuryTag.tsx'
 import { lineWithKeys } from './NameKey.tsx'
+import { PositionCode } from './PositionCode.tsx'
 import { Pitch, ShirtKey, pitchSlots } from './Pitch.tsx'
 import { ProblemLine } from './ProblemLine.tsx'
 import { TableCells, TableHead, type TableMode } from './PlayerTable.tsx'
@@ -141,7 +142,7 @@ const Row = memo(function Row({ r, section, selected, slotFit, listMode, onTap, 
     r.loanedTo !== undefined && t('lineup.loaned-out', { club: clubName(r.loanedTo), share: r.share ?? 0 }),
   ]
   const label = cloneRowLabel({
-    names: [name], shirt: row.shirt, position: r.fit ? positionCode(r.place) : positionCode(row.mainPosition), age: row.age,
+    names: [name], shirt: row.shirt, position: r.fit ? positionName(r.place) : positionName(row.mainPosition), age: row.age,
     categories: listMode === 'ratings' ? row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })) : undefined,
     contract: listMode === 'contract' ? [
       { label: t('lineup.col.value'), value: formatMoney(row.marketValueK) },
@@ -162,7 +163,7 @@ const Row = memo(function Row({ r, section, selected, slotFit, listMode, onTap, 
           row={row}
           mode={listMode}
           borrowed={borrowed}
-          position={r.fit && <><RoleShirt level={r.fit.level} learned={r.fit.learned} size={16} placed /><span className="pick-place">{positionCode(r.place)}</span></>}
+          position={r.fit && <><RoleShirt level={r.fit.level} learned={r.fit.learned} size={16} placed /><span className="pick-place"><PositionCode id={r.place} /></span></>}
           name={<>
             <span className="shirt t-data">{row.shirt ?? ''}</span>
             <span className="dt-dna pick-name font-semibold"><CloneName name={row.name} /></span>

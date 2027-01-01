@@ -24,13 +24,14 @@ import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { InjuryTag } from '../components/InjuryTag.tsx'
 import { ProblemLine } from '../components/ProblemLine.tsx'
 import { NameKey } from '../components/NameKey.tsx'
+import { PositionCode } from '../components/PositionCode.tsx'
 import { stageMatchPage } from '../components/match/pageFrame.ts'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { Spinner } from '../components/Spinner.tsx'
 import { SuspendedTag } from '../components/SuspendedTag.tsx'
 import { useWholeNames } from '../components/useWholeNames.ts'
 import { clubNameText } from '../i18n/names.ts'
-import { cupDate, formatDate, positionCode, t } from '../i18n/t.ts'
+import { cupDate, formatDate, t } from '../i18n/t.ts'
 import { useBrand } from '../stores/brands.ts'
 import { useCareer } from '../stores/career.ts'
 import { useClubKits } from '../stores/kits.ts'
@@ -53,7 +54,7 @@ function Players({ id, players }: { id: string; players: Player[] }) {
       <li className="pm-cols table-head t-label text-muted" aria-hidden="true"><span>{t('prematch.col.pos')}</span><span>{t('prematch.col.player')}</span></li>
       {players.map((p) => (
         <li key={p.cloneId} className="pm-cols" data-fit="" data-testid="prematch-player" data-clone={p.cloneId} data-pos={p.pos}>
-          <span className="t-label text-muted">{positionCode(p.pos)}</span><span className="pm-name" data-name="">{p.name ? <NameKey cloneId={p.cloneId} name={p.name} /> : ''}</span>
+          <span className="t-label text-muted"><PositionCode id={p.pos} /></span><span className="pm-name" data-name="">{p.name ? <NameKey cloneId={p.cloneId} name={p.name} /> : ''}</span>
         </li>
       ))}
     </ul>

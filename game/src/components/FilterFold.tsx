@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { t } from '../i18n/t.ts'
 import type { Filters } from '../app/filters.ts'
+import { ReadAs } from './PositionCode.tsx'
 
 export function FilterFold({ id, filters, onReset, open: held, onOpen, sheet, children }: {
   id: string; filters: Filters; onReset: () => void; open?: boolean; onOpen?: (open: boolean) => void
@@ -17,7 +18,7 @@ export function FilterFold({ id, filters, onReset, open: held, onOpen, sheet, ch
   const open = held ?? own
   const setOpen = onOpen ?? setOwn
   const close = () => setOpen(false)
-  const { count, summary } = filters
+  const { count, summary, said } = filters
   const isSheet = sheet !== undefined
   useEffect(() => {
     if (!isSheet || !open) return
@@ -36,7 +37,7 @@ export function FilterFold({ id, filters, onReset, open: held, onOpen, sheet, ch
           {t('filters.open')}
           {count > 0 && <span className="filter-count t-data" data-testid={`${id}-filters-count`} aria-hidden="true">{count}</span>}
         </button>
-        {!open && count > 0 && <p className="filter-fold-summary m-0" data-testid={`${id}-filters-summary`}>{summary}</p>}
+        {!open && count > 0 && <p className="filter-fold-summary m-0" data-testid={`${id}-filters-summary`}>{summary !== said ? <ReadAs shown={summary} said={said} /> : summary}</p>}
         {open && (
           <div className="sheet-backdrop" onClick={close}>
             <div
@@ -65,7 +66,7 @@ export function FilterFold({ id, filters, onReset, open: held, onOpen, sheet, ch
           {t('filters.open')}
           {count > 0 && <span className="filter-count t-data" data-testid={`${id}-filters-count`} aria-hidden="true">{count}</span>}
         </button>
-        {!open && <p className="filter-fold-summary m-0" data-testid={`${id}-filters-summary`}>{summary}</p>}
+        {!open && <p className="filter-fold-summary m-0" data-testid={`${id}-filters-summary`}>{summary !== said ? <ReadAs shown={summary} said={said} /> : summary}</p>}
         {count > 0 && <button type="button" className="btn-text" data-testid={`btn-${id}-filters-reset`} onClick={onReset}>{t('filters.reset')}</button>}
       </div>
       <div id={`${id}-filters-panel`} className="filter-fold-panel" data-testid={`${id}-filters-panel`}>{children}</div>

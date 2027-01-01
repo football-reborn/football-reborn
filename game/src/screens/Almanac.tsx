@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 
 import { useNav } from '../app/screens.ts'
 import { CloneName } from '../components/CloneName.tsx'
+import { ReadAs } from '../components/PositionCode.tsx'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
@@ -150,7 +151,12 @@ function Legends() {
                   <span className="t-label text-muted">
                     {who === 'coaches'
                       ? t('almanac.legend-sub-coach', { nationality: r.nationality, born: r.birthYear })
-                      : t('almanac.legend-sub', { role: t(`squad.role.${r.role}` as Key), nationality: r.nationality, born: r.birthYear })}
+                      : (
+                        <ReadAs
+                          shown={t('almanac.legend-sub', { role: t(`squad.role.${r.role}` as Key), nationality: r.nationality, born: r.birthYear })}
+                          said={t('almanac.legend-sub', { role: t(`role-name.${r.role}` as Key), nationality: r.nationality, born: r.birthYear })}
+                        />
+                      )}
                   </span>
                 </span>
               </button>

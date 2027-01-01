@@ -404,7 +404,7 @@ test.describe.serial('the followed match', () => {
   test('UI-255: at a stop two pitch clones tapped swap their positions, a formation picked carries the eleven onto it, and after Resume the page draws the new places', async ({}, info) => {
     const sp = sheet(page).getByTestId('stop-pitch'), frame = await pitch(page)
     const before = await frame.evaluate('JSON.stringify(m.slots[m.stopSide])')
-    const now = await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!]))
+    const now = await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.sort((x, y) => Number(x.getAttribute('data-testid')!.slice(5)) - Number(y.getAttribute('data-testid')!.slice(5))).map((e) => [e.getAttribute('data-slot')!, e.getAttribute('data-clone')!]))
     const a = 1, b = now.findIndex(([x], k) => k > 1 && x !== now[1][0])
     await sp.getByTestId(`slot-${a}`).tap()
     await sp.getByTestId(`slot-${b}`).tap()
@@ -419,7 +419,7 @@ test.describe.serial('the followed match', () => {
     await expect(sp.getByTestId('pitch')).toHaveAttribute('data-formation', to)
     await expect(sp.locator('[data-testid^="slot-"][data-slot]:not([data-clone=""])')).toHaveCount(11)
     await page.screenshot({ path: test.info().outputPath('stop-sheet-formation-360.png') })
-    const shown = JSON.stringify(await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot'))))
+    const shown = JSON.stringify(await sp.locator('[data-testid^="slot-"][data-slot]').evaluateAll((els) => els.sort((x, y) => Number(x.getAttribute('data-testid')!.slice(5)) - Number(y.getAttribute('data-testid')!.slice(5))).map((e) => e.getAttribute('data-slot'))))
     expect(shown).not.toBe(before)
     await sheet(page).getByTestId('btn-stop-resume').tap()
     await expect(sheet(page)).toHaveCount(0)

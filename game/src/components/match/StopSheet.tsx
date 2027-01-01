@@ -23,7 +23,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Key } from '../../i18n/en.ts'
 import { cloneNameText } from '../../i18n/names.ts'
 import { cloneRowLabel } from '../../i18n/row-label.ts'
-import { positionCode, t } from '../../i18n/t.ts'
+import { positionCode, positionName, t } from '../../i18n/t.ts'
 import { useCareer } from '../../stores/career.ts'
 import { useMatch } from '../../stores/match.ts'
 import { useNames } from '../../stores/names.ts'
@@ -39,6 +39,7 @@ import { WholeWords } from '../WholeWords.tsx'
 import { ConfirmDialog } from '../ConfirmDialog.tsx'
 import { CardGlyph } from '../CardGlyph.tsx'
 import { NameKey, lineWithKeys } from '../NameKey.tsx'
+import { PositionCode, ReadAs } from '../PositionCode.tsx'
 import { GROUP_LABEL, formationGroups } from '../formations.ts'
 import { useCard } from '../../app/screens.ts'
 import { ScorerList } from '../ScorerList.tsx'
@@ -309,8 +310,11 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
   // the step left: a place for the bench clone chosen, a substitute or a place for the clone selected, a clone for the empty place
   const hint = chosen ? (out ? 'sub-place' : 'sub') : sel === null ? 'pick' : out ? 'picked' : 'empty'
   const hintLine = chosen
-    ? lineWithKeys((name) => t(`match.hint-${hint}` as Key, { slot: positionCode(slot ?? ''), name }), [{ cloneId: chosen.cloneId, name: chosen.name }])
-    : t(`match.hint-${hint}` as Key, { slot: positionCode(slot ?? ''), name: '' })
+    ? lineWithKeys((slot, name) => t(`match.hint-${hint}` as Key, { slot, name }), [{ cloneId: chosen.cloneId, name: chosen.name }], [<PositionCode id={slot ?? ''} />])
+    : <ReadAs
+        shown={t(`match.hint-${hint}` as Key, { slot: positionCode(slot ?? ''), name: '' })}
+        said={t(`match.hint-${hint}` as Key, { slot: positionName(slot ?? ''), name: '' })}
+      />
   // a bench row chooses the clone coming on (an empty place selected gives way, since nobody goes off there); a pitch row is a tap
   // on his place on the sheet's pitch: it selects the place, keeping the bench clone chosen (either order), or, with no bench clone
   // chosen and another place selected, swaps the two places' slots
@@ -367,12 +371,12 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
               <p className="m-0 mb-2 t-note text-muted" data-testid="stop-hint" data-step={hint}>{hintLine}</p>
               {incoming && slot !== null && (
                 <p className="m-0 mb-2 panel" data-testid="sub-preview" data-call={stop.cause === 'user'} data-clone={incoming.cloneId} data-slot={slot} data-level={levelAt(incoming, slot).level}>
-                  {lineWithKeys((...names) => t(stop.cause === 'user' ? 'match.sub-preview-call' : 'match.sub-preview', {
-                    name: names[0] ?? '', out: names[1] ?? '', slot: positionCode(slot), fit: roleLabel(levelAt(incoming, slot).level, levelAt(incoming, slot).learned), condition: incoming.condition,
+                  {lineWithKeys((slotMark, ...names) => t(stop.cause === 'user' ? 'match.sub-preview-call' : 'match.sub-preview', {
+                    name: names[0] ?? '', out: names[1] ?? '', slot: slotMark, fit: roleLabel(levelAt(incoming, slot).level, levelAt(incoming, slot).learned), condition: incoming.condition,
                   }), [
                     { cloneId: incoming.cloneId, name: incoming.name },
                     ...(out ? [{ cloneId: out.cloneId, name: out.name }] : []),
-                  ])}
+                  ], [<PositionCode id={slot} />])}
                 </p>
               )}
               {incoming && lastSub && (
@@ -435,7 +439,7 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
                       const goals = facts.goals.filter((g) => g.cloneId === c.cloneId).length
                       const card = facts.cards.filter((x) => x.cloneId === c.cloneId).at(-1)
                       const label = cloneRowLabel({
-                        lead: 'position', names: [name(c)], position: positionCode(c.slot), fit: fit ? roleLabel(fit.level, fit.learned) : null,
+                        names: [name(c)], position: positionName(c.slot), fit: fit ? roleLabel(fit.level, fit.learned) : null,
                         rating: c.rating === null ? null : halfPoint(c.rating), condition: c.condition,
                         form: c.lastMean === null ? null : t(`match.form-label-${c.trend ?? 'level'}` as Key, { value: halfPoint(c.lastMean) }),
                         marks: [
@@ -449,7 +453,7 @@ export function StopSheet({ stop, from, busy, board, onResume }: {
                             type="button" className="row-btn stop-row" data-testid={`stop-clone-${c.cloneId}`} data-place={c.place} aria-pressed={chosen} data-fit=""
                             disabled={c.place === 'off' || (c.place === 'bench' && !canSub) || inCall.has(c.cloneId)} aria-label={label} onClick={() => pick(c)}
                           >
-                            <span className="t-label text-muted stop-slot">{positionCode(c.slot)}</span>
+                            <span className="t-label text-muted stop-slot"><PositionCode id={c.slot} /></span>
                             <span className="stop-name" data-name="">
                               <WholeWords text={name(c)} />
                               <RowMarks facts={facts} cloneId={c.cloneId} />

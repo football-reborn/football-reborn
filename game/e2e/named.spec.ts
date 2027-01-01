@@ -44,7 +44,7 @@ async function noShirt(rows: Locator): Promise<void> {
   const cells = rows.getByTestId('row-position')
   expect(await cells.count()).toBeGreaterThan(0)
   await expect(cells.locator('.role-shirt')).toHaveCount(0)
-  for (const text of await cells.allInnerTexts()) expect(CODES.has(text.trim()), text).toBe(true)
+  for (const text of await cells.locator('[aria-hidden="true"]').allInnerTexts()) expect(CODES.has(text.trim()), text).toBe(true)
 }
 
 test.describe('what the screens show is right and named, on an Android phone at 360×780', () => {

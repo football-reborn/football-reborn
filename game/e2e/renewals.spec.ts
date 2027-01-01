@@ -337,7 +337,7 @@ test('UI-3468: a renewal\'s decision says where the clone starts and names no re
       await expect(own).toHaveAttribute('data-cover', '')
       const slot = await own.getAttribute('data-slot')
       expect(slot, `${name}: his slot`).toBeTruthy()
-      await expect(own, `${name}: the line names only his slot`).toHaveText(fill(en['deal.starter-stays'], { slot: positionCode(slot!) }))
+      await expect(own.locator('[aria-hidden="true"]'), `${name}: the line names only his slot`).toHaveText(fill(en['deal.starter-stays'], { slot: positionCode(slot!) }))
       await decision.scrollIntoViewIfNeeded()
       if (process.env.G414_SHOTS) {
         await page.waitForTimeout(1500)

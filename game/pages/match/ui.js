@@ -229,9 +229,10 @@ function condOf(f, t) {
 const cdHTML = (f, t) => { const c = f ? condOf(f, t) : null;
   return c === null ? '<span class="cd"></span>' : `<span class="cd${c < 75 ? ' lo' : ''}" data-k="${f.s * 100 + f.k}">${c}</span>` };
 function xiRow(f, slot, gone) {
-  if (!f) return `<li class="empty"><span class="ro">${slot}</span><span class="nm">—</span><span class="cd"></span><span class="rt"></span></li>`;
+  if (!f) return `<li class="empty"><span class="ro" aria-hidden="true">${tr(slot + '|pos')}</span><span class="sr">${esc(tr(POSITION_NAMES[slot] + '|posname'))}</span><span class="nm">—</span><span class="cd"></span><span class="rt"></span></li>`;
   const key = f.s * 100 + f.k, nm = altHTML(fullIn(mode, [f.s, f.k]), fullIn(otherMode(), [f.s, f.k]), '', 'i'), ka = ckAttrs(f.ap.id);
-  return `<li class="${gone ? 'gone' : ''}" data-k="${key}"><span class="ro">${tr((f.ap.code || f.ap.slot) + '|pos')}</span><span class="who"><span class="nm${ka ? ' ck' : ''}"${ka ? attrHTML(ka) : ''} title="${esc(fullIn(mode, [f.s, f.k]))}">${nm}</span>${marksOf(key).map(markHTML).join('')}</span>${cdHTML(f, XI.min)}<span class="rt" data-k="${key}">${ratingText(key)}</span></li>`;
+  const code = f.ap.code || f.ap.slot;
+  return `<li class="${gone ? 'gone' : ''}" data-k="${key}"><span class="ro" aria-hidden="true">${tr(code + '|pos')}</span><span class="sr">${esc(tr(POSITION_NAMES[code] + '|posname'))}</span><span class="who"><span class="nm${ka ? ' ck' : ''}"${ka ? attrHTML(ka) : ''} title="${esc(fullIn(mode, [f.s, f.k]))}">${nm}</span>${marksOf(key).map(markHTML).join('')}</span>${cdHTML(f, XI.min)}<span class="rt" data-k="${key}">${ratingText(key)}</span></li>`;
 }
 // each side's scorers under the score, by the order of each one's first goal, with each goal's minute and (pen) for a penalty; an own
 // goal, which the engine gives no clone, as "Own goal" in the column of the side it counts for, as the result screen has it; an own goal

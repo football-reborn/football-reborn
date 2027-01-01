@@ -19,7 +19,7 @@ import { inSeason, nextWindow, talksLine } from '../app/offer.ts'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { useClubName } from './club-name.ts'
-import { formatMoney, positionCode, t } from '../i18n/t.ts'
+import { formatMoney, positionCode, positionName, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useNames } from '../stores/names.ts'
 import { WINDOW_DAYS, type NegotiationView } from '../worker/protocol.ts'
@@ -27,6 +27,7 @@ import { lineWithName } from './CardName.tsx'
 import { lineWithKeys } from './NameKey.tsx'
 import { Money } from './Money.tsx'
 import { NextSeasonNote } from './NextSeasonNote.tsx'
+import { PositionCode, ReadAs } from './PositionCode.tsx'
 import { CatValue } from './Stars.tsx'
 import { seasonK } from './wage.ts'
 
@@ -207,12 +208,15 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
       {/* the talks' title names the deal's direction and the other club (talksTitle), so their head leaves this line out */}
       {!head && <p className="m-0 font-semibold" data-testid="deal-direction" data-club={several ? '' : (seller ? n.buyerId : n.sellerId) ?? ''}>{first}</p>}
       <p className="m-0 text-muted" data-testid="deal-player" data-role={row.role} data-position={row.mainPosition} data-age={row.age}>
-        {t('deal.player', { position: positionCode(row.mainPosition), age: row.age })}
+        <ReadAs
+          shown={t('deal.player', { position: positionCode(row.mainPosition), age: row.age })}
+          said={t('deal.player', { position: positionName(row.mainPosition), age: row.age })}
+        />
       </p>
       <p className="deal-cats m-0" data-testid="deal-cats">
         {row.categories.map((c) => (
           <span key={c.category} className="deal-cat">
-            <span className="t-label text-muted">{t(`cat.short.${c.category}` as Key)}</span>
+            <span className="t-label text-muted"><ReadAs shown={t(`cat.short.${c.category}` as Key)} said={t(`cat.${c.category}` as Key)} /></span>
             <CatValue stars={c.stars} dim={row.role !== 'P' && c.category === 'goalkeeping'} testId={`deal-cat-${c.category}`} />
           </span>
         ))}
@@ -221,9 +225,9 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
         <p className="m-0" data-testid="deal-own" data-starter={ownSlot ? 'true' : 'false'} data-slot={ownSlot ?? ''} data-cover={ownCover?.cloneId ?? ''}>
           {/* the cover is a key to his card, inline so the line keeps its height */}
           {!ownSlot ? t('deal.not-starter')
-            : stays ? t('deal.starter-stays', { slot: positionCode(ownSlot) })
-            : ownCover ? lineWithKeys((cover) => t('deal.starter', { slot: positionCode(ownSlot), cover }), [{ cloneId: ownCover.cloneId, name: ownCover.name }])
-              : t('deal.starter-alone', { slot: positionCode(ownSlot) })}
+            : stays ? <ReadAs shown={t('deal.starter-stays', { slot: positionCode(ownSlot) })} said={t('deal.starter-stays', { slot: positionName(ownSlot) })} />
+            : ownCover ? lineWithKeys((slot, cover) => t('deal.starter', { slot, cover }), [{ cloneId: ownCover.cloneId, name: ownCover.name }], [<PositionCode id={ownSlot} />])
+              : <ReadAs shown={t('deal.starter-alone', { slot: positionCode(ownSlot) })} said={t('deal.starter-alone', { slot: positionName(ownSlot) })} />}
         </p>
       )}
       {/* the user's clone's marks as his card words them; the talks' sheets show them in their own head */}

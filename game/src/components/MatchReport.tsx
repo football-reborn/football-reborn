@@ -7,7 +7,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { useNav } from '../app/screens.ts'
 import type { Key } from '../i18n/en.ts'
-import { formatCount, positionCode, t } from '../i18n/t.ts'
+import { formatCount, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useKept } from '../stores/kept.ts'
 import { useNames } from '../stores/names.ts'
@@ -18,6 +18,7 @@ import { appsOf } from './match/record.ts'
 import { ratingLines, reportLines, reportRows, reportStats, type RatingLine, type ReportLine, type StatValue } from './match/report.ts'
 import { MatchSummary } from './MatchSummary.tsx'
 import { NameKey } from './NameKey.tsx'
+import { PositionCode } from './PositionCode.tsx'
 import { RatingBadge } from './RatingBadge.tsx'
 import { Spinner } from './Spinner.tsx'
 import { useMatchRecord } from './useMatchRecord.ts'
@@ -76,7 +77,7 @@ function lineText(text: string, names: Built['names'], clubs: [string, string], 
 function RatingRow({ line, starter }: { line: RatingLine; starter: boolean }) {
   return (
     <li className="rating-cols table-row" data-testid={`rating-${line.cloneId}`} data-starter={starter} data-clone={line.cloneId}>
-      <span className="t-label text-muted">{positionCode(line.slot)}</span>
+      <span className="t-label text-muted"><PositionCode id={line.slot} /></span>
       <span className="rating-who min-w-0">
         <span className="min-w-0" data-testid="rating-name">{line.name ? <NameKey cloneId={line.cloneId} name={line.name} /> : null}</span>
         {line.marks.map((m, i) => <ChangeMark key={i} mark={m} />)}

@@ -10,12 +10,13 @@ import { memo, type CSSProperties } from 'react'
 
 import { cloneNameText } from '../i18n/names.ts'
 import { withShown } from '../i18n/row-label.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { positionName, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { Key } from '../i18n/en.ts'
 import type { LineupStarterView, LineupView, Slot } from '../worker/protocol.ts'
 import { ConditionBar } from './ConditionBar.tsx'
 import { PITCH_L, PITCH_W, slotPlaces } from './pitch-geometry.ts'
+import { PositionCode } from './PositionCode.tsx'
 import { RoleShirt, SHIRT, ShirtMark, roleLabel } from './RoleShirt.tsx'
 import { WholeWords } from './WholeWords.tsx'
 
@@ -98,25 +99,25 @@ const SlotButton = memo(function SlotButton({ s, at, captain, selected, onOpen, 
         <span className="pitch-kit" aria-hidden="true">
           <svg viewBox="0 0 24 24" className="pitch-kit-shirt"><polygon points={SHIRT} className="pitch-kit-neutral" /></svg>
         </span>
-        <span className="pitch-name t-label">{positionCode(s.slot)}</span>
+        <span className="pitch-name t-label"><PositionCode id={s.slot} /></span>
       </>
     )
     if (onOpen && empties) {
       return (
         <button
           type="button" className="pitch-slot pitch-slot-shape" style={place} data-testid={`slot-${s.slotIndex}`} data-slot={s.slot} data-clone=""
-          aria-label={t('tactics.slot-empty', { slot: positionCode(s.slot) })} aria-pressed={selected} onClick={() => onOpen(s.slotIndex)}
+          aria-label={t('tactics.slot-empty', { slot: positionName(s.slot) })} aria-pressed={selected} onClick={() => onOpen(s.slotIndex)}
         >{inner}</button>
       )
     }
     return (
-      <div role="group" className="pitch-slot pitch-slot-shown pitch-slot-shape" style={place} data-testid={`slot-${s.slotIndex}`} data-slot={s.slot} data-clone="" aria-label={positionCode(s.slot)}>
+      <div role="group" className="pitch-slot pitch-slot-shown pitch-slot-shape" style={place} data-testid={`slot-${s.slotIndex}`} data-slot={s.slot} data-clone="" aria-label={positionName(s.slot)}>
         {inner}
       </div>
     )
   }
   const shownName = cloneNameText(c.name, mode, 'first-code')
-  const label = `${withShown(shownName, t('tactics.slot-label', { slot: positionCode(s.slot), name: cloneNameText(c.name, mode), shirt: c.shirt ?? '', fit: fitText(c.level, c.learned), condition: c.condition }))}${captain ? `, ${t('tactics.captain-mark')} ${t('tactics.captain-label')}` : ''}`
+  const label = `${withShown(shownName, t('tactics.slot-label', { slot: positionName(s.slot), name: cloneNameText(c.name, mode), shirt: c.shirt ?? '', fit: fitText(c.level, c.learned), condition: c.condition }))}${captain ? `, ${t('tactics.captain-mark')} ${t('tactics.captain-label')}` : ''}`
   const Tag = onOpen ? 'button' : 'div'
   return (
     <Tag
@@ -153,16 +154,21 @@ export function Pitch({ slots, captain, formation, onOpen, label, selected = nul
   half?: boolean
 }) {
   const at = slotPlaces(slots.map((s) => s.slot))
+  // read from the own goal forward, each line from left to right (UI-3481)
+  const order = slots.map((_, i) => i).sort((a, b) => at[b][1] - at[a][1] || at[a][0] - at[b][0])
   return (
     <section className={`pitch${turn ? ' pitch-turn' : ''}${half ? ' pitch-half' : ''}`} aria-label={label} data-testid="pitch" data-formation={formation}>
       {turn && <Ground across />}
       <Ground across={false} />
-      {slots.map((s, i) => (
-        <SlotButton
-          key={s.slotIndex} s={s} at={at[i]} captain={captain !== null && s.starter?.cloneId === captain}
-          selected={s.starter ? selected !== null && s.starter.cloneId === selected : selectedSlot === s.slotIndex} onOpen={onOpen} empties={empties}
-        />
-      ))}
+      {order.map((i) => {
+        const s = slots[i]
+        return (
+          <SlotButton
+            key={s.slotIndex} s={s} at={at[i]} captain={captain !== null && s.starter?.cloneId === captain}
+            selected={s.starter ? selected !== null && s.starter.cloneId === selected : selectedSlot === s.slotIndex} onOpen={onOpen} empties={empties}
+          />
+        )
+      })}
     </section>
   )
 }

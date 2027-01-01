@@ -3,12 +3,13 @@ import { memo, type ReactNode } from 'react'
 import { CloneName } from './CloneName.tsx'
 import { InjuryTag } from './InjuryTag.tsx'
 import { Money } from './Money.tsx'
+import { PositionCode, ReadAs } from './PositionCode.tsx'
 import { SaleMark } from './SaleMark.tsx'
 import { TableCells } from './PlayerTable.tsx'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
-import { formatFixed, formatMoney, positionCode, t } from '../i18n/t.ts'
+import { formatFixed, formatMoney, positionCode, positionName, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { CloneRowView, TalksMarkView } from '../worker/protocol.ts'
 
@@ -50,7 +51,7 @@ export const TableRow = memo(function TableRow({ row, onOpen, club, action = nul
   const shownClub = noClub ? null : club !== undefined || row.clubId === null ? club ?? t('squad.free') : null
   const marks = [
     status?.text,
-    at && t('squad.at', { position: positionCode(at.slot), level: t(`lineup.fit.${at.band}` as Key) }),
+    at && t('squad.at', { position: positionName(at.slot), level: t(`lineup.fit.${at.band}` as Key) }),
     row.academy && t('squad.academy'),
     row.listed && (row.askingK === null ? t('squad.listed') : t('squad.listed-asking', { sale: t('squad.listed'), price: formatMoney(row.askingK) })),
     row.loanListed && t('squad.loan-listed'),
@@ -63,7 +64,7 @@ export const TableRow = memo(function TableRow({ row, onOpen, club, action = nul
     note,
   ]
   const label = cloneRowLabel({
-    names: [name], shirt: shirt && row.shirt !== null ? row.shirt : null, position: positionCode(row.mainPosition), age: row.age,
+    names: [name], shirt: shirt && row.shirt !== null ? row.shirt : null, position: positionName(row.mainPosition), age: row.age,
     categories: row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })),
     club: shownClub, value: formatMoney(row.marketValueK), marks,
   })
@@ -91,7 +92,7 @@ export const TableRow = memo(function TableRow({ row, onOpen, club, action = nul
           cell={!noClub && club === undefined && row.clubId !== null ? <Money k={row.marketValueK} testId="row-value" /> : undefined} cellKey="value"
           marks={[
             status && <span className="row-status" data-testid="row-status" data-state={status.state}>{status.node}</span>,
-            at && <span data-testid="row-at" data-band={at.band}>{t('squad.at', { position: positionCode(at.slot), level: t(`lineup.fit.${at.band}` as Key) })}</span>,
+            at && <span data-testid="row-at" data-band={at.band}><ReadAs shown={t('squad.at', { position: positionCode(at.slot), level: t(`lineup.fit.${at.band}` as Key) })} said={t('squad.at', { position: positionName(at.slot), level: t(`lineup.fit.${at.band}` as Key) })} /></span>,
             row.academy && t('squad.academy'),
             row.listed && <SaleMark askingK={row.askingK} markId="row-sale-mark" wordId="row-listed" priceId="row-asking" />,
             row.loanListed && <span className="text-accent" data-testid="row-loan-listed">{t('squad.loan-listed')}</span>,

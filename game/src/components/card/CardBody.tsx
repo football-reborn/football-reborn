@@ -6,6 +6,7 @@ import { CloneName } from '../CloneName.tsx'
 import { ConditionBar } from '../ConditionBar.tsx'
 import { InjuryTag } from '../InjuryTag.tsx'
 import { Money } from '../Money.tsx'
+import { PositionCode, ReadAs } from '../PositionCode.tsx'
 import { Radar } from '../Radar.tsx'
 import { Silhouette } from '../Silhouette.tsx'
 import { useStaged } from '../staged.ts'
@@ -14,7 +15,7 @@ import type { Key } from '../../i18n/en.ts'
 import { countryName } from '../../i18n/countries.ts'
 import { useClubName } from '../club-name.ts'
 import { CATEGORY_ORDER } from '../../i18n/profile.ts'
-import { formatDecimal, formatFixed, positionCode, t } from '../../i18n/t.ts'
+import { formatDecimal, formatFixed, positionCode, positionName, t } from '../../i18n/t.ts'
 import { useAlmanac } from '../../stores/almanac.ts'
 import { useCareer } from '../../stores/career.ts'
 import { useNews } from '../../stores/news.ts'
@@ -72,10 +73,13 @@ export function Card({ card, lists, talks = null }: { card: CloneCardView; lists
   const club = row.clubId === null ? null : clubs?.clubs.find((c) => c.clubId === row.clubId) ?? null
   // WM-237: the DNA's nation by its name beside position and age; none for a DNA the pack lacks (DEC-12)
   const nation = card.nationality === null ? null : countryName(card.nationality)
-  const at = { position: positionCode(row.mainPosition), age: row.age, ...(nation === null ? {} : { nation }) }
+  const at = { age: row.age, ...(nation === null ? {} : { nation }) }
   const sub = club
-    ? withNode(t(nation === null ? 'card.sub-no-nation' : 'card.sub', { ...at, club: MARK }), <ClubLink cloneId={row.cloneId} clubId={club.clubId} name={clubNameOf(club.clubId)} />)
-    : t(nation === null ? 'card.sub-free-no-nation' : 'card.sub-free', at)
+    ? withNode(t(nation === null ? 'card.sub-no-nation' : 'card.sub', { ...at, position: MARK, club: MARK }), <PositionCode id={row.mainPosition} />, <ClubLink cloneId={row.cloneId} clubId={club.clubId} name={clubNameOf(club.clubId)} />)
+    : <ReadAs
+        shown={t(nation === null ? 'card.sub-free-no-nation' : 'card.sub-free', { ...at, position: positionCode(row.mainPosition) })}
+        said={t(nation === null ? 'card.sub-free-no-nation' : 'card.sub-free', { ...at, position: positionName(row.mainPosition) })}
+      />
   // the figure, the name and the radar fill the first view; the second column follows a task later (P6)
   const full = useStaged(card)
   return (
@@ -85,7 +89,7 @@ export function Card({ card, lists, talks = null }: { card: CloneCardView; lists
           <div className="card-art">
             <Silhouette look={card.look} role={row.role} shirt={club?.primaryColour ?? null} shorts={club?.secondaryColour ?? null} />
             <span className="card-code t-heading" data-testid="card-code">{`${row.name.dnaCode}-${row.name.generation}`}</span>
-            <span className="card-role tag t-label">{t(`squad.role.${row.role}` as Key)}</span>
+            <span className="card-role tag t-label"><ReadAs shown={t(`squad.role.${row.role}` as Key)} said={t(`role-name.${row.role}` as Key)} /></span>
             <span className="card-number">
               {row.shirt !== null && <span className="card-shirt-no" data-testid="card-shirt-no" aria-hidden="true">{t('card.shirt-no')}</span>}
               <span className="card-shirt" data-testid="card-shirt" aria-label={row.shirt === null ? undefined : t('card.shirt', { shirt: row.shirt })}>

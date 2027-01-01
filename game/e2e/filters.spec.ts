@@ -101,7 +101,7 @@ test.describe.serial('the folded filter panels', () => {
     await expect(page.getByTestId('squad-filters-summary')).toHaveCount(0)
     await page.getByTestId('btn-squad-filters').tap()
     await expect(page.getByTestId('squad-filters-panel')).toBeHidden()
-    await expect(page.getByTestId('squad-filters-summary')).toHaveText('CMF')
+    await expect(page.getByTestId('squad-filters-summary').locator('[aria-hidden="true"]')).toHaveText('CMF')
     await expect(page.getByTestId('squad-filters-count')).toHaveText('1')
     await page.getByTestId('btn-squad-filters-reset').tap()
     await expect(page.getByTestId('squad-filters-summary')).toHaveText(en['filters.none'])

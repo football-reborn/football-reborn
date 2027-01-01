@@ -37,7 +37,7 @@ async function openMarketTalks(p: Page, id: number): Promise<void> {
 async function headLine(facts: Locator): Promise<void> {
   const cats = facts.getByTestId('deal-cats')
   await cats.scrollIntoViewIfNeeded()
-  const labels = await cats.locator('.t-label').evaluateAll((els) => els.map((e) => ({ text: (e.textContent ?? '').trim(), box: e.getBoundingClientRect().toJSON() as DOMRect })))
+  const labels = await cats.locator('.t-label').evaluateAll((els) => els.map((e) => ({ text: (e.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim(), box: e.getBoundingClientRect().toJSON() as DOMRect })))
   const values = await cats.locator('[data-testid^="deal-cat-"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect))
   expect.soft(labels.map((l) => l.text)).toEqual(CODES)
   expect.soft(values).toHaveLength(5)
@@ -177,7 +177,7 @@ test.describe('Home, the decisions and the talks say each thing once, on an Andr
       const f = (where === 'Home' ? item : dialog).getByTestId('deal-facts')
       await expect.soft(f.getByTestId('deal-deadline')).toHaveCount(0)
       const player = f.getByTestId('deal-player')
-      const text = (await player.textContent())!.trim()
+      const text = (await player.locator('[aria-hidden="true"]').textContent())!.trim()
       expect.soft(text).toBe(`${await player.getAttribute('data-position')} · age ${await player.getAttribute('data-age')}`)
       for (const w of ROLE_WORDS) expect.soft(text).not.toContain(w)
     }

@@ -149,7 +149,7 @@ test.describe('Squad, Market and the match screens say each thing once, on an An
     const stands = p.getByTestId('section-stands').locator('ul')
     const sorted = await stands.getAttribute('data-sort')
     const ages = (await stands.locator('[data-testid="row-age"]').allInnerTexts()).map(Number)
-    const keeper = await list.locator('li[data-section="starter"] [data-testid="row-position"]').first().innerText()
+    const keeper = await list.locator('li[data-section="starter"] [data-testid="row-position"] .pick-place [aria-hidden="true"]').first().innerText()
     await p.evaluate(() => window.scrollTo(0, 0))
     expect.soft(heads, 'column heads in the lineup, one a section').toBe(sections)
     expect.soft(Math.abs(y), 'the head at the screen\'s top').toBeLessThanOrEqual(1)

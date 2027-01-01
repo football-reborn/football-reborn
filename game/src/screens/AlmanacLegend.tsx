@@ -8,9 +8,10 @@ import { useEffect } from 'react'
 
 import { useCard, useNav } from '../app/screens.ts'
 import { CloneName } from '../components/CloneName.tsx'
+import { ReadAs } from '../components/PositionCode.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import type { Key } from '../i18n/en.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { positionCode, positionName, t } from '../i18n/t.ts'
 import { useAlmanac } from '../stores/almanac.ts'
 import { useCareer } from '../stores/career.ts'
 import { useNames } from '../stores/names.ts'
@@ -77,7 +78,10 @@ function PlayerPart({ page, career }: { page: LegendPageView; career: LegendCare
     <section data-testid="legend-player" className="flex flex-col gap-3">
       <div>
         <p className="t-label m-0 text-muted" data-testid="legend-sub">
-          {t('almanac.legend-facts', { position: positionCode(p.mainPosition), nationality: l.nationality, born: l.birthYear, prime: p.primeYear })}
+          <ReadAs
+            shown={t('almanac.legend-facts', { position: positionCode(p.mainPosition), nationality: l.nationality, born: l.birthYear, prime: p.primeYear })}
+            said={t('almanac.legend-facts', { position: positionName(p.mainPosition), nationality: l.nationality, born: l.birthYear, prime: p.primeYear })}
+          />
         </p>
         {p.clubName && <p className="m-0 mt-1" data-testid="legend-club">{t('almanac.legend-club', { club: p.clubName })}</p>}
       </div>

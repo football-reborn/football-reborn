@@ -506,7 +506,7 @@ test.describe('a purchase\'s talks on Home at 360×780', () => {
     await expect(direction).not.toHaveAttribute('data-club', '')
     // the clone: position and age, and the five categories (the position's code alone, with no role word)
     const player = item.getByTestId('deal-player')
-    await expect(player).toHaveText(`${await player.getAttribute('data-position')} · age ${await player.getAttribute('data-age')}`)
+    await expect(player.locator('[aria-hidden="true"]')).toHaveText(`${await player.getAttribute('data-position')} · age ${await player.getAttribute('data-age')}`)
     await expect(item.getByTestId('deal-cats').locator('.deal-cat')).toHaveCount(5)
     await expect(item.getByTestId('deal-own')).toHaveCount(0)
     // the money: the stage, the user's offer, the seller's counter above it, the market value

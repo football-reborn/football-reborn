@@ -5,13 +5,14 @@
 import { useEffect, useState } from 'react'
 
 import { request } from '../app/engine.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useLeague } from '../stores/league.ts'
 import type { LineupView } from '../worker/protocol.ts'
 import { ConditionBar } from './ConditionBar.tsx'
 import { InjuryTag } from './InjuryTag.tsx'
 import { NameKey } from './NameKey.tsx'
+import { PositionCode } from './PositionCode.tsx'
 
 export function HomeStarters() {
   const career = useCareer((s) => s.career)
@@ -35,7 +36,7 @@ export function HomeStarters() {
             <ul className="m-0 list-none p-0">
               {view.starters.map((s) => (
                 <li key={s.slotIndex} className="starter-cols py-1" data-testid={`starter-${s.cloneId}`} data-condition={s.condition}>
-                  <span className="t-label text-muted">{positionCode(s.slot)}</span>
+                  <span className="t-label text-muted"><PositionCode id={s.slot} /></span>
                   <span className="min-w-0"><NameKey cloneId={s.cloneId} name={s.name} /> <InjuryTag matchdays={s.injuredFor} /></span>
                   <ConditionBar value={s.condition} />
                 </li>

@@ -14,7 +14,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Key } from '../i18n/en.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { cloneRowLabel, withShown } from '../i18n/row-label.ts'
-import { formatFixed, lowerNoun, positionCode, t } from '../i18n/t.ts'
+import { formatFixed, lowerNoun, positionName, t } from '../i18n/t.ts'
 import { sortRows, type DraftSort, type DraftSortKey } from '../stores/draft.ts'
 import type { CloneRowView, Role } from '../worker/protocol.ts'
 import { PlayerTable, TableCells } from './PlayerTable.tsx'
@@ -25,7 +25,7 @@ const Row = memo(function Row({ row, full, takenBy, waiting, onPick, onOpen }: {
 }) {
   const dna = cloneNameText(row.name, 'dna'), clone = cloneNameText(row.name, 'clone')
   const label = cloneRowLabel({
-    names: [dna, clone, ...(takenBy === null && full ? [full] : [])], position: positionCode(row.mainPosition), age: row.age,
+    names: [dna, clone, ...(takenBy === null && full ? [full] : [])], position: positionName(row.mainPosition), age: row.age,
     categories: row.categories.map((c) => ({ category: c.category, value: formatFixed(c.stars, 1) })),
   })
   // "→ club" too long for the Pick key's place goes on a line of its own under the row

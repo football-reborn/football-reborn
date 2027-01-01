@@ -199,7 +199,7 @@ async function expectCoachShown(page: Page, person: RuntimePerson): Promise<void
 }
 
 async function expectPlayerSub(page: Page, person: RuntimePerson, player: RuntimePlayer): Promise<void> {
-  await expect(page.getByTestId('legend-sub')).toHaveText(fill(en['almanac.legend-facts'], {
+  await expect(page.getByTestId('legend-sub').locator('[aria-hidden="true"]')).toHaveText(fill(en['almanac.legend-facts'], {
     position: player.mainPosition, nationality: person.nationality, born: person.birthYear, prime: player.primeYear,
   }))
   await expect(page.getByTestId('legend-club')).toHaveText(fill(en['almanac.legend-club'], { club: clubOf(player.club) }))

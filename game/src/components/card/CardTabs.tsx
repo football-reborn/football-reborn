@@ -9,7 +9,7 @@ import type { Key } from '../../i18n/en.ts'
 import { useClubName } from '../club-name.ts'
 import { CATEGORY_ORDER } from '../../i18n/profile.ts'
 import { withShown } from '../../i18n/row-label.ts'
-import { formatDecimal, formatFixed, positionCode, t } from '../../i18n/t.ts'
+import { formatDecimal, formatFixed, positionName, t } from '../../i18n/t.ts'
 import type { CloneCardView, Slot, VisibleCategory } from '../../worker/protocol.ts'
 import { seasonYears } from '../../app/phase.ts'
 
@@ -89,7 +89,7 @@ export function Positions({ card }: { card: CloneCardView }) {
   return (
     <Section title={t('card.positions')} id="positions">
       <div className="card-positions">
-        <svg className="card-pitch" viewBox="0 0 68 105" role="img" aria-label={shown.map((p) => `${positionCode(p.slot)} ${roleLabel(p.level, null)}`).join(', ')}>
+        <svg className="card-pitch" viewBox="0 0 68 105" role="img" aria-label={shown.map((p) => `${positionName(p.slot)} ${roleLabel(p.level, null)}`).join(', ')}>
           <polygon points="0,0 68,0 68,105 0,105" className="pitch-grass" />
           {Array.from({ length: 5 }, (_, i) => <polygon key={i} points={`0,${i * 21} 68,${i * 21} 68,${i * 21 + 10.5} 0,${i * 21 + 10.5}`} className="pitch-band" />)}
           <polygon points="2,52.1 66,52.1 66,52.9 2,52.9" className="pitch-mark" />

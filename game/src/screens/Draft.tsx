@@ -21,6 +21,7 @@ import { DraftList } from '../components/DraftList.tsx'
 import { DraftTicker, useClubLabel, useTickerPlayback } from '../components/DraftTicker.tsx'
 import { DraftReveal } from '../components/DraftReveal.tsx'
 import { ErrorPanel } from '../components/ErrorPanel.tsx'
+import { PositionCode } from '../components/PositionCode.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { useStaged } from '../components/staged.ts'
 import { Spinner } from '../components/Spinner.tsx'
@@ -29,7 +30,7 @@ import { useWholeNames } from '../components/useWholeNames.ts'
 import { bar, header, story, title } from '../components/terminal.ts'
 import type { Key } from '../i18n/en.ts'
 import { clubNameText } from '../i18n/names.ts'
-import { formatStamp, positionCode, summerDayDate, t } from '../i18n/t.ts'
+import { formatStamp, summerDayDate, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { LINGER, boardCandidates, heldCandidates, leftAt, useDraft, type DraftSort, type DraftSortKey } from '../stores/draft.ts'
 import { useNames } from '../stores/names.ts'
@@ -64,7 +65,7 @@ function RolePlaces({ view, role, lit, onOpen }: { view: DraftView; role: Role; 
         {rows.map((r) => (
           <li key={r.cloneId}>
             <button type="button" className="row-btn draft-place places-cols w-full" data-testid={`row-own-${r.cloneId}`} data-fit="" onClick={() => onOpen(r.cloneId)}>
-              <span className="t-data text-muted">{positionCode(r.mainPosition)}</span>
+              <span className="t-data text-muted"><PositionCode id={r.mainPosition} /></span>
               <span className="min-w-0 text-left" data-name=""><CloneName name={r.name} /></span>
               <span className="t-data text-muted" data-testid="place-age">{r.age}</span>
             </button>

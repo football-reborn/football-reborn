@@ -222,7 +222,7 @@ test.describe.serial('every match the user plays ends on its summary or, after a
       const club = (await list.getAttribute('data-club'))!
       const made = changes.filter((c) => c.club === club)
       const lines = await list.locator(':scope > li').evaluateAll((els) => els.map((e) => ({
-        id: (e as HTMLElement).dataset.testid ?? '', starter: (e as HTMLElement).dataset.starter ?? '', slot: (e.firstElementChild?.textContent ?? '').trim(),
+        id: (e as HTMLElement).dataset.testid ?? '', starter: (e as HTMLElement).dataset.starter ?? '', slot: (e.firstElementChild?.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim(),
         name: (e.querySelector('[data-testid="rating-name"]')?.textContent ?? '').trim(),
         replaced: (e.querySelector('[data-testid="rating-for"] span')?.textContent ?? '').trim(),
         marks: [...e.querySelectorAll<HTMLElement>('[data-testid="change-mark"]')].map((m) => ({ kind: m.dataset.kind, minute: Number(m.dataset.minute), plus: Number(m.dataset.plus) })),

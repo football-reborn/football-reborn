@@ -1,7 +1,7 @@
 // a clone's name on a screen whose rows must keep their height and text its place is a key to his card. It is a span, not a button:
 // a button is one block and would move a whole name to the next line where today it breaks at its space. In a flex or grid line it
 // needs a span of its own around it: as an item of the line it would be a block, its padding part of the row.
-import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 
 import { openClone } from '../app/open-clone.ts'
 import { useCard } from '../app/screens.ts'
@@ -94,11 +94,12 @@ export function NameKey({ cloneId, name }: { cloneId: number; name: CloneNameVie
 }
 
 /**
- * a catalogue line with each person's name as a key to his card. `text` receives one private mark per person, in `people`'s order,
- * and the result is split at the marks so the keys fall wherever the line puts them.
+ * a catalogue line with each person's name as a key to his card. `text` receives one private mark per extra node, in `nodes`'s
+ * order, then one per person, in `people`'s order, and the result is split at the marks so each piece falls wherever the line puts
+ * it. An extra node is not a person's key: a position code's hidden pair, for instance.
  */
-export function lineWithKeys(text: (...names: string[]) => string, people: { cloneId: number; name: CloneNameView | string | null }[]): ReactNode {
-  const marks = people.map((_, i) => String.fromCharCode(i))
+export function lineWithKeys(text: (...names: string[]) => string, people: { cloneId: number; name: CloneNameView | string | null }[], nodes: readonly ReactNode[] = []): ReactNode {
+  const marks = Array.from({ length: nodes.length + people.length }, (_, i) => String.fromCharCode(i))
   const line = text(...marks)
   const at = new Map(marks.map((m, i) => [m, i]))
   const out: ReactNode[] = []
@@ -109,8 +110,11 @@ export function lineWithKeys(text: (...names: string[]) => string, people: { clo
     const i = at.get(ch)
     if (i === undefined) { buf += ch; continue }
     flush()
-    const p = people[i]
-    if (p.name !== null && p.name !== '') out.push(<NameKey key={n++} cloneId={p.cloneId} name={p.name} />)
+    if (i < nodes.length) out.push(<Fragment key={n++}>{nodes[i]}</Fragment>)
+    else {
+      const p = people[i - nodes.length]
+      if (p.name !== null && p.name !== '') out.push(<NameKey key={n++} cloneId={p.cloneId} name={p.name} />)
+    }
   }
   flush()
   return out

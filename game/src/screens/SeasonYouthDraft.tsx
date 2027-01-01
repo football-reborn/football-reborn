@@ -12,6 +12,7 @@ import { DraftList } from '../components/DraftList.tsx'
 import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import type { Key } from '../i18n/en.ts'
+import { ReadAs } from '../components/PositionCode.tsx'
 import { t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { firstDesc, type DraftSort, type DraftSortKey } from '../stores/draft.ts'
@@ -73,7 +74,7 @@ export function SeasonYouthDraft() {
                   key={r ?? 'all'} type="button" className="btn chip" data-testid={`btn-youth-role-${r ?? 'all'}`} data-count={n} aria-pressed={role === r}
                   disabled={n === 0 && role !== r} onClick={() => choose(r, draft)}
                 >
-                  {r ? <><span className="role-long">{name}</span><span className="role-short">{t(`squad.role.${r}` as Key)}</span></> : name}
+                  {r ? <><span className="role-long">{name}</span><span className="role-short"><ReadAs shown={t(`squad.role.${r}` as Key)} said={name} /></span></> : name}
                   {' '}<span className="text-muted">{n}</span>
                 </button>
               )

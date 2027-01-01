@@ -11,6 +11,7 @@ import { MARK, withNode } from '../DealFacts.tsx'
 import { MillionsInput } from '../MillionsInput.tsx'
 import { Credits, Money } from '../Money.tsx'
 import { PlayerTable, type HeadExtra } from '../PlayerTable.tsx'
+import { ReadAs } from '../PositionCode.tsx'
 import { inPositionFirst, nextSort, sortRows, withinReach, type TableSortKey } from '../player-table.ts'
 import { FilterFold } from '../FilterFold.tsx'
 import { Icon } from '../Icon.tsx'
@@ -18,7 +19,7 @@ import { useStaged } from '../staged.ts'
 import type { Key } from '../../i18n/en.ts'
 import { cloneNameText } from '../../i18n/names.ts'
 import { useClubName } from '../club-name.ts'
-import { positionCode, t } from '../../i18n/t.ts'
+import { positionCode, positionName, t } from '../../i18n/t.ts'
 import { useCareer } from '../../stores/career.ts'
 import { MARKET_KEPT, useKept } from '../../stores/kept.ts'
 import { NO_MARKET_FILTER, expiringRow, nameKey, positionFits, useMarket } from '../../stores/market.ts'
@@ -127,7 +128,7 @@ export function MarketFilters({ search, steady, hidden, limit }: {
               <span className="t-label text-muted">{t('squad.position')}</span>
               <select className="field" data-testid="select-market-position" value={filter.position ?? ''} onChange={(e) => change({ position: (e.target.value || null) as Slot | null })}>
                 <option value="">{t('squad.position.all')}</option>
-                {(options ? SLOT_ORDER.filter((x) => positionFits(filter.role, x)) : SLOT_ORDER.filter((x) => x === filter.position)).map((s) => <option key={s} value={s}>{positionCode(s)}</option>)}
+                {(options ? SLOT_ORDER.filter((x) => positionFits(filter.role, x)) : SLOT_ORDER.filter((x) => x === filter.position)).map((s) => <option key={s} value={s}>{positionCode(s)} · {positionName(s)}</option>)}
               </select>
             </label>
             <label className="flex flex-col gap-1">
@@ -192,7 +193,7 @@ export function MarketFilters({ search, steady, hidden, limit }: {
                 <button
                   key={r ?? 'all'} type="button" className="btn chip" data-testid={`btn-market-role-${r ?? 'all'}`} aria-pressed={filter.role === r}
                   onClick={() => change({ role: r })}
-                >{t(r ? (`squad.role.${r}` as Key) : 'squad.role.all')}</button>
+                >{r ? <ReadAs shown={t(`squad.role.${r}` as Key)} said={t(`role.${r}` as Key)} /> : t('squad.role.all')}</button>
               ))}
             </div>
           </div>
@@ -290,7 +291,10 @@ export function MarketTable({ search, career, mine, steady, hidden, limited, clo
                 </p>
                 {atShown && (
                   <p className="t-label m-0 py-1 text-muted" data-testid="market-at-count" data-main={atMain} data-other={atOther}>
-                    {t('squad.at-count', { position: positionCode(filter.position!), main: atMain, other: atOther })}
+                    <ReadAs
+                      shown={t('squad.at-count', { position: positionCode(filter.position!), main: atMain, other: atOther })}
+                      said={t('squad.at-count', { position: positionName(filter.position!), main: atMain, other: atOther })}
+                    />
                   </p>
                 )}
               </>

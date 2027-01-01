@@ -178,7 +178,7 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
     expect(await sectionClones(page, 'starter')).toEqual(await pitchClones(page))
     for (let i = 0; i < 11; i++) {
       const id = await slot(page, i).getAttribute('data-clone')
-      await expect(pick(page, id!).locator('.pick-place')).toHaveText((await slot(page, i).getAttribute('data-slot'))!)
+      await expect(pick(page, id!).locator('.pick-place [aria-hidden="true"]')).toHaveText((await slot(page, i).getAttribute('data-slot'))!)
       await expect(pick(page, id!).locator('.role-shirt')).toHaveCount(1)
     }
     expect(await benchClones(page)).toHaveLength(7)
@@ -482,7 +482,7 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
     await expect(pitch.locator('.pitch-slot')).toHaveCount(11)
     for (const s of await pitch.locator('.pitch-slot').all()) {
       await expect(s).toHaveAttribute('data-clone', '')
-      await expect(s).toHaveText((await s.getAttribute('data-slot'))!)
+      await expect(s.locator('.pitch-name [aria-hidden="true"]')).toHaveText((await s.getAttribute('data-slot'))!)
     }
     await expect(pitch.locator('button, .role-shirt, [data-testid="slot-name"]')).toHaveCount(0)
     const before = await formation(page)
@@ -607,7 +607,7 @@ test.describe('the lineup on Squad and the style on Tactics, on one career', () 
       for (const s of await pitch.locator('.pitch-slot').all()) {
         const [shirt, label] = [await s.locator('polygon.pitch-kit-neutral').boundingBox(), await s.locator('.pitch-name').boundingBox()]
         expect(label!.y).toBeGreaterThanOrEqual(shirt!.y + shirt!.height - 1)
-        await expect(s.locator('.pitch-name')).toHaveText((await s.getAttribute('data-slot'))!)
+        await expect(s.locator('.pitch-name [aria-hidden="true"]')).toHaveText((await s.getAttribute('data-slot'))!)
       }
     }
     await page.setViewportSize({ width: 390, height: 844 })

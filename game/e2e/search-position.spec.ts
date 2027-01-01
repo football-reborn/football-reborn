@@ -20,7 +20,7 @@ async function rowInfos(page: Page): Promise<RowInfo[]> {
     return {
       position: e.getAttribute('data-position') ?? '',
       band: at ? Number(at.getAttribute('data-band')) : null,
-      at: at ? (at.textContent ?? '').trim() : null,
+      at: at ? (at.querySelector('[aria-hidden="true"]')?.textContent ?? '').trim() : null,
     }
   }))
 }
@@ -78,7 +78,7 @@ test('UI-921: a position chosen in Search lists its main-position clones first a
     const main = Number(await atCount.getAttribute('data-main')), other = Number(await atCount.getAttribute('data-other'))
     const count = Number(await page.getByTestId('market-count').getAttribute('data-count'))
     expect(main + other).toBe(count)
-    await expect(atCount).toHaveText(`RMF: ${main} as main position, ${other} as another position`)
+    await expect(atCount.locator('[aria-hidden="true"]')).toHaveText(`RMF: ${main} as main position, ${other} as another position`)
     await shots(page, 'search-position-rmf', atCount)
 
     // LDM: every drawn row names LDM, as its main position or on its line; the line and the rows stay inside the screen's width
@@ -88,7 +88,7 @@ test('UI-921: a position chosen in Search lists its main-position clones first a
       const rs = await rowInfos(page)
       return rs.length > 0 && rs.every((r) => (r.position === 'LDM' ? r.at === null : r.at?.startsWith('LDM:') === true))
     }, { timeout: 30_000 }).toBe(true)
-    await expect(atCount).toHaveText(/^LDM: \d+ as main position, \d+ as another position$/)
+    await expect(atCount.locator('[aria-hidden="true"]')).toHaveText(/^LDM: \d+ as main position, \d+ as another position$/)
     const ldm = await rowInfos(page)
     for (const r of ldm) {
       if (r.position === 'LDM') expect(r.at).toBeNull()

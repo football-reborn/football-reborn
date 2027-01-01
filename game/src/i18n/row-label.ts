@@ -33,8 +33,6 @@ export interface CloneRowLabelInput {
   form?: string | null
   /** The marks at the end: Academy, For sale, an injury, an agreed move, a status line. */
   marks?: readonly (string | false | null | undefined)[]
-  /** A match's changes sheet leads with the place (`GK`), then the clone's name. */
-  lead?: 'name' | 'position'
 }
 
 const clean = (s: string | number | false | null | undefined): string => (s === false || s === null || s === undefined ? '' : String(s).trim())
@@ -47,18 +45,12 @@ const named = (label: string, value: string | number | null | undefined): string
 export function cloneRowLabel(input: CloneRowLabelInput): string {
   const names = input.names.map(clean).filter(Boolean)
   const marks = (input.marks ?? []).map(clean).filter(Boolean)
-  if (input.lead === 'position') {
-    return [
-      clean(input.position), ...names, clean(input.fit), named(t('match.col.rating'), input.rating), named(t('card.condition'), input.condition),
-      clean(input.form), ...marks,
-    ].filter(Boolean).join(', ')
-  }
   return [
     ...names,
     clean(input.shirt), clean(input.position), named(t('draft.col.age'), input.age),
     ...(input.categories ?? []).map((c) => named(t(`cat.${c.category}` as Key), c.value)),
     ...(input.contract ?? []).map((c) => named(c.label, c.value)),
-    clean(input.fit), named(t('card.condition'), input.condition), clean(input.club), named(t('table.extra.value'), input.value),
+    clean(input.fit), named(t('match.col.rating'), input.rating), named(t('card.condition'), input.condition), clean(input.form), clean(input.club), named(t('table.extra.value'), input.value),
     ...marks,
   ].filter(Boolean).join(', ')
 }

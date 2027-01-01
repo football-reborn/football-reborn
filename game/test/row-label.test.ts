@@ -37,9 +37,9 @@ test('cloneRowLabel keeps both names of the draft and names a contract row\'s fi
   }), 'Kofi DSV-1, 1, GK, Age 21, Value 4.2M, Wage 1.0M, Contract ends 30 June 7865 · season 2, Academy')
 })
 
-test('cloneRowLabel leads with the place in a match changes row, then the name, fit, rating, condition and form', () => {
+test('cloneRowLabel gives a match changes row the name, then the place, fit, rating, condition and form', () => {
   assert.equal(cloneRowLabel({
-    names: ['Éric LNI-1'], position: 'CDM', lead: 'position', fit: 'Natural', rating: '7.0', condition: 88,
+    names: ['Éric LNI-1'], position: 'CDM', fit: 'Natural', rating: '7.0', condition: 88,
     form: 'Form 7.0, rising', marks: ['×2', 'Yellow cards'],
-  }), 'CDM, Éric LNI-1, Natural, Rating 7.0, Condition 88, Form 7.0, rising, ×2, Yellow cards')
+  }), 'Éric LNI-1, CDM, Natural, Rating 7.0, Condition 88, Form 7.0, rising, ×2, Yellow cards')
 })

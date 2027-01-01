@@ -17,10 +17,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import type { Key } from '../i18n/en.ts'
 import { withShown } from '../i18n/row-label.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { t } from '../i18n/t.ts'
 import type { CloneRowView } from '../worker/protocol.ts'
 import { ContractEndText } from './ContractEndText.tsx'
 import { Money } from './Money.tsx'
+import { PositionCode } from './PositionCode.tsx'
 import { CONTRACT_SORT_KEYS, PRICE_SORT_KEY, TABLE_SORT_KEYS, type TableSort, type TableSortKey } from './player-table.ts'
 import { CatValue } from './Stars.tsx'
 import { seasonK } from './wage.ts'
@@ -167,7 +168,7 @@ export function TableCells({ row, name, position, cell, cellKey, cols, marks, fi
         {fit && <span className="dt-fit">{fit}</span>}
         {tags.length > 0 && <span className="dt-marks">{tags.map((x, i) => <span key={i} className="dt-mark t-data text-muted" data-testid="row-mark">{x}</span>)}</span>}
       </span>
-      <span className="dt-pos t-data" data-col="position" data-testid="row-position">{position || positionCode(row.mainPosition)}</span>
+      <span className="dt-pos t-data" data-col="position" data-testid="row-position">{position || <PositionCode id={row.mainPosition} />}</span>
       <span className="dt-num t-data" style={{ gridArea: 'age' }} data-col="age" data-testid="row-age">{row.age}</span>
       {mode === 'contract' ? (
         <>

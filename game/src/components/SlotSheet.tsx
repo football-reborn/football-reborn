@@ -7,13 +7,14 @@ import { useEffect, useRef } from 'react'
 import { useCard } from '../app/screens.ts'
 import { cloneNameText } from '../i18n/names.ts'
 import { cloneRowLabel } from '../i18n/row-label.ts'
-import { positionCode, t } from '../i18n/t.ts'
+import { positionName, t } from '../i18n/t.ts'
 import { useNames } from '../stores/names.ts'
 import type { CloneRowView, Level } from '../worker/protocol.ts'
 import { CardGlyph } from './CardGlyph.tsx'
 import { CloneName } from './CloneName.tsx'
 import { ConditionBar } from './ConditionBar.tsx'
 import { InjuryTag } from './InjuryTag.tsx'
+import { PositionCode } from './PositionCode.tsx'
 import { RoleShirt, roleLabel } from './RoleShirt.tsx'
 import { useStaged } from './staged.ts'
 
@@ -44,7 +45,7 @@ export function SlotSheet({ place, title, rows, placeOf, current, onPick, onClos
             const at = placeOf(row.cloneId)
             const name = cloneNameText(row.name, mode)
             const label = `${cloneRowLabel({
-              names: [name], shirt: row.shirt, position: positionCode(row.mainPosition),
+              names: [name], shirt: row.shirt, position: positionName(row.mainPosition),
               fit: level !== undefined ? roleLabel(level, learned ?? null) : null, condition: row.condition,
               marks: [row.injuredFor > 0 && t('injury.out', { count: row.injuredFor }), at && t('tactics.sheet-in', { slot: at })],
             })}, ${t('tactics.sheet-pick', { name, slot: place })}`
@@ -57,7 +58,7 @@ export function SlotSheet({ place, title, rows, placeOf, current, onPick, onClos
                   <span className="flex items-baseline gap-2">
                     <span className="shirt t-data">{row.shirt ?? ''}</span>
                     <span className="flex-1 font-semibold" data-testid="cand-name"><CloneName name={row.name} /></span>
-                    <span className="t-label text-muted">{positionCode(row.mainPosition)}</span>
+                    <span className="t-label text-muted"><PositionCode id={row.mainPosition} /></span>
                     {level !== undefined && <RoleShirt level={level} learned={learned ?? null} placed />}
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 t-label text-muted">

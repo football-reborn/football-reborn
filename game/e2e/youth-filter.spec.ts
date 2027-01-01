@@ -74,8 +74,11 @@ test.describe('the youth draft\'s prospects listed one role at a time, on the ph
       await resize(p, s.size)
       await expectKeys(p, draft.prospects, 'all', s.tag)
       for (const r of ['P', 'D', 'M', 'F'] as const) {
-        await expect.soft(p.getByTestId(`btn-youth-role-${r}`), `${s.tag}: the ${r} key's label`)
-          .toHaveText(`${s.label[r]} ${countOf(draft.prospects, r)}`, { ignoreCase: true, useInnerText: true })
+        const key = p.getByTestId(`btn-youth-role-${r}`), label = key.locator(s.tag === 'phone' ? '.role-short [aria-hidden="true"]' : '.role-long')
+        await expect.soft(label, `${s.tag}: the ${r} key's label`).toBeVisible()
+        await expect.soft(label, `${s.tag}: the ${r} key's label`).toHaveText(s.label[r])
+        await expect.soft(key.locator('.text-muted'), `${s.tag}: the ${r} key's count`).toHaveText(String(countOf(draft.prospects, r)))
+        await expect.soft(key, `${s.tag}: the ${r} key is named by its role in full`).toHaveAccessibleName(`${en[`role.${r}`]} ${countOf(draft.prospects, r)}`)
       }
       await expect.soft(p.getByTestId('btn-youth-role-all')).toHaveText(`${en['squad.role.all']} ${draft.prospects.length}`, { ignoreCase: true, useInnerText: true })
       const fit = await p.getByTestId('youth-roles').locator('button').evaluateAll((bs) => ({

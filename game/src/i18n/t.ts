@@ -99,6 +99,12 @@ export function positionCode(id: string): string {
   return hasCopy(key) ? t(key) : id
 }
 
+/** the full name of a position or slot in the language in force; an id the catalogue lacks is returned as it is. */
+export function positionName(id: string): string {
+  const key = `position-name.${id}` as Key
+  return hasCopy(key) ? t(key) : id
+}
+
 /** an almanac description: the official pin's English text in the language in force, any other description as it is. */
 export function almanacDescription(description: string): string {
   return description === en['almanacs.official-description'] ? t('almanacs.official-description') : description

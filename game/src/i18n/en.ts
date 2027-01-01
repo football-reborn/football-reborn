@@ -2662,6 +2662,27 @@ export const en = {
   'position.LFW': 'LFW',
   'position.CFW': 'CFW',
   'position.RFW': 'RFW',
+  'position-name.GK': 'goalkeeper',   // what a screen reader says for a code
+  'position-name.LIB': 'sweeper',
+  'position-name.LDF': 'left-back',
+  'position-name.CDF': 'centre-back',
+  'position-name.RDF': 'right-back',
+  'position-name.LDM': 'left defensive midfielder',
+  'position-name.CDM': 'defensive midfielder',
+  'position-name.RDM': 'right defensive midfielder',
+  'position-name.LMF': 'left midfielder',
+  'position-name.CMF': 'central midfielder',
+  'position-name.RMF': 'right midfielder',
+  'position-name.LAM': 'left attacking midfielder',
+  'position-name.CAM': 'attacking midfielder',
+  'position-name.RAM': 'right attacking midfielder',
+  'position-name.LFW': 'left winger',
+  'position-name.CFW': 'centre-forward',
+  'position-name.RFW': 'right winger',
+  'role-name.P': 'goalkeeper',   // one clone's role, said for its code
+  'role-name.D': 'defender',
+  'role-name.M': 'midfielder',
+  'role-name.F': 'forward',
 } as const
 
 /** A key of the catalogue, or of the local almanac's copy (local-almanac.ts), which t() reads beside it. */

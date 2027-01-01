@@ -20,13 +20,14 @@ import { FilterFold } from '../components/FilterFold.tsx'
 import { LineupEditor } from '../components/LineupEditor.tsx'
 import { ManagerKey } from '../components/PersonCard.tsx'
 import { PlayerTable, type HeadExtra } from '../components/PlayerTable.tsx'
+import { ReadAs } from '../components/PositionCode.tsx'
 import { DEFAULT_SORT, nextSort, sortRows, type TableSortKey } from '../components/player-table.ts'
 import { ScreenFrame } from '../components/ScreenFrame.tsx'
 import { ClubFriendlies } from '../components/FriendliesCard.tsx'
 import { TabBar } from '../components/TabBar.tsx'
 import type { Key } from '../i18n/en.ts'
 import { clubNameText } from '../i18n/names.ts'
-import { lowerNoun, positionCode, t } from '../i18n/t.ts'
+import { lowerNoun, positionCode, positionName, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useKept } from '../stores/kept.ts'
 import { useNames } from '../stores/names.ts'
@@ -75,8 +76,14 @@ export function Squad({ clubId, fromCard }: { clubId: number | null; fromCard?: 
   const emptyText = emptied === 'role'
     ? t('squad.empty.role', { role: lowerNoun(t(`role.${filter.role}` as Key)) })
     : filter.role
-      ? t('squad.empty.role-position', { role: lowerNoun(t(`role.${filter.role}` as Key)), position: positionCode(filter.position ?? '') })
-      : t('squad.empty.position', { position: positionCode(filter.position ?? '') })
+      ? <ReadAs
+          shown={t('squad.empty.role-position', { role: lowerNoun(t(`role.${filter.role}` as Key)), position: positionCode(filter.position ?? '') })}
+          said={t('squad.empty.role-position', { role: lowerNoun(t(`role.${filter.role}` as Key)), position: positionName(filter.position ?? '') })}
+        />
+      : <ReadAs
+          shown={t('squad.empty.position', { position: positionCode(filter.position ?? '') })}
+          said={t('squad.empty.position', { position: positionName(filter.position ?? '') })}
+        />
   const managerLine = id === null ? null : <p className={own ? 'm-0 text-muted text-right' : 'm-0 mb-3 text-muted'} data-testid="squad-manager"><ManagerKey clubId={id} line /></p>
   const atShown = filter.position !== null && rows[0]?.at?.slot === filter.position   // the rows read for the position chosen, not the list before it
   const atMain = atShown ? rows.filter((r) => r.mainPosition === filter.position).length : 0
@@ -97,7 +104,7 @@ export function Squad({ clubId, fromCard }: { clubId: number | null; fromCard?: 
             <button
               key={r ?? 'all'} type="button" className="btn chip" data-testid={`btn-role-${r ?? 'all'}`} aria-pressed={filter.role === r}
               onClick={() => void setFilter({ role: r })}
-            >{t(r ? (`squad.role.${r}` as Key) : 'squad.role.all')}</button>
+            >{r ? <ReadAs shown={t(`squad.role.${r}` as Key)} said={t(`role.${r}` as Key)} /> : t('squad.role.all')}</button>
           ))}
         </div>
         <FilterFold id="squad" filters={squadFilters(filter.position)} onReset={() => void setFilter({ position: null })} open={kept?.fold ?? false} onOpen={keepFold}>
@@ -109,7 +116,7 @@ export function Squad({ clubId, fromCard }: { clubId: number | null; fromCard?: 
               onChange={(e) => void setFilter({ position: (e.target.value || null) as Slot | null })}
             >
               <option value="">{t('squad.position.all')}</option>
-              {SLOT_ORDER.map((s) => <option key={s} value={s}>{positionCode(s)}</option>)}
+              {SLOT_ORDER.map((s) => <option key={s} value={s}>{positionCode(s)} · {positionName(s)}</option>)}
             </select>
           </label>
         </div>
@@ -118,7 +125,10 @@ export function Squad({ clubId, fromCard }: { clubId: number | null; fromCard?: 
       <p className="t-label text-muted mt-4 mb-1" data-testid="squad-count">{t('squad.count', { count: rows.length })}</p>
       {atShown && (
         <p className="t-label m-0 mb-1 text-muted" data-testid="squad-at-count" data-main={atMain} data-other={atOther}>
-          {t('squad.at-count', { position: positionCode(filter.position!), main: atMain, other: atOther })}
+          <ReadAs
+            shown={t('squad.at-count', { position: positionCode(filter.position!), main: atMain, other: atOther })}
+            said={t('squad.at-count', { position: positionName(filter.position!), main: atMain, other: atOther })}
+          />
         </p>
       )}
       {view && view.clubId === id && rows.length === 0 && emptied
