@@ -21,8 +21,8 @@ test('the update notice reads apps.json and links to the counted download addres
   assert.equal(updateUrl(null), '')
   assert.equal(updateUrl('android', ''), '')
   for (const file of ['android', 'windows', 'deb', 'appimage'] as const) {
-    assert.equal(updateUrl(file), `${TEST_ENV.APP_DOWNLOAD_URL}${file}?from=app`)
-    assert.equal(updateUrl(file, 'https://www.example.org/download/'), `https://www.example.org/download/${file}?from=app`)
+    assert.equal(updateUrl(file), `${TEST_ENV.APP_DOWNLOAD_URL}${file}?from=app&lang=en`)
+    assert.equal(updateUrl(file, 'https://www.example.org/download/'), `https://www.example.org/download/${file}?from=app&lang=en`)
   }
 })
 

@@ -25,7 +25,7 @@ import { openClone } from '../app/open-clone.ts'
 import { keepAwake } from '../app/awake.ts'
 import { ErrorPanel } from '../components/ErrorPanel.tsx'
 import { minuteAfter, minuteLabel } from '../components/match/clock.ts'
-import { hideMatchPage, matchFrame, matchPageReady, onMatchPageReady, reloadMatchPage, showMatchPage } from '../components/match/pageFrame.ts'
+import { hideMatchPage, matchFrame, matchPageLeaving, matchPageReady, onMatchPageReady, reloadMatchPage, showMatchPage } from '../components/match/pageFrame.ts'
 import type { PageMatch } from '../components/match/record.ts'
 import { shownFacts } from '../components/match/facts.ts'
 import { StopSheet } from '../components/match/StopSheet.tsx'
@@ -106,7 +106,8 @@ export function MatchChronicle() {
     const f = matchFrame()
     const on = (e: Event) => {
       const d = (e as CustomEvent<FromPage>).detail
-      if (!d?.fr) return
+      // a page that failed can fail once more after Reload, before the new one takes its place
+      if (!d?.fr || matchPageLeaving()) return
       // the minutes the page wants are counted on the match it holds, so they ask the engine for nothing while the store holds a
       // match the page has not taken yet
       if (d.fr === 'at' && d.id === sent.current.id) {

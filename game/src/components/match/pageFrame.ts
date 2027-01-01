@@ -11,6 +11,8 @@ import { useLang } from '../../stores/lang.ts'
 const SRC = ownPage('/match-page')
 let frame: HTMLIFrameElement | null = null
 let ready = false
+/** the document a reload is replacing, until the new one takes its place. */
+let leaving: Document | null = null
 const listeners = new Set<() => void>()
 
 // the page reads the language when it loads, so a frame staged in the old language loads again when the language changes.
@@ -76,10 +78,14 @@ export function hideMatchPage(): void {
   }, 1000)
 }
 
+/** Whether the frame still holds the page that a Reload is replacing: what that page says no longer counts. */
+export const matchPageLeaving = () => leaving !== null && frame?.contentDocument === leaving
+
 /** loads the page in the shown frame again, after it stopped on an exception; the screen sends the match when it is ready. */
 export function reloadMatchPage(): void {
   if (!frame) return
   ready = false
+  leaving = frame.contentDocument
   frame.contentWindow?.location.reload()
 }
 

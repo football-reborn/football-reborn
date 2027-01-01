@@ -1,7 +1,7 @@
 // a watched match whose first half ends on a corner or free kick headed clear, or on a goal kick won by the other side (the last
 // action before the half-time stop, which the hosted page builds with no next action known), stopped at 45' and opened again, is
 // not an empty page: specs/game-ui-match.tsv UI-419…UI-421. The career of seed e2e-4 in the fourth league, with the first club of
-// its first division, from the fourth in table order, that has such a match within its first three matchdays (freeze-ref.ts finds
+// its first division, the known one first, that has such a match within its first three matchdays (freeze-ref.ts finds
 // the club and the matchday), on the phone, a minute every 40 ms. The first career follows that match through half-time to its
 // result; the second makes the page fail midway (a minute it cannot build) and reloads it from the panel, then makes it fail again
 // and takes the phone's back gesture: the match stays on screen with its panel, whose Reload plays it on.
@@ -13,9 +13,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { PHONE } from './devices.ts'
 import { answerDecisions, bootReady, goKey, homeSettled, newCareer, nextWindowDay, playMatchday, watchMatchday } from './flow.ts'
 
-// the divisions of e2e-1, e2e-2 and e2e-3 hold no such half-time within 3 matchdays; e2e-4's club 1432 has one at 45+2' of matchday
-// 3
+// club 641 has such a half-time at matchday 2; it is tried first, and the others after it when the bank or the rules change
 const SEED = 'e2e-4'
+const KNOWN_CLUB = '641'
 const LEAGUE = 3
 const REF = fileURLToPath(new URL('./freeze-ref.ts', import.meta.url))
 const MATCH_MS = 120_000
@@ -44,11 +44,11 @@ async function toFrozenMatchday(page: Page): Promise<Ref> {
   await page.getByTestId('btn-tt-continue').tap()
   await page.getByTestId('btn-draw-all').tap()
   await page.getByTestId(`tab-league-${LEAGUE}`).tap()
-  // the division's clubs in table order, the fourth first as before; freeze-ref.ts names the first whose career has such a match
+  // the known club, then the division's clubs in table order from the fourth; freeze-ref.ts names the first whose career has such a match
   // within its first three matchdays
   const rows = page.getByTestId(`division-${2 * LEAGUE}`).locator('[data-testid^="row-club-"]')
   const ids = (await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('row-club-', ''))))
-  const order = [...ids.slice(3), ...ids.slice(0, 3)]
+  const order = [...ids.filter((id) => id === KNOWN_CLUB), ...[...ids.slice(3), ...ids.slice(0, 3)].filter((id) => id !== KNOWN_CLUB)]
   const out = execFileSync('node', [REF, SEED, String(LEAGUE), order.join(','), coachId, firstName], { encoding: 'utf8' }).trim().split('\n').at(-1)!
   const ref = JSON.parse(out) as Ref | null
   if (!ref) throw new Error('freeze-ref.ts: no club of the division with a matchday within 3 whose first half ends on an action the page built with no next one')
@@ -165,6 +165,10 @@ test.describe.serial('a page that fails, and a match opened again after it faile
     await expect(panel).toBeVisible()
     await expect(panel).toContainText('The match stopped on an error')
     const at = await shownMinute(page)
+    // the new page comes half a second late, and the old one fails once more meanwhile
+    const old = (await (await page.locator(FRAME).elementHandle())!.contentFrame())!
+    await page.route('**/match-page*', async (route) => { await new Promise((done) => setTimeout(done, 500)); await route.continue() }, { times: 1 })
+    await old.evaluate(() => { parent.document.querySelector('[data-testid="btn-match-reload"]')!.addEventListener('click', () => setTimeout(() => dispatchEvent(new ErrorEvent('error', { message: 'late' })), 100)) })
     await panel.getByTestId('btn-match-reload').tap()
     await expect(panel).toHaveCount(0)
     await expect(onPage(page).locator('#hn')).not.toHaveText('')

@@ -3,6 +3,7 @@
 // number is higher than its own and apps.json holds a file for it. Pure helpers, so Node's tests run them; the web build asks for
 // nothing. The Update link goes to the website's counted download address for the app's file, which counts the update and redirects
 // to the file.
+import { getLang } from '../i18n/lang.ts'
 import { appFile, type AppFile } from './shell.ts'
 import { SETTINGS } from './settings.ts'
 
@@ -14,9 +15,9 @@ const VERSION = /^\d+\.\d+\.\d+$/
 
 export interface NewerVersion { version: string }
 
-/** the counted download address of `file`'s app, or '' when there is no app file or download address. */
+/** the counted download address of `file`'s app, with the game's language for the website's page, or '' when there is no app file or download address. */
 export function updateUrl(file: AppFile | null = appFile(), base: string = DOWNLOAD_URL): string {
-  return file === null || base === '' ? '' : `${base}${file}?from=app`
+  return file === null || base === '' ? '' : `${base}${file}?from=app&lang=${getLang()}`
 }
 
 /** the version an online apps.json offers when it is newer than `ownBuild` and has an entry for `file`; null otherwise. */
