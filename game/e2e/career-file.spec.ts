@@ -1,6 +1,6 @@
 // specs/game-ui-career-file.tsv UI-3404…UI-3409 and UI-3444: a saved career exports as a named.frsave file and imports from one as a new career
 // beside those on the device, after a confirmation; a garbled file and a file of another format are refused with their sentence and
-// the list unchanged; the same file chosen again is checked again; the row's three keys and the Import a career key fit on the
+// the list unchanged; the same file chosen again is checked again; the row's three keys and the Import a career link fit on the
 // phone and the MatePad in both orientations with no sideways scroll. A saved career at matchday 2 comes from
 // game/e2e/home-saves.ts, played in Node once a run. No screenshots.
 import fs from 'node:fs'
@@ -280,8 +280,8 @@ test.describe.serial('a career as a file', () => {
     await expect(fresh.getByTestId('screen-start')).toBeVisible()
     const freshImport = fresh.getByTestId('btn-import-career')
     await expect(freshImport).toBeVisible()
-    await expect(freshImport).toHaveClass(/(^|\s)btn(\s|$)/)
-    await expect(freshImport).not.toHaveClass(/(^|\s)btn-primary(\s|$)/)
+    await expect(freshImport).toHaveClass(/(^|\s)link-key(\s|$)/)
+    await expect(freshImport).not.toHaveClass(/(^|\s)btn(\s|$)/)
     const freshInput = fresh.getByTestId('input-import-career')
     await expect(freshInput).toHaveAttribute('type', 'file')
     await expect(freshInput).toHaveAttribute('aria-hidden', 'true')

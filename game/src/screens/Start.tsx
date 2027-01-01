@@ -4,8 +4,8 @@
 //
 // A row names the coach, the club, the season and matchday, the game's date and the DNA bank with its version. Continue resumes the
 // career, Delete asks first, Export writes its save as a .frsave file; a save that cannot be opened says why. A career whose
-// community bank this device does not hold asks whether to download it and shows the progress, or why it cannot be done. Import a
-// career checks a file, asks first and adds it beside the others.
+// community bank this device does not hold asks whether to download it and shows the progress, or why it cannot be done. How to
+// play opens the guide page; Import a career checks a file, asks first and adds it beside the others.
 //
 // The footer names the open-source community project and Guidance Srl, its technical sponsor for hosting and domain, and links the
 // website's Privacy and Cookie policies and the game's Licences page; Privacy settings opens the consent notice again and Watch
@@ -240,10 +240,13 @@ export function Start() {
           </div>
           {quickFailed && <ErrorPanel error={careerError} />}
           <div className="flex flex-col gap-1">
-            <button
-              type="button" className="btn" data-testid="btn-import-career" disabled={importing === 'reading'}
-              onClick={() => { useCareers.getState().clearImported(); input.current?.click() }}
-            >{t('start.import-career')}</button>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <button type="button" className="link-key" data-testid="btn-how-to" onClick={() => push({ name: 'how-to' })}>{t('how.title')}</button>
+              <button
+                type="button" className="link-key" data-testid="btn-import-career" disabled={importing === 'reading'}
+                onClick={() => { useCareers.getState().clearImported(); input.current?.click() }}
+              >{t('start.import-career')}</button>
+            </div>
             <input
               ref={input} type="file" className="hidden" data-testid="input-import-career" aria-hidden="true" tabIndex={-1}
               onChange={(e) => {

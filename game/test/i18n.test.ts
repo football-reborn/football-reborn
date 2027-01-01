@@ -275,6 +275,8 @@ const NOT_A_COUNT = new Set([
   'name',       // a clone's name: "{name} gains stars"
   'division',   // a division's name: "{division} offers you its bench"
   'matchday',   // the matchday's number: "Matchday {matchday} results"
+  'redraw',     // the New draw key: "{redraw} draws again"
+  'auto',       // the Auto-pick key: "{auto} picks the lineup"
 ])
 const NEVER_ONE: [RegExp, string][] = [
   [/^size\.row$/, 'leagues'],                                   // a world of 2, 3 or 4 leagues (WM-248)

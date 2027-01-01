@@ -1,6 +1,8 @@
 // TabBar (runtime-design §12.1, style guide §4): the six tabs, the icon over the label. Home, Squad, Tactics, Tables and Market
 // replace the screen stack with their own screen. The sixth moves the game forward: it runs Home's main action from any screen
 // under Home's guards, opens Home at what holds it, and is disabled with the reason as its title while the game is moving on.
+import type { ReactNode } from 'react'
+
 import { continueFromTab } from '../app/advance.ts'
 import { opensPreMatch, pacingOf } from '../app/pacing.ts'
 import { useNav } from '../app/screens.ts'
@@ -27,6 +29,42 @@ const TabIcon = ({ halves }: { halves: [string, string] }) => (
   </svg>
 )
 
+/** The sixth tab's button, drawn from the values the phase's action gives it. */
+export function GoTabButton({ action, title, disabled = false, actionId, hold, opens, onPress }: {
+  action: string; title: string; disabled?: boolean; actionId?: string; hold?: string | null; opens?: string; onPress?: () => void
+}) {
+  return (
+    <button
+      type="button" className="tab tab-go" data-testid="tab-continue" data-action={actionId ?? ''} data-hold={hold ?? ''}
+      data-opens={opens ?? ''} disabled={disabled} title={title} onClick={onPress}
+    >
+      <TabIcon halves={ICON.go} />
+      <span className="t-label">{action}</span>
+    </button>
+  )
+}
+
+/** The bar's drawing: the five pages and the key that moves the game forward, the picture using the same layout as the game. */
+export function TabBarView({ current, onSelect, go }: { current?: Tab; onSelect?: (tab: Tab) => void; go?: ReactNode }) {
+  return (
+    <nav className="tabs foot-bar" aria-label={t('app.title')}>
+      {TABS.map((tab) => {
+        const here = tab === current
+        return (
+          <button
+            key={tab} type="button" className="tab" data-testid={`tab-${tab}`} aria-current={here ? 'page' : undefined}
+            onClick={here || !onSelect ? undefined : () => onSelect(tab)}
+          >
+            <TabIcon halves={ICON[tab]} />
+            <span className="t-label">{t(`tab.${tab}` as Key)}</span>
+          </button>
+        )
+      })}
+      {go}
+    </nav>
+  )
+}
+
 /** The sixth tab: the phase's action in one or two words. */
 function GoTab() {
   const career = useCareer((s) => s.career)
@@ -35,34 +73,14 @@ function GoTab() {
   const action = pacing ? t(pacing.short) : t('tab.continue')
   const title = !pacing || busy ? t('tab.go.busy') : pacing.hold ? t('tab.go.held', { action: t(pacing.label) }) : t(pacing.label)
   return (
-    <button
-      type="button" className="tab tab-go" data-testid="tab-continue" data-action={pacing?.id ?? ''} data-hold={pacing?.hold ?? ''}
-      data-opens={career && opensPreMatch(career) ? 'pre-match' : ''}
-      disabled={!pacing || busy} title={title} onClick={continueFromTab}
-    >
-      <TabIcon halves={ICON.go} />
-      <span className="t-label">{action}</span>
-    </button>
+    <GoTabButton
+      action={action} title={title} disabled={!pacing || busy} actionId={pacing?.id} hold={pacing?.hold}
+      opens={career && opensPreMatch(career) ? 'pre-match' : ''} onPress={continueFromTab}
+    />
   )
 }
 
 export function TabBar({ current }: { current?: Tab }) {
   const reset = useNav((n) => n.reset)
-  return (
-    <nav className="tabs foot-bar" aria-label={t('app.title')}>
-      {TABS.map((tab) => {
-        const here = tab === current
-        return (
-          <button
-            key={tab} type="button" className="tab" data-testid={`tab-${tab}`} aria-current={here ? 'page' : undefined}
-            onClick={here ? undefined : () => reset({ name: tab })}
-          >
-            <TabIcon halves={ICON[tab]} />
-            <span className="t-label">{t(`tab.${tab}` as Key)}</span>
-          </button>
-        )
-      })}
-      <GoTab />
-    </nav>
-  )
+  return <TabBarView current={current} onSelect={(tab) => reset({ name: tab })} go={<GoTab />} />
 }

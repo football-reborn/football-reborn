@@ -9,6 +9,7 @@ import { useKept } from '../stores/kept.ts'
 export type Screen =
   | { name: 'intro' }                           // the start mockup's intro, at every load, before Start
   | { name: 'start' }
+  | { name: 'how-to' }                          // the guide page, opened from Start and from Home's foot
   | { name: 'world-size' }                     // page 145, the world's size, before the coach
   | { name: 'almanacs' }
   | { name: 'coach'; next?: true }               // `next`, the next manager after the user's retired, from Home's decision

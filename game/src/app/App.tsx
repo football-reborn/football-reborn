@@ -16,6 +16,7 @@ import { Draft } from '../screens/Draft.tsx'
 import { Draw } from '../screens/Draw.tsx'
 import { FirstName } from '../screens/FirstName.tsx'
 import { Home } from '../screens/Home.tsx'
+import { HowTo } from '../screens/HowTo.tsx'
 import { Intro } from '../screens/Intro.tsx'
 import { League } from '../screens/League.tsx'
 import { MatchChronicle } from '../screens/MatchChronicle.tsx'
@@ -362,6 +363,7 @@ export function App() {
       )}
       {screen.name === 'intro' && <Intro />}
       {screen.name === 'start' && <Start />}
+      {screen.name === 'how-to' && <HowTo />}
       {screen.name === 'world-size' && <WorldSize />}
       {screen.name === 'almanacs' && <Almanacs />}
       {screen.name === 'coach' && <Coach next={screen.next === true} />}

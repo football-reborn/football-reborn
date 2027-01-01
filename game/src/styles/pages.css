@@ -161,3 +161,43 @@ button.link-key { background: none; border: 0; cursor: pointer; font-family: inh
   grid-template-columns: minmax(0, 1fr); align-items: stretch; width: 100%; }
 .notice-key { width: 100%; height: 64px; min-height: 64px; padding: 0 calc(var(--slant) + 4px); font-size: 16px; line-height: 1.15;
   white-space: normal; text-align: center; }
+
+/* How to play: the guide page opened from Start and from Home's foot. Each section is a details, closed until tapped, its summary
+   the tap area (44 px high) with a chevron that turns when open; text and points are capped at 65 characters a line, and each
+   picture is a real component drawn at most 420 px wide. The summary is not a button, so its focus is a flat change of colour. */
+.how-to { max-width: 65ch; margin: 0 auto; }
+.how-intro { max-width: 65ch; font-size: 17px; line-height: 1.5; }
+.how-group { display: flex; flex-direction: column; gap: 4px; }
+.how-group + .how-group { margin-top: 8px; }
+.how-group-title { margin: 8px 0 0; color: var(--color-muted); }
+.how-section { border-bottom: 1px solid var(--color-line); }
+.how-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-min);
+  padding: 8px 0; cursor: default; list-style: none; }
+.how-summary::-webkit-details-marker { display: none; }
+.how-summary-title { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.how-mark { flex: none; width: 9px; height: 9px; margin-right: 5px; border-right: 2px solid var(--color-muted);
+  border-bottom: 2px solid var(--color-muted); transform: rotate(45deg); }
+.how-section[open] .how-mark { transform: rotate(-135deg); }
+.how-summary:focus-visible { background: var(--color-raised); color: var(--color-own); }
+.how-summary:focus-visible .how-mark { border-color: var(--color-own); }
+.how-body { display: flex; flex-direction: column; gap: 12px; padding: 0 0 16px; }
+.how-text { max-width: 65ch; font-size: 17px; line-height: 1.5; }
+.how-points { max-width: 65ch; margin: 0; padding-left: 20px; list-style: disc; font-size: 17px; line-height: 1.5; }
+.how-points li + li { margin-top: 6px; }
+.how-text strong, .how-points strong { color: var(--color-accent); font-weight: 700; }
+.how-pic { width: 100%; max-width: 420px; margin: 0 auto; box-sizing: border-box; }
+.how-pic > div { display: flex; flex-direction: column; gap: 12px; }
+.how-pic .rows { margin-left: 0; margin-right: 0; }
+.how-pic .pitch { width: 100%; max-width: 360px; margin-inline: auto; }
+.how-pic .pitch.pitch-half { aspect-ratio: 68 / 52.5; width: 100%; max-width: 360px; }
+.how-pic .radar { max-width: 360px; }
+.how-pic-bar .foot-bar { border-top: 0; }
+.how-pic-league .table-row, .how-pic-league .table-head { padding-left: 8px; padding-right: 8px; }
+.how-pic-league .table-cols { column-gap: 2px; }
+.how-pic-market .dt-row { border-bottom: 0; }
+.how-pic-market .dt-cells { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'name' 'extra'; }
+.how-pic-market .dt-pos, .how-pic-market .dt-num { display: none; }
+.how-pic-market .dt-extra { grid-template-columns: minmax(0, 1fr) auto; }
+.how-pic-market .dt-extra > [data-col='value'] { justify-self: end; text-align: right; }
+.how-pic-market .dt-pick { width: 72px; margin: 0 0 0 4px; }
+.link-key:disabled { color: var(--color-muted); cursor: default; text-decoration: none; }

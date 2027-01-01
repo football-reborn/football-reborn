@@ -11,7 +11,7 @@ import type { StandingRowView } from '../worker/protocol.ts'
 
 const signed = (n: number) => (n > 0 ? `+${formatDecimal(n)}` : formatDecimal(n))
 
-export function LeagueTable({ rows, mark, prefix = 'table-row-', division, moves, links = true, listTestId }: {
+export function LeagueTable({ rows, mark, prefix = 'table-row-', division, moves, links = true, listTestId, names, userClubId }: {
   rows: StandingRowView[]; mark?: (position: number) => ReactNode; prefix?: string; division?: number
   /** the places each row's club gained since the matchday before, parallel to `rows`; given, the table shows the move column. */
   moves?: readonly number[]
@@ -19,10 +19,16 @@ export function LeagueTable({ rows, mark, prefix = 'table-row-', division, moves
   links?: boolean
   /** overrides the `data-testid` of the list. */
   listTestId?: string
+  /** names each club; the career's clubs by default. */
+  names?: (clubId: number | null | undefined) => string
+  /** the club marked as the user's; the career's club by default. */
+  userClubId?: number | null
 }) {
   const nameOf = useClubName()
   const user = useCareer((s) => s.career?.userClubId ?? null)
   const push = useNav((n) => n.push)
+  const clubName = names ?? nameOf
+  const ownId = userClubId === undefined ? user : userClubId
   const zones = division === undefined ? [] : divisionZones(division, rows.length)
   const zoneOf = (position: number) => zones.find((z) => position >= z.from && position <= z.to)?.zone
   const live = moves !== undefined
@@ -51,7 +57,7 @@ export function LeagueTable({ rows, mark, prefix = 'table-row-', division, moves
           <span>{t('league.head.difference')}</span><span>{t('league.head.points')}</span>
         </li>
         {rows.map((r, i) => {
-          const own = r.clubId === user, club = nameOf(r.clubId), zone = zoneOf(r.position)
+          const own = r.clubId === ownId, club = clubName(r.clubId), zone = zoneOf(r.position)
           const move = live ? moves[i] ?? 0 : 0
           const moveText = !live || move === 0 ? '' : move > 0 ? t('live.move.up', { count: move }) : t('live.move.down', { count: -move })
           const moveLabel = !live || move === 0 ? '' : move > 0 ? t('live.up', { count: move }) : t('live.down', { count: -move })

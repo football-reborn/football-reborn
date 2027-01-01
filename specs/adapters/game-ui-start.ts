@@ -22,4 +22,6 @@ export const rows: RowExecutors = { 'UI-640': passed, 'UI-641': passed, 'UI-642'
   'UI-3434': passed,
   // Quick start under New career: the pre-match in one tap, the drafted squad and Result only (quick-start.spec.ts)
   'UI-3482': passed, 'UI-3483': passed,
+  // How to play: the page from Start and from Home's foot, its sections, pictures and focus (how-to.spec.ts)
+  'UI-3484': passed, 'UI-3485': passed,
 }
