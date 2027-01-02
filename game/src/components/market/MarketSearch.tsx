@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 
 import { useCard } from '../../app/screens.ts'
 import { marketFilters } from '../../app/filters.ts'
-import { signingJoins } from '../../app/offer.ts'
+import { preContractTime, signingJoins } from '../../app/offer.ts'
 import { rowStatus, type RowStatus } from '../../app/talk-lines.ts'
 import { MARK, withNode } from '../DealFacts.tsx'
 import { MillionsInput } from '../MillionsInput.tsx'
@@ -75,11 +75,14 @@ export function useMarketSearch(active: boolean) {
   const freeAlone = freeRows && !shown?.listedOnly && !shown?.loanOnly && !shown?.expiringOnly
   // the clones of the user's own talks as the buyer, open or ended this window, whose rows say how they stand
   const talked = useMemo(() => new Set([...(negotiations?.items ?? []), ...(negotiations?.ended ?? [])].filter((n) => n.side === 'buyer').map((n) => n.cloneId)), [negotiations])
+  // the season whose end frees a clone the user can sign now with no fee, null out of the pre-contracts' time (WM-253)
+  const freeSeason = useCareer((s) => (s.career && preContractTime(s.career.phase) ? s.career.season : null))
   // Within your reach leaves out the clones the budget cannot pay, never one of the user's talks; a name typed, All or no counters
   // read keep every matching row
   const named = useMemo(
-    () => (searching || !reach || !c ? matching : withinReach(matching, c.budgetK - c.committedK, talked)),
-    [matching, searching, reach, c, talked],
+    () => (searching || !reach || !c ? matching : withinReach(matching, c.budgetK - c.committedK, talked,
+      freeSeason === null ? undefined : (r) => expiringRow(r, freeSeason))),
+    [matching, searching, reach, c, talked, freeSeason],
   )
   // the head's order when one is marked, the store's order (value, highest first) otherwise, with a clone out of position after those
   // in it and each group in the input order

@@ -1,12 +1,14 @@
-// UI-801…UI-803, WM-148: a career on the four-league world played by the engine into season 2 and saved twice as the game saves it,
-// for card-seasons.spec.ts to place on the device and resume: as this build writes it, and as an old save holds it, saveVersion 2
-// with no season row holding an average. Seed e2e-1's first coach and its suggested club, the official almanac's pack under its
-// pin's fingerprint, as New Career starts it (card-moves.ts starts it alike); every decision of the user's club taken by the AI
-// rule (WM-114) through season 1, its rollover and season 2 to matchday 4. Each target's averages expected on screen are the
-// engine's own card and record views of the world saved, the stripped world's for the old save. UI-865: the same career then played
-// on through season 2's summary and rollover into season 3's summer window and saved a third time, its Almanac holding the records
-// of the clones retired after season 1, of one season, and after season 2, of two. The code of the tree that runs it plays and
-// saves the career, so the run on main's code places saves main's game opens.
+// UI-801…UI-803, WM-148, UI-3492: a career on the four-league world played by the engine into season 2 and saved twice as the game
+// saves it, for card-seasons.spec.ts to place on the device and resume: as this build writes it, and as an old save holds it,
+// saveVersion 2 with no season row holding an average. Seed e2e-1's first coach and its suggested club, the official almanac's
+// pack under its pin's fingerprint, as New Career starts it (card-moves.ts starts it alike); every decision of the user's club
+// taken by the AI rule (WM-114) through season 1, its rollover and season 2 to matchday 4. Each target's averages expected on
+// screen are the engine's own card and record views of the world saved, the stripped world's for the old save. UI-3492: the same
+// career then played on to season 2's summary, saved a third time at the season's end before any answer, with a clone at an AI
+// club who has starts in seasons 1 and 2 and his seasons from the engine's view of that world. UI-865: the same career then
+// played on through season 2's summary and rollover into season 3's summer window and saved a fourth time, its Almanac holding
+// the records of the clones retired after season 1, of one season, and after season 2, of two. The code of the tree that runs it
+// plays and saves the career, so the run on main's code places saves main's game opens.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
@@ -37,10 +39,12 @@ export interface Save {
 export interface SeasonsCareer {
   /** The save as this build writes it, and the old save (saveVersion 2, no average on a row). */
   current: Save; old: Save
-  /** The store's counters after both saves, so the game's next snapshot takes a key of its own. */
+  /** The store's counters after all the saves, so the game's next snapshot takes a key of its own. */
   counters: [string, unknown][]
   /** On each save: a clone at an AI club with starts in seasons 1 and 2; one with a season-1 row with no start; a retired clone with starts. */
   now: Shown; before: Shown
+  /** the save at season 2's summary before any answer, and on it a clone at an AI club with starts in seasons 1 and 2, his seasons from that world. */
+  ended: Save; endedTarget: Target
   /** the save in season 3's summer window, and on it a retired clone's record of one season and one of two, each with starts. */
   later: Save; records: { one: Totals; two: Totals }
 }
@@ -54,19 +58,21 @@ function apply(s: Session, cmd: Command): void {
 
 type Average = { averageRating: number | null }
 const asRow = (x: Row): Row => ({ season: x.season, starts: x.starts, averageRating: x.averageRating })
+const codeOf = (n: { dnaCode: string; generation: number }) => `${n.dnaCode}-${n.generation}`
+
+/** a living clone's target from the engine's own card view of the session's world. */
+function targetOf(s: Session, id: number): Target {
+  const v = runQuery(s, { type: 'clone', cloneId: id as never }) as unknown as { seasons: Row[]; career: Average }
+  const n = s.world.clones[id as never].name
+  return { cloneId: id, code: codeOf(n), seasons: v.seasons.map(asRow), career: v.career.averageRating }
+}
 
 function shown(s: Session, ids: { rated: number; idle: number; retired: number }): Shown {
-  const code = (n: { dnaCode: string; generation: number }) => `${n.dnaCode}-${n.generation}`
-  const card = (id: number): Target => {
-    const v = runQuery(s, { type: 'clone', cloneId: id as never }) as unknown as { seasons: Row[]; career: Average }
-    const n = s.world.clones[id as never].name
-    return { cloneId: id, code: code(n), seasons: v.seasons.map(asRow), career: v.career.averageRating }
-  }
   const r = s.world.history.retired[ids.retired as never]!
   const v = runQuery(s, { type: 'retired-clone', cloneId: ids.retired as never }) as unknown as { seasons: Row[]; totals: Average }
   return {
-    rated: card(ids.rated), idle: card(ids.idle),
-    retired: { cloneId: ids.retired, code: code(r.name), seasons: v.seasons.map(asRow), career: v.totals.averageRating },
+    rated: targetOf(s, ids.rated), idle: targetOf(s, ids.idle),
+    retired: { cloneId: ids.retired, code: codeOf(r.name), seasons: v.seasons.map(asRow), career: v.totals.averageRating },
   }
 }
 
@@ -99,7 +105,7 @@ function totals(s: Session, seasons: number): Totals {
   return { cloneId: r.cloneId as number, code: `${r.name.dnaCode}-${r.name.generation}`, seasons: v.seasons.length, starts: v.totals.starts, goals: v.totals.goals }
 }
 
-/** Plays the career, saves it twice in a store of memory and once more in season 3; returns the records the device's store takes. */
+/** Plays the career, saves it twice in a store of memory, once at season 2's summary and once more in season 3; returns the records the device's store takes. */
 export async function seasonsCareer(): Promise<SeasonsCareer> {
   const runtime = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, 'build/runtime-pack.json.gz'))).toString('utf8')) as RuntimePack
   const clubs = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/almanac/clubs.json'), 'utf8')) as AlmanacClubs
@@ -150,11 +156,24 @@ export async function seasonsCareer(): Promise<SeasonsCareer> {
   }
   const was: Session = { pack, world: stripped, derived: buildDerived(stripped), journal: [], version: 0 }
   const now = shown(s, ids), before = shown(was, ids)
+  // season 2's summary, at the season's end before any answer: each clone's season row is pushed while the season's stats stay
+  playTo(s, () => w.season === 2 && w.phase.kind === 'season-end' && w.phase.stage.name === 'summary')
+  // a clone at an AI club, listed in the Market, at one club through both seasons: a season split between two clubs has a row for each
+  const listedNow = new Set((runQuery(s, { type: 'market', filter: {} }) as MarketView).rows.map((r) => r.cloneId))
+  const endedClone = Object.values(w.clones).sort((a, b) => a.id - b.id).find((c) => {
+    if (c.clubId === null || c.clubId === w.userClubId || !listedNow.has(c.id)) return false
+    const one = c.seasons.find((r) => r.season === 1), two = c.seasons.find((r) => r.season === 2)
+    return !!one && !!two && one.starts > 0 && two.starts > 0 && !one.clubs?.length && !two.clubs?.length
+  })
+  if (!endedClone) throw new Error('no clone at an AI club with starts in seasons 1 and 2 at season 2\'s summary')
+  const endedTarget = targetOf(s, endedClone.id as number)
+  meta = saveMeta(s, new Date().toISOString())
+  const ended = await write('career-913', envelopeText(s, meta, start))
   // on through season 2's summary and rollover, stopping at season 3's first step (its summer window), about a quarter of the time
   // the career took to season 2's matchday 4; the clones retired after season 2 leave records of two seasons
   playTo(s, () => w.season === 3)
   const records = { one: totals(s, 1), two: totals(s, 2) }
   meta = saveMeta(s, new Date().toISOString())
   const later = await write('career-912', envelopeText(s, meta, start))
-  return { current, old, counters: [...store.data.counters], now, before, later, records }
+  return { current, old, counters: [...store.data.counters], now, before, ended, endedTarget, later, records }
 }

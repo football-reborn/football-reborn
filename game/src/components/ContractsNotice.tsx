@@ -1,12 +1,11 @@
-// WM-98: the renewal notice on the Home, beside page 100's notice rows. While the latest issue carries it (summer day 1's, and the
-// issue that opens the winter window), it lists the user's clones whose contracts end, a list per season; each name opens his card,
-// where Renew contract opens the talks. It is news, not a decision: nothing waits on it. The cards of the clones it names are read
-// while it is on screen, so a name opens his card at once (P6). The only list of them on Home; page 100 leaves the issue's line
-// out, and the block names no instruction, since each name is the way to his card. A youth agreement is marked Academy. WM-253:
-// under the professional clones whose contracts end with the season a sentence says that from the winter window another club may
-// sign them on a pre-contract, with no fee to the user; it is left out when every clone of the list is on a youth agreement. The
-// lists come from the newspaper view's `contractsEnding`, computed from the world, so a renewal, release or sale leaves them at
-// once.
+// WM-98: the renewal notice on the Home, beside page 100's notice rows. It lists the user's clones whose contracts end this
+// season, on every day of the season; each name opens his card, where Renew contract opens the talks. It is news, not a decision:
+// nothing waits on it. The cards of the clones it names are read while it is on screen, so a name opens his card at once (P6).
+// The only list of them on Home; page 100 leaves the issue's line out, and the block names no instruction, since each name is the
+// way to his card. A youth agreement is marked Academy. WM-253: under the professional clones whose contracts end with the season
+// a sentence says that from the winter window another club may sign them on a pre-contract, with no fee to the user; it is left
+// out when every clone of the list is on a youth agreement. The list comes from the newspaper view's `contractsEnding`, computed
+// from the world, so a renewal, release, sale or agreed move leaves it at once.
 import { useEffect } from 'react'
 
 import { cloneNameText } from '../i18n/names.ts'

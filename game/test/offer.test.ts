@@ -8,7 +8,7 @@ import test from 'node:test'
 
 import { WM39, WM91, WM92 } from '@football-reborn/engine'
 
-import { answerMoment, buyerTalks, loanRefusalText, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget, renewalBlockText } from '../src/app/offer.ts'
+import { answerMoment, buyerTalks, loanRefusalText, marketSquadFull, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget, preContractRefusalText, preContractTime, renewalBlockText } from '../src/app/offer.ts'
 import { en } from '../src/i18n/en.ts'
 import { formatDate, summerDayDate, t, winterDayDate } from '../src/i18n/t.ts'
 import { ELIGIBLE_AGE, OPEN_NEGOTIATIONS_MAX, WINDOW_DAYS, WINTER_AFTER_MATCHDAY, type NegotiationView, type PhaseView } from '../src/worker/protocol.ts'
@@ -95,6 +95,12 @@ test('the Offer sheet shows Buy now, Free in summer and Loan for a pre-contract 
   assert.deepEqual(offerTabs({ preContract: true, phase: { name: 'winter-window', day: 1, matchday: null } }), ['transfer', 'free', 'loan'])
   assert.deepEqual(offerTabs({ preContract: true, phase: matchday(20) }), ['free'])
   assert.deepEqual(offerTabs({ preContract: true, phase: { name: 'cup-day', day: null, matchday: 24 } }), ['free'])
+  // WM-253: a barred pre-contract keeps the Free in summer tab, which holds its refusal
+  const ended = { reason: 'ended' as const, opens: { kind: 'day' as const, day: 5, days: 3 } }
+  assert.deepEqual(offerTabs({ preContract: false, preContractBlock: ended, phase: summer(4) }), ['transfer', 'free', 'loan'])
+  assert.deepEqual(offerTabs({ preContract: false, preContractBlock: ended, phase: matchday(20) }), ['free'])
+  assert.deepEqual(offerTabs({ preContract: false, preContractBlock: { reason: 'agreed', opens: null }, phase: { name: 'winter-window', day: 1, matchday: null } }), ['transfer', 'free', 'loan'])
+  assert.deepEqual(offerTabs({ preContract: false, preContractBlock: { reason: 'on-loan', opens: null }, phase: matchday(20) }), ['free'])
 })
 
 // WM-99, WM-245: the fee against the budget less the committed fees, as the engine's completion check holds it
@@ -104,6 +110,19 @@ test('a purchase fee is over the budget by the amount above the budget less the 
   assert.equal(overBudget(16_000, 15_990), null)
   assert.equal(overBudget(16_000 - 4000, 13_000), 1000)
   assert.equal(overBudget(-500, 0), 500)
+})
+
+test('the market squad-full check counts this season\'s pending arrivals only, not next season\'s', () => {
+  const c = { squad: 32, squadMax: 32, pendingArrivals: 0 }
+  assert.equal(marketSquadFull(c), true)
+  assert.equal(marketSquadFull({ ...c, squad: 31 }), false)
+  assert.equal(marketSquadFull({ ...c, pendingArrivals: 1 }), true)
+  assert.equal(marketSquadFull({ ...c, squad: 31, pendingArrivals: 1 }), true)
+  assert.equal(marketSquadFull({ ...c, squad: 31, pendingArrivals: 1, nextSeason: 1 }), false, 'a next-season arrival takes no place now')
+  assert.equal(marketSquadFull({ ...c, squad: 31, pendingArrivals: 2, nextSeason: 1 }), true, 'one of the two is this season\'s')
+  assert.equal(marketSquadFull({ ...c, squad: 32, pendingArrivals: 1, nextSeason: 1 }), true, 'the squad itself is full')
+  assert.equal(marketSquadFull({ ...c, squad: 31, loansOut: 1 }), true, 'a loan out counts')
+  assert.equal(marketSquadFull(null), false)
 })
 
 test('the rejection\'s copy names the limit from the protocol, not a literal', () => {
@@ -129,13 +148,38 @@ test('WM-91, WM-99: the other side answers at once on the deadline day, with the
   assert.equal(answerMoment({ name: 'cup-day', day: null, matchday: 3 }), 'cup-day')
 })
 
-test('a failed renewal names its reason, when it opens again and whether he leaves for nothing', () => {
-  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 5 }, leaves: true }, summer(2), 1),
-    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { date: formatDate(summerDayDate(1, 5)) })} ${t('card.renewal-leaves')}`)
+test('a barred pre-contract names its reason and, for an ended one, when it opens again', () => {
+  assert.equal(preContractRefusalText({ reason: 'agreed', opens: null }, summer(2), 1), en['offer.free-refusal.agreed'])
+  assert.equal(preContractRefusalText({ reason: 'on-loan', opens: null }, summer(2), 1), en['offer.loan-refusal.on-loan'])
+  assert.equal(preContractRefusalText({ reason: 'on-loan-here', opens: null }, summer(2), 1), en['offer.loan-refusal.on-loan-here'])
+  assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'day', day: 5, days: 3 } }, summer(2), 1),
+    `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.day', { count: 3, date: formatDate(summerDayDate(1, 5)) })}`)
+  assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'matchday' } }, matchday(20), 1),
+    `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.matchday')}`)
+  assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'after-window' } }, { name: 'winter-window', day: 10, matchday: null }, 1),
+    `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.after-window')}`)
+})
+
+test('a failed renewal names its reason, the days and date it opens again and whether he leaves for nothing', () => {
+  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 5, days: 3 }, leaves: true }, summer(2), 1),
+    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { count: 3, date: formatDate(summerDayDate(1, 5)) })} ${t('card.renewal-leaves')}`)
   assert.equal(renewalBlockText({ reason: 'place', opens: { kind: 'after-window' }, leaves: true }, summer(2), 1),
     `${t('card.renewal-block.place')} ${t('card.renewal-opens.after-window')} ${t('card.renewal-leaves')}`)
   assert.equal(renewalBlockText({ reason: 'walked-away', opens: { kind: 'matchday' }, leaves: false }, matchday(5), 1),
     `${t('card.renewal-block.walked-away')} ${t('card.renewal-opens.matchday')}`)
-  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 2 }, leaves: false }, { name: 'winter-window', day: 1, matchday: null }, 3),
-    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { date: formatDate(winterDayDate(3, 2)) })}`)
+  assert.equal(renewalBlockText({ reason: 'terms', opens: { kind: 'day', day: 2, days: 1 }, leaves: false }, { name: 'winter-window', day: 1, matchday: null }, 3),
+    `${t('card.renewal-block.terms')} ${t('card.renewal-opens.day', { count: 1, date: formatDate(winterDayDate(3, 2)) })}`)
+  assert.equal(renewalBlockText({ reason: 'refused', opens: { kind: 'day', day: 5, days: 3 }, leaves: true }, summer(2), 1),
+    `${t('card.renewal-block.refused')} ${t('card.renewal-opens.day', { count: 3, date: formatDate(summerDayDate(1, 5)) })} ${t('card.renewal-leaves')}`)
+})
+
+test('WM-253: a clone in his last season can sign for next season from the winter window to the last matchday', () => {
+  const at = (name: PhaseView['name'], matchday: number | null, day: number | null = null) => preContractTime({ name, matchday, day } as PhaseView)
+  assert.equal(at('summer-window', null, 3), false)
+  assert.equal(at('matchday', 19), false)
+  assert.equal(at('winter-window', null, 1), true)
+  assert.equal(at('matchday', 20), true)
+  assert.equal(at('cup-day', 30), true)
+  assert.equal(at('summary', 38), false)
+  assert.equal(preContractTime(undefined), false)
 })

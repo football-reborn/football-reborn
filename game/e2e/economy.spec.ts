@@ -21,7 +21,7 @@ const num = async (l: Locator, attr = 'data-k'): Promise<number> => Number(await
 const line = (p: Page, k: string) => p.getByTestId(`finances-${k}`)
 
 /** Market ▸ Finances, its pane and Contracts on screen. Before money has moved the table is an empty line, so the pane is drawn when
- * its wage room shows. */
+ * its still free shows. */
 async function toFinances(p: Page): Promise<void> {
   await p.getByTestId('tab-market').tap()
   await expect(p.getByTestId('screen-market')).toBeVisible()
@@ -173,14 +173,16 @@ test.describe('Finances and Contracts in season 1', () => {
     await expect(page.getByTestId('finances-table').locator('tr').last()).toHaveAttribute('data-testid', 'finances-change')
   })
 
-  test('UI-084: in season 1 Finances shows no last-season figures and the wage room; the wage bill a season is the Market counter\'s', async () => {
+  test('UI-084: in season 1 Finances shows no last-season figures, the wage budget and what is still free; the wage budget is the wage bill plus what is still free', async () => {
     await ensureTable(page)
     // no last season's column until there is a last season
     await expect(page.getByTestId('finances-table').locator('thead th')).toHaveCount(2)
     for (const k of [...IN, ...OUT, 'in', 'out', 'closing']) expect(await line(page, k).getAttribute('data-last')).toBeNull()
+    await expect(page.getByTestId('finances-wage-budget')).toBeVisible()
     await expect(page.getByTestId('finances-wage-room')).toBeVisible()
+    expect(Number.isInteger(await num(page.getByTestId('finances-wage-budget')))).toBe(true)
     expect(Number.isInteger(await num(page.getByTestId('finances-wage-room')))).toBe(true)
-    expect(await num(page.getByTestId('finances-wage-bill'))).toBe(await num(page.getByTestId('market-wage-bill')))
+    expect(await num(page.getByTestId('finances-wage-budget'))).toBe((await num(page.getByTestId('finances-wage-bill'))) + (await num(page.getByTestId('finances-wage-room'))))
     // the club's popularity in stars (P7)
     const pop = page.getByTestId('finances-popularity')
     await expect(pop).toHaveText(/^\d\.\d$/)

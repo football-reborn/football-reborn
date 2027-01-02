@@ -10,7 +10,7 @@ import { PositionCode, ReadAs } from '../PositionCode.tsx'
 import { Radar } from '../Radar.tsx'
 import { Silhouette } from '../Silhouette.tsx'
 import { useStaged } from '../staged.ts'
-import { waitsParams } from '../../app/offer.ts'
+import { buyerTalks, waitsParams } from '../../app/offer.ts'
 import type { Key } from '../../i18n/en.ts'
 import { countryName } from '../../i18n/countries.ts'
 import { useClubName } from '../club-name.ts'
@@ -18,6 +18,7 @@ import { CATEGORY_ORDER } from '../../i18n/profile.ts'
 import { formatDecimal, formatFixed, positionCode, positionName, t } from '../../i18n/t.ts'
 import { useAlmanac } from '../../stores/almanac.ts'
 import { useCareer } from '../../stores/career.ts'
+import { useMarket } from '../../stores/market.ts'
 import { useNews } from '../../stores/news.ts'
 import type { CloneCardView } from '../../worker/protocol.ts'
 import { MARK, withNode } from '../DealFacts.tsx'
@@ -69,6 +70,10 @@ export function Card({ card, lists, talks = null }: { card: CloneCardView; lists
   // in the draft no clone has a market value yet, so the card shows none
   const drafting = useCareer((s) => s.career?.phase.name === 'draft')
   const row = card.row
+  const negotiations = useMarket((s) => s.negotiations)
+  const mine = buyerTalks(negotiations?.items)
+  const talkMark = card.talks
+  const inTalks = talkMark !== null && talkMark.others > 0 && (mine.has(row.cloneId) || talkMark.bar === null)
   const keeper = row.role === 'P'
   const club = row.clubId === null ? null : clubs?.clubs.find((c) => c.clubId === row.clubId) ?? null
   // WM-237: the DNA's nation by its name beside position and age; none for a DNA the pack lacks (DEC-12)
@@ -120,6 +125,7 @@ export function Card({ card, lists, talks = null }: { card: CloneCardView; lists
                       {row.loanListed && <span className="text-accent" data-testid="card-loan-listed">{t('squad.loan-listed')}</span>}
                       {row.notForSale && <span className="text-accent" data-testid="card-not-for-sale">{t('squad.not-for-sale')}</span>}
                       {!row.listed && !row.loanListed && !row.notForSale && <span className="text-muted" data-testid="card-not-listed">{t('card.not-listed')}</span>}
+                      {inTalks && <> <span className="tag tag-quiet" data-testid="card-in-talks">{t('market.in-talks')}</span></>}
                     </span>
                   </div>
                 )}

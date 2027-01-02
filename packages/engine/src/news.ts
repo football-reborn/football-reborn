@@ -15,7 +15,7 @@ import { standings } from './standings.ts'
 import { recordSeason } from './history.ts'
 import { lineupFillViews } from './lineup-fills.ts'
 import { rumours } from './rumours.ts'
-import { MOVE_ORDER, contractsEnding, issueTag } from './press.ts'
+import { MOVE_ORDER, contractsEndingList, issueTag } from './press.ts'
 import { goalsOf, matchReport, ratingsOf } from './queries/results.ts'
 export { fillMatchday, lineupFillViews } from './lineup-fills.ts'   // WM-24
 import type { AnswerNews, Clone, Competition, CupResult, CupTie, DivisionId, Friendly, IssueKey, IssueRecord, MatchResult, NewsItem, Session, TransferNews, World } from './types.ts'
@@ -191,11 +191,11 @@ export function newspaperView(session: Session): NewspaperView {
   const negotiations = user === null ? [] : (world.market?.negotiations ?? [])
     .filter((n) => n.status === 'open' && (n.buyerId === user || n.sellerId === user)).map((n) => negotiationView(ctx, n, user))
 
-  // the lists of the latest issue's days computed from the world, so a renewal, release or sale on a later day leaves them
-  // at once; the issue keeps what it printed.
-  const lastIssue = world.phase.kind !== 'season-end' ? world.press?.issues.at(-1) : undefined
-  const contractsEndingLive = lastIssue
-    ? contractsEnding(world, lastIssue.key).flatMap((i) => {
+  // the renewal notice's list computed from the world on every day of the season (WM-98): the summer window, every matchday,
+  // the cup days and the winter window; empty in the draft and at the season's end; the issue keeps what it printed.
+  const live = world.phase.kind === 'summer-window' || world.phase.kind === 'matchday' || world.phase.kind === 'cup-day' || world.phase.kind === 'winter-window'
+  const contractsEndingLive = live
+    ? contractsEndingList(world).flatMap((i) => {
       const v = resolveItem(ctx, i)
       return v && v.kind === 'contracts-ending' ? [v] : []
     })

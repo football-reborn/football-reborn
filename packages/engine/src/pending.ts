@@ -14,17 +14,31 @@ export const pendingTransfers = (world: World): readonly PendingTransfer[] => wo
 export const pendingOf = (world: World, cloneId: CloneId): PendingTransfer | undefined => pendingTransfers(world).find((p) => p.cloneId === cloneId)
 /** Club `k`'s pending arrivals, in agreement order. */
 export const pendingArrivals = (world: World, k: ClubId): PendingTransfer[] => pendingTransfers(world).filter((p) => p.buyerId === k)
+/** WM-41: whether pending transfer `t` is for next season: its window's season is later than the world's. */
+export const nextSeasonArrival = (world: World, t: Pick<PendingTransfer, 'season'>): boolean => t.season > world.season
 /**
  * WM-41: club `k`'s pending arrivals that add a squad place, leaving out a clone it already holds (a loanee it buys from his
  * owner, who counts in its squad already); a clone gone from the world still counts.
  */
 export const joiningCount = (world: World, k: ClubId): number =>
   pendingArrivals(world, k).filter((p) => world.clones[p.cloneId]?.clubId !== k).length
+/** WM-41: club `k`'s pending arrivals that add a squad place and are not for next season. */
+export const joiningCountThisSeason = (world: World, k: ClubId): number =>
+  pendingArrivals(world, k).filter((p) => !nextSeasonArrival(world, p) && world.clones[p.cloneId]?.clubId !== k).length
+/** WM-41: club `k`'s pending arrivals that add a squad place and are for next season. */
+export const joiningCountNextSeason = (world: World, k: ClubId): number =>
+  pendingArrivals(world, k).filter((p) => nextSeasonArrival(world, p) && world.clones[p.cloneId]?.clubId !== k).length
 /**
  * WM-41: the places taken of club `k`'s WM41.max: its eligible clones, `squad` of them, its pending arrivals and the clones it lent
- * out. A caller adds the talks of its own that would take one more.
+ * out. A caller adds the talks of its own that would take one more. Kept for the AI clubs' own choices (accord.ts, ai/*), whose
+ * decisions count every pending arrival; a deal's place rule reads placesTakenThisSeason.
  */
 export const placesTaken = (world: World, k: ClubId, squad: number): number => squad + joiningCount(world, k) + clonesLentBy(world, k).length
+/**
+ * WM-41: the places taken of club `k`'s WM41.max this season: its eligible clones, `squad` of them, its pending arrivals that are
+ * not for next season (a clone it already holds counts once) and the clones it lent out.
+ */
+export const placesTakenThisSeason = (world: World, k: ClubId, squad: number): number => squad + joiningCountThisSeason(world, k) + clonesLentBy(world, k).length
 /**
  * WM-253: what a clone's score of a pre-contract with club `k` loses to those it has signed: `crowd.per` for each beyond
  * `crowd.free`, as every one of them was promised a place in next season's squad.

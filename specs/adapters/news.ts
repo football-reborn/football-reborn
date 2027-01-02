@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { answer } from '../../packages/engine/harness/metrics.ts'
 import {
   FORBIDDEN_KEYS, PRESS, RECORD_ORDER, SECTION_ORDER, WM39, ageOf, applyCommand, assertViewShape, buildDerived, buildPackIndex, careerWorld, collect, createCareer,
-  cupGroupFixtures, decodeWorld, divisionOf, drawOffers, fixtureList, harnessAnswer, isSuspended, issueTag, leagueDivisions, nextStep, pendingDecisions, publishIssue, replay,
+  cupGroupFixtures, decodeWorld, divisionOf, drawOffers, fixtureList, harnessAnswer, isSuspended, issueTag, leagueDivisions, nextStep, pendingDecisions, pendingOf, publishIssue, replay,
   rollover as rollOver, runQuery, standings, tieWinner, worldHash, type CupState, type PackIndex, type TransferNews,
   type ClubId, type CloneId, type Command, type EngineEvent, type IssueRecord, type NewsItem, type NewspaperArchiveView, type NewspaperIssueView, type NewspaperView, type Phase,
   type CloneCardView, type Session, type World,
@@ -851,36 +851,55 @@ export const rows: RowExecutors = {
     }
   },
   'NWS-024'() {
-    // WM-98: the renewal notice at summer day 1 and in the issue that opens the winter window, and in no other issue
+    // WM-98: the renewal notice at summer day 1 and in the issue that opens the winter window, each only this season's
+    // contracts; the view lists them on every day of the season and drops a renewed clone
     const s = copyOf(walk().get('summer-1')!)
     s.boardKeepsUser = true   // NWS-001's career keeps its user (testUser), and its copy with it
     const user = s.world.userClubId!
     const order = ['P', 'D', 'M', 'F']
-    const ending = (w: World, season: number) => Object.values(w.clones)
-      .filter((c) => c.clubId === user && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
+    const ending = (w: World, season = w.season) => Object.values(w.clones)
+      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === user && c.contract && c.contract.renewalWageK === undefined
+        && c.contract.untilSeason === season && pendingOf(w, c.id) === undefined)
       .sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || a.id - b.id).map((c) => c.id)
     const notices = (w: World) => (w.press?.issues ?? []).flatMap((i) => i.sections.flatMap((x) => x.items.flatMap((it) => (it.kind === 'contracts-ending' ? [{ key: i.key, section: x.id, it }] : []))))
+    const liveIds = (v: NewspaperView) => (v.contractsEnding ?? []).flatMap((l) => l.clones.map((c) => c.cloneId))
+    const atMatchday = (md: number): boolean => { const p: World['phase'] = s.world.phase; return p.kind === 'matchday' && p.next === md }
+    const paperOf = () => { const v = runQuery(s, { type: 'newspaper' }) as NewspaperView; assertViewShape(v); return v }
     const summer = notices(s.world)
     assert.deepEqual(summer.map((x) => [x.key, x.section, x.it]), [[{ kind: 'window', season: 1, window: 'summer', day: 1 }, 'market', { kind: 'contracts-ending', untilSeason: 1, cloneIds: ending(s.world, 1) }]])
     assert.ok(ending(s.world, 1).length > 0)
+    assert.deepEqual(liveIds(paperOf()), ending(s.world, 1), 'summer day 1: the view lists this season\'s contracts')
     // a clone of the user's put in his last season and another in the season after, before matchday 19 is played
     const later = Object.values(s.world.clones).filter((c) => c.clubId === user && c.contract && !c.contract.academy && c.contract.untilSeason > 2).sort((a, b) => a.id - b.id)
     later[0].contract!.untilSeason = 1
     later[1].contract!.untilSeason = 2
+    // a matchday well after summer day 1: the view still lists this season's contracts and never next season's
+    for (let n = 0; !atMatchday(4); n++) { assert.ok(n < 200); step(s) }
+    const at4 = paperOf()
+    assert.deepEqual(liveIds(at4), ending(s.world, 1), 'matchday 4: the view still lists this season\'s contracts')
+    assert.ok(ending(s.world, 1).includes(later[0].id) && !liveIds(at4).includes(later[1].id))
     for (let n = 0; s.world.phase.kind !== 'winter-window'; n++) { assert.ok(n < 200); step(s) }
-    const want = [1, 2].map((y) => ({ kind: 'contracts-ending', untilSeason: y, cloneIds: ending(s.world, y) })).filter((x) => x.cloneIds.length)
-    assert.ok(want.length === 2 && want[0].cloneIds.includes(later[0].id) && want[1].cloneIds.includes(later[1].id))
+    const want = ending(s.world, 1)
+    assert.ok(want.includes(later[0].id) && !want.includes(later[1].id))
     const all = notices(s.world)
-    assert.equal(all.length, 1 + want.length)
-    assert.deepEqual(all.slice(1).map((x) => [x.key, x.section, x.it]), want.map((it) => [{ kind: 'matchday', season: 1, matchday: 19 }, 'market', it]))
-    // the view resolves each with the clones' names
-    const v = runQuery(s, { type: 'newspaper' }) as NewspaperView
+    assert.equal(all.length, 2)
+    assert.deepEqual(all.slice(1).map((x) => [x.key, x.section, x.it]), [[{ kind: 'matchday', season: 1, matchday: 19 }, 'market', { kind: 'contracts-ending', untilSeason: 1, cloneIds: want }]])
+    // the view resolves the issue's item with the clones' names and lists the same clones live
+    const v = paperOf()
     const items = (v.issue?.sections ?? []).flatMap((x) => x.items).flatMap((i) => (i.kind === 'contracts-ending' ? [i] : []))
-    assert.deepEqual(items.map((i) => i.untilSeason), want.map((x) => x.untilSeason))
-    for (const [n, i] of items.entries()) {
-      assert.deepEqual(i.clones.map((c) => c.cloneId), want[n].cloneIds)
-      assert.ok(i.clones.every((c) => c.name !== null))
-    }
+    assert.deepEqual(items.map((i) => i.untilSeason), [1])
+    assert.deepEqual(items[0].clones.map((c) => c.cloneId), want)
+    assert.ok(items[0].clones.every((c) => c.name !== null))
+    assert.deepEqual(liveIds(v), want, 'winter window: the view lists the same contracts')
+    // a matchday after the winter window: the view still lists them, and a renewed clone is gone
+    for (let n = 0; !atMatchday(25); n++) { assert.ok(n < 400); step(s) }
+    const at25 = paperOf()
+    const live25 = ending(s.world, 1)
+    assert.deepEqual(liveIds(at25), live25, 'matchday 25: the view still lists this season\'s contracts')
+    const renewed = live25[0]
+    assert.ok(renewed !== undefined, 'a contract ending this season to renew')
+    s.world.clones[renewed].contract = { ...s.world.clones[renewed].contract!, renewalWageK: 1 }
+    assert.deepEqual(liveIds(paperOf()), live25.filter((id) => id !== renewed), 'a renewed clone leaves the live list')
   },
   'NWS-025'() {
     // WM-239: the user's sponsor contract signed at the rollover is one item of summer day 1's market section

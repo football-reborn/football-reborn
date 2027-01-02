@@ -461,6 +461,7 @@ export const rows: RowExecutors = {
     const s = career('car-018')
     ok(s, { type: 'auto-complete-draft' })
     for (let d = 1; d < WM91.summer; d++) { declineBids(s); ok(s, { type: 'advance-window-day' }) }   // the AI bids for the user's clones turned down
+    declineBids(s)   // day 21's too
     assert.deepEqual(pendingDecisions(s), [])
     const d4 = eligible(s).filter((c) => c.role === 'D').slice(0, 4)
     for (const c of d4) c.clubId = null

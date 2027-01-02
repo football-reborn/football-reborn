@@ -202,9 +202,9 @@ test('UI-3457: a failed renewal says why Renew is missing and when it opens agai
       await openCard(page, s.failed.cloneId)
       const block = page.getByTestId('card-renewal-block')
       await expect(block, `${name}: the failed renewal line`).toBeVisible()
-      await expect(block).toHaveAttribute('data-reason', 'terms')
+      await expect(block).toHaveAttribute('data-reason', 'refused')
       await expect(block).toHaveAttribute('data-opens', 'day')
-      const expected = `${en['card.renewal-block.terms']} ${fill(en['card.renewal-opens.day'], { date: formatDate(summerDayDate(s.failed.season, s.failed.opensDay)) })} ${en['card.renewal-leaves']}`
+      const expected = `${en['card.renewal-block.refused']} ${fill(en['card.renewal-opens.day.other'], { count: s.failed.opensDay - 2, date: formatDate(summerDayDate(s.failed.season, s.failed.opensDay)) })} ${en['card.renewal-leaves']}`
       await expect(block).toHaveText(expected)
       await expect(page.getByTestId('btn-card-renew')).toHaveCount(0)
       await expectFits(page, '[data-testid="dialog-card"]')
@@ -312,7 +312,7 @@ test('UI-3459: a renewal refused for his place says why on the card and in the e
       await expect(block, `${name}: the refused renewal line`).toBeVisible()
       await expect(block).toHaveAttribute('data-reason', 'place')
       await expect(block).toHaveAttribute('data-opens', 'day')
-      const expected = `${en['card.renewal-block.place']} ${fill(en['card.renewal-opens.day'], { date: formatDate(winterDayDate(s.place.season, 2 + WM98.retryDays)) })} ${en['card.renewal-leaves']}`
+      const expected = `${en['card.renewal-block.place']} ${fill(en['card.renewal-opens.day.other'], { count: WM98.retryDays, date: formatDate(winterDayDate(s.place.season, 2 + WM98.retryDays)) })} ${en['card.renewal-leaves']}`
       await expect(block).toHaveText(expected)
       await expect(page.getByTestId('btn-card-renew')).toHaveCount(0)
       await expectFits(page, '[data-testid="dialog-card"]')

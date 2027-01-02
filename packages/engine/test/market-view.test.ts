@@ -47,7 +47,7 @@ test('the market view names the open window, its day and deadline day, and the u
   assert.equal(v.next, null)
   assert.deepEqual(v.counters, {
     budgetK: s.world.clubs[user].finance.budgetK, wageBillK: wageBillK(s.world, user), squad: eligible(s).length, squadMax: WM41.max, open: 0, openMax: WM92.maxOpenUser,   // the user holds 6
-    committedK: 0, pendingArrivals: 0,   // no pending transfer on summer day 1
+    committedK: 0, pendingArrivals: 0, nextSeason: 0,   // no pending transfer on summer day 1
   })
   while (!(s.world.phase.kind === 'summer-window' && s.world.phase.day === WM91.summer)) step(s)
   assert.deepEqual(market(s).window, { window: 'summer', day: WM91.summer, lastDay: WM91.summer, deadline: true })

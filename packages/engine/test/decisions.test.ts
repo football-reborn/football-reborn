@@ -159,24 +159,23 @@ test('the last matchday closes open renewal talks; season-end opens none; an unr
   assert.notEqual(s.world.clones[c.id]?.clubId, s.world.userClubId)   // a free agent, or gone from the world
 })
 
-test('the renewal notice is in the market section of summer day 1 and of the issue that opens the winter window', () => {
+test('the renewal notice is in the market section of summer day 1 and of the issue that opens the winter window, only this season', () => {
   const s = summer('g16j-notice')
   const notices = () => (s.world.press?.issues ?? []).flatMap((i) => i.sections.flatMap((x) => x.items.map((it) => ({ key: i.key, section: x.id, it }))))
     .filter((x) => x.it.kind === 'contracts-ending')
-  const byRole = (season: number) => ending(s).concat(Object.values(s.world.clones).filter((c) => c.clubId === s.world.userClubId && c.contract && c.contract.untilSeason === season && season !== s.world.season))
-    .filter((c) => c.contract!.untilSeason === season && c.contract!.renewalWageK === undefined)
+  const byRole = () => ending(s).filter((c) => c.contract!.renewalWageK === undefined)
     .sort((a, b) => 'PDMF'.indexOf(a.role) - 'PDMF'.indexOf(b.role) || a.id - b.id).map((c) => c.id)
   const first = notices()
   assert.equal(first.length, 1)
   assert.equal(first[0].section, 'market')
-  assert.deepEqual(first[0].it, { kind: 'contracts-ending', untilSeason: s.world.season, cloneIds: byRole(s.world.season) })
+  assert.deepEqual(first[0].it, { kind: 'contracts-ending', untilSeason: s.world.season, cloneIds: byRole() })
   toMatchday(s, 19)
   answerAll(s)
-  const want = [s.world.season, s.world.season + 1].map((y) => ({ y, ids: byRole(y) })).filter((x) => x.ids.length)
+  const want = [{ kind: 'contracts-ending', untilSeason: s.world.season, cloneIds: byRole() }]
   must(s, { type: 'play-matchday' })
   assert.equal(s.world.phase.kind, 'winter-window')
   const winter = notices().slice(1)
-  assert.deepEqual(winter.map((x) => x.it), want.map((x) => ({ kind: 'contracts-ending', untilSeason: x.y, cloneIds: x.ids })))
+  assert.deepEqual(winter.map((x) => x.it), want)
   assert.ok(winter.every((x) => x.key.kind === 'matchday' && x.section === 'market'))
 })
 

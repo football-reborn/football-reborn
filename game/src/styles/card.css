@@ -69,6 +69,8 @@
 .deal-money dd { line-height: 1.3; }
 .deal-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .deal-keys > .btn-primary { flex: 1 0 auto; }
+/* a label longer than the card wraps inside its key */
+.deal-keys > .btn { max-width: 100%; line-height: 1.15; }
 /* on a phone the third key, Accept, takes a row of its own at the keys' full width, as on a card of several bids */
 @media (max-width: 599px) { .deal-keys > .btn:nth-child(3):last-child { flex: 1 0 auto; } }
 .decision-list > li + li { border-top: 1px solid var(--color-line); padding-top: 12px; }

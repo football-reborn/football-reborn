@@ -179,7 +179,7 @@ test.describe('contract ends and the Home\'s season, on seed e2e-1', () => {
     await resize(p, PHONE.viewport)
   })
 
-  test('UI-1302: each list of the contracts notice on summer-window day 1 is headed with its end, Ending 30 June <7863 + s> · season <s>', async () => {
+  test('UI-1302: the list of the contracts notice on summer-window day 1 is headed with its end, Ending 30 June <7863 + s> · season <s>', async () => {
     test.fail(RED, 'red on main\'s code')
     await toHome(p)
     const notice = p.getByTestId('contracts-notice')

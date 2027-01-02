@@ -419,17 +419,18 @@ test.describe.serial('the Market\'s list on the window', () => {
     await size(p, PHONE_SIZE)
   })
 
-  test('UI-2874: the summary names the budget, wage bill, wage room, squad and open talks, and the count line only the clones and the order', async () => {
+  test('UI-2874: the summary names the budget, wage budget, still free, squad and open talks, and the count line only the clones and the order', async () => {
     await toSearch(p)   // each row starts on Search, so it runs alone too
     for (const [tag, viewport] of SIZES) {
       await size(p, viewport)
       const state = p.getByTestId('market-state')
       await expect.soft(state, `${tag}: the summary section is visible`).toBeVisible()
-      for (const id of ['market-budget', 'market-wage-bill', 'market-wage-room', 'market-squad', 'market-open']) {
+      for (const id of ['market-budget', 'market-wage-budget', 'market-wage-room', 'market-squad', 'market-open']) {
         await expect.soft(state.getByTestId(id), `${tag}: ${id} stands in the summary`).toHaveCount(1)
         await expect.soft(p.getByTestId(id), `${tag}: ${id} stands once on the page`).toHaveCount(1)
       }
-      await expect.soft(state, `${tag}: the summary names the wages the club can add a season`).toContainText('Wages you can add a season')
+      await expect.soft(state, `${tag}: the summary names the wage budget a season`).toContainText('Wage budget a season')
+      await expect.soft(state, `${tag}: the summary names what is still free`).toContainText('Still free')
       expect.soft(await p.getByTestId('screen-market').innerText(), `${tag}: no text on the Market reads Wage room`).not.toMatch(/wage room/i)
       const count = p.getByTestId('market-count')
       const text = ((await count.textContent()) ?? '').replace(/\s+/g, ' ').trim()

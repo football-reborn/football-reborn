@@ -5,12 +5,13 @@ import assert from 'node:assert/strict'
 
 import {
   WM39, WM91, WM99,
-  ageOf, ambitionZ, buildDerived, buildPackIndex, committedK, createCareer, decodeWorld, demand, encodeWorld, inTalks, loansOut, marketDay, matchdayTalks, openNegotiation,
-  pendingArrivals, pendingOf, preContractable, releaseKeepsSquad, saleKeepsSquad, setClub, stepNegotiation, validateWorld, worldHash,
-  type Clone, type CloneId, type ClubId, type EngineEvent, type LoanShare, type Negotiation, type PendingTransfer, type Session, type World,
+  ageOf, ambitionZ, buildDerived, buildPackIndex, committedK, createCareer, decodeWorld, demand, encodeWorld, enterSummary, inTalks, loansOut, marketDay, matchdayTalks, openNegotiation,
+  pendingArrivals, pendingOf, preContractable, releaseKeepsSquad, runQuery, saleKeepsSquad, schedule, setClub, stepNegotiation, validateWorld, worldHash,
+  type Clone, type CloneId, type ClubId, type EngineEvent, type LoanShare, type MarketView, type Negotiation, type PendingTransfer, type Session, type World,
 } from '../src/index.ts'
+import type { MatchResult } from '../src/types.ts'
 import { notKey } from './key-clones.ts'
-import { ok, refused } from './helpers.ts'
+import { ok, refused, settle, toNextSummer } from './helpers.ts'
 import { syntheticRuntimePack, testUser } from './synthetic-pack.ts'
 
 const pack = buildPackIndex(syntheticRuntimePack(), 'synthetic')
@@ -32,6 +33,57 @@ const waitingOf = (n: Negotiation): PlaceWaiting | undefined => (n as unknown as
 const step = (s: Session, n: Negotiation, day = 1, deadline = false): EngineEvent[] =>
   stepNegotiation(s, n, deadline, day, marketDay(s.world, s.derived))
 const rebase = (s: Session): void => { s.derived = buildDerived(s.world) }
+/** Club `k`'s clones kept through the rollover: its eligible clones stay eligible and under contract, its academy-age ones stay below WM39.eligibleAge. */
+function keepAt(s: Session, k: ClubId): void {
+  const w = s.world
+  for (const c of Object.values(w.clones)) {
+    if (c.clubId !== k) continue
+    if (eligible(w, c)) {
+      c.birthSeason = w.season - 24
+      c.contract = { wageK: 10, untilSeason: w.season + 2, academy: false }
+    } else {
+      c.birthSeason = w.season - 14
+      if (c.contract) c.contract = { ...c.contract, untilSeason: w.season + 2 }
+    }
+  }
+  rebase(s)
+}
+/** An AI club's eligible outfield clone in no talks, made to be in his contract's last season and young enough not to retire. */
+function expiringClone(w: World, exclude: readonly CloneId[] = [], skip?: ClubId): Clone {
+  const c = aiClubs(w).filter((k) => k !== skip).flatMap((k) => squad(w, k))
+    .filter((x) => x.role !== 'P' && eligible(w, x) && !x.loan && x.contract !== null && !x.contract.academy && !inTalks(w, x.id) && !exclude.includes(x.id))
+    .sort((a, b) => a.id - b.id)[0]
+  assert.ok(c, 'an expiring AI clone')
+  c.contract = { wageK: c.contract!.wageK, untilSeason: w.season, academy: false }
+  c.birthSeason = w.season - 24
+  return c
+}
+/** A pre-contract with `c` in the winter window opened and agreed at once (day 3, its second hearing day). */
+function signPre(s: Session, c: Clone, wageK = 100, years = 2): Negotiation {
+  ok(s, { type: 'open-negotiation', cloneId: c.id, wageK, years, preContract: true })
+  const n = lastNeg(s.world)
+  n.hidden.score = 100
+  delete n.refusal
+  n.hidden.reservationWageK = 1
+  step(s, n, 3)
+  assert.equal(n.status, 'completed', 'the pre-contract is agreed')
+  return n
+}
+const won = (index: number, home: boolean): MatchResult => ({
+  fixture: index, homeGoals: home ? 1 : 0, awayGoals: home ? 0 : 1, scorers: [], goalMinutes: [], injuries: [], ratings: { home: [], away: [] },
+  lineups: { home: { formation: '4-4-2', starters: [] }, away: { formation: '4-4-2', starters: [] } }, substitutions: [], cards: [], added: [0, 0], shootout: false,
+})
+/** The season's league results set at once (the lower id wins), the season's summary entered: the last point of the season. */
+function toSummary(s: Session): void {
+  const w = s.world
+  w.divisions.forEach((v, d) => {
+    const place = new Map([...v.clubIds].sort((a, b) => a - b).map((k, i) => [k, i]))
+    const st = w.seasonState.divisions[d]
+    st.results = schedule(st.positions).map((f) => won(f.index, place.get(f.homeId)! < place.get(f.awayId)!))
+  })
+  w.phase = { kind: 'season-end', stage: { name: 'summary' } }
+  enterSummary(s)
+}
 
 /** Clone `c` moved by hand to club `k` on a two-season contract. */
 function join(w: World, c: Clone, k: ClubId): void {
@@ -474,11 +526,15 @@ export function neg056(): void {
     assert.deepEqual([n.status, n.turn], ['open', 'clone'])
     assert.equal(waitingOf(n)?.place, 1, 'a deal agreed on a matchday at 32 waits too')
     assert.equal(pendingOf(w, x.id), undefined, 'no pending transfer is made while it waits')
+    const budget = w.clubs[user].finance.budgetK, feesOut = w.clubs[user].finance.season.feesOutK
     w.phase = { kind: 'matchday', next: 38 }
     matchdayTalks(s, 38, true)
-    assert.deepEqual([n.status, n.end], ['closed', 'squad-full'])
-    assert.equal(w.clones[x.id].clubId, seller)
-    assert.equal(pendingOf(w, x.id), undefined)
+    assert.deepEqual([n.status, n.end], ['completed', null], 'the waiting purchase becomes a pending transfer for next summer')
+    const p = pendingOf(w, x.id)
+    assert.ok(p, 'a pending transfer for next summer')
+    assert.deepEqual([p.buyerId, p.sellerId, p.feeK, p.window, p.season, p.agreedMatchday, p.nextSeason], [user, seller, n.fee!.agreedK, 'summer', 2, 38, undefined])
+    assert.equal(w.clones[x.id].clubId, seller, 'nothing moved yet')
+    assert.deepEqual([w.clubs[user].finance.budgetK, w.clubs[user].finance.season.feesOutK], [budget, feesOut], 'no fee is paid yet')
     assert.equal(squad(w, user).length, MAX)
   }
 }
@@ -574,4 +630,244 @@ export function neg058(): void {
 
   delete (n1 as unknown as { waiting?: PlaceWaiting }).waiting
   assert.ok(validateWorld(encodeWorld(w)).some((e) => e.detail.includes('turn clone')), 'a loan on the clone\'s turn that waits for nothing is refused')
+}
+
+
+/**
+ * NEG-069 (WM-41, WM-99, WM-271): at 32 eligible clones a pre-contract, a purchase agreed on matchday 25 and a free-agent
+ * signing agreed on matchday 25 each become pending transfers for next summer at once, taking none of this season's places;
+ * a deal for this season still waits. At 31 with five pre-contracts signed a winter-window purchase completes at once.
+ */
+export function neg069(): void {
+  {
+    const s = career('g302-069'), w = s.world, user = w.userClubId!
+    rich(w, [user, ...aiClubs(w)])
+    fill(w, user, MAX)
+    w.phase = { kind: 'winter-window', day: 1 }
+    rebase(s)
+    harnessYes(s)
+    const pc = expiringClone(w)
+    signPre(s, pc)
+    assert.ok(pendingOf(w, pc.id)?.preContract)
+    // a purchase agreed on matchday 25 at 32 becomes a pending transfer for next summer at once
+    w.phase = { kind: 'matchday', next: 25 }
+    rebase(s)
+    const x = buyable(w, user)
+    const seller = x.clubId!
+    ok(s, { type: 'open-negotiation', cloneId: x.id, feeK: x.marketValueK })
+    const nx = lastNeg(w)
+    step(s, nx, 25)
+    assert.deepEqual([nx.status, nx.stage, nx.turn], ['open', 'terms', 'buyer'])
+    ok(s, { type: 'accept', negotiationId: nx.id })
+    assert.equal(nx.status, 'completed')
+    const px = pendingOf(w, x.id)
+    assert.ok(px)
+    assert.deepEqual([px.buyerId, px.sellerId, px.window, px.season, px.agreedMatchday], [user, seller, 'summer', 2, 25])
+    // a free-agent signing agreed on matchday 25 at 32 becomes a pending signing for next summer at once
+    const f = freeAgentFor(w, [pc.id, x.id])
+    const df = demand(w, s.derived, f.id)
+    ok(s, { type: 'open-negotiation', cloneId: f.id, wageK: df.wageK, years: df.years })
+    const nf = lastNeg(w)
+    nf.hidden.score = 100
+    delete nf.refusal
+    nf.hidden.reservationWageK = 1
+    step(s, nf, 25)
+    assert.equal(nf.status, 'completed')
+    const pf = pendingOf(w, f.id)
+    assert.ok(pf)
+    assert.deepEqual([pf.buyerId, pf.sellerId, pf.feeK, pf.window, pf.season, pf.agreedMatchday], [user, null, 0, 'summer', 2, 25])
+    assert.equal(squad(w, user).length, MAX)
+    assert.equal(pendingArrivals(w, user).length, 3)
+    const counters = (runQuery(s, { type: 'market', filter: {} }) as MarketView).counters!
+    assert.deepEqual([counters.squad, counters.pendingArrivals, counters.nextSeason], [MAX, 3, 3])
+    // next season's arrivals take none of this season's places: a purchase in the winter window still waits
+    w.phase = { kind: 'winter-window', day: 1 }
+    rebase(s)
+    const y = buyable(w, user, [x.id])
+    const ny = toTerms(s, y, y.marketValueK)
+    ok(s, { type: 'accept', negotiationId: ny.id })
+    assert.deepEqual([ny.status, waitingOf(ny)?.place], ['open', 1])
+    assert.equal(w.clones[y.id].clubId, y.clubId)
+    assert.equal(squad(w, user).length, MAX)
+  }
+  {
+    const s = career('g302-069b'), w = s.world, user = w.userClubId!
+    rich(w, [user, ...aiClubs(w)])
+    fill(w, user, MAX - 1)
+    w.phase = { kind: 'winter-window', day: 1 }
+    rebase(s)
+    harnessYes(s)
+    const taken: CloneId[] = []
+    for (let i = 0; i < 5; i++) {
+      const c = expiringClone(w, taken)
+      taken.push(c.id)
+      signPre(s, c)
+    }
+    assert.equal(pendingArrivals(w, user).filter((p) => p.preContract).length, 5)
+    assert.equal(squad(w, user).length, MAX - 1)
+    const x = buyable(w, user, taken)
+    const n = toTerms(s, x, x.marketValueK)
+    ok(s, { type: 'accept', negotiationId: n.id })
+    assert.equal(n.status, 'completed', 'the winter purchase completes at once at 31 with five pre-contracts')
+    assert.equal(w.clones[x.id].clubId, user)
+    assert.equal(squad(w, user).length, MAX)
+    assert.equal(pendingArrivals(w, user).length, 5)
+  }
+}
+
+/**
+ * NEG-070 (WM-41, WM-99, WM-271): the rollover and summer opening with the user still at 32 eligible clones keep both
+ * pre-contracts as open deals waiting for a place, in agreement order; the save validates and decodes to the same hash; one
+ * release brings the first in on its agreed wage and length, no club holding more than 32.
+ */
+export function neg070(): void {
+  const s = career('g302-070'), w = s.world, user = w.userClubId!
+  assert.equal(loansOut(w, user).length, 0)
+  fill(w, user, MAX)
+  keepAt(s, user)
+  w.phase = { kind: 'winter-window', day: 1 }
+  rebase(s)
+  harnessYes(s)
+  const x1 = expiringClone(w)
+  const x2 = expiringClone(w, [x1.id])
+  signPre(s, x1, 120, 3)
+  signPre(s, x2, 130, 2)
+  const [p1, p2] = [pendingOf(w, x1.id)!, pendingOf(w, x2.id)!]
+  assert.ok(p1.preContract && p2.preContract)
+  assert.ok(pendingArrivals(w, user).indexOf(p1) < pendingArrivals(w, user).indexOf(p2), 'agreement order')
+  settle(s)
+  toSummary(s)
+  toNextSummer(s)
+  assert.deepEqual([w.season, w.phase], [2, { kind: 'summer-window', day: 1 }])
+  assert.equal(squad(w, user).length, MAX, 'the user is still at 32')
+  const [n1, n2] = negs(w)
+  assert.ok(n1 && n2, 'two waiting deals')
+  assert.deepEqual([n1.kind, n1.status, n1.buyerId, n1.sellerId, n1.cloneId, waitingOf(n1)?.place, waitingOf(n1)?.wageK, waitingOf(n1)?.years],
+    ['free-agent', 'open', user, null, x1.id, 1, 120, 3])
+  assert.deepEqual([n2.kind, n2.status, n2.buyerId, n2.sellerId, n2.cloneId, waitingOf(n2)?.place, waitingOf(n2)?.wageK, waitingOf(n2)?.years],
+    ['free-agent', 'open', user, null, x2.id, 2, 130, 2])
+  assert.equal(w.clones[x1.id].clubId, null)
+  assert.equal(w.clones[x2.id].clubId, null)
+  const json = encodeWorld(w)
+  assert.deepEqual(validateWorld(json), [], 'the save is accepted')
+  const back = decodeWorld(json)
+  assert.ok('world' in back, 'the save opens')
+  assert.equal(worldHash(back.world), worldHash(w), 'as the same world')
+  const m = releasableFor(w, user, [x1.id, x2.id])
+  ok(s, { type: 'release-clone', cloneId: m.id })
+  assert.equal(n1.status, 'completed', 'the first waiting deal completes in the release command')
+  assert.equal(w.clones[x1.id].clubId, user)
+  assert.equal(w.clones[x1.id].joinedSeason, 2)
+  assert.deepEqual(w.clones[x1.id].contract, { wageK: 120, untilSeason: 2 + 3 - 1, academy: false })
+  assert.deepEqual([n2.status, waitingOf(n2)?.place], ['open', 2], 'the second still waits')
+  assert.equal(squad(w, user).length, MAX)
+  for (const k of Object.keys(w.clubs).map(Number) as ClubId[]) assert.ok(squad(w, k).length <= MAX, `club ${k} holds ${squad(w, k).length}`)
+}
+
+/**
+ * NEG-071 (WM-41, WM-89, WM-99): with no place on the summer deadline day a waiting free agent closes squad-full, the clone
+ * stays a free agent and no fee is paid; a pending purchase converted to an open deal waiting in summer leaves its clone at
+ * the seller and its fee counts in committedK until it too closes squad-full with no fee paid.
+ */
+export function neg071(): void {
+  {
+    const s = career('g302-071'), w = s.world, user = w.userClubId!
+    fill(w, user, MAX)
+    keepAt(s, user)
+    w.phase = { kind: 'winter-window', day: 1 }
+    rebase(s)
+    harnessYes(s)
+    const x = expiringClone(w)
+    signPre(s, x, 120, 2)
+    settle(s)
+    toSummary(s)
+    toNextSummer(s)
+    assert.equal(squad(w, user).length, MAX)
+    const [n] = negs(w)
+    assert.ok(n)
+    assert.deepEqual([n.kind, n.status, waitingOf(n)?.place], ['free-agent', 'open', 1])
+    assert.equal(w.clones[x.id].clubId, null)
+    const budget = w.clubs[user].finance.budgetK, feesOut = w.clubs[user].finance.season.feesOutK
+    w.phase = { kind: 'summer-window', day: WM91.summer }
+    ok(s, { type: 'advance-window-day' })
+    assert.deepEqual([n.status, n.end], ['closed', 'squad-full'])
+    assert.equal(w.clones[x.id].clubId, null, 'the clone stays a free agent')
+    assert.equal(w.clones[x.id].contract, null)
+    assert.deepEqual([w.clubs[user].finance.budgetK, w.clubs[user].finance.season.feesOutK], [budget, feesOut], 'no fee is paid')
+    assert.equal(squad(w, user).length, MAX)
+  }
+  {
+    const s = career('g302-071b'), w = s.world, user = w.userClubId!
+    rich(w, [user, ...aiClubs(w)])
+    fill(w, user, MAX)
+    keepAt(s, user)
+    w.phase = { kind: 'matchday', next: 25 }
+    rebase(s)
+    harnessYes(s)
+    const x = buyable(w, user)
+    const seller = x.clubId!
+    x.contract = { ...x.contract!, untilSeason: w.season + 1 }
+    x.birthSeason = w.season - 24
+    ok(s, { type: 'open-negotiation', cloneId: x.id, feeK: x.marketValueK })
+    const n0 = lastNeg(w)
+    step(s, n0, 25)
+    assert.deepEqual([n0.status, n0.stage, n0.turn], ['open', 'terms', 'buyer'])
+    const feeK = n0.fee!.agreedK!
+    ok(s, { type: 'accept', negotiationId: n0.id })
+    assert.equal(n0.status, 'completed')
+    const p0 = pendingOf(w, x.id)
+    assert.ok(p0)
+    assert.deepEqual([p0.buyerId, p0.sellerId, p0.feeK, p0.window, p0.season, p0.agreedMatchday], [user, seller, feeK, 'summer', 2, 25])
+    settle(s)
+    toSummary(s)
+    toNextSummer(s)
+    assert.equal(squad(w, user).length, MAX)
+    const n = negs(w).find((y) => y.cloneId === x.id)
+    assert.ok(n, 'the pending purchase is an open deal waiting for a place')
+    assert.deepEqual([n.kind, n.status, n.buyerId, n.sellerId, waitingOf(n)?.place], ['purchase', 'open', user, seller, 1])
+    assert.equal(n.fee?.agreedK, feeK)
+    assert.equal(w.clones[x.id].clubId, seller, 'the clone stays at the seller')
+    assert.equal(pendingOf(w, x.id), undefined)
+    assert.equal(committedK(w, user), feeK, 'the fee counts in committedK')
+    const budget = w.clubs[user].finance.budgetK, feesOut = w.clubs[user].finance.season.feesOutK
+    w.phase = { kind: 'summer-window', day: WM91.summer }
+    ok(s, { type: 'advance-window-day' })
+    assert.deepEqual([n.status, n.end], ['closed', 'squad-full'])
+    assert.equal(w.clones[x.id].clubId, seller, 'the clone stays at the seller')
+    assert.deepEqual([w.clubs[user].finance.budgetK, w.clubs[user].finance.season.feesOutK], [budget, feesOut], 'no fee is paid')
+  }
+}
+
+/**
+ * NEG-072 (WM-41, WM-99): an AI buyer at 32 with two pre-contracts keeps them through the rollover; upkeep counts the pending
+ * signings in its arriving, releases two clones for them, and the summer opening brings both in with the buyer at 32.
+ */
+export function neg072(): void {
+  const s = career('g302-072'), w = s.world, user = w.userClubId!
+  const k = aiClubs(w)[0]
+  assert.ok(k !== user)
+  fill(w, k, MAX)
+  keepAt(s, k)
+  const x1 = expiringClone(w, [], k)
+  const x2 = expiringClone(w, [x1.id], k)
+  const wage1 = 120, years1 = 3, wage2 = 130, years2 = 2
+  ;(w.pendingTransfers ??= []).push(
+    { cloneId: x1.id, buyerId: k, sellerId: x1.clubId!, feeK: 0, wageK: wage1, years: years1, agreedSeason: w.season, agreedMatchday: WM91.winterAfterMatchday, window: 'summer', season: w.season + 1, bidders: 1, preContract: true },
+    { cloneId: x2.id, buyerId: k, sellerId: x2.clubId!, feeK: 0, wageK: wage2, years: years2, agreedSeason: w.season, agreedMatchday: WM91.winterAfterMatchday, window: 'summer', season: w.season + 1, bidders: 1, preContract: true },
+  )
+  settle(s)
+  toSummary(s)
+  toNextSummer(s)
+  assert.deepEqual([w.season, w.phase], [2, { kind: 'summer-window', day: 1 }])
+  assert.equal(w.clones[x1.id].clubId, k)
+  assert.equal(w.clones[x2.id].clubId, k)
+  assert.deepEqual(w.clones[x1.id].contract, { wageK: wage1, untilSeason: 2 + years1 - 1, academy: false })
+  assert.deepEqual(w.clones[x2.id].contract, { wageK: wage2, untilSeason: 2 + years2 - 1, academy: false })
+  assert.equal(squad(w, k).length, MAX)
+  const releases = (w.news ?? []).filter((i) => i.kind === 'release' && i.fromClubId === k && i.season === 2 && i.window === 'rollover')
+  assert.equal(releases.length, 2, 'upkeep released two clones for the two arriving pre-contracts')
+  for (const club of aiClubs(w)) {
+    const count = squad(w, club).length + pendingArrivals(w, club).length + loansOut(w, club).length
+    assert.ok(count <= MAX, `AI club ${club} holds ${count} clones`)
+  }
 }

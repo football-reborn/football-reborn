@@ -6,7 +6,7 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
 import {
-  WM39, ageOf, applyCommand, buildDerived, demand, inTalks, marketDay, openNegotiation, releaseKeepsSquad, setClub, stepNegotiation,
+  WM39, ageOf, applyCommand, buildDerived, demand, harnessAnswer, inTalks, marketDay, nextStep, openNegotiation, releaseKeepsSquad, setClub, stepNegotiation,
   type Clone, type ClubId, type Command, type Negotiation, type Session,
 } from '../../packages/engine/src/index.ts'
 import { waitsParams } from '../src/app/offer.ts'
@@ -64,7 +64,11 @@ interface LoanSave extends Saved {
   loan: Target
   loanNegotiationId: number
 }
-interface PlaceSaves { before: BeforeSave; waiting: WaitingSave; loan: LoanSave }
+interface NextSave extends Saved {
+  free: Target
+  signed: Target
+}
+interface PlaceSaves { before: BeforeSave; waiting: WaitingSave; loan: LoanSave; next: NextSave }
 
 function ok(s: Session, cmd: Command): void {
   const r = applyCommand(s, cmd)
@@ -102,6 +106,13 @@ function buyable(w: Session['world'], user: ClubId, exclude: number[] = []): Clo
   const c = aiClubs(w).flatMap((k) => squad(w, k)).filter((x) => x.clubId !== user && !inTalks(w, x.id) && !x.loan && x.contract !== null
     && !x.contract.academy && x.joinedSeason !== w.season && releaseKeepsSquad(w, x) && !exclude.includes(x.id)).sort((a, b) => a.id - b.id)[0]
   if (!c) throw new Error('no AI club clone the user may buy')
+  return c
+}
+function expiringFor(w: Session['world'], exclude: number[] = []): Clone {
+  const c = aiClubs(w).flatMap((k) => squad(w, k)).filter((x) => x.role !== 'P' && x.clubId !== w.userClubId && !inTalks(w, x.id) && !x.loan
+    && x.contract !== null && !x.contract.academy && x.joinedSeason !== w.season && !exclude.includes(x.id)).sort((a, b) => a.id - b.id)[0]
+  if (!c) throw new Error('no expiring AI clone')
+  c.contract = { wageK: c.contract!.wageK, untilSeason: w.season, academy: false }
   return c
 }
 function freeAgentFor(w: Session['world'], exclude: number[] = []): Clone {
@@ -186,10 +197,39 @@ async function buildLoan(): Promise<LoanSave> {
   return { ...saved, loan: targetOf(s, l), loanNegotiationId: nl.id }
 }
 
+/** The career played by the engine, the user's club by the AI rule, to the first day of the winter window. */
+function playToWinter(s: Session): void {
+  const w = s.world, own = s.harness
+  s.harness = { userAi: true }
+  for (let n = 0; w.phase.kind !== 'winter-window'; n++) {
+    if (n > 2000 || w.phase.kind === 'season-end') throw new Error('season 1 did not reach its winter window')
+    const next = nextStep(s, 'season-end')
+    if ('stop' in next && next.stop !== 'decision') throw new Error(`stopped: ${next.stop}`)
+    ok(s, 'stop' in next ? harnessAnswer(s) : next)
+  }
+  s.harness = own
+}
+
+/** A save at winter-window day 1 with 32 eligible clones, an expiring AI clone for the Free in summer panel and a pending pre-contract arrival. */
+async function buildNext(): Promise<NextSave> {
+  const { s, start, fingerprint, w, user } = base('e2e-1')
+  playToWinter(s)
+  fill(w, user)
+  s.derived = buildDerived(w)
+  const a = expiringFor(w)
+  const b = expiringFor(w, [a.id])
+  ;(w.pendingTransfers ??= []).push({
+    cloneId: b.id, buyerId: user, sellerId: b.clubId!, feeK: 0, wageK: 100, years: 2, agreedSeason: w.season,
+    agreedMatchday: 19, window: 'summer', season: w.season + 1, bidders: 1, preContract: true,
+  })
+  const saved = await save(s, 'career-3490', start, fingerprint)
+  return { ...saved, free: targetOf(s, a), signed: targetOf(s, b) }
+}
+
 let saves: PlaceSaves
 test.beforeAll(async () => {
   test.setTimeout(300_000)
-  saves = { before: await buildBefore(), waiting: await buildWaiting(), loan: await buildLoan() }
+  saves = { before: await buildBefore(), waiting: await buildWaiting(), loan: await buildLoan(), next: await buildNext() }
 })
 
 /** Places a save on the device and resumes it from Start, as home-g286.spec.ts does. */
@@ -535,5 +575,38 @@ test('UI-3164: a loan waiting for a place reads its line and keys on the loan sh
     await expect(sheet).toHaveCount(0)
     await expect(page.locator(`[data-testid="negotiation"][data-negotiation="${loanNegotiationId}"]`)).toHaveCount(0)
     await expect(page.getByTestId('market-squad')).toHaveAttribute('data-count', '32')
+  } finally { await ctx.close() }
+})
+
+
+test('UI-3490: at 32 in the winter window the Free in summer panel shows no full-squad line, and a signed pre-contract shows in Squad arrivals', async ({ browser, baseURL }) => {
+  test.setTimeout(300_000)
+  const { ctx, page } = await openSave(browser, baseURL, saves.next, PHONE)
+  try {
+    const card = await openCardBySearch(page, saves.next.free)
+    const offerKey = page.getByTestId('btn-card-offer')
+    await expect(offerKey).toBeEnabled()
+    await offerKey.tap()
+    const offer = page.getByTestId('offer-sheet')
+    await expect(offer).toBeVisible()
+    await offer.getByTestId('tab-offer-free').tap()
+    const terms = page.getByTestId('terms-sheet')
+    await expect(terms).toBeVisible()
+    await expect(terms.getByTestId('terms-pre-contract')).toHaveText(en['terms.pre-contract'])
+    await expect(terms.getByTestId('deal-squad-full')).toHaveCount(0)
+    await expect(terms.getByTestId('btn-terms-offer')).toBeEnabled()
+    await expectFits(page, '[data-testid="offer-sheet"]')
+    await terms.getByTestId('btn-terms-back').tap()
+    await expect(offer).toHaveCount(0)
+    await page.getByTestId('btn-card-close').tap()
+    await expect(card).toHaveCount(0)
+
+    await openOwnSquad(page)
+    const arrivals = page.getByTestId('section-arrivals')
+    const tag = arrivals.getByTestId(`pick-${saves.next.signed.cloneId}`).getByTestId('joins-tag')
+    await expect(tag).toHaveText(en['lineup.joins.free'])
+    await expect(tag).toHaveAttribute('data-free', 'true')
+    await expect(tag).toHaveAttribute('data-window', 'summer')
+    await expect(arrivals.getByTestId(`pick-${saves.next.signed.cloneId}`)).toBeDisabled()
   } finally { await ctx.close() }
 })

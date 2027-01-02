@@ -21,7 +21,7 @@ function talk(side: 'buyer' | 'seller', over: Partial<NegotiationView> = {}): Ne
 }
 
 type LoanView = NonNullable<NegotiationView['loan']>
-const loan = (offer: LoanView['offer'], counter: LoanView['counter'] = null): LoanView => ({ round: 1, offer, counter })
+const loan = (offer: LoanView['offer'], counter: LoanView['counter'] = null, agreed: LoanView['agreed'] = null): LoanView => ({ round: 1, offer, counter, agreed })
 const terms = (askWageK: number): NonNullable<NegotiationView['terms']> =>
   ({ round: 1, demandWageK: askWageK, demandYears: 3, offerWageK: null, offerYears: null, askWageK })
 
@@ -42,6 +42,8 @@ export function ui2872(): void {
     { state: 'waiting', text: 'Loan asked · waiting for their answer', moneyK: null })
   check('the loan\'s counter', talk('buyer', { kind: 'loan', fee: null, loan: loan(25, 50), turn: 'buyer' }),
     { state: 'counter', text: 'Their counter: you pay 50% of his wage', moneyK: null })
+  check('loan agreed, waiting for the clone', talk('seller', { kind: 'loan', fee: null, loan: loan(25, 50, 50), turn: 'clone' }),
+    { state: 'agreed', text: 'Loan agreed: 50% of his wage', moneyK: null })
   check('personal terms waiting for the clone after a fee agreed',
     talk('buyer', { stage: 'terms', turn: 'clone', fee: fee(12000, null, 12000), terms: terms(100) }),
     { state: 'terms', text: 'Fee agreed · waiting for his answer', moneyK: null })

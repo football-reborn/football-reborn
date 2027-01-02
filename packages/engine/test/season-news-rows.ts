@@ -60,10 +60,10 @@ function feeRecords(feed: readonly TransferNews[], from: number): Record_[] {
 }
 
 let walked: Walk | null = null
-/** The career on seed nws-g108 from New Career to summer-window day 4 of season 3, once per process. */
+/** The career on seed nws-g109 from New Career to summer-window day 4 of season 3, once per process. */
 export function walk(): Walk {
   if (walked) return walked
-  const s = createCareer(pack, { seed: 'nws-g108', userClubId: pack.league.clubIds[0], ...testUser(pack) }) as Session
+  const s = createCareer(pack, { seed: 'nws-g109', userClubId: pack.league.clubIds[0], ...testUser(pack) }) as Session
   const w: Walk = { session: s, feed: [], stale: [], issues: [], earlier: 0 }
   let published = 0   // the feed's length at the last issue
   for (let n = 0; !(s.world.season === 3 && s.world.phase.kind === 'summer-window' && s.world.phase.day === 4); n++) {

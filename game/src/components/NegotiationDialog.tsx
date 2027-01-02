@@ -85,7 +85,11 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
   const clubOf = useClubName()
   const { busy, error, command } = useCareer()
   const counters = useMarket((s) => s.view?.counters ?? null)
-  const squadFull = negotiation ? (negotiation.facts?.squadFull === true && !negotiation.waits) : marketSquadFull(counters)
+  // on a matchday or cup day the deal waits for the next window, and the other side answers when the match is played
+  const career = useCareer.getState().career
+  const matchday = inSeason(career?.phase)
+  const cupDay = career?.phase.name === 'cup-day'
+  const joins = career && matchday ? nextWindow(career.phase, career.season) : null
   const fee = negotiation?.fee ?? null
   const seller = negotiation?.side === 'seller'
   const mine = negotiation === null || negotiation.turn === negotiation.side
@@ -110,6 +114,13 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
   const [askingK, setAskingK] = useState<number | null>(null)
   const [notForSale, setNotForSale] = useState(false)   // WM-95: his club marks him Not for sale
   const [talks, setTalks] = useState<TalksMarkView | null>(null)
+  // a deal for a clone who moved this season moves him next summer, whether agreed in a window or before talks open
+  const next = negotiation?.nextSeason === true || (negotiation === null && talks?.nextSeason === true)
+  // WM-41: an offer that joins next season needs no free place today, so the full-squad line does not show for it
+  const joinsNext = next || (joins !== null && career != null && joins.season > career.season)
+  const squadFull = negotiation
+    ? (negotiation.facts?.squadFull === true && !negotiation.waits && !joinsNext)
+    : !joinsNext && marketSquadFull(counters)
   // his club, from his card, which a first offer's heading names as the Loan tab's does; his owner's when he is on loan here
   const [ownerId, setOwnerId] = useState<number | null>(null)
   const [cardLoaned, setCardLoaned] = useState(false)
@@ -140,13 +151,6 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
   // a purchase fee above the budget less the committed fees is refused by the engine (WM-99, WM-245): said under the offer
   const above = !seller && spendK !== null && overBudget(spendK, amount) !== null
   const after = spendK === null ? null : spendK + (seller ? amount : -amount)
-  // on a matchday or cup day the deal waits for the next window, and the other side answers when the match is played
-  const career = useCareer.getState().career
-  const matchday = inSeason(career?.phase)
-  const cupDay = career?.phase.name === 'cup-day'
-  const joins = career && matchday ? nextWindow(career.phase, career.season) : null
-  // a deal for a clone who moved this season moves him next summer, whether agreed in a window or before talks open
-  const next = negotiation?.nextSeason === true || (negotiation === null && talks?.nextSeason === true)
   const backKey = <button ref={back} type="button" className="btn btn-back" data-testid="btn-fee-back" onClick={onClose}>{t('app.back')}</button>
   const content = (
     <>

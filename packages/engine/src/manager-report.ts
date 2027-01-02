@@ -74,7 +74,7 @@ export function reportTalks(session: Session, n: Negotiation, agreed?: ReportAgr
   const asSeller = n.kind === 'purchase' && n.sellerId === user
   const asBuyer = n.buyerId === user
   if (!asSeller && !asBuyer) return
-  if (asSeller && (n.end === 'outbid' || n.end === 'taken-over' || n.end === 'chose-other' || n.end === 'lent')) return
+  if (asSeller && (n.end === 'outbid' || n.end === 'taken-over' || n.end === 'chose-other' || n.end === 'lent' || n.end === 'signed-elsewhere')) return
   const clone = session.world.clones[n.cloneId]
   const feeK = n.fee?.agreedK ?? null
   const joins = agreed?.joins

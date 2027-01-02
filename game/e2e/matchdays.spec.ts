@@ -10,7 +10,7 @@
 //
 // The second is on e2e-4, whose board keeps the user through season 1 (the game's new-career cannot set boardKeepsUser) and whose
 // run needs no decision to the winter window. It keeps the lineup the auto-pick left at the draft's end and simulates to the winter
-// window, where the renewal notice lists the contracts ending this season and next (UI-177), is stopped on a matchday, renews a
+// window, where the renewal notice lists the contracts ending this season (UI-177), is stopped on a matchday, renews a
 // contract there from the player's card with the answer on the matchday played (UI-178), and runs to the season's end.
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -644,18 +644,15 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await expect(p2.getByTestId('home-phase')).toContainText('Winter window, day 1 of 10')
   })
 
-  test('UI-177: the issue that opens the winter window carries the renewal notice again, with the contracts ending this season and those ending next season, in the Home\'s notice, which page 100 leaves them to', async () => {
+  test('UI-177: the issue that opens the winter window carries the renewal notice again, with only the contracts ending this season, in the Home\'s notice, which page 100 leaves them to', async () => {
     await expect(p2.getByTestId('contracts-notice')).toBeVisible()   // Home is back from the run's round results
     const seasons = await p2.getByTestId('contracts-notice-season').evaluateAll((els) => els.map((e) => e.getAttribute('data-season')))
     expect(seasons.length).toBeGreaterThan(0)
-    expect(seasons.every((x) => x === '1' || x === '2')).toBe(true)
-    expect(seasons).toEqual([...seasons].sort())
+    expect(seasons.every((x) => x === '1')).toBe(true)
     expect([...(await rowTexts(p2, 'hl:contracts-ending', 'tt-100')).keys()]).toEqual([])
-    // WM-253: from the winter window another club may sign a season-1 clone on a pre-contract, which ends his renewal, so UI-178
-    // falls back on the season-2 list, which the user may renew as well
-    const list = (n: 1 | 2) => p2.getByTestId('contracts-notice').locator(`[data-testid="contracts-notice-season"][data-season="${n}"] li[data-clone]`)
+    // WM-253: from the winter window another club may sign a season-1 clone on a pre-contract, which ends his renewal
+    ending = await p2.getByTestId('contracts-notice').locator('[data-testid="contracts-notice-season"][data-season="1"] li[data-clone]')
       .evaluateAll((els) => els.map((e) => e.getAttribute('data-clone')!))
-    ending = [...await list(1), ...await list(2)]
   })
 
   test('UI-034: simulate-to shows progress and Cancel stops it between matchdays', async () => {
@@ -689,7 +686,7 @@ test.describe('the lineup the auto-pick left, through a season', () => {
     await homeSettled(p2, 60_000)
     await openOwnSquad(p2)
     // a clone may refuse at his own demand (WM-96, WM-98), and which one does depends on the matchday the run was cancelled on, so
-    // up to six are offered theirs and the deal read is one of those who signed
+    // up to six of the season's list are offered theirs and the deal read is one of those who signed
     const offers: { id: string; wageK: number }[] = []
     for (const id of ending) {
       if (offers.length === 6) break

@@ -111,13 +111,21 @@ export function loanPlan(seed: string): LoanPlan {
       const countered = applyCommand(s, { type: 'counter', negotiationId: offerNeg.id, loanShare: mine } as Command)
       if (!countered.ok) { tried.push(`${c.id}/${ask}: counter ${countered.rejection.code}`); continue }
       settleAll(s)
-      const done = applyCommand(s, { type: 'advance-window-day' } as Command)
-      if (!done.ok || offerNeg.status !== 'completed') {
-        tried.push(`${c.id}/${ask}: offer end ${done.ok ? `${offerNeg.status}/${offerNeg.end}` : done.rejection.code}`)
+      // WM-271: the borrower accepts the user's counter on the next day and the loan stays agreed (`loan.agreed`) for the clone's
+      // answer, which comes before the next day's step or as the deadline day closes
+      let doneDay = offerDay
+      for (let i = 0; i < 4 && offerNeg.status === 'open'; i++) {
+        const done = applyCommand(s, { type: 'advance-window-day' } as Command)
+        if (!done.ok) break
+        settleAll(s)
+        doneDay = w.phase.kind === 'summer-window' ? w.phase.day : doneDay + 1
+      }
+      if (offerNeg.status !== 'completed') {
+        tried.push(`${c.id}/${ask}: offer end ${offerNeg.status}/${offerNeg.end}`)
         continue
       }
       return {
-        user, listed: c.id, ask, owner, counter, offerDay, borrower: offerNeg.buyerId, offer, mine, doneDay: w.phase.kind === 'summer-window' ? w.phase.day : offerDay + 1,
+        user, listed: c.id, ask, owner, counter, offerDay, borrower: offerNeg.buyerId, offer, mine, doneDay,
       }
     }
   }

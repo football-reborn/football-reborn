@@ -7,9 +7,12 @@ import { Money } from '../Money.tsx'
 import { seasonK } from '../wage.ts'
 import type { Key } from '../../i18n/en.ts'
 import { t } from '../../i18n/t.ts'
-import type { MarketView } from '../../worker/protocol.ts'
+import type { FinancesView, MarketView } from '../../worker/protocol.ts'
 
-export function MarketCounters({ view, wageRoomK }: { view: MarketView | null; wageRoomK: number | null }) {
+/** `finances` gives both wage figures: the budget is the bill and the room added, so the two come from one read. */
+export function MarketCounters({ view, finances }: { view: MarketView | null; finances: FinancesView | null }) {
+  const wageRoomK = finances?.wageRoomK ?? null
+  const wageBudgetK = finances === null || wageRoomK === null ? null : seasonK(finances.wageBillK) + wageRoomK
   const [why, setWhy] = useState(false)
   const w = view?.window ?? null
   const c = view?.counters ?? null
@@ -51,8 +54,12 @@ export function MarketCounters({ view, wageRoomK }: { view: MarketView | null; w
               {c.committedK > 0 && <span className="t-label text-muted" data-testid="market-committed" data-k={c.committedK}> ({t('money.committed')} <Money k={c.committedK} />)</span>}
             </dd>
           </div>
-          <div><dt className="t-label text-muted">{t('market.wage-bill')}</dt><dd className="m-0" data-testid="market-wage-bill" data-k={seasonK(c.wageBillK)}><Money k={seasonK(c.wageBillK)} /></dd></div>
-          {/* the row stands from the first frame, its amount empty until the finances are read, so the tabs under it never move */}
+          {/* the rows stand from the first frame, their amounts empty until the finances are read, so the tabs under them never move */}
+          <div>
+            <dt className="t-label text-muted">{t('finances.wage-budget')}</dt>
+            {wageBudgetK === null ? <dd className="invisible m-0" aria-hidden="true"><Money k={0} /></dd>
+              : <dd className="m-0" data-testid="market-wage-budget" data-k={wageBudgetK}><Money k={wageBudgetK} /></dd>}
+          </div>
           <div>
             <dt className="t-label text-muted">{t('finances.wage-room')}</dt>
             {wageRoomK === null ? <dd className="invisible m-0" aria-hidden="true"><Money k={0} /></dd>

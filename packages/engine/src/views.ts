@@ -9,7 +9,7 @@ import { shownForLoan } from './ai/loans.ts'
 import type { LoanStandingKind } from './ai/loan-standing.ts'
 import { askingPrice, listingRefusal, loanListingRefusal, marketDay, type MarketDay, type Refusal } from './ai/market.ts'
 import { managersOf } from './coach.ts'
-import { WM18, WM91, WM98 } from './constants.ts'
+import { WM18, WM39, WM91, WM98 } from './constants.ts'
 import { cupDayMatch } from './cups.ts'
 import type { EngineEvent, RevealLevel } from './events.ts'
 import type { Moment } from './moments.ts'
@@ -22,7 +22,7 @@ import { endLoanCostK, ownerOf } from './loans.ts'
 import type { CloneId, ClubId, DnaId } from './ids.ts'
 import type { PackIndex } from './pack-index.ts'
 import { SLOTS, learnedLevel, proficiency } from './positions.ts'
-import { checkNegotiationCommand, closedTalk, lastDay, placeFree, renewalEnding, windowPhase } from './negotiation.ts'
+import { checkNegotiationCommand, closedTalk, lastDay, negotiations, placeFree, preContractEnding, preContractPeriod, renewalEnding, windowPhase } from './negotiation.ts'
 import { committedK, pendingOf } from './pending.ts'
 import { cyrb128 } from './rng.ts'
 import { seasonByClub, splitSeasonClubs } from './season-clubs.ts'
@@ -88,6 +88,8 @@ export interface CloneCardView {
   signing: { demandWageK: number; demandYears: number } | null   // a free agent in a window: his demand (WM-96), which the terms sheet starts from
   // WM-253: another club's clone the user's club may offer a pre-contract now: his demand, which the terms sheet starts from
   preContract: { demandWageK: number; demandYears: number } | null
+  // WM-253, WM-98: why another club's clone's pre-contract is barred now, and when it opens again; null when none is barred
+  preContractBlock: PreContractBlockView | null
   listing: ListingView | null                      // the user's clone: whether List for sale applies, and why not; null for any other clone
   pending: PendingMarkView | null                  // WM-245: the clone's pending transfer; null with none
   talks: TalksMarkView | null                      // another club's clone or a free agent: the talks for him and why no offer opens; null with neither
@@ -357,6 +359,7 @@ export interface MarketWindowView { window: 'summer' | 'winter'; day: number; la
  */
 export interface MarketCountersView {
   budgetK: number; wageBillK: number; squad: number; squadMax: number; open: number; openMax: number; committedK: number; pendingArrivals: number
+  nextSeason: number   // WM-41: how many of pendingArrivals are for next season, which take no place this season
   loansOut?: number   // WM-275: the user's clones lent out, which count against his 32 with `squad`; absent at 0
 }
 export interface MarketView {
@@ -386,7 +389,7 @@ export interface NegotiationView {
   nextSeason: boolean   // WM-92, WM-245: an open purchase of a clone who joined his club this season, or a completed one whose pending transfer is marked next season
   loaned: boolean   // WM-92, WM-270: an open purchase, or one completed with its pending transfer waiting, of a clone on loan at the buyer
   waits: NegotiationWaitsView | null   // while a purchase waits for the seller's replacement; else null
-  loan?: { round: number; offer: LoanShare; counter: LoanShare | null } | null   // WM-271: a loan negotiation's shares; null on other kinds
+  loan?: { round: number; offer: LoanShare; counter: LoanShare | null; agreed: LoanShare | null } | null   // WM-271: a loan negotiation's shares; null on other kinds
 }
 /**
  * WM-99: an agreed purchase waiting for the seller's replacement: the role of the clone sold, and the window whose end closes
@@ -490,7 +493,7 @@ export interface NewspaperView {
   ownDeals: OwnDealView[]
   injuries: NewsMissingView[]; negotiations: NegotiationView[]
   issue: NewsIssueView | null            // the latest issue: the stored one, or the review issue from the summary to the end of the youth draft
-  contractsEnding: Extract<NewsItemView, { kind: 'contracts-ending' }>[]   // the latest issue's days' contract lists, computed live from the world
+  contractsEnding: Extract<NewsItemView, { kind: 'contracts-ending' }>[]   // the user's contracts ending this season, computed live from the world on every day of the season (WM-98)
   // on a window's deadline day and the first day after it, that day's purchases and signings, the biggest fee first (news.ts)
   deadlineDay: { window: 'summer' | 'winter'; count: number; deals: TransferItemView[] } | null
   // WM-218: through the summer window, the last friendly day played. The user's friendly as its report, at most
@@ -545,7 +548,9 @@ export interface RumourView { cloneId: number; name: CloneNameView | null; buyer
 /** a clone whose renewal talks may open now, with his demand, which the terms sheet starts from (WM-98). */
 export interface RenewalPromptView { cloneId: number; name: CloneNameView; role: Role; demandWageK: number; demandYears: number }
 /** WM-98: why the user's clone's renewal is barred now, and when it opens again: a window day, the next matchday, or after the window. */
-export interface RenewalBlockView { reason: 'place' | 'terms' | 'walked-away'; opens: { kind: 'day'; day: number } | { kind: 'matchday' } | { kind: 'after-window' }; leaves: boolean /* his contract ends this season and no renewal is agreed */ }
+export interface RenewalBlockView { reason: 'place' | 'refused' | 'terms' | 'walked-away'; opens: { kind: 'day'; day: number; days: number } | { kind: 'matchday' } | { kind: 'after-window' }; leaves: boolean /* his contract ends this season and no renewal is agreed */ }
+/** WM-253, WM-98: why another club's clone's pre-contract is barred now, and when it opens again; `opens` null for a loan or a deal agreed. */
+export interface PreContractBlockView { reason: 'on-loan' | 'on-loan-here' | 'agreed' | 'ended'; opens: RenewalBlockView['opens'] | null }
 /** §12.9: one item of an issue, resolved; `key` feeds the variant hash and `case` names the template's case. */
 export type NewsItemView =
   | { kind: 'user-match'; key: string; case: 'win' | 'draw' | 'loss' | 'big-win' | 'big-loss'; homeId: number; awayId: number; homeGoals: number; awayGoals: number
@@ -888,7 +893,7 @@ const SHAPES = {
     status: 'str', end: 'str?', refusal: 'str?', openedDay: 'int', fee: '@fee-stage?', terms: '@terms-stage?', facts: '@negotiation-facts?',
     otherBids: 'int', deadlineAnswersLeft: 'int?', otherAgreed: 'bool', talking: 'int', joins: '@pending-window?', nextSeason: 'bool', loaned: 'bool', waits: '@negotiation-waits?', loan: '@loan-stage?',
   },
-  'loan-stage': { round: 'int', offer: 'int', counter: 'int?' },
+  'loan-stage': { round: 'int', offer: 'int', counter: 'int?', agreed: 'int?' },
   'negotiation-waits': { role: 'str', window: 'str?', season: 'int', place: 'bool', money: 'str?' },
   'negotiation-facts': {
     row: '@clone-row', demandWageK: 'int', demandYears: 'int', own: '@negotiation-own?', budgetK: 'int', wageBillK: 'int', wageRoomAfterK: 'int', committedK: 'int', squadFull: 'bool', acceptRefused: 'str?',
@@ -985,13 +990,14 @@ const SHAPES = {
   'clone-card': {
     kind: 'str', row: '@clone-row', subAttributes: '[]@sub-attribute', proficiency: '[]@slot-level', season: '@season-stats', career: '@career-stats',
     popularity: 'stars', seasons: '[]@card-season', transfers: '[]@card-move', dnaId: 'int', look: 'int', nationality: 'str?', renewal: '@renewal-prompt?', release: '@release?', signing: '@signing?',
-    listing: '@listing?', pending: '@pending-mark?', talks: '@talks-mark?', preContract: '@signing?', loan: '?@card-loan?', loanListing: '?@listing?', loanOffer: '?@loan-offer?', renewalBlock: '@renewal-block?',
+    listing: '@listing?', pending: '@pending-mark?', talks: '@talks-mark?', preContract: '@signing?', preContractBlock: '@pre-contract-block?', loan: '?@card-loan?', loanListing: '?@listing?', loanOffer: '?@loan-offer?', renewalBlock: '@renewal-block?',
   },
   'card-loan': { ownerId: 'int', borrowerId: 'int', share: 'int', untilSeason: 'int', endCostK: 'int?', endRefusal: 'str?' },
   'loan-offer': { listed: 'bool', refusal: 'str?' },
   'talks-mark': { others: 'int', agreed: 'bool', bar: 'str?', nextSeason: 'bool' },
   'renewal-block': { reason: 'str', opens: '|renewal-opens', leaves: 'bool' },
-  'renewal-opens:day': { kind: 'str', day: 'int' },
+  'pre-contract-block': { reason: 'str', opens: '|renewal-opens?' },
+  'renewal-opens:day': { kind: 'str', day: 'int', days: 'int' },
   'renewal-opens:matchday': { kind: 'str' },
   'renewal-opens:after-window': { kind: 'str' },
   'market-talks': { cloneId: 'int', others: 'int', agreed: 'bool', bar: 'str?', nextSeason: 'bool' },
@@ -1019,7 +1025,7 @@ const SHAPES = {
   },
   'market-window': { window: 'str', day: 'int', lastDay: 'int', deadline: 'bool' },
   'market-next': { window: 'str', season: 'int' },
-  'market-counters': { budgetK: 'int', wageBillK: 'int', squad: 'int', squadMax: 'int', open: 'int', openMax: 'int', committedK: 'int', pendingArrivals: 'int', loansOut: '?int' },
+  'market-counters': { budgetK: 'int', wageBillK: 'int', squad: 'int', squadMax: 'int', open: 'int', openMax: 'int', committedK: 'int', pendingArrivals: 'int', nextSeason: 'int', loansOut: '?int' },
   negotiations: { kind: 'str', items: '[]@negotiation', ended: '[]@negotiation', completed: '[]@own-deal' },
   transfers: { kind: 'str', items: '[]@transfer-item' },
   loans: { kind: 'str', in: '[]@loan-row', out: '[]@loan-row' },
@@ -1497,18 +1503,50 @@ const cardMove = (m: CloneMove): CardMoveView => {
   return m.loan === null ? base : { ...base, loan: m.loan }
 }
 
+/** WM-98, WM-253: when a closed talk `n` opens again: a window day, the next matchday, or after the window. */
+function retryOpens(world: World, n: Negotiation): RenewalBlockView['opens'] {
+  const p = windowPhase(world)
+  if (!p) return { kind: 'matchday' }
+  if (n.endedDay === undefined || n.endedDay + WM98.retryDays > lastDay(p)) return { kind: 'after-window' }
+  const day = n.endedDay + WM98.retryDays
+  return { kind: 'day', day, days: Math.max(1, day - p.day) }
+}
+
 /** WM-98: why the user's clone's renewal is barred now, and when it opens again; null for any other clone or one not barred. */
 function renewalBlockOf(world: World, c: Clone): RenewalBlockView | null {
   const user = world.userClubId
   if (user === null || ownerOf(c) !== user) return null
   const n = renewalEnding(world, user, c.id)
   if (!n) return null
-  const reason: RenewalBlockView['reason'] = n.end === 'refused' && n.refusal === 'place' ? 'place' : n.end === 'walked-away' ? 'walked-away' : 'terms'
+  const reason: RenewalBlockView['reason'] = n.end === 'refused' && n.refusal === 'place' ? 'place'
+    : n.end === 'refused' || n.end === 'terms' ? 'refused'
+    : n.end === 'walked-away' ? 'walked-away' : 'terms'
   const leaves = c.contract !== null && c.contract.untilSeason === world.season && c.contract.renewalWageK === undefined
-  const p = windowPhase(world)
-  if (!p) return { reason, opens: { kind: 'matchday' }, leaves }
-  if (n.endedDay === undefined || n.endedDay + WM98.retryDays > lastDay(p)) return { reason, opens: { kind: 'after-window' }, leaves }
-  return { reason, opens: { kind: 'day', day: n.endedDay + WM98.retryDays }, leaves }
+  return { reason, opens: retryOpens(world, n), leaves }
+}
+
+/**
+ * WM-253, WM-98: why another club's clone's pre-contract is barred now, and when it opens again; null when none is barred, the
+ * clone is not one the user could sign on a pre-contract, or the user has an open talk with him.
+ */
+function preContractBlockOf(world: World, c: Clone, preContract: CloneCardView['preContract']): PreContractBlockView | null {
+  const user = world.userClubId
+  if (user === null || c.clubId === null || preContract !== null) return null
+  // another club's clone, or the user's loanee at his club; the user's own clone lent out is not one
+  const atUserLoan = c.clubId === user && c.loan !== undefined
+  if (c.clubId === user && !atUserLoan) return null
+  if (c.loan?.ownerId === user) return null
+  if (ageOf(c, world.season) < WM39.eligibleAge || c.contract?.academy) return null
+  if (!c.contract || c.contract.untilSeason !== world.season) return null
+  if (!preContractPeriod(world)) return null
+  if (pendingOf(world, c.id) !== undefined) return null
+  const open = negotiations(world).filter((n) => n.status === 'open' && n.cloneId === c.id)
+  if (open.some((n) => n.buyerId === user || n.sellerId === user)) return null
+  if (c.loan) return { reason: c.clubId === user ? 'on-loan-here' : 'on-loan', opens: null }
+  if (open.some((n) => n.kind !== 'renewal' && n.kind !== 'free-agent' && n.buyerId !== user && n.waiting !== undefined)) return { reason: 'agreed', opens: null }
+  const ended = preContractEnding(world, user, c.id)
+  if (ended) return { reason: 'ended', opens: retryOpens(world, ended) }
+  return null
 }
 
 /** CloneCardView (WM-9, WM-19): no stature on any card (DEC-88, superseding DEC-36). */
@@ -1520,6 +1558,7 @@ export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView 
   const ownLoan = c.loan !== undefined && c.clubId !== null && c.clubId === world.userClubId
   const endCheck = ownLoan ? validateCommand(ctx.session, { type: 'end-loan', cloneId: c.id }) : null
   const moves = movesOf(world, c.id)
+  const talks = talksMarks(ctx.world, [c]).get(c.id) ?? null
   const byClub = moves.some((m) => m.season === world.season) ? seasonByClub(world, new Set([c.id])).get(c.id) : undefined
   const clubs = byClub
     ? splitSeasonClubs(byClub, c.clubId).map(({ clubId, stats }) => ({
@@ -1540,7 +1579,8 @@ export function cardView(ctx: ViewContext, c: Clone, renewal: RenewalPromptView 
     career: { starts: c.careerStats.starts, goals: c.careerStats.goals, averageRating: careerAverage(c.seasons, st, world.season) },
     seasons: c.seasons.map(cardSeason), transfers: moves.map(cardMove),
     dnaId: c.dnaId, look: cyrb128(`${world.seed}\u0000look\u0000${c.id}`)[0] >>> 0, nationality: ctx.pack.personById.get(c.dnaId)?.nationality ?? null,
-    renewal, release, signing, listing: listingView(ctx, c), pending: pendingMark(ctx, c), talks: talksMarks(ctx.world, [c]).get(c.id) ?? null, preContract,
+    renewal, release, signing, listing: listingView(ctx, c), pending: pendingMark(ctx, c), talks, preContract,
+    preContractBlock: preContractBlockOf(world, c, preContract),
     loan: c.loan ? {
       ownerId: c.loan.ownerId, borrowerId: c.clubId!, share: c.loan.share as LoanShare, untilSeason: world.season,
       endCostK: ownLoan ? endLoanCostK(world, c) : null,
@@ -1672,7 +1712,7 @@ export function negotiationView(ctx: ViewContext, n: Negotiation, user: ClubId):
   const open = n.status === 'open', p = ctx.world.phase
   const deadline = open && ((p.kind === 'summer-window' && p.day === WM91.summer) || (p.kind === 'winter-window' && p.day === WM91.winter))
   const others = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x !== n && x.status === 'open' && x.cloneId === n.cloneId
-    && (x.kind === 'purchase' || x.kind === 'loan' || ((n.kind === 'pre-contract' || n.kind === 'renewal') && x.kind === 'pre-contract'))).length : 0   // loans and pre-contract rivals too
+    && (x.kind === 'purchase' || x.kind === 'loan' || x.kind === 'pre-contract')).length : 0   // loans and pre-contract rivals too
   // WM-97, WM-253: the clubs in personal terms with the clone now, this negotiation included when it is one
   const talking = open ? (ctx.world.market?.negotiations ?? []).filter((x) => x.status === 'open' && x.cloneId === n.cloneId
     && (x.kind === 'purchase' || x.kind === 'pre-contract') && x.stage === 'terms' && !x.waiting).length : 0
@@ -1701,7 +1741,7 @@ export function negotiationView(ctx: ViewContext, n: Negotiation, user: ClubId):
     joins: preAgreed ? { window: preAgreed.window, season: preAgreed.season } : null,
     nextSeason, loaned,
     waits: open && n.waiting ? { role: ctx.world.clones[n.cloneId].role, window: waitsUntil(p), season: ctx.world.season, place: n.waiting.money === undefined && n.waiting.place !== undefined, money: n.waiting.money ?? null } : null,
-    loan: n.loan ? { round: n.loan.round, offer: n.loan.offer, counter: n.loan.counter } : null,
+    loan: n.loan ? { round: n.loan.round, offer: n.loan.offer, counter: n.loan.counter, agreed: n.loan.agreed ?? null } : null,
   }
 }
 /** the window whose end closes a deal waiting now: the open one, the winter one up to matchday 19, else none (the season's last matchday). */

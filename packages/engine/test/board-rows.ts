@@ -221,31 +221,34 @@ function fourCareer(): Session {
   return copySession(fourBase)
 }
 
-// seed brd-user-33: every row of this career passes on it. Its matchday 10 and matchday 19 rounds fill one empty bench each, so no
-// other club asks the row's nearest coach first.
-let twoPack: PackIndex | null = null
-let twoClubs: ReturnType<typeof generateWorld>['clubs'] | null = null
-const twoGenerated = (): { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] } => {
-  if (!twoPack || !twoClubs) {
-    const seed = 'brd-user-33'
+// seed brd-user-33: every row of this career but BRD-025 passes on it. Its matchday 10 and matchday 19 rounds fill one empty bench
+// each, so no other club asks the row's nearest coach first.
+const TWO_SEED = 'brd-user-33'
+// BRD-025's own seed: on it no club offers the sacked user its bench before the next matchday, so no job offer stops that matchday.
+const LEFT_SEED = 'brd-user-34'
+const twoPacks = new Map<string, { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] }>()
+const twoGenerated = (seed: string): { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] } => {
+  let two = twoPacks.get(seed)
+  if (!two) {
     const g = generateWorld({ almanac: SMALL, almanacClubs: CLUBS, official: OFFICIAL, officialClubs: OFFICIAL_CLUBS, size: TWO, seed })
-    twoPack = buildPackIndex(g.pack, `${seed}-small`)
-    twoClubs = g.clubs
+    two = { pack: buildPackIndex(g.pack, `${seed}-small`), clubs: g.clubs }
+    twoPacks.set(seed, two)
   }
-  return { pack: twoPack, clubs: twoClubs }
+  return two
 }
 
-let twoBase: Session | null = null
-function twoCareer(): Session {
-  if (!twoBase) {
-    const { pack, clubs } = twoGenerated()
-    const seed = 'brd-user-33'
+const twoBases = new Map<string, Session>()
+function twoCareer(seed = TWO_SEED): Session {
+  let base = twoBases.get(seed)
+  if (!base) {
+    const { pack, clubs } = twoGenerated(seed)
     const s = createCareer(pack, { seed, league: 0, userClubId: harnessUserClub(pack, careerWorld(pack, seed, [], TWO)), clubs, coach: testCoach(pack), size: TWO })
     assert.ok(!('error' in s), JSON.stringify(s))
     ok(s, { type: 'auto-complete-draft' })
-    twoBase = s
+    base = s
+    twoBases.set(seed, base)
   }
-  return copySession(twoBase)
+  return copySession(base)
 }
 
 const resultOf = (fixture: FixtureIndex, homeGoals: number, awayGoals: number): MatchResult => ({
@@ -1705,8 +1708,8 @@ export function brd031(): void {
 }
 
 /** BRD-023's setup: the two-league career played until the board sacks the user, his confidence and base zeroed from matchday 10. */
-function brd023Sacked(before?: (s: Session, oldClub: ClubId) => void): { s: Session; oldClub: ClubId } {
-  const s = twoCareer()
+function brd023Sacked(before?: (s: Session, oldClub: ClubId) => void, seed = TWO_SEED): { s: Session; oldClub: ClubId } {
+  const s = twoCareer(seed)
   toMatchday1Two(s)
   const oldClub = s.world.userClubId!
   before?.(s, oldClub)
@@ -1825,7 +1828,7 @@ export function brd025(): void {
     const starters = session.world.clubs[club].lineup!.starters
     ok(session, { type: 'set-takers', takers: { penalty: starters.slice(0, 3), freeKick: starters.slice(3, 6), corner: starters.slice(6, 9) } })
     assert.ok(session.world.clubs[club].takers, 'the user has takers before the sacking')
-  })
+  }, LEFT_SEED)
   const left = s.world.clubs[oldClub]
   assert.equal(left.lineup, null, 'the club the user left holds no stored lineup')
   assert.equal('takers' in left, false, 'the club the user left holds no takers')

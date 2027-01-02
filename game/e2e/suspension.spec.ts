@@ -21,7 +21,7 @@ import { resize } from './layout.ts'
 
 /** The seed that held when this was last run; another is found when it no longer does (the board may sack the user first, WM-282, and
  *  the game's new-career cannot set boardKeepsUser). On e2e-4 the suspension is at matchday 5. */
-const KNOWN_SEED = 'e2e-4'
+const KNOWN_SEED = 'e2e-1'
 const RED = process.env.G13AE_RED === '1'
 const SHOTS = process.env.G13AE_SHOTS
 const SIZES = [

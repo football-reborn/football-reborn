@@ -15,7 +15,7 @@ const card = {
   kind: 'clone-card', row, subAttributes: [{ key: 'passing', stars: 4 }], popularity: 2.5, proficiency: [{ slot: 'CMF', level: 4, learned: null }],
   season: { starts: 2, goals: 1, averageRating: 6.5, won: 1, drawn: 1, lost: 0, clubs: [] }, career: { starts: 32, goals: 5, averageRating: 6.8 },
   seasons: [{ season: 1, clubId: 101, starts: 30, goals: 4, averageRating: 6.8, clubs: [] }], dnaId: 7, look: 123456, nationality: 'ITA', renewal: null, release: null, signing: null, listing: null,
-  pending: null, talks: null, preContract: null, renewalBlock: null, transfers: [{ season: 1, window: 'summer', day: 3, fromClubId: 100, toClubId: 101, feeK: 1200 }],
+  pending: null, talks: null, preContract: null, preContractBlock: null, renewalBlock: null, transfers: [{ season: 1, window: 'summer', day: 3, fromClubId: 100, toClubId: 101, feeK: 1200 }],
 }
 
 test('a well-formed row, card and event pass', () => {
@@ -65,4 +65,9 @@ test('money fields are integers, and each view kind lists its keys', () => {
     assert.ok(VIEW_KEYS[kind].includes('kind'), kind)
     for (const key of VIEW_KEYS[kind]) assert.ok(!FORBIDDEN_KEYS.includes(key), `${kind}.${key}`)
   }
+})
+test('a renewal block with refused reason and a day opening with days passes, and a day opening without days fails', () => {
+  assertViewShape({ ...card, renewalBlock: { reason: 'refused', opens: { kind: 'day', day: 5, days: 3 }, leaves: true } })
+  assertViewShape({ ...card, preContractBlock: { reason: 'ended', opens: { kind: 'day', day: 5, days: 2 } } })
+  assert.throws(() => assertViewShape({ ...card, renewalBlock: { reason: 'terms', opens: { kind: 'day', day: 5 }, leaves: true } }), /days/)
 })

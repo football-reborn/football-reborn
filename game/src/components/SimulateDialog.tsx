@@ -4,15 +4,15 @@
 // sheet and runs on Home (simulateTo), where the progress and Stop show. The first target is the sheet's one primary key. WM-259: while a decision waits on Home the sheet opens
 // held, every target off unless the manager answers bids and talks, and the first enabled target (else that switch) focused. WM-313:
 // under Starters and bench, while it is on, the four lineup policies choose how the manager picks the lineup for this run alone;
-// the choice starts from the career's stored policy, lives in the dialog and is never kept on the device. One line under each choice
+// the sheet opens on the policy last chosen here, kept on the device, and before the first choice on the career's stored one. One line under each choice
 // saying what it plays. From 900 px wide the switches and the targets stand side by side; Close stays at the sheet's foot.
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 
 import { simulateTo } from '../app/advance.ts'
 import { formatDate, matchdayDate, t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { SIMULATE_PARTS, useSimulateParts } from '../stores/simulate-parts.ts'
-import type { LineupPolicy, PhaseView, SimulateTarget } from '../worker/protocol.ts'
+import type { PhaseView, SimulateTarget } from '../worker/protocol.ts'
 import { PolicyChoice } from './PolicyChoice.tsx'
 import { simulateChoices, simulateLine } from './simulate-lines.ts'
 
@@ -25,7 +25,7 @@ export function SimulateDialog({ season, matchday, held = false, club = true, ph
   const talks = simulateParts.talks
   const targetsOn = !held || talks
   const stored = useCareer((s) => s.career?.lineupPolicy ?? 'balanced')
-  const [policy, setPolicy] = useState<LineupPolicy>(stored)
+  const policy = simulateParts.policy ?? stored
   const go = (target: SimulateTarget) => { onClose(); void simulateTo(target, policy) }
   const matchdayLine = matchday !== undefined ? simulateLine({ matchday }, phase, club) : null
   return (
@@ -51,7 +51,7 @@ export function SimulateDialog({ season, matchday, held = false, club = true, ph
                           onClick={() => simulateParts.setPart(part, !on)}
                         >{t(on ? 'delegation.on' : 'delegation.off')}</button>
                       </div>
-                      {part === 'lineup' && on && <PolicyChoice value={policy} onChange={setPolicy} label={label} />}
+                      {part === 'lineup' && on && <PolicyChoice value={policy} onChange={simulateParts.setPolicy} label={label} />}
                     </Fragment>
                   )
                 })}

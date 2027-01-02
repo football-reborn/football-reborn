@@ -7,7 +7,7 @@ import type { EngineEvent } from '../events.ts'
 import type { CloneId, ClubId } from '../ids.ts'
 import { ownerOf } from '../loans.ts'
 import {
-  agreeFee, agreeLoan, answersLeft, askingPricesOf, askGroup, askSeller, answerWait, availableK, close, completeDeal, dealCheck, ended, inRange, kindOf, lastDay, loanCheck, memoOf, negotiations, openFor, openLoan,
+  agreeFee, agreeLoan, answersLeft, askingPricesOf, askGroup, askSeller, answerWait, availableK, awaitsClone, close, completeDeal, dealCheck, ended, inRange, kindOf, lastDay, loanCheck, memoOf, negotiations, openFor, openLoan,
   openNegotiation, preContractable, preContractEnded, preContractPeriod, reachesContractEnd, reject, renewalEnded, rivalOf, settlePlaces, stepNegotiation, talksPeriod,
   updated, usersOwn, waitsFor, windowPhase, type Deal, type Plan, type Step,
 } from '../negotiation.ts'
@@ -56,7 +56,7 @@ function checkOpen(session: Session, buyer: ClubId, deadline: boolean, cmd: Reco
 /**
  * WM-253: open-negotiation with `preContract`, the reasons in order: outside the period, the user's own clone, under the
  * eligible age or on a youth agreement, not in the last season of a contract (a free agent, a renewal agreed), in other talks than
- * his club's renewal or other clubs' pre-contracts (WM-92), or with a pending transfer, the pair's talks ended in this period,
+ * his club's renewal or other clubs' pre-contracts, purchases and loans (WM-92), or with a pending transfer, the pair's talks ended in this period,
  * the user's WM92.maxOpenUser talks, the wage and the length, then WM-99's below 0.
  */
 function checkPreContract(session: Session, buyer: ClubId, deadline: boolean, c: Clone, cmd: Record<string, unknown>): Rejection | Plan {
@@ -110,7 +110,7 @@ function checkLoan(session: Session, buyer: ClubId, deadline: boolean, c: Clone,
 function atOnce(session: Session, deadline: boolean, events: EngineEvent[], n?: Negotiation): EngineEvent[] {
   const { world } = session
   const x = n ?? negotiations(world)[negotiations(world).length - 1]
-  if (deadline && x.status === 'open' && !waitsFor(x, world.userClubId!)) events.push(...stepNegotiation(session, x, true, talksPeriod(world)!.day, memoOf(session)))
+  if (deadline && x.status === 'open' && !waitsFor(x, world.userClubId!) && !awaitsClone(x)) events.push(...stepNegotiation(session, x, true, talksPeriod(world)!.day, memoOf(session)))
   return events.filter(usersOwn(world))
 }
 

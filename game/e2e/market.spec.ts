@@ -123,11 +123,12 @@ test.describe('the summer transfer window on the Market', () => {
   })
   test.afterAll(async () => { await page.context().close() })
 
-  test('UI-040: signing a free agent at his demand updates the wage bill and squad counters, and the budget stays the career\'s', async () => {
+  test('UI-040: signing a free agent at his demand lowers what is still free and raises the squad counter, and the wage budget and the budget stay the career\'s', async () => {
     await toMarket(page)
     await expect(page.getByTestId('market-window')).toHaveAttribute('data-window', 'summer')
     const squad = await num(page.getByTestId('market-squad'), 'data-count')
-    const bill = await num(page.getByTestId('market-wage-bill'), 'data-k')
+    const still = await num(page.getByTestId('market-wage-room'), 'data-k')
+    const wageBudget = await num(page.getByTestId('market-wage-budget'), 'data-k')
     const budget = await num(page.getByTestId('market-budget'), 'data-k')
     await freeAgents(page, true)
     await expect(page.locator('[data-testid="market-list"] [data-testid^="row-clone-"]').first()).toBeVisible()
@@ -148,7 +149,9 @@ test.describe('the summer transfer window on the Market', () => {
     await nextDay(page)
     await toMarket(page)
     await expect(page.getByTestId('market-squad')).toHaveAttribute('data-count', String(squad + 1))
-    expect(await num(page.getByTestId('market-wage-bill'), 'data-k')).toBeGreaterThan(bill)
+    // the finances arrive after the squad counter: the last day's figures stay until then
+    await expect.poll(() => num(page.getByTestId('market-wage-room'), 'data-k')).toBeLessThan(still)
+    expect(await num(page.getByTestId('market-wage-budget'), 'data-k')).toBe(wageBudget)
     expect(await num(page.getByTestId('market-budget'), 'data-k')).toBeLessThanOrEqual(budget)
     await page.getByTestId('tab-market-negotiations').tap()
     await openEnded(page)

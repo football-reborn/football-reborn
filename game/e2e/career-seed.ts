@@ -98,7 +98,7 @@ function stopRef(seed: string, start: Start, cause: 'sending-off' | 'injury', la
 }
 
 /** The seed that held when this was last run; another is found when it no longer does. */
-const SENDING_OFF_SEED = 'e2e-2'
+const SENDING_OFF_SEED = 'e2e-1'
 /** The seed that held when this was last run; another is found when it no longer does. */
 const INJURY_LATER_SEED = 'e2e-4'
 /** The seed that held when this was last run; another is found when it no longer does. */

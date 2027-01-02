@@ -8,7 +8,7 @@ import type { CloneId, ClubId } from '../ids.ts'
 import { loansIn, loansOut } from '../loans.ts'
 import { marketCounts, marketWindow, purchaseJoins } from '../negotiation.ts'
 import { completedDeals } from '../news.ts'
-import { committedK, joiningCount, pendingOf } from '../pending.ts'
+import { committedK, joiningCount, joiningCountNextSeason, pendingOf } from '../pending.ts'
 import { listedAt } from '../positions.ts'
 import type { MarketFilter, ViewOf } from '../queries.ts'
 import type { Clone, Ledger, LoanShare } from '../types.ts'
@@ -42,7 +42,7 @@ function marketQuery(q: Asked<'market'>, { world, user, ctx }: Ask): ViewOf['mar
     kind: 'market', rows, ...marketWindow(world), talks,
     counters: user === null || !counts ? null : {
       budgetK: world.clubs[user].finance.budgetK, wageBillK: wageBillK(world, user), squad: counts.squad, squadMax: WM41.max, open: counts.open, openMax: WM92.maxOpenUser,
-      committedK: committedK(world, user), pendingArrivals: joiningCount(world, user),
+      committedK: committedK(world, user), pendingArrivals: joiningCount(world, user), nextSeason: joiningCountNextSeason(world, user),
       ...(lentOut > 0 ? { loansOut: lentOut } : {}),
     },
     joins: user === null ? null : purchaseJoins(world),
@@ -77,7 +77,7 @@ function loanStandingQuery(q: Asked<'loan-standing'>, { session, world, user, ct
   const market = world.market?.negotiations ?? []
   const none = { kind: 'loan-standing' as const, cloneId: c.id, standing: null, clubs: 0 }
   if (user === null || c.clubId !== user || c.loan || c.loanListed !== true
-    || market.some((n) => n.status === 'open' && n.cloneId === c.id && (n.kind !== 'purchase' || n.waiting)) || pendingOf(world, c.id) !== undefined
+    || market.some((n) => n.status === 'open' && n.cloneId === c.id && ((n.kind !== 'purchase' && n.kind !== 'pre-contract') || n.waiting)) || pendingOf(world, c.id) !== undefined
     || market.some((n) => n.kind === 'loan' && n.cloneId === c.id && n.sellerId === user)) return none
   const st = loanStanding(world, session.derived, ctx.market(), c)
   return { kind: 'loan-standing', cloneId: c.id, standing: st.standing, clubs: st.clubs }

@@ -82,7 +82,7 @@ export function Market() {
     >
       <div className="market-board">
       <div className="market-rail">
-      <MarketCounters view={view} wageRoomK={finances.finances?.wageRoomK ?? null} />
+      <MarketCounters view={view} finances={finances.finances} />
       <div role="tablist" className={`mb-4 grid grid-cols-3 gap-1 market-tabs${steady}`} aria-label={t('market.title')}>
         {PANES.map((p) => (
           <button

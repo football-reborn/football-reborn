@@ -461,12 +461,12 @@ export type NegotiationEnd =
   | 'seller-minimum'                  // from an older version, kept for saved worlds: a completion that left the seller under a WM-41 minimum
   | 'outbid'                          // the seller agreed another club's fee for the clone (WM-93)
   | 'taken-over'                      // in personal terms, the seller agreed another club's fee for the clone (WM-93)
-  | 'lent'                            // another club's loan of the clone was agreed first (WM-93)
+  | 'lent'                            // another club's loan of the clone was agreed first (WM-93, WM-253)
   | 'sold'                            // another club's purchase of the clone was agreed first, for a loan talk (WM-93)
-  | 'chose-other'                     // in personal terms, the clone agreed terms with another club whose fee the seller agreed (WM-97)
+  | 'chose-other'                     // in personal terms, the clone agreed terms with another club whose fee the seller agreed (WM-97); WM-253: a pre-contract ended by another club's purchase
   | 'no-replacement'                  // a deal waiting for the seller's replacement when its window (or the season's matchdays) ended
   | 'renewed'                         // WM-253: pre-contract talks ended by the clone's renewal at his club
-  | 'signed-elsewhere'                // WM-253: a renewal ended by the clone's pre-contract with another club
+  | 'signed-elsewhere'                // WM-253: a renewal, purchase or loan ended by the clone's pre-contract with another club
   | 'not-for-sale'                    // WM-93, WM-95: the seller turned down at once a bid under the floor of a clone it marked
 /** One negotiation (WM-92…WM-99, runtime-design §5.6). `hidden` is the AI side's own and enters no view, event or decision (§10). */
 export interface Negotiation {
@@ -486,8 +486,9 @@ export interface Negotiation {
   terms: {                            // round: the buyer's wage offers so far (WM-97); the ask is the clone's demand, then its counters
     round: number; demandWageK: number; demandYears: number; offerWageK: number | null; offerYears: number | null; askWageK: number
   } | null
-  // WM-271: on a loan negotiation alone; round: the borrower's offers so far, offer: his last, counter: the owner's last
-  loan?: { round: number; offer: LoanShare; counter: LoanShare | null }
+  // WM-271: on a loan negotiation alone; round: the borrower's offers so far, offer: his last, counter: the owner's last,
+  // agreed: the share the owner agreed while the clone answers or the loan waits for a place (open loans only)
+  loan?: { round: number; offer: LoanShare; counter: LoanShare | null; agreed?: LoanShare }
   hidden: {                           // WM-94 R; WM-97 rw at the preferred length; WM-110 an AI buyer's bid limit W (null for a renewal
     reservationK: number | null       // and for the user's); the WM-109 need an AI buyer serves (null for the user's)
     reservationWageK: number | null
@@ -501,7 +502,7 @@ export interface Negotiation {
   }
   // WM-97: on a negotiation the clone refused, the part of his score that weighed most against the move
   refusal?: 'place' | 'level' | 'wage' | 'stay'
-  endedDay?: number                   // WM-98: a renewal that ended in a window, the window day it ended; absent for one ended outside one or in an old save
+  endedDay?: number                   // WM-98, WM-253: a renewal or pre-contract that ended in a window, the window day it ended; absent for one ended outside one or in an old save
   deadlineAnswers?: { buyer: number; other: number }   // WM-91: each side's answers on the deadline day, set only that day
   openedOnMatchday?: true             // a purchase opened on a matchday, outside the windows; `openedDay` is then that matchday
   // WM-99: the terms agreed of a purchase that waits for the seller's replacement; the negotiation stays open, turn clone,

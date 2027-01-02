@@ -2427,7 +2427,7 @@ interface NewspaperView { kind: 'newspaper'; latest: boolean
                           lead: NewsItemView
                           next: NextMatchView | null                                      // latest issue only
                           sections: { id: SectionId; items: NewsItemView[]; more: number }[]
-                          contractsEnding: NewsItemView[] }   // the latest issue's contracts-ending lists, from the world
+                          contractsEnding: NewsItemView[] }   // the user's contracts ending this season, from the world on every day of the season (WM-98)
 type NewsItemView = { kind: NewsItem['kind']; key: string; case: string } & NewsItemFields
   // one field set per kind: ids as numbers joined with `name` (a CloneNameView) or `clubName`; `user-match` as a MatchdayResultView
   // fixture with ratings in lineup order; `round` the same without ratings; `table` as StandingsView rows;
@@ -3102,12 +3102,14 @@ one legend in eight is named in them and DEC-25 keeps the legend's name to the A
   pacing action and Simulate until answered; the bar says "N decisions waiting" in one line that moves the focus to the block. Each clone's name in an
   item and on the terms sheet opens his card over the block or the sheet.
 - A contract in its last season is no item. The renewal notice (`contracts-ending`, in the market section of summer day
-  1's issue and of the issue that opens the winter window, which also lists the contracts ending next season; a clone on loan is in his owner's list, not the borrower's) shows on page 100
-  with the notices and beside the block as a list of names, each opening the card. While talks with the user's clone may open
-  (CloneCardView `renewal`), the card's action bar holds Renew contract as its primary action, which opens the terms sheet over
-  the card. The notice reads the `newspaper` view's `contractsEnding`, the same lists computed from the world on every
-  read while the latest issue is one of those two, so a renewal agreed, a release or a sale on a day with no issue leaves the
-  list at once; the issue keeps the list it printed. Each list is headed by its end, "Ending 30 June 7864 · season 1".
+  1's issue and of the issue that opens the winter window, each listing only the contracts ending this season; a clone on
+  loan is in his owner's list, not the borrower's, and a clone with a renewal agreed or a pending transfer is left out)
+  shows on page 100 with the notices and beside the block as a list of names, each opening the card. While talks with the
+  user's clone may open (CloneCardView `renewal`), the card's action bar holds Renew contract as its primary action, which
+  opens the terms sheet over the card. The notice reads the `newspaper` view's `contractsEnding`, the same list computed
+  from the world on every day of the season (the summer window, matchdays, cup days and the winter window; empty in the
+  draft and at the season's end), so a renewal agreed, a release, a sale or an agreed move on a later day leaves the list at
+  once; the issue keeps the list it printed. The list is headed by its end, "Ending 30 June 7864 · season 1".
 - Figures are the public part of a negotiation: the other party's last offer or counter and the
   clone's demand (WM-9).
 - Counter opens an amount field inside the card, prefilled with the other party's last figure; Send

@@ -437,6 +437,9 @@ function targets(seg, u, B, tau) {
   // the shooter's side keeps off the spot where the other side touches his shot, from the segment before it, so the ball leaves off the clone who touches it
   { const i = segIndex(tau), ds = [seg, T.segs[i + 1]].find((sg) => sg && sg.type === 'shot' && sg.df && !sg.df.gk), sh = ds && fig(ds.act.sh);
     if (ds) for (const f of T.figs) if (f.s === ds.act.s && f !== sh && !pinned.has(f) && !f.lying && onPitch(f, tau)) roundBall(f, ds.df.at) }
+  // an own goal: the author's team-mates keep off the spot where he touches the ball, from the segment before it, so he is the clone nearest it
+  { const i = segIndex(tau), og = [seg, T.segs[i + 1]].find((sg) => sg && sg.type === 'shot' && sg.act.k === 'own-goal' && sg.by), by = og && fig(og.by);
+    if (by) for (const f of T.figs) if (f.s === by.s && f !== by && m.slots[f.s][f.slot] !== 'GK' && !pinned.has(f) && !f.lying && onPitch(f, tau)) roundBall(f, og.from) }
   if (sp) keepClear(sp, tau, holdF, rcv);
   clearLane(tau); // last, so nothing moves a clone back onto the way of a pass cut out or read
 }

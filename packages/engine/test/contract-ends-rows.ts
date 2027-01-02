@@ -24,19 +24,32 @@ const snap = (w: World): Snap => new Map(Object.values(w.clones).map((c) => [c.i
   club: c.clubId, until: c.contract?.untilSeason ?? null, academy: c.contract?.academy ?? false, renewal: c.contract?.renewalWageK !== undefined,
 }]))
 
-/** The expected Home contract lists for an issue key: season -> sorted clone ids. */
+/** The user's clones whose contracts end this season, with no renewal agreed and no pending transfer, by id. */
+function endingIds(w: World): number[] {
+  if (w.userClubId === null) return []
+  return Object.values(w.clones)
+    .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === w.userClubId && c.contract && c.contract.renewalWageK === undefined
+      && c.contract.untilSeason === w.season && pendingOf(w, c.id) === undefined)
+    .map((c) => c.id).sort((a, b) => a - b)
+}
+/** The expected Home contract list for an issue key: season -> sorted clone ids (only summer day 1 and matchday 19). */
 function expectedLists(w: World, key: IssueKey | undefined): Map<number, number[]> {
   const out = new Map<number, number[]>()
   if (w.userClubId === null || !key) return out
-  let seasons: number[] = []
-  if (key.kind === 'window' && key.window === 'summer' && key.day === 1) seasons = [w.season]
-  else if (key.kind === 'matchday' && key.matchday === WM91.winterAfterMatchday) seasons = [w.season, w.season + 1]
-  for (const s of seasons) {
-    const ids = Object.values(w.clones)
-      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === w.userClubId && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === s)
-      .map((c) => c.id).sort((a, b) => a - b)
-    if (ids.length) out.set(s, ids)
-  }
+  const summer = key.kind === 'window' && key.window === 'summer' && key.day === 1
+  const winter = key.kind === 'matchday' && key.matchday === WM91.winterAfterMatchday
+  if (!summer && !winter) return out
+  const ids = endingIds(w)
+  if (ids.length) out.set(w.season, ids)
+  return out
+}
+/** The expected live Home contract list: this season's ending contracts on every day of the season, empty in the draft and at its end. */
+function expectedLive(w: World): Map<number, number[]> {
+  const out = new Map<number, number[]>()
+  const live = w.phase.kind === 'summer-window' || w.phase.kind === 'matchday' || w.phase.kind === 'cup-day' || w.phase.kind === 'winter-window'
+  if (!live || w.userClubId === null) return out
+  const ids = endingIds(w)
+  if (ids.length) out.set(w.season, ids)
   return out
 }
 const entries = (m: Map<number, number[]>): [number, number[]][] => [...m.entries()].sort((a, b) => a[0] - b[0])
@@ -126,11 +139,7 @@ export function auditCareer(
       const gotRaw = newspaper.contractsEnding ?? []
       const got = new Map<number, number[]>()
       for (const l of gotRaw) got.set(l.untilSeason, l.clones.map((x) => x.cloneId).sort((a, b) => a - b))
-      const latest = w.press?.issues.at(-1)
-      const noticeKey = latest && w.phase.kind !== 'season-end' && (
-        (latest.key.kind === 'window' && latest.key.window === 'summer' && latest.key.day === 1)
-        || (latest.key.kind === 'matchday' && latest.key.matchday === WM91.winterAfterMatchday)) ? latest.key : undefined
-      const want = expectedLists(w, noticeKey)
+      const want = expectedLive(w)
       if (JSON.stringify(entries(got)) !== JSON.stringify(entries(want))) {
         fail('d-notice', `${what} s${w.season} ${JSON.stringify(w.phase)} got ${JSON.stringify(entries(got))} want ${JSON.stringify(entries(want))}`)
       }
@@ -344,8 +353,9 @@ export function cen003(): void {
   assert.deepEqual(w.phase, { kind: 'summer-window', day: 3 })
   const v3 = runQuery(s, { type: 'newspaper' })
   assert.ok(v3.kind === 'newspaper')
-  const ending3 = v3.contractsEnding ?? []
-  assert.deepEqual(ending3, [], `CEN-003: contractsEnding on day 3 is ${JSON.stringify(ending3)}`)
+  const ending3 = (v3.contractsEnding ?? [])
+    .find((l) => l.untilSeason === 1)?.clones.map((c) => c.cloneId).sort((a, b) => a - b) ?? []
+  assert.deepEqual(ending3, others, `CEN-003: contractsEnding on day 3 lists ${JSON.stringify(ending3)} want ${JSON.stringify(others)}`)
 }
 
 /** CEN-004: the list follows the contract's holder: a borrowed clone is out of it, a clone lent out stays in it. */

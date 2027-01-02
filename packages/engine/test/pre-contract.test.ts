@@ -1,7 +1,7 @@
 // pre-contracts with another club's clone in his last season (WM-253). The rows live in pre-contract-rows.ts, shared with specs/adapters.
 import { test } from 'node:test'
 
-import { prc001, prc002, prc003, prc004, prc005, prc006, prc007, prc008, prc009, prc010, prc011, prc012, prc013, prc014, prc015, preContractWageNextSeason, renewalTalksStay } from './pre-contract-rows.ts'
+import { prc001, prc002, prc003, prc004, prc005, prc006, prc007, prc008, prc009, prc010, prc011, prc012, prc013, prc014, prc015, prc016, prc017, prc018, prc019, prc020, prc021, preContractWageNextSeason, renewalTalksStay } from './pre-contract-rows.ts'
 
 test('PRC-001: the user\'s pre-contract agreed in the winter window is a pending transfer with no fee; the clone moves at the rollover', prc001)
 test('PRC-002: his club renews him beside the talks and before he signs, a renewal first ends them; after he signs nothing moves him but the rollover', prc002)
@@ -18,6 +18,12 @@ test('PRC-012: a pre-contract waits two days or one matchday, restarts after a w
 test('PRC-013: a renewal ends every open pre-contract renewed; a pre-contract first ends the renewal and the other pre-contract', prc013)
 test('PRC-014: the user\'s pre-contract waiting for his counter ends chose-other when an AI club wins him', prc014)
 test('PRC-015: each pre-contract a club has signed beyond two takes 0.75 from the next clone\'s score', prc015)
+test('PRC-016: another club\'s purchase talks leave an expiring clone open to the user\'s pre-contract; one waiting, or the user\'s own, bars it', prc016)
+test('PRC-017: another club\'s pre-contract leaves an expiring clone open to the user\'s purchase and loan; one club holds one talk', prc017)
+test('PRC-018: a pre-contract agreed first ends the open purchase and loan signed-elsewhere, leaving one pending transfer', prc018)
+test('PRC-019: a purchase first ends the pre-contract chose-other with its item; a loan first ends it lent', prc019)
+test('PRC-020: an ended pre-contract waits WM98.retryDays in a window, drops at the next matchday outside one, and the AI pick follows the same bar', prc020)
+test('PRC-021: the card\'s preContractBlock names an agreed deal, a loan, or the user\'s ended pre-contract, and is null otherwise', prc021)
 // WM-253, WM-108, WM-111: unit tests of the AI's wage bill of a pre-contract
 test('a signed pre-contract\'s wage is in the buyer\'s next-season bill only; a pending purchase\'s in both', preContractWageNextSeason)
 test('a starter in open renewal talks stays for the AI\'s pre-contract pick, his ask in the next-season bill of its room', renewalTalksStay)

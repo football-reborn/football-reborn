@@ -89,11 +89,11 @@ export function loanJoinChance(world: World, d: Derived, day: MarketDay, k: Club
 
 /**
  * WM-274: club `k`'s loan list, filtered at the call: the cached eligible non-starters (MarketDay.loanList) with no pending
- * transfer (WM-245), whose open negotiations, if any, are clubs' loans and purchases with none agreed and waiting (WM-92).
+ * transfer (WM-245), whose open negotiations, if any, are clubs' loans, purchases and pre-contracts with none agreed and waiting (WM-92).
  */
 export function aiLoanList(world: World, k: ClubId, day: MarketDay): Set<CloneId> {
   const closed = new Set((world.market?.negotiations ?? [])
-    .filter((n) => n.status === 'open' && ((n.kind !== 'loan' && n.kind !== 'purchase') || n.waiting)).map((n) => n.cloneId))
+    .filter((n) => n.status === 'open' && ((n.kind !== 'loan' && n.kind !== 'purchase' && n.kind !== 'pre-contract') || n.waiting)).map((n) => n.cloneId))
   const out = new Set<CloneId>()
   for (const id of day.loanList(k)) if (!closed.has(id) && pendingOf(world, id) === undefined) out.add(id)
   return out

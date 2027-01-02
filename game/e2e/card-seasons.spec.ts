@@ -3,9 +3,11 @@
 // average and the career's; an old save shows a dash where its rows hold no average. card-seasons.ts plays a career of seed e2e-1
 // into season 2's matchday 4 and saves it twice, as this build writes it and as an old build wrote it; the spec places both on the
 // device of an Android phone (360×780, DPR 3, touch), resumes each from Start, and opens the cards from Market › Search and the
-// record from the Almanac, at the phone and the MatePad in landscape (1200×673), the page resized on the same career. UI-865: the
-// same career played on into season 3's summer window and saved a third time; at the phone, a retired clone's record of one season
-// and one of two, each opened from the Almanac, read their totals with the noun of each count. `G166_RED=1` marks the rows as
+// record from the Almanac, at the phone and the MatePad in landscape (1200×673), the page resized on the same career. UI-3492: the
+// same career saved at season 2's summary before any answer; at the phone, Market › Search opens a clone's card on its Seasons tab,
+// which shows the season just finished once, one past row for season 1 and each row's header a different year. UI-865: the same
+// career played on into season 3's summer window and saved a fourth time; at the phone, a retired clone's record of one season and
+// one of two, each opened from the Almanac, read their totals with the noun of each count. `G166_RED=1` marks the rows as
 // expected to fail, for the run on main's code, and `G182_RED=1` UI-865 alone. `G166_SHOTS=<folder>` saves the card of the clone
 // with starts in both seasons as `g166-card-<phone|landscape>.png` and `g166-card-old-<size>.png` there, the record as
 // `g166-record-<size>.png` and `g166-record-old-<size>.png`, and UI-865's totals as `g182-record-<1|2>-phone.png`; with no folder
@@ -37,7 +39,7 @@ async function place(p: Page, c: SeasonsCareer): Promise<void> {
     req.onerror = () => reject(req.error)
     req.onsuccess = () => {
       const db = req.result, tx = db.transaction(['snapshots', 'careers', 'counters'], 'readwrite')
-      for (const save of [c.current, c.old, c.later]) {
+      for (const save of [c.current, c.old, c.ended, c.later]) {
         const bytes = Uint8Array.from(atob(save.snapshot.bytes), (ch) => ch.charCodeAt(0))
         tx.objectStore('snapshots').put({ ...save.snapshot, bytes }, save.snapshotKey)
         tx.objectStore('careers').put(save.pointer, save.careerId)
@@ -215,5 +217,21 @@ test.describe('a past season keeps its average rating on the card and in the rec
       await shot(p, 'record-totals-text', `g182-record-${target.seasons}-phone`)
       await closeRecord(p)
     }
+  })
+
+  test('UI-3492: on the save at season 2\'s summary, the card\'s Seasons tab shows the season just finished once, with one past row for season 1 and no past row for season 2, at the phone', async () => {
+    test.setTimeout(300_000)
+    const target = career.endedTarget
+    expect(target.seasons.map((r) => r.season), 'a season row for seasons 1 and 2').toEqual([1, 2])
+    await resize(p, PHONE.viewport)
+    await resume(p, career.ended, 2)
+    await openStats(p, target)
+    await expect(p.getByTestId('card-season')).toHaveCount(1)
+    await expect(p.getByTestId('card-past-2')).toHaveCount(0)
+    await expect(p.getByTestId('card-past-1')).toHaveCount(1)
+    const years = (await p.locator('[data-testid="card-stats"] tbody th[scope="row"]').allTextContents()).map((t) => t.trim())
+    expect(years, 'the season rows\' years').toHaveLength(2)
+    expect(new Set(years).size, 'each season row shows a different year').toBe(years.length)
+    await closeCard(p)
   })
 })

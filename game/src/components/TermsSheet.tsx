@@ -60,9 +60,11 @@ export interface TermsSheetProps {
   panel?: boolean
   /** the panel is not the selected tab, so hidden and inert. */
   hidden?: boolean
+  /** WM-253: the pre-contract is barred now, and why; the panel holds only the refusal and Back. */
+  refusal?: { code: string; text: string } | null
 }
 
-export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiation, over = false, renewsUntil = null, row = null, preContract = false, freeAgent = false, onClose, panel = false, hidden = false }: TermsSheetProps) {
+export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiation, over = false, renewsUntil = null, row = null, preContract = false, freeAgent = false, onClose, panel = false, hidden = false, refusal = null }: TermsSheetProps) {
   const mode = useNames((s) => s.mode)
   const { busy, error, command } = useCareer()
   const push = useNav((n) => n.push)
@@ -71,8 +73,20 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   const seller = clubName(negotiation?.sellerId)
   const buyer = clubName(negotiation?.buyerId)
   const waits = negotiation?.waits ?? null
-  const squadFull = negotiation ? (negotiation.kind !== 'renewal' && negotiation.facts?.squadFull === true && !negotiation.waits)
-    : renewsUntil === null && marketSquadFull(counters)   // a renewal takes no place
+  // WM-245: a purchase or a free agent's signing agreed on a matchday or cup day moves the clone on the next window's first day
+  const career = useCareer.getState().career
+  const phase = career?.phase
+  const joins = career && (negotiation?.kind === 'purchase'
+    || (negotiation === null && freeAgent && !preContract)
+    || (negotiation?.status === 'open' && negotiation.kind === 'free-agent'))
+    ? signingJoins(career.phase, career.season) : null
+  // a deal for a clone who moved this season moves him next summer
+  const next = negotiation?.nextSeason === true
+  // WM-41: an offer that joins next season needs no free place today, so the full-squad line does not show for it
+  const joinsNext = preContract || negotiation?.kind === 'pre-contract' || next || (joins !== null && career != null && joins.season > career.season)
+  const squadFull = negotiation
+    ? (negotiation.kind !== 'renewal' && negotiation.facts?.squadFull === true && !negotiation.waits && !joinsNext)
+    : renewsUntil === null && !joinsNext && marketSquadFull(counters)   // a renewal takes no place
   const terms = negotiation?.terms ?? null
   // the terms wait for the user, the buyer: a purchase's fee agreed with no offer yet, or the clone's counter
   const mine = negotiation !== null && negotiation.status === 'open' && negotiation.stage === 'terms' && negotiation.side === 'buyer'
@@ -109,15 +123,6 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   // the other club, which the title names (talksTitle)
   const other = negotiation?.side === 'seller' ? buyer : seller
   const yearsText = (n: number) => t('news.n-years', { count: n })
-  // WM-245: a purchase or a free agent's signing agreed on a matchday or cup day moves the clone on the next window's first day
-  const career = useCareer.getState().career
-  const phase = career?.phase
-  const joins = career && (negotiation?.kind === 'purchase'
-    || (negotiation === null && freeAgent && !preContract)
-    || (negotiation?.status === 'open' && negotiation.kind === 'free-agent'))
-    ? signingJoins(career.phase, career.season) : null
-  // a deal for a clone who moved this season moves him next summer
-  const next = negotiation?.nextSeason === true
   // on the cup day the clone answers after the cup match
   // WM-253: a pre-contract's first answer waits for the other clubs, except on the deadline day
   const pre = negotiation ? negotiation.kind === 'pre-contract' : preContract
@@ -130,6 +135,15 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
           const title = !negotiation && pre ? { key: 'terms.title-pre-contract' as Key, club: '' } : talksTitle(negotiation, 'terms', other)
           return t(title.key, { name: x, club: title.club })
         }, cloneId, who)}</h2>
+        {refusal ? (
+          <>
+            <p className="m-0 mb-3" data-testid="terms-refusal" data-reason={refusal.code}>{refusal.text}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button ref={back} type="button" className="btn btn-back" data-testid="btn-terms-back" onClick={onClose}>{t('app.back')}</button>
+            </div>
+          </>
+        ) : (
+          <>
         {negotiation?.facts && <DealFacts n={negotiation} head />}
         {next
           ? <NextSeasonNote testId="terms-next-season" club={negotiation?.side === 'seller' ? other : undefined} loaned={negotiation?.loaned === true} />
@@ -232,11 +246,13 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
               onAskWait={() => void send({ type: 'accept', negotiationId: negotiation.negotiationId, wait: true }, true)} />
           )}
         </div>
+          </>
+        )}
     </>
   )
   return (
     <DealFrame
-      tab="free" titleId="terms-title" testId="terms-sheet" panel={panel} hidden={hidden} over={over} onClose={onClose}
+      tab="free" titleId="terms-title" testId="terms-sheet" panel={panel} hidden={hidden} refusal={refusal !== null} over={over} onClose={onClose}
       data={{ 'data-clone': cloneId, 'data-negotiation': negotiation?.negotiationId ?? '', 'data-countered': countered ? 'true' : 'false', 'data-turn': mine ? 'user' : 'other' }}
     >
       {content}

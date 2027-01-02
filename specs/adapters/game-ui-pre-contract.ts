@@ -5,4 +5,4 @@
 import type { RowExecutors } from '../../scripts/conformance.ts'
 import { passed } from './game-ui.ts'
 
-export const rows: RowExecutors = Object.fromEntries(['UI-530', 'UI-531', 'UI-532', 'UI-533', 'UI-3431', 'UI-3432'].map((id) => [id, passed]))
+export const rows: RowExecutors = Object.fromEntries(['UI-530', 'UI-531', 'UI-532', 'UI-3488', 'UI-3489', 'UI-533', 'UI-3431', 'UI-3432'].map((id) => [id, passed]))

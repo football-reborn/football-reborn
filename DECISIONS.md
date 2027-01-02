@@ -564,3 +564,18 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Decision:** heritage is the number of a club's legends everywhere it is shown. The starting budget, popularity and seats read it weighted by one percentage for the whole world, which brings the mean of the world's clubs to the reference (WM-315).
 **Why:** a bank with few clubs gives each of them many legends, so its clubs started with two to three times the money of the same clubs in a large bank.
 **Consequence:** the two large banks at full size start as before. Smaller worlds and small banks start with budgets of the same level. Careers already started do not change.
+
+## DEC-157: Pre-contracts beside other clubs' talks
+**Decision:** a pre-contract opens beside other clubs' purchase and loan talks, and a purchase or a loan opens beside other clubs' pre-contract talks; a deal agreed and waiting still bars both, and a club holds one talk with a clone. The first deal done ends the others: a pre-contract signed ends the purchases and loans `signed-elsewhere`, a purchase done ends the pre-contracts `chose-other`, a loan done ends them `lent`. The user's club and the AI clubs follow the same rule (WM-92, WM-253). An ended pre-contract follows WM-98's retry bar: in a window 3 days after the day it ended, outside one until the next matchday drops it; the card's `preContractBlock` names why a pre-contract is barred and when it opens again.
+**Why:** a clone in his last season could not be offered a pre-contract while another club was in talks to buy or borrow him, though his contract was ending.
+**Consequence:** the offer sheet offers a free move for next season beside those talks; a deal waiting for a place or the seller's replacement still bars it.
+
+## DEC-158: A move for next season needs no place today
+**Decision:** a deal that joins in the next season's summer is agreed whatever the squad's size, and its arrival counts in next season's 32 only. In the summer it joins if the club has a place; otherwise it waits for one until the window closes. The user's club and the AI clubs follow the same rule (WM-41, WM-245, WM-253).
+**Why:** a club at 32 clones lost the players it had agreed for the summer, when contracts that end free the places they need.
+**Consequence:** a club can sign for next season more clones than it will have places for; those without a place by the last day of the summer window are lost.
+
+## DEC-159: A clone chooses among the loans his club accepts
+**Decision:** the owner may accept several loan offers for one clone; he answers them together and joins the club he scores highest. An AI owner's yeses of one day reach him together; the user's wait for the next day (WM-271).
+**Why:** with an answer at each yes, the order in which the owner accepted decided where he went; purchases already leave the choice to him (WM-97).
+**Consequence:** a loan the user's club accepts completes the day after, not at once.

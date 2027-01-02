@@ -176,7 +176,8 @@ function Stats({ card, season }: { card: CloneCardView; season: number }) {
           <tbody>
             {seasonRow}
             {moves(season)}
-            {[...card.seasons].reverse().map((r) => (
+            {/* a season just finished is already among the past ones until the next begins: its row above, with won, drawn and lost, stands alone */}
+            {card.seasons.filter((r) => r.season !== season).reverse().map((r) => (
               <Fragment key={r.season}>
                 {r.clubs.length
                   ? r.clubs.map((c, i) => (

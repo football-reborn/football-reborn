@@ -325,7 +325,7 @@ const negotiation = obj<Negotiation>({
   terms: nullable(obj<NonNullable<Negotiation['terms']>>({
     round: nat, demandWageK: nnum, demandYears: nat, offerWageK: nullable(nnum), offerYears: nullable(nat), askWageK: nnum,
   })),
-  loan: opt(obj<NonNullable<Negotiation['loan']>>({ round: pos, offer: loanShare, counter: nullable(loanShare) })),   // WM-271
+  loan: opt(obj<NonNullable<Negotiation['loan']>>({ round: pos, offer: loanShare, counter: nullable(loanShare), agreed: opt(loanShare) })),   // WM-271
   hidden: obj<Negotiation['hidden']>({
     reservationK: nullable(num), reservationWageK: nullable(num), limitK: nullable(num), need: nullable(marketNeed), score: opt(num), leastPct: opt(num), notForSale: opt(yes), floorK: opt(num), sellId: opt(nat),
   }),
@@ -698,11 +698,15 @@ function rules(w: WorldJson, r: Report): void {
       r.add('negotiation', `${path}.cloneId`, `a ${n.kind} of clone ${n.cloneId}, which is at club ${c.clubId}`)
     }
     // WM-271: a loan holds its loan state, no fee and no terms, and turns between the buyer and the seller; WM-41: one
-    // agreed that waits for a place in the borrower's squad is on the clone's turn; WM-311: an AI buyer's request to wait for
-    // the money is on the seller's turn
+    // agreed that waits for a place in the borrower's squad is on the clone's turn; WM-271: one agreed by the user's club as
+    // owner waits for the clone's answer (`loan.agreed`) on his turn too; WM-311: an AI buyer's request to wait for the money
+    // is on the seller's turn
     if (n.kind === 'loan') {
-      if (!n.loan || n.fee !== null || n.terms !== null || (n.turn === 'clone' && n.waiting?.place === undefined)) {
+      const agreed = n.loan?.agreed
+      if (!n.loan || n.fee !== null || n.terms !== null || (n.turn === 'clone' && n.waiting?.place === undefined && agreed === undefined)) {
         r.add('negotiation', `${path}.loan`, `a loan with ${n.loan ? '' : 'no loan state, '}fee ${n.fee}, terms ${n.terms}, turn ${n.turn}`)
+      } else if (agreed !== undefined && n.turn !== 'clone') {
+        r.add('negotiation', `${path}.loan`, `a loan agreed at share ${agreed} on the ${n.turn} turn`)
       }
     } else if (n.stage === 'fee' ? !n.fee || n.turn === 'clone' : !n.terms || (n.turn === 'seller' && n.waiting?.money !== 'ask')) r.add('negotiation', `${path}.turn`, `turn ${n.turn} in the ${n.stage} stage`)
     const pair = `${n.buyerId}:${n.cloneId}`

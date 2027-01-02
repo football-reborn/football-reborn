@@ -4,6 +4,8 @@
 // of `b`. A figure's `slot` is the place whose kick-off slot he plays at the time built or played (tau), so the clone in goal is drawn there,
 // in the keeper's kit, from the moment the keeper starts to leave (`in-goal`) or the goalkeeper comes on (`places`).
 const SWAPK = new Set(['in-goal', 'places']), playTau = () => tau; // the time played (buildMatch's own tau is the time built)
+// when a ball passes the point `f` of its way, from the segment's start: a ball with a `via` comes up to it first, in `vt`
+const pastAt = (sg, f) => { const v = sg.via ? sg.vt || .3 : 0; return v + (sg.dur - v) * f };
 const swapsOf = (m) => m.rows.flatMap((r) => r.ev.filter((e) => SWAPK.has(e.k) && e.a && e.b));
 // the slots as at kick-off: a record whose slots stand after such swaps (a whole match, or one opened again at a stop) has them undone
 function slotsBefore(m) {
@@ -1086,7 +1088,7 @@ function buildMatch(m) {
       // from poses and gestures, never from a slower match. He sets off when the restart is played,
       // and a ball lost straight after it may go out before anyone can reach the clone in control (check-out.mjs, rule 1)
       if (outM && outM.O) { // the opponent by the team-mate it runs past is there when it does: the ball waits for him, with .15 s for the metre in which he slows down
-        const be = segsAct.slice(0, segsAct.findIndex((sg) => sg.out)).reduce((x, sg) => x + sg.dur, 0) + segsAct.find((sg) => sg.out).dur * outM.f;
+        const be = segsAct.slice(0, segsAct.findIndex((sg) => sg.out)).reduce((x, sg) => x + sg.dur, 0) + pastAt(segsAct.find((sg) => sg.out), outM.f);
         need = Math.max(need, arriveBy(outM.O, feet(outM.at, 1 - a.s, 1.3), t0 + be, liveB, a.s, seen) - t0 - be + .15);
       }
       if (outB && !outFk) need = Math.max(need, outSpot0 ? Math.max(hurryFor(outB, outSpot0, t0, -outPr, liveB, a.s, outHeld), arriveBy(outB, outSpot0, t0 - outPr, liveB, a.s, outHeld) - t0 + outPr, outPr + (inPass ? (inPass.tk || 0) + inPass.tp - .15 : 0)) : hurryFor(outB, outSpot, t0, outLag, liveB, a.s) + .1); // a ball lost out in open play waits until he has been on him outPr s, the run to the line apart; after the side's own free kick he waits 9.15 m off, where the ball is played into him
@@ -1191,7 +1193,7 @@ function buildMatch(m) {
       if (outB && outSpot0) { runTo(outB, outSpot0, tc - outPr, P0, a.s, outHeld); tie(outB, outSpot0, tc - outPr) } // on him that long before the ball goes
       if (outRound) { runTo(outB, outRound.at, tc + outRound.t, P0, a.s, outHeld); tie(outB, outRound.at, tc + outRound.t) }
       if (outB) { runTo(outB, outSpot, tc + outLag - .05, P0, a.s, outHeld); tie(outB, vuOut || (via ? { x: via.x, y: via.y - back(1 - a.s) * .5 } : outSpot), tc + (via ? vt : 0) + outLag) }
-      if (outM) { const so = S.find((sg) => sg.out), tM = so.t0 + (so.t1 - so.t0) * outM.f; runTo(outM.M, outM.at, tM, P0, a.s); if (outM.O) runTo(outM.O, feet(outM.at, 1 - a.s, 1.3), tM, P0, a.s) } // the team-mate the ball out of play was meant for
+      if (outM) { const so = S.find((sg) => sg.out), tM = so.t0 + pastAt({ via: so.via, vt: so.vt, dur: so.t1 - so.t0 }, outM.f); runTo(outM.M, outM.at, tM, P0, a.s); if (outM.O) runTo(outM.O, feet(outM.at, 1 - a.s, 1.3), tM, P0, a.s) } // the team-mate the ball out of play was meant for
       if (animC) runTo(animC.D, animC.F, t0 + lead, P0, a.s);
       if (told0 && told0.D) runTo(told0.D, feet(P0, 1 - a.s, 1.2), tc, P0, a.s);
       if (off && S[1] && S[1].type === 'flag') { // the line shows from the pass; nobody sets off for the free kick before the flag; the shape is round the ball where it stopped

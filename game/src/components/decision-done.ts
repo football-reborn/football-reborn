@@ -46,13 +46,14 @@ export function decisionDone(
     if (item.kind === 'purchase' && item.toClubId === userClubId) return t('decisions.done.signed', { name, fee: money(item.feeK) })
   }
   const update = events.find((e): e is UpdateEvent =>
-    e.type === 'negotiation-updated' && e.negotiationId === n.negotiationId && (e.status === 'agreed-fee' || e.status === 'completed' || e.status === 'waiting'))
+    e.type === 'negotiation-updated' && e.negotiationId === n.negotiationId && (e.status === 'agreed-fee' || e.status === 'agreed-loan' || e.status === 'completed' || e.status === 'waiting'))
   if (update) {
     if (update.status === 'agreed-fee') {
       // the fee the user accepted: the other side's last move (the buyer's bid when he sells, the seller's counter when he buys)
       const fee = n.side === 'seller' ? n.fee?.offerK : n.fee?.counterK
       return t('decisions.done.fee-agreed', { name: who(null), fee: money(fee ?? 0) })
     }
+    if (update.status === 'agreed-loan') return t('decisions.done.loan-agreed', { name: who(null), club: clubText(n.buyerId) })
     return t('decisions.done.agreed', { name: who(null) })
   }
   if (answer === 'decline-all') return t('decisions.done.declined-all', { name: who(null) })

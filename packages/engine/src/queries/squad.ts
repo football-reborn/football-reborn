@@ -97,7 +97,7 @@ function cloneQuery(q: Asked<'clone'>, { session, world, user, ctx }: Ask): View
   const talks = p.kind === 'summer-window' || p.kind === 'winter-window' || matchdayOf(p) !== null
   const d = user !== null && c.clubId === null && talks && ageOf(c, world.season) >= WM39.eligibleAge ? demand(world, session.derived, c.id) : null
   // WM-253: another club's clone in his last season, in the period, with his demand for a pre-contract; WM-92: the user's
-  // club may join other clubs' pre-contract talks, but holds only one with him
+  // club may join other clubs' pre-contract, purchase and loan talks, but holds only one with him
   const pre = user !== null && c.clubId !== null && c.clubId !== user && preContractPeriod(world) && preContractable(world, c)
     && talksAllow(openFor(world, c.id), user, 'pre-contract', true) && !preContractEnded(world, user, c.id)
     ? demand(world, session.derived, c.id) : null

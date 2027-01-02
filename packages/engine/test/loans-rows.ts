@@ -613,14 +613,18 @@ export function loan007(): void {
 /**
  * LOAN-008 (WM-271, WM-274, WM-276): the user as owner. He lists one of his eligible non-starters for loan, an AI club offers share
  * 25 (openLoan), the user has a reply decision, counter 25 fails invalid-amount and 50 is accepted (turn buyer); on the next window
- * day the rich borrower accepts and the clone joins (taste +3) at 50. In a copy walk-away closes rejected; in another the user
- * accepts 25 and the clone refuses (taste -3, a much less popular borrower), publishing a fell-through item with share 25 and fee 0.
+ * day the rich borrower accepts and the loan waits agreed at 50 for the clone's answer, who joins him (taste +3) on the day after.
+ * In a copy walk-away closes rejected; in another the user accepts 25 and the clone refuses (taste -3, a much less popular
+ * borrower) on the next day, publishing a fell-through item with share 25 and fee 0.
  */
 export function loan008(): void {
   const base = career(SEED, { kind: 'summer-window', day: 2 }), w0 = base.world, user = w0.userClubId!
   rich(w0, [user, ...ais(w0)])
   const B = ais(w0)[0]
   assert.ok(B !== undefined, 'an AI borrower')
+  const W275 = WM275 as unknown as { joinStarter: number; joinCover: number; joinReserve: number }, was275 = { ...W275 }
+  const holdLoans = (): void => { Object.assign(W275, { joinStarter: 2, joinCover: 2, joinReserve: 2 }) }
+  const releaseLoans = (): void => { Object.assign(W275, was275) }
   const setup = (opts: { refuse?: boolean } = {}) => {
     const src = copy(w0), sw = src.world
     if (opts.refuse) {
@@ -641,7 +645,7 @@ export function loan008(): void {
     return { s: src, w, c, n, day, d }
   }
 
-  // main: counter 50 accepted, the borrower accepts on the next day, the clone joins at 50
+  // main: counter 50 accepted, the borrower accepts on the next day, the clone joins at 50 the day after
   const main = setup()
   const wage = main.c.contract!.wageK
   main.s.harness = { taste: (x) => (x.kind === 'loan' && x.cloneId === main.c.id ? 3 : undefined) }
@@ -649,10 +653,14 @@ export function loan008(): void {
   ok(main.s, { type: 'counter', negotiationId: main.n.id, loanShare: 50 })
   assert.deepEqual([main.n.turn, main.n.loan?.counter], ['buyer', 50])
   assert.ok(38 * Math.round((wage * 50) / 100) <= aiPlan(main.w, B).wageRoomK, 'the borrower\'s wage room fits the part')
-  const W275 = WM275 as unknown as { joinStarter: number; joinCover: number; joinReserve: number }, was275 = { ...W275 }
-  Object.assign(W275, { joinStarter: 2, joinCover: 2, joinReserve: 2 })   // the AI's other loans in held out of the day, else B borrows another clone first (WM-275) and the clone's place there goes
-  try { step(main.s) } finally { Object.assign(W275, was275) }
-  assert.deepEqual([main.n.status, main.w.phase], ['completed', { kind: 'summer-window', day: 3 }])
+  holdLoans()   // the AI's other loans held out of the days, else B borrows another clone first (WM-275) and the clone's place there goes
+  try {
+    step(main.s)
+    assert.deepEqual([main.n.status, main.n.turn, main.n.loan?.agreed, main.w.phase], ['open', 'clone', 50, { kind: 'summer-window', day: 3 }])
+    assert.equal(main.w.clones[main.c.id].clubId, user, 'the clone stays at the owner until he answers')
+    step(main.s)
+  } finally { releaseLoans() }
+  assert.deepEqual([main.n.status, main.w.phase], ['completed', { kind: 'summer-window', day: 4 }])
   const at = main.w.clones[main.c.id] as LoanClone
   assert.equal(at.clubId, B)
   assert.equal(at.loan?.ownerId, user)
@@ -660,7 +668,7 @@ export function loan008(): void {
   const item = (main.w.news ?? []).find((x) => x.kind === 'loan' && x.cloneId === main.c.id)
   assert.ok(item, 'one loan news item')
   assert.deepEqual(pick(item, ['kind', 'season', 'window', 'day', 'cloneId', 'fromClubId', 'toClubId', 'feeK', 'wageK', 'years', 'share']), {
-    kind: 'loan', season: 1, window: 'summer', day: 3, cloneId: main.c.id, fromClubId: user, toClubId: B, feeK: 0, wageK: wage, years: 0, share: 50,
+    kind: 'loan', season: 1, window: 'summer', day: 4, cloneId: main.c.id, fromClubId: user, toClubId: B, feeK: 0, wageK: wage, years: 0, share: 50,
   })
   assert.ok(!negotiationReplies(main.w, user).some((x) => x.kind === 'negotiation-reply' && x.negotiationId === main.n.id))
 
@@ -671,11 +679,15 @@ export function loan008(): void {
   assert.equal(wa.w.clones[wa.c.id].clubId, user)
   assert.equal((wa.w.clones[wa.c.id] as LoanClone).loan, undefined)
 
-  // the user accepts 25 and the clone refuses: a fell-through item with share 25 and fee 0
+  // the user accepts 25 and the clone refuses on the next day: a fell-through item with share 25 and fee 0
   const ref = setup({ refuse: true })
   assert.ok(ref.w.clubs[B].popularity < ref.w.clubs[user].popularity, 'the borrower is much less popular')
   ref.s.harness = { taste: (x) => (x.kind === 'loan' && x.cloneId === ref.c.id ? -3 : undefined) }
   ok(ref.s, { type: 'accept', negotiationId: ref.n.id })
+  assert.deepEqual([ref.n.status, ref.n.turn, ref.n.loan?.agreed], ['open', 'clone', 25])
+  assert.equal(ref.w.clones[ref.c.id].clubId, user, 'the clone stays at the owner until he answers')
+  holdLoans()
+  try { step(ref.s) } finally { releaseLoans() }
   assert.deepEqual([ref.n.status, ref.n.end], ['closed', 'refused'])
   assert.ok(ref.n.refusal !== undefined && ['place', 'level', 'stay'].includes(ref.n.refusal), `refusal ${ref.n.refusal}`)
   assert.equal(ref.w.clones[ref.c.id].clubId, user)
@@ -1389,7 +1401,7 @@ export function loan014(): void {
   const item = negs.items.find((x) => x.negotiationId === nT.id)
   assert.ok(item, 'the loan negotiation is in the negotiations view')
   assert.equal(item.kind, 'loan')
-  assert.deepEqual(item.loan, { round: 1, offer: shareT, counter: null })
+  assert.deepEqual(item.loan, { round: 1, offer: shareT, counter: null, agreed: null })
   assert.equal(item.fee, null)
   assert.equal(item.terms, null)
 
@@ -1985,6 +1997,11 @@ export function loan020(): void {
     },
   }
   ok(sTalk, { type: 'accept', negotiationId: n.id })
+  assert.deepEqual([n.status, n.turn, n.loan?.agreed], ['open', 'clone', 50])
+  assert.equal(ran, 0, `the taste hook waits for the clone's answer to clone ${S.id}`)
+  const W275 = WM275 as unknown as { joinStarter: number; joinCover: number; joinReserve: number }, was275 = { ...W275 }
+  Object.assign(W275, { joinStarter: 2, joinCover: 2, joinReserve: 2 })   // the AI's other loans held out of the day
+  try { step(sTalk) } finally { Object.assign(W275, was275) }
   assert.equal(ran, 1, `the taste hook ran for the loan of clone ${S.id}`)
   assert.ok(listedScore !== undefined && unlistedScore !== undefined, 'the hook computed both scores')
   const held = n.hidden.score
@@ -2773,6 +2790,11 @@ export function loan032(): void {
   const plain = setup({ answerU: () => 0, taste: 100 })
   openReport(plain.w)
   ok(plain.s, { type: 'accept', negotiationId: plain.n.id })
+  assert.deepEqual([plain.n.status, plain.n.turn, plain.n.loan?.agreed], ['open', 'clone', 25])
+  assert.equal(plain.w.clones[plain.c.id].clubId, plain.user, 'the clone stays at the owner until he answers')
+  const W275 = WM275 as unknown as { joinStarter: number; joinCover: number; joinReserve: number }, was275 = { ...W275 }
+  Object.assign(W275, { joinStarter: 2, joinCover: 2, joinReserve: 2 })   // the AI's other loans held out of the day
+  try { step(plain.s) } finally { Object.assign(W275, was275) }
   assert.equal(plain.w.clones[plain.c.id].clubId, plain.B, 'the clone is at the borrower')
   assert.equal(loanOutLines(plain.w).length, 0, 'no loan-out line without the autopilot mark')
   assert.deepEqual(validateWorld(encodeWorld(plain.w)), [])
@@ -3165,6 +3187,7 @@ export function loan035(): void {
   const taste = (over: Record<ClubId, number>) => ({ taste: (n: Negotiation) => over[n.buyerId] ?? 20 })
   const setup = () => {
     const s = copy(w0)
+    s.world.market!.negotiations = []   // only the talks this case opens, so no older one settles on the day
     for (const id of [u1, u2]) ok(s, { type: 'set-loan-listed', cloneId: id, listed: true })
     loansOf(s, u1, [A])
     loansOf(s, u2, [A])
@@ -3186,9 +3209,12 @@ export function loan035(): void {
   assert.ok(view.kind === 'negotiations')
   assert.deepEqual(view.items.filter((n) => n.cloneId === u1).map((n) => n.otherBids), [2, 2, 2])
   ok(m.s, { type: 'accept', negotiationId: m.a.id })
-  assert.deepEqual([m.a.status, m.a.end, m.b.status, m.c.status], ['closed', 'refused', 'open', 'open'])
+  assert.deepEqual([m.a.status, m.a.turn, m.a.loan?.agreed, m.b.status, m.c.status], ['open', 'clone', 50, 'open', 'open'])
   ok(m.s, { type: 'accept', negotiationId: m.b.id })
-  assert.deepEqual([m.b.status, m.c.status, m.c.end, m.w.clones[u1].clubId], ['completed', 'closed', 'lent', B])
+  assert.deepEqual([m.b.status, m.b.turn, m.b.loan?.agreed, m.c.status], ['open', 'clone', 50, 'open'])
+  ok(m.s, { type: 'counter', negotiationId: m.c.id, feeK: 6000 })   // C's bid stays open for B's completion to end it lent
+  step(m.s)
+  assert.deepEqual([m.a.status, m.a.end, m.b.status, m.c.status, m.c.end, m.w.clones[u1].clubId], ['closed', 'refused', 'completed', 'closed', 'lent', B])
   assert.deepEqual((m.w.news ?? []).filter((x) => x.kind === 'fell-through' && x.cloneId === u1).map((x) => x.toClubId), [A])
   assert.equal((m.w.news ?? []).filter((x) => x.kind === 'loan' && x.cloneId === u1).length, 1)
   settled(m.w)
@@ -3202,6 +3228,12 @@ export function loan035(): void {
     x.contract = { wageK: 1, untilSeason: 2, academy: false }
   }
   ok(f.s, { type: 'accept', negotiationId: f.b.id })
+  assert.deepEqual([f.b.status, f.b.turn, f.b.loan?.agreed], ['open', 'clone', 50])
+  ok(f.s, { type: 'counter', negotiationId: f.a.id, loanShare: 75 })   // A's loan talk stays open for B's completion to end it lent
+  ok(f.s, { type: 'counter', negotiationId: f.c.id, feeK: 6000 })   // C's bid stays open too
+  settle(f.s)
+  assert.equal(engine.placeFree(f.w, f.b), false, 'B has no free place before the advance')
+  ok(f.s, { type: 'advance-window-day' })
   assert.deepEqual([f.b.status, f.b.waiting?.share, f.a.end, f.c.end, f.w.clones[u1].clubId], ['open', 50, 'lent', 'lent', user])
   settled(f.w)
 
@@ -3213,7 +3245,7 @@ export function loan035(): void {
   assert.deepEqual([p.c.status, p.a.end, p.b.end, p.w.clones[u1].clubId], ['completed', 'sold', 'sold', C])
   settled(p.w)
 
-  // an AI owner answers the oldest request first, and the user reads why his ended
+  // an AI owner answers its requests together and the clone joins the one he scores highest, and the user reads why his ended
   const x = lowest(w0, (c) => c.clubId === C && clubEligible(w0, c) && !inTalks(w0, c.id) && c.joinedSeason !== 1 && releaseKeepsSquad(w0, c)
     && day.loanList(C).has(c.id)).id
   const o = copy(w0)
@@ -3221,9 +3253,18 @@ export function loan035(): void {
   ok(o, { type: 'open-negotiation', cloneId: x, loanShare: 50 })
   const [first, own] = openOf(o.world, x)
   o.harness = { answerU: (n) => (n.kind === 'loan' && n.cloneId === x ? 0 : undefined), taste: (n) => (n.cloneId === x ? 20 : undefined) }
+  const dayO = marketDay(o.world, o.derived), xc = o.world.clones[x]
+  const scoreOf = (k: ClubId) => loanScore(o.world, o.derived, dayO, k, xc, seasonTaste(o.world, x), 20, onLoanList(o.world, dayO, xc)).score
+  const winner = scoreOf(A) >= scoreOf(user) ? A : user   // ties go to the earlier talk
   step(o)
-  assert.deepEqual([first.status, own.status, own.end, o.world.clones[x].clubId], ['completed', 'closed', 'lent', A])
-  assert.deepEqual((o.world.answers ?? []).filter((a) => a.negotiationId === own.id).map((a) => [a.answer, a.end]), [['ended', 'lent']])
+  assert.equal(o.world.clones[x].clubId, winner)
+  if (winner === A) {
+    assert.deepEqual([first.status, own.status, own.end], ['completed', 'closed', 'lent'])
+    assert.deepEqual((o.world.answers ?? []).filter((a) => a.negotiationId === own.id).map((a) => [a.answer, a.end]), [['ended', 'lent']])
+  } else {
+    assert.deepEqual([first.status, first.end, own.status], ['closed', 'lent', 'completed'])
+    assert.deepEqual((o.world.answers ?? []).filter((a) => a.negotiationId === own.id).map((a) => [a.answer, a.end]), [['completed', null]])
+  }
   assert.deepEqual(openOf(o.world, x), [])
   assert.deepEqual(faults(o.world), [])
 }

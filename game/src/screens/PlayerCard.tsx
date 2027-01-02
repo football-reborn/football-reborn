@@ -191,6 +191,8 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const signingWindow = career !== null && canOffer && row?.clubId === null ? signingJoins(career.phase, career.season) : null
   // the pre-contract the engine offers on this clone; his club's renewal talks bar a purchase but not a pre-contract
   const preContract = other && !inDraft && talks === null && (blocked === null || blocked === 'renewing') ? held?.preContract ?? null : null
+  // why his pre-contract is barred now, shown in the Free in summer panel; null when the user has an open talk with him
+  const preContractBlock = other && !inDraft && talks === null ? held?.preContractBlock ?? null : null
   // WM-271: the engine refuses to release a clone on loan (`on-loan`), so his card has no Release key
   const release = held?.loan ? null : held?.release ?? null
   // a loanee at the user's club may end his loan now, with the cost and any refusal the engine gives
@@ -201,7 +203,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const listing = held?.listing && pending === null ? held.listing : null
   const loanListing = held?.loanListing && pending === null ? held.loanListing : null
   const loanOpen = buyable && !inDraft && talks === null && held?.loanOffer?.refusal === null
-  const offerKey = canOffer || preContract !== null || (loanOpen && blocked !== null && blocked !== 'no-club')
+  const offerKey = canOffer || preContract !== null || preContractBlock !== null || (loanOpen && blocked !== null && blocked !== 'no-club')
   // WM-92: said only beside the key that opens the offer, so a clone nobody can buy now never reads as one on his way
   const next = other && offerKey && !inDraft && pending === null && row?.clubId !== null && held?.talks?.nextSeason === true
   // WM-98: a renewal that ended and still bars, shown when no Renew key and no open talks with him
@@ -309,7 +311,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
               </p>
             )}
             {renewalBlockShown && renewalBlock && career && (
-              <p className="m-0 text-muted" data-testid="card-renewal-block" data-reason={renewalBlock.reason} data-opens={renewalBlock.opens.kind}>
+              <p className="m-0 font-semibold" data-testid="card-renewal-block" data-reason={renewalBlock.reason} data-opens={renewalBlock.opens.kind}>
                 {renewalBlockText(renewalBlock, career.phase, career.season)}
               </p>
             )}

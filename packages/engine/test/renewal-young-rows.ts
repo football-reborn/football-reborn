@@ -111,7 +111,7 @@ export function neg063(): void {
   assert.deepEqual(renewalPrompts(s, c.id), [])
   const open = (): Command => ({ type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears })
   refused(s, open(), 'renewal-ended')
-  assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'terms', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
+  assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'refused', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
   for (const d of [3, 4]) {
     day(s)
     assert.deepEqual(w.phase, { kind: 'summer-window', day: d })
@@ -187,14 +187,14 @@ export function neg066(): void {
     const pa = renewalPrompts(s, a.id)[0]
     must(s, { type: 'open-negotiation', cloneId: a.id, wageK: 3, years: pa.demandYears })
     day(s)
-    assert.deepEqual(cardOf(s, a.id).renewalBlock, { reason: 'terms', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
+    assert.deepEqual(cardOf(s, a.id).renewalBlock, { reason: 'refused', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
     const b = own(s).find((x) => x.id !== a.id && !inTalks(w, x.id) && !x.contract!.academy && demand(w, s.derived, x.id).wageK >= 10)
     assert.ok(b, 'another own clone demanding 10k or more in no talks')
     lastSeason(b, w)
     const pb = renewalPrompts(s, b.id)[0]
     must(s, { type: 'open-negotiation', cloneId: b.id, wageK: Math.ceil(pb.demandWageK * 0.75), years: pb.demandYears })
     must(s, { type: 'walk-away', negotiationId: renewal(s, b.id).id })
-    assert.deepEqual(cardOf(s, b.id).renewalBlock, { reason: 'walked-away', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
+    assert.deepEqual(cardOf(s, b.id).renewalBlock, { reason: 'walked-away', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
   }
   // outside a window: a renewal that ended on matchday 2 opens again after the next matchday is played
   {
@@ -207,7 +207,7 @@ export function neg066(): void {
     must(s, { type: 'open-negotiation', cloneId: c.id, wageK: 3, years: p.demandYears })
     day(s)
     assert.deepEqual(w.phase, { kind: 'matchday', next: 3 })
-    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'terms', opens: { kind: 'matchday' }, leaves: true })
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'refused', opens: { kind: 'matchday' }, leaves: true })
     assert.equal(renewalEnded(w, user(s), c.id), true)
   }
   // a refusal for his place opens again on the same day as any other; a save's closed renewal with no endedDay after the window
@@ -223,11 +223,14 @@ export function neg066(): void {
     day(s)
     const n = renewal(s, c.id)
     assert.deepEqual([n.end, n.refusal, n.endedDay], ['refused', 'place', 2])
-    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'day', day: 2 + WM98.retryDays }, leaves: true })
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
     const again: Command = { type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears }
     refused(s, again, 'renewal-ended')
-    for (let d = 3; d <= 4; d++) day(s)
-    refused(s, again, 'renewal-ended')
+    for (let d = 3; d <= 4; d++) {
+      day(s)
+      assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'place', opens: { kind: 'day', day: 2 + WM98.retryDays, days: 5 - d }, leaves: true })
+      refused(s, again, 'renewal-ended')
+    }
     day(s)
     assert.deepEqual(w.phase, { kind: 'winter-window', day: 5 })
     assert.equal(cardOf(s, c.id).renewalBlock ?? null, null)
@@ -243,10 +246,26 @@ export function neg066(): void {
     day(s)
     const n = renewal(s, c.id)
     delete n.endedDay   // a closed renewal saved before endedDay existed
-    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'terms', opens: { kind: 'after-window' }, leaves: true })
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'refused', opens: { kind: 'after-window' }, leaves: true })
     for (let d = 3; d <= 5; d++) day(s)
     assert.deepEqual(w.phase, { kind: 'summer-window', day: 5 })
     refused(s, { type: 'open-negotiation', cloneId: c.id, wageK: p.demandWageK, years: p.demandYears }, 'renewal-ended')
+  }
+  // a clone who ended the talks for another reason reads refused; a renewal ended by the deadline reads terms
+  {
+    const s = summer('neg-066-refused'), w = s.world
+    const c = own(s).find((x) => !x.contract!.academy && demand(w, s.derived, x.id).wageK >= 10)!
+    lastSeason(c, w)
+    const p = renewalPrompts(s, c.id)[0]
+    must(s, { type: 'open-negotiation', cloneId: c.id, wageK: 3, years: p.demandYears })
+    day(s)
+    const n = renewal(s, c.id)
+    n.end = 'refused'
+    n.refusal = 'wage'
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'refused', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
+    n.end = 'deadline'
+    delete n.refusal
+    assert.deepEqual(cardOf(s, c.id).renewalBlock, { reason: 'terms', opens: { kind: 'day', day: 2 + WM98.retryDays, days: WM98.retryDays }, leaves: true })
   }
 }
 

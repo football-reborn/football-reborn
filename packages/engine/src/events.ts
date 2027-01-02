@@ -42,7 +42,7 @@ export type EngineEvent =
   // WM-113: every purchase, free-agent signing, renewal, release, expiry, upkeep signing and discard; G367: `arrival` marks the
   // item of a later-joining deal when its clone reaches his buyer (a pre-agreement or pre-contract moving at the window or rollover)
   | { type: 'transfer-news'; item: TransferNews; arrival?: true }
-  | { type: 'negotiation-updated'; negotiationId: number; status: 'opened' | 'countered' | 'agreed-fee' | 'waiting' | 'completed' | 'closed' }   // ids only (§10); waiting
+  | { type: 'negotiation-updated'; negotiationId: number; status: 'opened' | 'countered' | 'agreed-fee' | 'agreed-loan' | 'waiting' | 'completed' | 'closed' }   // ids only (§10); waiting
   | { type: 'attendance'; fixture: FixtureIndex; clubId: ClubId; attendance: number; capacity: number }   // WM-101: the user's club's home league match, its spectators and seats
   | { type: 'issue-published'; season: Season; number: number }   // the newspaper published its issue `number` of the season (§12.9)
   | { type: 'merit-paid'; clubId: ClubId; amountK: number }   // WM-100: on entering the summary, before running costs

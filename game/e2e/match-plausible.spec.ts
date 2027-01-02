@@ -22,10 +22,10 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The careers (seed:club index) whose first matchday the rows play, chosen by a rule fixed before any row ran on them: the first
  *  four in a row of the match scan's order (scan-1 with club index 0, scan-2 with 1, …, scan-60) whose matches together hold a ball off the
  *  woodwork and a blocked shot, which UI-900 needs. Whether the rows pass on them plays no part in the choice: a row that fails on
- *  them is a defect to fix. The careers before these, scan-1 to scan-13, hold no four in a row with
+ *  them is a defect to fix. The careers before these, scan-1 to scan-7, hold no four in a row with
  *  both. The page draws each match from its place in this list too (hash(mi * 1000 + ri, …) in page3.html), so the order is
  *  the scan's. */
-const SEEDS = 'scan-14:13,scan-15:14,scan-16:15,scan-17:16'
+const SEEDS = 'scan-8:7,scan-9:8,scan-10:9,scan-11:10'
 /** UI-476: the other careers of the scan's first twenty. A match holds about four switches of play, so the first four hold too few to tell their share:
  *  three in four go forward over 80 matches, and four matches in a row can still hold as many of the others. Twenty hold about 85. */
 const SWITCH_SEEDS = Array.from({ length: 20 }, (_, k) => `scan-${k + 1}:${k}`).filter((x) => !SEEDS.split(',').includes(x)).join(',')

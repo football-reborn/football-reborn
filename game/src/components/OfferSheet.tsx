@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { Key } from '../i18n/en.ts'
-import { loanRefusalText, offerTabs, type OfferTab } from '../app/offer.ts'
+import { loanRefusalText, offerTabs, preContractRefusalText, type OfferTab } from '../app/offer.ts'
 import { t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useSquad } from '../stores/squad.ts'
@@ -48,7 +48,7 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
     return () => { live = false }
   }, [cloneId, version])
   const [tab, setTab] = useState<OfferTab | null>(null)
-  const tabs = card ? offerTabs({ preContract: card.preContract !== null, phase }) : []
+  const tabs = card ? offerTabs({ preContract: card.preContract !== null, preContractBlock: card.preContractBlock, phase }) : []
   const initial: OfferTab = tabs.includes('loan') && loanFirst ? 'loan' : (tabs[0] ?? 'transfer')
   const active: OfferTab = tab !== null && tabs.includes(tab) ? tab : initial
   const refs = { transfer: useRef<HTMLButtonElement>(null), free: useRef<HTMLButtonElement>(null), loan: useRef<HTMLButtonElement>(null) }
@@ -64,11 +64,11 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
   const loanRefusal = phase === null ? undefined
     : refusalCode === null ? null : { code: refusalCode, text: loanRefusalText(refusalCode, phase, season) }
   // after the winter window a clone in his contract's last season, not on loan, is only signed on a free for next season
-  const freeInSummer = card.preContract === null && card.row.clubId !== null && !card.row.academy && card.loan === null
+  const freeInSummer = card.preContract === null && card.preContractBlock === null && card.row.clubId !== null && !card.row.academy && card.loan === null
     && card.row.contractEnd === season && phase !== null && phase.matchday !== null && phase.matchday > WINTER_AFTER_MATCHDAY
   const refusal = freeInSummer ? { code: 'free-in-summer', text: t('rejection.free-in-summer') } : transferRefusal
   const label: Record<OfferTab, Key> = {
-    transfer: card.preContract ? 'offer.tab.buy-now' : 'offer.tab.transfer',
+    transfer: card.preContract || card.preContractBlock ? 'offer.tab.buy-now' : 'offer.tab.transfer',
     free: 'offer.tab.free',
     loan: 'offer.tab.loan',
   }
@@ -102,11 +102,12 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
           {tabs.includes('transfer') && (
             <FeeSheet panel hidden={active !== 'transfer'} cloneId={cloneId} name={name} marketValueK={marketValueK} negotiation={null} refusal={refusal} onClose={onClose} />
           )}
-          {tabs.includes('free') && card.preContract && (
+          {tabs.includes('free') && (card.preContract || card.preContractBlock) && (
             <TermsSheet
               panel hidden={active !== 'free'} cloneId={cloneId} name={name}
-              demandWageK={card.preContract.demandWageK} demandYears={card.preContract.demandYears}
+              demandWageK={card.preContract?.demandWageK ?? 0} demandYears={card.preContract?.demandYears ?? 0}
               negotiation={null} row={card.row} preContract onClose={onClose}
+              refusal={card.preContractBlock && phase ? { code: card.preContractBlock.reason, text: preContractRefusalText(card.preContractBlock, phase, season) } : null}
             />
           )}
           {tabs.includes('loan') && loanRefusal !== undefined && (

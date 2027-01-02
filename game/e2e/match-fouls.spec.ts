@@ -14,7 +14,7 @@ import { PHONE } from './devices.ts'
 import { newChosenContext } from './context.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const SEEDS = 'scan-9:9:4,scan-1:1:1,scan-2:2:1,scan-3:2:5,scan-2:1:1,scan-1:0:1'
+const SEEDS = 'scan-9:9:4,scan-1:1:1,scan-2:2:1,scan-3:2:5,scan-2:1:1,scan-1:0:1,scan-7:6:1,scan-2:1:3'
 
 test('UI-3280: a player who fouls makes one challenge and the player fouled goes down once before the free kick is played, over seeded matches', async ({ browser }) => {
   test.setTimeout(20 * 60_000)

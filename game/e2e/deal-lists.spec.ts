@@ -680,12 +680,12 @@ test.describe('UI-3061, UI-3065, UI-3066, UI-3067, UI-3068: Market\'s Finances, 
   })
   test.afterAll(async () => { await ctx?.close() })
 
-  test('UI-3066: the sentence on what the board would add to the wage bill stands directly under the Wage room value', async () => {
+  test('UI-3066: the sentence on what the board would add to the wage bill stands directly under the Still free value', async () => {
     test.setTimeout(300_000)
     await toFinances(p)
     await atBoth(p, 'finances-wage-room', async (size) => {
       const room = p.getByTestId('finances-wage-room'), how = p.getByTestId('finances-wage-room-how')
-      await expect.soft(room, `${size}: the Wage room value`).toBeVisible()
+      await expect.soft(room, `${size}: the Still free value`).toBeVisible()
       await expect.soft(how, `${size}: the sentence`).toBeVisible()
       if (!(await room.count()) || !(await how.count())) return
       const rb = await box(room), hb = await box(how)

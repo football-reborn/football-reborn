@@ -63,6 +63,12 @@ export function ui2878(): void {
 
   assert.deepEqual(ids(withinReach([row(1, 20000), row(2, 30000), row(3, 4000)], roomK, new Set([2]))), [2, 3], 'a clone of the user\'s talks over the room is kept')
 
+  assert.deepEqual(
+    ids(withinReach([row(1, 20000), row(2, 30000), row(3, 4000)], roomK, undefined, (r) => r.cloneId === 1)),
+    [1, 3],
+    'a clone over the room who can sign with no fee for next season is kept',
+  )
+
   assert.deepEqual(ids(withinReach([], roomK)), [], 'an empty input gives an empty array')
 
   const at: CloneRowView['at'] = { slot: 'CMF', band: 4 }

@@ -64,6 +64,7 @@ test('a transfer-news item for another clone or another kind does not name the l
 test('else the answered negotiation update: fee agreed with the other side\'s last move, or a completed or waiting deal', () => {
   assert.equal(line([updated('agreed-fee')], 'accept', negotiation({ side: 'seller', fee: { round: 1, offerK: 5000, counterK: null, agreedK: null, rivalK: null } })), 'Fee agreed for Gaël SJB: ₵5.0M')
   assert.equal(line([updated('agreed-fee')], 'accept', negotiation({ side: 'buyer', buyerId: club(1), sellerId: club(2), fee: { round: 1, offerK: 4000, counterK: 4500, agreedK: null, rivalK: null } })), 'Fee agreed for Gaël SJB: ₵4.5M')
+  assert.equal(line([updated('agreed-loan')], 'accept', negotiation({ kind: 'loan', side: 'seller', turn: 'clone', fee: null, loan: { round: 1, offer: 25, counter: null, agreed: 25 } })), 'Loan agreed for Gaël SJB to Away FC: he answers as the day ends')
   assert.equal(line([updated('completed')], 'accept'), 'Deal agreed for Gaël SJB')
   assert.equal(line([updated('waiting')], 'accept'), 'Deal agreed for Gaël SJB')
   // another negotiation's update is not this answer's

@@ -1,6 +1,7 @@
 // How an agreed deal completes (WM-92, WM-245, WM-253): at once, or as a pending transfer that moves its clone when the window opens.
+import { ageOf } from '../ageing.ts'
 import { signAtDemand } from '../ai/transfers.ts'
-import { WM91 } from '../constants.ts'
+import { WM39, WM41, WM91 } from '../constants.ts'
 import { expireContract, newsItem, publishNews, saleKeepsSquad } from '../contracts.ts'
 import type { EngineEvent } from '../events.ts'
 import { payFee } from '../finance.ts'
@@ -10,7 +11,7 @@ import {
   answered, askSeller, availableK, closeRivals, completionCheck, ended, engineAnswers, memoOf, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
   type Step,
 } from '../negotiation.ts'
-import { dueAt, joinsWindow, moves, pendingOf, pendingTransfers } from '../pending.ts'
+import { dueAt, joinsWindow, moves, pendingOf, pendingTransfers, placesTakenThisSeason } from '../pending.ts'
 import { signingGain } from '../popularity.ts'
 import { signClone } from '../shirts.ts'
 import type { Clone, Negotiation, PendingTransfer, PendingWindow, Session, TransferNews, World } from '../types.ts'
@@ -77,7 +78,7 @@ export function completeDeal(session: Session, n: Negotiation, wageK: number, ye
   const fail = completionCheck(world, n, feeK)
   if (fail) return ended(session, n, fail, day)
   // WM-41: an agreed deal at a full buyer's squad waits for a free place, in the order of the buyer's queue
-  if (n.kind !== 'renewal' && !placeFree(world, n)) {
+  if (n.kind !== 'renewal' && !placeFree(world, n, day)) {
     if (n.waiting?.place !== undefined) return []
     const wasWaiting = n.waiting !== undefined && n.waiting.money === undefined
     n.waiting = { wageK, years, place: nextPlace(world, buyer) }
@@ -187,8 +188,8 @@ function preSign(session: Session, n: Negotiation, wageK: number, years: number,
 /**
  * WM-253: a pre-contract agreed on window day or matchday `day`: the clone stays at his club and a pending transfer with fee
  * 0 waits for the rollover (WM-89), next season's summer window as its window; agreedMatchday the matchday about to be played (19
- * in the winter window). His club's open renewal ends `signed-elsewhere` and every other pre-contract talk ends
- * `chose-other` through closeRivals (WM-92); the negotiation ends completed with one pre-contract item (WM-113).
+ * in the winter window). His club's open renewal and every other club's open purchase and loan end `signed-elsewhere` and every
+ * other pre-contract talk ends `chose-other` through closeRivals (WM-92); the negotiation ends completed with one pre-contract item (WM-113).
  */
 function signPreContract(session: Session, n: Negotiation, wageK: number, years: number, day: number): EngineEvent[] {
   const { world } = session
@@ -226,39 +227,93 @@ export function openWindowTransfers(session: Session): EngineEvent[] {
   const arrivals: TransferNews[] = []
   const item = (kind: TransferNews['kind'], x: Clone, from: ClubId | null, to: ClubId, fee: number, wage: number, length: number): TransferNews =>
     ({ ...newsItem(world, kind, x, from, to, wage, length), window: at.window, day: 1, feeK: fee })
-  for (const t of due) {
-    const c = Object.hasOwn(world.clones, t.cloneId) ? world.clones[t.cloneId] : undefined
-    if (!c || !moves(world, t)) {
-      // WM-245: a pending signing has no seller, so it publishes nothing when it lapses
-      if (c && t.sellerId !== null && c.clubId === t.sellerId && world.clubs[t.sellerId]) {
-        const ended = expireContract(world, c)
-        if (ended) items.push({ ...ended, window: at.window, day: 1 })
-      }
-      continue
+  /** WM-41: whether buyer of `t` has a place for him this season; a borrower already holding his loanee takes none. */
+  const placeFreeFor = (t: PendingTransfer): boolean => {
+    if (world.clones[t.cloneId]?.clubId === t.buyerId) return true
+    const squad = Object.values(world.clones).filter((c) => c.clubId === t.buyerId && ageOf(c, world.season) >= WM39.eligibleAge).length
+    return placesTakenThisSeason(world, t.buyerId, squad) < WM41.max
+  }
+  const expire = (t: PendingTransfer, c: Clone): void => {
+    if (t.sellerId !== null && c.clubId === t.sellerId && world.clubs[t.sellerId]) {
+      const ended = expireContract(world, c)
+      if (ended) items.push({ ...ended, window: at.window, day: 1 })
     }
-    if (t.sellerId === null) {   // WM-245: a pending signing moves the free agent to his buyer, with no fee or seller replacement
+  }
+  const completeDue = (t: PendingTransfer): void => {
+    const c = world.clones[t.cloneId], sellerId = t.sellerId
+    if (sellerId === null) {   // WM-245: a pending signing moves the free agent to his buyer, with no fee or seller replacement
       signClone(world, c, t.buyerId)
       signingGain(world, c, t.buyerId)   // WM-244
       c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
       const signed = item('free-agent', c, null, t.buyerId, 0, t.wageK, t.years)
       items.push(signed)
       arrivals.push(signed)   // G367: the later-joining deal is welcomed when he arrives
-      continue
+      return
     }
     if (!saleKeepsSquad(world, c)) {   // WM-90 reads the budget itself
-      const r = replacementFor(world, derived, t.sellerId, c.role)
+      const r = replacementFor(world, derived, sellerId, c.role)
       if (r) {
-        signAtDemand(world, derived, r, t.sellerId)
-        items.push(item('free-agent', r, null, t.sellerId, 0, r.contract!.wageK, r.contract!.untilSeason - world.season + 1))
+        signAtDemand(world, derived, r, sellerId)
+        items.push(item('free-agent', r, null, sellerId, 0, r.contract!.wageK, r.contract!.untilSeason - world.season + 1))
       }
     }
-    payFee(world, t.buyerId, t.sellerId, t.feeK)
+    payFee(world, t.buyerId, sellerId, t.feeK)
     signClone(world, c, t.buyerId)
     signingGain(world, c, t.buyerId)   // WM-244
     c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
-    const bought = { ...item('purchase', c, t.sellerId, t.buyerId, t.feeK, t.wageK, t.years), bidders: t.bidders }
+    const bought = { ...item('purchase', c, sellerId, t.buyerId, t.feeK, t.wageK, t.years), bidders: t.bidders }
     items.push(bought)
     arrivals.push(bought)   // G367: the later-joining purchase is welcomed when he arrives
+  }
+  // WM-41: due transfers complete in agreement order while the buyer has a place; repeat until nothing moves, since a
+  // departure later in the list frees a place
+  let pending = [...due]
+  for (let moved = true; moved;) {
+    moved = false
+    const next: PendingTransfer[] = []
+    for (const t of pending) {
+      const c = Object.hasOwn(world.clones, t.cloneId) ? world.clones[t.cloneId] : undefined
+      if (!c || !moves(world, t)) {
+        // WM-245: a pending signing has no seller, so it publishes nothing when it lapses
+        if (c) expire(t, c)
+        continue
+      }
+      if (!placeFreeFor(t)) { next.push(t); continue }
+      completeDue(t)
+      moved = true
+    }
+    pending = next
+  }
+  // WM-41: a transfer still without a place becomes an open deal agreed and waiting for a place, in agreement order
+  for (const t of pending) {
+    const c = Object.hasOwn(world.clones, t.cloneId) ? world.clones[t.cloneId] : undefined
+    if (!c || !moves(world, t)) {
+      if (c) expire(t, c)
+      continue
+    }
+    if (placeFreeFor(t)) { completeDue(t); continue }
+    let sellerId = t.sellerId
+    let kind: Negotiation['kind'] = sellerId === null ? 'free-agent' : 'purchase'
+    if (sellerId !== null) {
+      // WM-89: a purchase whose clone's contract ended with the old season makes him a free agent first, with no fee
+      const ended = expireContract(world, c)
+      if (ended) {
+        items.push({ ...ended, window: at.window, day: 1 })
+        sellerId = null
+        kind = 'free-agent'
+      }
+    }
+    const market = (world.market ??= { negotiations: [], nextNegotiationId: 1 })
+    const n: Negotiation = {
+      id: market.nextNegotiationId++, kind, buyerId: t.buyerId, sellerId, cloneId: t.cloneId, openedDay: 1,
+      status: 'open', end: null, stage: 'terms', turn: 'clone',
+      fee: kind === 'purchase' ? { round: 1, offerK: t.feeK, counterK: null, agreedK: t.feeK, rivalK: null } : null,
+      terms: { round: 1, demandWageK: t.wageK, demandYears: t.years, offerWageK: t.wageK, offerYears: t.years, askWageK: t.wageK },
+      hidden: { reservationK: null, reservationWageK: null, limitK: null, need: null },
+      waiting: { wageK: t.wageK, years: t.years, place: nextPlace(world, t.buyerId) },
+    }
+    market.negotiations.push(n)
+    if (n.buyerId === world.userClubId) answered(session, n, 'waiting', 1)
   }
   return publishNews(world, items, arrivals)
 }

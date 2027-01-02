@@ -1,4 +1,4 @@
-// UI-530…UI-533; WM-253: pre-contracts on the e2e career. The renewal notice of summer day 1 says that another club may sign the
+// UI-530…UI-533, UI-3488, UI-3489; WM-253: pre-contracts on the e2e career. The renewal notice of summer day 1 says that another club may sign the
 // user's clones in their last season from the winter window; a clone of another club in his last season has no pre-contract on his
 // card in the summer window and one on winter-window day 1, whose Terms sheet says there is no fee and that he joins at the start
 // of next season; signed, he is among the squad's arrivals and the market's moves, on a free in the summer window; and one of the
@@ -10,9 +10,11 @@
 // `G117_SHOTS=<folder>` saves each screen as `<screen>-<phone|landscape|portrait>.png`.
 import { expect, test, type Page } from '@playwright/test'
 
+import { WM98 } from '@football-reborn/engine'
+
 import { en } from '../src/i18n/en.ts'
-import { contractEnd } from '../src/i18n/t.ts'
-import { MATCHDAYS } from '../src/worker/protocol.ts'
+import { contractEnd, formatDate, winterDayDate } from '../src/i18n/t.ts'
+import { MATCHDAYS, WINDOW_DAYS } from '../src/worker/protocol.ts'
 import { MATEPAD_LANDSCAPE, MATEPAD_PORTRAIT, PHONE } from './devices.ts'
 import { answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, marketShows, nextWindowDay, openEnded, openFilters, openOwnSquad, playMatchday, runStarted, takeJobOffer, toHome } from './flow.ts'
 import { newChosenContext } from './context.ts'
@@ -166,8 +168,20 @@ test.describe('pre-contracts on the e2e career', () => {
     await expect(p.getByTestId('home-phase')).toContainText(winter)
   }
 
+  /** The Market search row of `id`, loading more rows until it is drawn. */
+  async function showRow(id: number): Promise<void> {
+    const row = p.getByTestId(`row-clone-${id}`)
+    for (let n = 0; n < 10 && !(await row.count()); n++) {
+      const more = p.getByTestId('btn-market-more')
+      if (await more.isVisible()) await more.tap()
+      else break
+    }
+    await expect(row).toBeVisible()
+  }
+
   /** With the Contract ending filter, the Market search's first clone of another club in his last season who may be bought now and whose Offer sheet has a Free in
-   * summer tab, not in `tried`; his card left open. A clone who moved this season reads Offer for next season, and is passed over. */
+   * summer tab that opens a pre-contract, not in `tried`; his card left open. A clone who moved this season reads Offer for next season, and is passed over; a
+   * clone whose pre-contract is barred keeps the tab, but its panel has no Offer, so the next clone is tried. */
   async function offering(tried: ReadonlySet<number> = new Set()): Promise<number> {
     await toMarket(p, true)
     await onlyEnding(p)
@@ -180,16 +194,69 @@ test.describe('pre-contracts on the e2e career', () => {
         const sheet = p.getByTestId('offer-sheet')
         await expect(sheet).toBeVisible()
         if (await sheet.getByTestId('tab-offer-free').isVisible()) {
+          await sheet.getByTestId('tab-offer-free').tap()
+          const terms = p.getByTestId('terms-sheet')
+          await expect(terms).toBeVisible()
+          const canOffer = await terms.getByTestId('btn-terms-offer').isVisible()
+          await terms.getByTestId('btn-terms-back').tap()
+          await expect(sheet).toHaveCount(0)
+          if (canOffer) return id
+        } else {
           await p.getByTestId('btn-fee-back').tap()
           await expect(sheet).toHaveCount(0)
-          return id
         }
-        await p.getByTestId('btn-fee-back').tap()
-        await expect(sheet).toHaveCount(0)
       }
       await p.getByTestId('btn-card-close').tap()
     }
-    throw new Error('no clone of another club in his last season with a Free in summer tab among the first rows of the Contract ending filter')
+    throw new Error('no clone of another club in his last season with an offerable Free in summer tab among the first rows of the Contract ending filter')
+  }
+
+  /** A Contract ending row tagged In talks (another club's open purchase talks); his card and Offer sheet left open on Free in summer. */
+  async function openInTalks(): Promise<number> {
+    await toMarket(p, true)
+    await onlyEnding(p)
+    const seen = new Set<number>()
+    for (let page = 0; page < 6; page++) {
+      const ids = (await atClubs(p)).filter((x) => !seen.has(x))
+      for (const id of ids) {
+        seen.add(id)
+        const row = p.getByTestId(`row-clone-${id}`)
+        if (!(await row.isVisible()) || !(await row.getByTestId('row-in-talks').count())) continue
+        await openCard(p, id)
+        await expect(p.getByTestId('card-in-talks')).toHaveText(en['market.in-talks'])
+        const offer = p.getByTestId('btn-card-offer')
+        if (!(await offer.isVisible()) || await offer.textContent() !== en['card.offer']) { await p.getByTestId('btn-card-close').tap(); continue }
+        await offer.tap()
+        const sheet = p.getByTestId('offer-sheet')
+        await expect(sheet).toBeVisible()
+        if (!(await sheet.getByTestId('tab-offer-free').isVisible())) {
+          await p.getByTestId('btn-fee-back').tap()
+          await expect(sheet).toHaveCount(0)
+          await p.getByTestId('btn-card-close').tap()
+          continue
+        }
+        await sheet.getByTestId('tab-offer-free').tap()
+        const terms = p.getByTestId('terms-sheet')
+        await expect(terms).toBeVisible()
+        if (!(await terms.getByTestId('btn-terms-offer').isVisible())) {
+          await terms.getByTestId('btn-terms-back').tap()
+          await expect(sheet).toHaveCount(0)
+          await p.getByTestId('btn-card-close').tap()
+          continue
+        }
+        await expect(sheet.getByTestId('tab-offer-transfer')).toHaveText(en['offer.tab.buy-now'])
+        await expect(sheet.getByTestId('tab-offer-free')).toHaveText(en['offer.tab.free'])
+        await expect(sheet.getByTestId('tab-offer-loan')).toHaveText(en['offer.tab.loan'])
+        await expect(terms.getByTestId('terms-pre-contract')).toHaveText(en['terms.pre-contract'])
+        return id
+      }
+      const more = p.getByTestId('btn-market-more')
+      if (!(await more.isVisible())) break
+      const before = (await atClubs(p)).length
+      await more.tap()
+      await expect.poll(async () => (await atClubs(p)).length).toBeGreaterThan(before)
+    }
+    throw new Error('no Contract ending row tagged In talks among the Market search rows')
   }
 
   /**
@@ -253,10 +320,11 @@ test.describe('pre-contracts on the e2e career', () => {
     throw new Error('no clone signed on a pre-contract within 6 tries')
   }
 
-  test('UI-530: on summer day 1 the renewal notice says under the clones whose contracts end with the season that from the winter window another club may sign them on a pre-contract with no fee; the list of a later season says nothing of it; it shows whole at the phone and the MatePad', async () => {
+  test('UI-530: on summer day 1 the renewal notice has one list, the clones whose contracts end with the season, and says under them that from the winter window another club may sign them on a pre-contract with no fee; it shows whole at the phone and the MatePad', async () => {
     const notice = p.getByTestId('contracts-notice')
     await expect(notice).toBeVisible()
     expect(season).toBeGreaterThan(0)
+    await expect(notice.getByTestId('contracts-notice-season')).toHaveCount(1)
     const now = notice.locator(`[data-testid="contracts-notice-season"][data-season="${season}"]`)
     const line = now.getByTestId('contracts-notice-pre-contract')
     await expect(line).toHaveText(en['home.contracts.pre-contract'])
@@ -350,6 +418,83 @@ test.describe('pre-contracts on the e2e career', () => {
     await expect(mark).toHaveAttribute('data-direction', 'in')
     await expect(mark).toHaveAttribute('data-window', 'summer')
     await expect(p.getByTestId('btn-card-offer')).toHaveCount(0)
+    await p.getByTestId('btn-card-close').tap()
+  })
+
+  test('UI-3488: a Contract ending row tagged In talks shows the tag on his card too, and his Offer sheet still offers Buy now, Free in summer and Loan with the pre-contract form', async () => {
+    test.setTimeout(1_200_000)
+    await toWinter()
+    await openInTalks()
+    const terms = p.getByTestId('terms-sheet')
+    await expect(terms.getByTestId('terms-refusal')).toHaveCount(0)
+    await atSizes(p, 'in-talks-sheet', p.getByTestId('tab-offer-free'), async () => {
+      expect(await cut(p.getByTestId('tab-offer-free'))).toBe('')
+      expect(await cut(terms.getByTestId('btn-terms-offer'))).toBe('')
+    })
+    await terms.getByTestId('btn-terms-back').tap()
+    await expect(p.getByTestId('offer-sheet')).toHaveCount(0)
+    await p.getByTestId('btn-card-close').tap()
+  })
+
+  test('UI-3489: after the user walks away from a pre-contract, his card still opens the Free in summer tab, whose panel holds the refusal and the day it opens again, with Back and no Offer', async () => {
+    test.setTimeout(1_200_000)
+    await toWinter()
+    const day = Number(/day (\d+)/i.exec(await p.getByTestId('home-phase').innerText())?.[1])
+    expect(day, 'the winter window day the pre-contract opens on').toBeGreaterThan(0)
+    const id = await offering()
+    await p.getByTestId('btn-card-offer').tap()
+    const offer = p.getByTestId('offer-sheet')
+    await expect(offer).toBeVisible()
+    await offer.getByTestId('tab-offer-free').tap()
+    const sheet = p.getByTestId('terms-sheet')
+    await expect(sheet).toBeVisible()
+    const demand = Number(await sheet.getByTestId('terms-demand').getAttribute('data-k'))
+    const years = Number(await sheet.getByTestId('terms-demand').getAttribute('data-years'))
+    const wage = Math.ceil((demand / MATCHDAYS) * 1.2) * MATCHDAYS
+    await sheet.getByTestId('input-terms-wage').fill(String(wage))
+    await sheet.getByTestId(`btn-terms-years-${years}`).tap()
+    await expect(sheet.getByTestId('btn-terms-offer')).toHaveAttribute('data-k', String(wage))
+    await sheet.getByTestId('btn-terms-offer').tap()
+    await expect(p.getByTestId('offer-sheet')).toHaveCount(0)
+    await p.getByTestId('btn-card-close').tap()
+    // Market › Negotiations: the user's pre-contract talks, withdrawn
+    await p.getByTestId('tab-market').tap()
+    await p.getByTestId('tab-market-negotiations').tap()
+    if ((await p.getByTestId('btn-negotiations-open').getAttribute('aria-pressed')) !== 'true') await p.getByTestId('btn-negotiations-open').tap()
+    const talks = p.locator(`[data-testid="negotiation"][data-kind="pre-contract"][data-clone="${id}"]`)
+    await expect(talks).toBeVisible()
+    const negotiationId = Number(await talks.getAttribute('data-negotiation'))
+    await p.getByTestId(`btn-negotiate-${negotiationId}`).tap()
+    const openTerms = p.getByTestId('terms-sheet')
+    await expect(openTerms).toBeVisible()
+    await openTerms.getByTestId('btn-terms-walk-away').tap()
+    await expect(openTerms).toHaveCount(0)
+    // his card again: Free in summer keeps the tab, now with the refusal and the day it opens again
+    await toMarket(p, true)
+    await onlyEnding(p)
+    await showRow(id)
+    await openCard(p, id)
+    await expect(p.getByTestId('btn-card-offer')).toHaveText(en['card.offer'])
+    await p.getByTestId('btn-card-offer').tap()
+    const blocked = p.getByTestId('offer-sheet')
+    await expect(blocked).toBeVisible()
+    await expect(blocked.getByTestId('tab-offer-transfer')).toHaveText(en['offer.tab.buy-now'])
+    await expect(blocked.getByTestId('tab-offer-free')).toHaveText(en['offer.tab.free'])
+    await expect(blocked.getByTestId('tab-offer-loan')).toHaveText(en['offer.tab.loan'])
+    await blocked.getByTestId('tab-offer-free').tap()
+    const refusalSheet = p.getByTestId('terms-sheet')
+    await expect(refusalSheet).toBeVisible()
+    const refusal = refusalSheet.getByTestId('terms-refusal')
+    await expect(refusal).toHaveAttribute('data-reason', 'ended')
+    const retryDay = day + WM98.retryDays
+    const opens = retryDay <= WINDOW_DAYS.winter
+      ? fill(en['card.renewal-opens.day.other'], { count: retryDay - day, date: formatDate(winterDayDate(season, retryDay)) })
+      : en['card.renewal-opens.after-window']
+    await expect(refusal).toContainText(`${en['offer.free-refusal.ended']} ${opens}`)
+    await expect(refusalSheet.getByTestId('btn-terms-offer')).toHaveCount(0)
+    await expect(refusalSheet.getByTestId('btn-terms-back')).toBeVisible()
+    await refusalSheet.getByTestId('btn-terms-back').tap()
+    await expect(blocked).toHaveCount(0)
     await p.getByTestId('btn-card-close').tap()
   })
 

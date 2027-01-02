@@ -75,6 +75,8 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
   const loan = negotiation?.loan ?? null
   const waits = negotiation?.waits ?? null
   const placeWait = waits?.place === true
+  // WM-271: the user's club as owner agreed the loan and the clone has yet to answer
+  const agreed = negotiation?.status === 'open' && loan?.agreed != null && !waits
   const squadFull = negotiation ? (negotiation.facts?.squadFull === true && !negotiation.waits) : marketSquadFull(counters)
   // WM-271: below zero the engine refuses the borrower a share above 0, when the talks open and on each counter; a counter is a
   // share above the last offer (the user's as the borrower, the club's as the owner)
@@ -109,7 +111,7 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
   }
   const late = matchdays > 0 && matchdays < MATCHDAYS
   const userPayK = late ? userPartK(share) * matchdays : seasonK(userPartK(share))
-  const waitingShare = loan !== null && !mine ? (selling ? loan.counter ?? loan.offer : loan.offer) : null
+  const waitingShare = loan !== null && !mine ? (loan.agreed ?? (selling ? loan.counter ?? loan.offer : loan.offer)) : null
   const acceptShare = selling ? loan?.offer ?? null : loan?.counter ?? null
   const matchday = inSeason(phase)
   const cupDay = phase?.name === 'cup-day'
@@ -191,7 +193,9 @@ export function LoanSheet({ cloneId, name, negotiation, over = false, counterOnl
             </p>
             <p className="m-0 mb-2 text-muted" data-testid="loan-answer">{t(answerKey)}</p>
           </> : (
-            <p className="m-0 mb-2" data-testid="loan-waiting">{t(waitingKey, { club: other })}</p>
+            agreed
+              ? <p className="m-0 mb-2 font-semibold" data-testid="loan-agreed" data-share={loan!.agreed!}>{`${t('negotiations.loan-agreed', { share: loan!.agreed! })}. ${t('negotiations.loan-he-answers')}`}</p>
+              : <p className="m-0 mb-2" data-testid="loan-waiting">{t(waitingKey, { club: other })}</p>
           ))}
           <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="loan-alert">
             {rejection && error && <p className="m-0 mb-2 text-danger" data-testid={`loan-rejection-${error.reason}`}>{rejection}</p>}

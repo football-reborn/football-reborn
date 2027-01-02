@@ -32,6 +32,9 @@ export function rowStatus(n: NegotiationView, clubName: ClubName, money: (k: num
     return { state: refused ? 'refused' : 'ended', text: n.end === 'rejected' ? t('market.status.refused-offer') : t(refused ? 'market.status.refused' : 'market.status.ended', { reason }), moneyK: end.feeK }
   }
   if (n.kind === 'loan' && n.loan) {
+    if (n.loan.agreed !== null && !n.waits) {
+      return { state: 'agreed', text: t('negotiations.loan-agreed', { share: n.loan.agreed }), moneyK: null }
+    }
     if (n.turn === n.side && n.loan.counter !== null) {
       return { state: 'counter', text: t('market.status.counter-loan', { share: n.loan.counter }), moneyK: null }
     }
@@ -95,7 +98,8 @@ export function talkingLine(n: NegotiationView, clubName: ClubName): string | nu
  */
 export function stageLine(n: NegotiationView, clubName: ClubName): string {
   if (n.kind === 'loan' && n.loan) {
-    const { offer, counter } = n.loan
+    const { offer, counter, agreed } = n.loan
+    if (agreed !== null && !n.waits) return `${t('negotiations.loan-agreed', { share: agreed })}. ${t('negotiations.loan-he-answers')}`
     if (n.side === 'seller') {
       return counter !== null
         ? t('negotiations.loan-bid-countered', { offer, counter })
@@ -136,7 +140,7 @@ export function stageLine(n: NegotiationView, clubName: ClubName): string {
 }
 
 /** the ends whose reason a sale words from the seller's side, the buying club named or the clone leaving. */
-const SALE_ENDS = new Set<string>(['rejected', 'walked-away', 'budget-negative', 'insufficient-budget', 'squad-full', 'seller-minimum', 'outbid', 'lent', 'sold'])
+const SALE_ENDS = new Set<string>(['rejected', 'walked-away', 'budget-negative', 'insufficient-budget', 'squad-full', 'seller-minimum', 'outbid', 'lent', 'sold', 'signed-elsewhere'])
 
 /**
  * An ended talk's reason: its key, the club it names and, for a fee a budget fell short of, that fee in k, which the caller draws

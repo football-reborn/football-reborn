@@ -26,9 +26,10 @@ import { CLUBS, OFFICIAL, OFFICIAL_CLUBS, SMALL, TWO } from './generate-packs.ts
 import { syntheticRuntimePack, testCoach } from './synthetic-pack.ts'
 
 const SEED = 'g155'
-// UMG-023's own seed: on it coach 51562 knows several formations, the club kicks off in more than one and WM-255's formation differs from
+// UMG-023's own seed: on it coach 51555 knows several formations, the club kicks off in more than one and WM-255's formation differs from
 // WM-228's at a league or cup kick-off
-const UMG023_SEED = 'g171'
+const UMG023_SEED = 'g172'
+const UMG023_COACH = 51555
 // a seed on which the test coach's manager keeps one formation to the cup kick-off and the banned pair moves the sliders; a change of the
 // market changes the club's squad, and then the seed may no longer hold (WM-255)
 const UMG031_SEED = 'g158'
@@ -74,16 +75,16 @@ function multiCoach(pack: PackIndex, seed: string, id: number): number {
 }
 
 /**
- * UMG-023 on UMG023_SEED g171 and UMG-030 on SEED g155: the user's manager, coach 51562. Of the pack's coaches whose person has no
- * player profile, he knows several formations on g171, makes the club kick off in more than one formation across the run and
- * plays WM-255's formation against a different WM-228's at a league or cup kick-off.
+ * UMG-023 on UMG023_SEED g172 uses coach 51555 (UMG023_COACH) and UMG-030 on SEED g155 uses coach 51562 (TWO_LEAGUE_COACH): of the
+ * pack's coaches whose person has no player profile, each knows several formations on his seed, makes the club kick off in more than
+ * one formation across the run and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 const TWO_LEAGUE_COACH = 51562
 /**
- * UMG-028: the fixture's manager on seed umg-025, coach 49. The seed's testCoach (coach 1) knows one formation and WM-255's lineup
- * equals WM-228's; coach 49 knows 8 formations on the seed and plays WM-255's 4-6-0 against WM-228's 4-5-1 at matchday 1.
+ * UMG-028: the fixture's manager on seed umg-025, coach 38. The seed's testCoach (coach 1) knows one formation and WM-255's lineup
+ * equals WM-228's; coach 38 knows 5 formations on the seed and plays WM-255's 4-6-0 against WM-228's 4-4-1-1 at matchday 1.
  */
-const AUTOPILOT_COACH = 49
+const AUTOPILOT_COACH = 38
 
 /** A career of two leagues on `seed` (SEED by default), the user's club WM-114's, its draft completed, under `coach` (testCoach by default). */
 function twoLeagueCareer(coach?: number, seed = SEED): Session {
@@ -246,11 +247,11 @@ export function umg022(): void {
  * UMG-023: the tactics left to the manager. The user holds a formation his manager does not know and his sliders; after `delegate`
  * and at every kick-off the formation is the one an AI club's manager chooses for the same match, WM-255's against the opponent at a
  * league or cup match and WM-228's at a friendly, his eleven carried onto it, and the sliders WM-57's on the eleven that plays,
- * shifted by the manager's style. On UMG023_SEED g171 the row uses coach 51562 (TWO_LEAGUE_COACH), who knows several formations, makes
+ * shifted by the manager's style. On UMG023_SEED g172 the row uses coach 51555 (UMG023_COACH), who knows several formations, makes
  * the club kick off in more than one and plays WM-255's formation against a different WM-228's at a league or cup kick-off.
  */
 export function umg023(): void {
-  const s = twoLeagueCareer(multiCoach(smallWorld(UMG023_SEED).pack, UMG023_SEED, TWO_LEAGUE_COACH), UMG023_SEED)
+  const s = twoLeagueCareer(multiCoach(smallWorld(UMG023_SEED).pack, UMG023_SEED, UMG023_COACH), UMG023_SEED)
   const known = knownFormations(managerOf(s))
   const formation = FORMATION_IDS.find((f) => !known.includes(f))!
   ok(s, { type: 'set-formation', formation })
@@ -425,7 +426,7 @@ export function umg027(): void {
  * UMG-028: the autopilot (Session.autopilot) leaves all three parts to the manager with no switch on: at the league kick-off the
  * user's club plays the lineup an AI club's manager chooses for it by WM-255 (matchdayLineups with the user's club under the AI),
  * its bench, captains and takers by WM-180, WM-194 and WM-173, and WM-57's sliders; set-lineup is rejected delegated; the world's
- * switches stay absent, and with the autopilot gone nothing is delegated. On seed umg-025 the row uses coach 49 (AUTOPILOT_COACH),
+ * switches stay absent, and with the autopilot gone nothing is delegated. On seed umg-025 the row uses coach 38 (AUTOPILOT_COACH),
  * whose WM-255 lineup differs from WM-228's at matchday 1.
  */
 export function umg028(): void {

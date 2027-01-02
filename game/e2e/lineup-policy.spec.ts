@@ -271,7 +271,7 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     await close()
   })
 
-  test('UI-3477: Simulate to shows the four policies under Starters and bench when it is on, starting from the career\'s stored turnover; changing to Best holds for that run alone, and Home\'s Simulate starts from turnover again', async () => {
+  test('UI-3477: Simulate to shows the four policies under Starters and bench when it is on, starting from the career\'s stored turnover; Best runs without changing the career\'s policy, and Simulate opens on Best again, after a reload too', async () => {
     test.setTimeout(900_000)
     await p.getByTestId('tab-home').tap()
     await expect(p.getByTestId('screen-home')).toBeVisible()
@@ -289,13 +289,11 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
       await p.getByTestId('btn-simulate-here').tap()
       await expect(p.getByTestId('dialog-simulate')).toBeVisible()
     }
-    const chooseBestAndRun = async (dialog: Locator): Promise<void> => {
+    const runOnBest = async (dialog: Locator): Promise<void> => {
       const sw = dialog.getByTestId('switch-simulate-lineup')
       if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.tap()
       await expect(sw).toHaveAttribute('aria-checked', 'true')
-      await expectPolicies(dialog, 'turnover', false)
-      await dialog.getByTestId('auto-policy-best').tap()
-      await expect(dialog.getByTestId('auto-policy-best')).toHaveAttribute('aria-checked', 'true')
+      await expectPolicies(dialog, 'best', false)
       await dialog.getByTestId('btn-simulate-matchday').tap()
       await expect(dialog).toHaveCount(0)
     }
@@ -326,7 +324,7 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
     expect(beforeRun.policy).toBe('turnover')
     await dialog.getByTestId('btn-simulate-matchday').tap()
     await expect(dialog).toHaveCount(0)
-    // play to matchday 2, answering every decision stop and choosing Best again for each leg of the run
+    // play to matchday 2, answering every decision stop; each leg opens on Best, the last choice
     let reached = false
     for (let n = 0; n < 40 && !reached; n++) {
       await homeAfter(p, 600_000)
@@ -336,21 +334,22 @@ test.describe('the four lineup policies in Auto-pick and Simulate to, and a mana
       await homeSettled(p, 60_000)
       await openFixtures()
       const next = p.getByTestId('dialog-simulate')
-      await chooseBestAndRun(next)
+      await runOnBest(next)
     }
     expect(reached, 'Simulate reached matchday 2').toBe(true)
     const afterRun = await waitSaved(p, (s) => s.phase === 'matchday' && s.next === 2 && s.policy === 'turnover' && s.delegation?.lineup === true,
       'the run left the stored policy turnover')
     expect(afterRun.policy).toBe('turnover')
-    // Home's Simulate opens the choice from the career's stored policy again, not from the run's Best
-    await p.getByTestId('tab-home').tap()
+    // Home's Simulate opens on Best, the last choice, and so does the page reloaded
+    await reloadToStart(p)
+    await p.locator('[data-testid^="btn-resume-"]').first().tap()
     await expect(p.getByTestId('screen-home')).toBeVisible()
     await expect(p.getByTestId('btn-simulate')).toBeEnabled({ timeout: 60_000 })
     await p.getByTestId('btn-simulate').tap()
     const homeDialog = p.getByTestId('dialog-simulate')
     await expect(homeDialog).toBeVisible()
     await expect(homeDialog.getByTestId('switch-simulate-lineup')).toHaveAttribute('aria-checked', 'true')
-    await expectPolicies(homeDialog, 'turnover', false)
+    await expectPolicies(homeDialog, 'best', false)
     // and the first target from Home
     await atSizes(p, 'simulate-home', async (tag) => {
       await homeDialog.locator('[data-testid^="btn-simulate-"]').first().scrollIntoViewIfNeeded()

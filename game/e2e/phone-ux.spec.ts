@@ -1,5 +1,5 @@
 // the game's phone UX (specs/game-ui-phone-ux.tsv): UI-2780 the decisions block first on Home at the phone and beside page 100 at
-// the MatePad in landscape; UI-2784 a decision card's label and figure pairs two to a row and Wage room after red when negative;
+// the MatePad in landscape; UI-2784 a decision card's label and figure pairs two to a row and Wage budget free after red when negative;
 // UI-2781 the sixth tab held by the decisions, with a line and key that brings them into view; UI-2782 the line of what a
 // decision's answer did, gone after a few seconds or the next command; UI-2783 Simulate to… End of the window with talks off and
 // its stop line gone once every decision is answered; UI-2787 Statistics in the pitch's place and Commentary back; UI-2788 End reading Skip to… and
@@ -214,7 +214,7 @@ test.describe.serial('the game\'s phone UX', () => {
     await page.setViewportSize(PHONE.viewport)
   })
 
-  test('UI-2784: a decision card\'s label and figure pairs stand two to a row, and Wage room after is red when negative', async () => {
+  test('UI-2784: a decision card\'s label and figure pairs stand two to a row, and Wage budget free after is red when negative', async () => {
     test.setTimeout(60_000)
     const cards = page.locator('[data-testid="decision"][data-side="seller"]')
     await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(1)
@@ -226,7 +226,7 @@ test.describe.serial('the game\'s phone UX', () => {
     for (const size of sizes) {
       await page.setViewportSize(size)
       await page.waitForTimeout(400)
-      const bad = await page.evaluate(() => {
+      const bad = await page.evaluate((afterLabel) => {
         const out: string[] = []
         for (const d of document.querySelectorAll('[data-testid="decision"][data-side="seller"]')) {
           for (const dl of d.querySelectorAll('dl.deal-money')) {
@@ -239,14 +239,14 @@ test.describe.serial('the game\'s phone UX', () => {
           const after = d.querySelector<HTMLElement>('[data-testid="deal-wage-room-after"]')
           if (!after) { out.push('no deal-wage-room-after'); continue }
           const dt = after.previousElementSibling
-          if (!dt || dt.textContent?.trim() !== 'Wage room after') out.push(`dt "${dt?.textContent}"`)
+          if (!dt || dt.textContent?.trim() !== afterLabel) out.push(`dt "${dt?.textContent}"`)
           const raw = after.dataset.k
           const k = raw === undefined ? NaN : Number(raw)
           if (!Number.isInteger(k)) out.push(`data-k "${raw}" is not an integer`)
           if (after.classList.contains('text-danger') !== (k < 0)) out.push(`danger class with data-k ${raw}: "${after.className}"`)
         }
         return out
-      })
+      }, t('deal.wage-room-after'))
       expect(bad, `at ${size.width}×${size.height}`).toEqual([])
       if (SHOTS) await cards.first().screenshot({ path: `${SHOTS}/decision-card-${size.width}.png` })
     }

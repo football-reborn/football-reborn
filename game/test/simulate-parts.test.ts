@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { DEFAULT_SIMULATE_PARTS, SIMULATE_KEY, readSimulateParts, simulateBody, simulatePartsOf, writeSimulateParts } from '../src/stores/simulate-parts.ts'
+import { DEFAULT_SIMULATE_PARTS, SIMULATE_KEY, SIMULATE_POLICY_KEY, readSimulateParts, readSimulatePolicy, simulateBody, simulatePartsOf, writeSimulateParts, writeSimulatePolicy } from '../src/stores/simulate-parts.ts'
 
 test('the switches are kept under fr-simulate, defaulting to lineup, captains and tactics on and talks off', () => {
   const kept = new Map<string, string>()
@@ -28,6 +28,25 @@ test('the switches are kept under fr-simulate, defaulting to lineup, captains an
   assert.deepEqual(readSimulateParts(throwing), DEFAULT_SIMULATE_PARTS)
   assert.doesNotThrow(() => writeSimulateParts(throwing, chosen))
   assert.deepEqual(readSimulateParts(undefined), DEFAULT_SIMULATE_PARTS)
+})
+
+test('the lineup policy last chosen is kept under fr-simulate-policy, null before the first choice', () => {
+  const kept = new Map<string, string>()
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }
+  assert.equal(readSimulatePolicy(storage), null)
+  for (const policy of ['balanced', 'best', 'turnover', 'youth'] as const) {
+    writeSimulatePolicy(storage, policy)
+    assert.equal(kept.get(SIMULATE_POLICY_KEY), policy)
+    assert.equal(readSimulatePolicy(storage), policy)
+  }
+  for (const bad of ['', 'null', 'Youth', '{}']) {
+    kept.set(SIMULATE_POLICY_KEY, bad)
+    assert.equal(readSimulatePolicy(storage), null, bad)
+  }
+  const throwing = { getItem: () => { throw new Error('SecurityError') }, setItem: () => { throw new Error('QuotaExceededError') } }
+  assert.equal(readSimulatePolicy(throwing), null)
+  assert.doesNotThrow(() => writeSimulatePolicy(throwing, 'youth'))
+  assert.equal(readSimulatePolicy(undefined), null)
 })
 
 test('the switches give the parts left to the manager and whether he answers bids and talks', () => {

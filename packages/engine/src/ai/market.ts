@@ -403,8 +403,9 @@ export type Answer = { agree: number } | { counter: number } | { close: 'rejecte
 /**
  * WM-92, WM-253: whether club `buyer` may open a negotiation of `kind` for a clone whose open negotiations are `open`: a
  * signing and a renewal need none open; a purchase needs every open one to be another club's purchase, in its fee stage or in
- * personal terms after its fee was agreed, none a deal agreed and waiting for the seller's replacement (WM-99); a pre-contract
- * opens beside the clone's own club's renewal and other clubs' pre-contract talks, none waiting for a place, and an AI club
+ * personal terms after its fee was agreed, loan or pre-contract, none a deal agreed and waiting for the seller's replacement
+ * (WM-99); a pre-contract opens beside the clone's own club's renewal and other clubs' pre-contract, purchase and loan talks,
+ * none waiting for a place, and an AI club
  * (`human` false) needs fewer than WM-92's 3 open pre-contracts by AI clubs (`ai`), while the user's club is held back by no
  * other club; a renewal opens beside pre-contract talks none waiting; an AI club (`human` false) also needs fewer than WM-92's
  * 3 open bids by AI clubs (`ai`), while the user's club is held back by no other club's bid.
@@ -413,7 +414,7 @@ export function talksAllow(
   open: readonly Negotiation[], buyer: ClubId, kind: NegotiationKind, human = false, ai: (k: ClubId) => boolean = () => true,
 ): boolean {
   if (kind === 'pre-contract') {
-    if (!open.every((n) => n.kind === 'renewal' || (n.kind === 'pre-contract' && n.buyerId !== buyer && !n.waiting))) return false
+    if (!open.every((n) => n.kind === 'renewal' || ((n.kind === 'pre-contract' || n.kind === 'purchase' || n.kind === 'loan') && n.buyerId !== buyer && !n.waiting))) return false
     if (human) return true
     let talks = 0
     for (const n of open) if (n.kind === 'pre-contract' && ai(n.buyerId)) talks++
@@ -421,8 +422,8 @@ export function talksAllow(
   }
   if (kind === 'renewal') return open.every((n) => n.kind === 'pre-contract' && !n.waiting)
   if (kind !== 'purchase' && kind !== 'loan') return open.length === 0
-  // WM-92: a purchase and a loan open beside other clubs' purchases and loans, each kind with its own cap of AI clubs
-  if (!open.every((n) => (n.kind === 'purchase' || n.kind === 'loan') && n.buyerId !== buyer && !n.waiting)) return false
+  // WM-92: a purchase and a loan open beside other clubs' purchases, loans and pre-contracts, each kind with its own cap of AI clubs
+  if (!open.every((n) => (n.kind === 'purchase' || n.kind === 'loan' || n.kind === 'pre-contract') && n.buyerId !== buyer && !n.waiting)) return false
   if (human) return true
   let bids = 0
   for (const n of open) if (n.kind === kind && ai(n.buyerId)) bids++
@@ -758,7 +759,7 @@ function candidateTests(world: World, d: Derived, k: ClubId, day: MarketDay, sca
   // a club clone with another club's bid open; a club joins those talks only for a target `lead` ahead of the best one in no
   // talks (none counting as a gain of 0), so a role or squad minimum, which has no gain, never joins them: WM-109's gainMin for
   // bench cover (4), its joinLead for an upgrade (3) (gainMin before)
-  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan')   // a loan talk is no bid
+  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan' && n.kind !== 'pre-contract')   // a loan or pre-contract talk is no bid
   const rivalOk = (gain: number, freeGain: number | null, lead: number) => gain - (freeGain ?? 0) >= lead
   // a club clone on a transfer list (WM-95), the user's or an AI club's; a free agent is on none
   const onList = (x: Clone) => x.clubId !== null && day.listed(x)

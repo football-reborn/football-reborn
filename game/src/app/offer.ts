@@ -87,10 +87,10 @@ export function offerBlockText(block: OfferBlock, phase: PhaseView, season: numb
 }
 
 /** the Offer sheet's tabs: with a pre-contract in a window, Buy now, Free in summer and Loan; on a matchday or cup day only Free in
- *  summer; without one, Transfer and Loan. */
+ *  summer; without one, Transfer and Loan. A barred pre-contract keeps the Free in summer tab, which holds its refusal. */
 export type OfferTab = 'transfer' | 'free' | 'loan'
-export function offerTabs(o: { preContract: boolean; phase: PhaseView | null | undefined }): readonly OfferTab[] {
-  if (!o.preContract) return ['transfer', 'loan']
+export function offerTabs(o: { preContract: boolean; preContractBlock?: CloneCardView['preContractBlock']; phase: PhaseView | null | undefined }): readonly OfferTab[] {
+  if (!o.preContract && !o.preContractBlock) return ['transfer', 'loan']
   return inWindow(o.phase) ? ['transfer', 'free', 'loan'] : ['free']
 }
 
@@ -119,9 +119,14 @@ export function loanRefusalText(code: string, phase: PhaseView, season: number):
  *  engine checks; null when the fee is within it. */
 export const overBudget = (spendK: number, feeK: number): number | null => (feeK > spendK ? feeK - spendK : null)
 
-/** WM-41: whether the Market's squad counter leaves no free place: eligible clones, pending arrivals and loans out at the maximum. */
-export const marketSquadFull = (c: { squad: number; squadMax: number; pendingArrivals: number; loansOut?: number } | null | undefined): boolean =>
-  !!c && c.squad + c.pendingArrivals + (c.loansOut ?? 0) >= c.squadMax
+/** WM-253: whether another club's clone in the last season of his contract can sign for next season now: the winter window and
+ *  the matchdays after it. */
+export const preContractTime = (phase: PhaseView | undefined): boolean =>
+  phase?.name === 'winter-window' || (inSeason(phase) && phase?.matchday != null && phase.matchday > WINTER_AFTER_MATCHDAY)
+
+/** WM-41: whether the Market's squad counter leaves no free place: eligible clones, this season's pending arrivals and loans out at the maximum. */
+export const marketSquadFull = (c: { squad: number; squadMax: number; pendingArrivals: number; nextSeason?: number; loansOut?: number } | null | undefined): boolean =>
+  !!c && c.squad + (c.pendingArrivals - (c.nextSeason ?? 0)) + (c.loansOut ?? 0) >= c.squadMax
 
 /**
  * WM-41, WM-99: a deal waiting for its replacement: the role (singular), its minimum in a squad (WM-41) and the last day, as a
@@ -141,13 +146,27 @@ export const waitsParams = (w: NonNullable<NegotiationView['waits']>): { role: s
 export const talksLine = (others: number, agreed: boolean): string =>
   others === 1 ? t(agreed ? 'talks.one-agreed' : 'talks.one') : t(agreed ? 'talks.many-agreed' : 'talks.many', { count: others })
 
+/** WM-98, WM-253: when a barred talk opens again: a window day's date in the current window and season, the next matchday, or after the window. */
+function opensText(opens: NonNullable<CloneCardView['renewalBlock']>['opens'], phase: PhaseView | null | undefined, season: number): string {
+  return opens.kind === 'day'
+    ? t('card.renewal-opens.day', { count: opens.days, date: formatDate(phase?.name === 'winter-window' ? winterDayDate(season, opens.day) : summerDayDate(season, opens.day)) })
+    : t(`card.renewal-opens.${opens.kind}` as Key)
+}
+
 /**
  * WM-98: why the user's clone's renewal is barred now, when it opens again, and whether he leaves without a new contract: the
  * reason, the opening sentence (a window day's date in the current window and season) and the leaving sentence, separated by spaces.
  */
 export function renewalBlockText(block: NonNullable<CloneCardView['renewalBlock']>, phase: PhaseView | null | undefined, season: number): string {
-  const opens = block.opens.kind === 'day'
-    ? t('card.renewal-opens.day', { date: formatDate(phase?.name === 'winter-window' ? winterDayDate(season, block.opens.day) : summerDayDate(season, block.opens.day)) })
-    : t(`card.renewal-opens.${block.opens.kind}` as Key)
-  return [t(`card.renewal-block.${block.reason}` as Key), opens, ...(block.leaves ? [t('card.renewal-leaves')] : [])].join(' ')
+  return [t(`card.renewal-block.${block.reason}` as Key), opensText(block.opens, phase, season), ...(block.leaves ? [t('card.renewal-leaves')] : [])].join(' ')
+}
+
+/**
+ * WM-253, WM-98: why another club's clone's pre-contract is barred now, in one line: a loan's own refusal, or a deal agreed or
+ * the user's last pre-contract talks failed, with when it opens again for the latter.
+ */
+export function preContractRefusalText(block: NonNullable<CloneCardView['preContractBlock']>, phase: PhaseView | null | undefined, season: number): string {
+  if (block.reason === 'on-loan' || block.reason === 'on-loan-here') return t(`offer.loan-refusal.${block.reason}` as Key)
+  const reason = t(`offer.free-refusal.${block.reason}` as Key)
+  return block.opens === null ? reason : `${reason} ${opensText(block.opens, phase, season)}`
 }

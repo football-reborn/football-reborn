@@ -352,6 +352,9 @@ test.describe('loans on the e2e career', () => {
 
   test('UI-1104: the next day the loan completes at the user\'s share; the card, the Squad, the Market and the Finances pane show the clone lent out at that share until the season\'s end, and both loans in and out', async () => {
     test.setTimeout(900_000)
+    // WM-271: the borrower accepts the user's counter on the next day and the clone answers the agreed loan before the step after
+    await nextDay(p)
+    await settle(p)
     await nextDay(p)
     await settle(p)
     await p.getByTestId('tab-market').tap()

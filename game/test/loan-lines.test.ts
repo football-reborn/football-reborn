@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { endLine, stageLine, talkLine } from '../src/app/talk-lines.ts'
+import { endLine, rowStatus, stageLine, talkLine } from '../src/app/talk-lines.ts'
 import { answerText, dealText, type PageContext } from '../src/components/news-page.ts'
 import { en } from '../src/i18n/en.ts'
 import { t } from '../src/i18n/t.ts'
@@ -25,7 +25,7 @@ function loanTalk(side: 'buyer' | 'seller', over: Partial<NegotiationView> = {})
   return {
     negotiationId: 1, kind: 'loan', cloneId: 1, name: null, buyerId: BUYER, sellerId: SELLER, side, stage: 'fee', turn: side, status: 'open',
     end: null, refusal: null, openedDay: 1, fee: null, terms: null, facts: null, otherBids: 0, deadlineAnswersLeft: null, otherAgreed: false, talking: 0, joins: null,
-    waits: null, nextSeason: false, loaned: false, loan: { round: 1, offer: 25, counter: null }, ...over,
+    waits: null, nextSeason: false, loaned: false, loan: { round: 1, offer: 25, counter: null, agreed: null }, ...over,
   }
 }
 
@@ -51,16 +51,33 @@ test('a loan talk names the club from each side, and its share offered and count
   const offered = stageLine(loanTalk('buyer'), clubName)
   assert.ok(from(offered, 'negotiations.loan-offered'), offered)
   assert.equal(offered, 'Loan: you offered to pay 25%')
-  const countered = stageLine(loanTalk('buyer', { loan: { round: 2, offer: 25, counter: 50 } }), clubName)
+  const countered = stageLine(loanTalk('buyer', { loan: { round: 2, offer: 25, counter: 50, agreed: null } }), clubName)
   assert.ok(from(countered, 'negotiations.loan-countered'), countered)
   assert.equal(countered, 'Loan: you offered 25%, they ask 50%')
 
   const bid = stageLine(loanTalk('seller'), clubName)
   assert.ok(from(bid, 'negotiations.loan-bid'), bid)
   assert.equal(bid, 'Loan: Serdica Venerabilis offers to pay 25%')
-  const bidCountered = stageLine(loanTalk('seller', { loan: { round: 2, offer: 25, counter: 50 } }), clubName)
+  const bidCountered = stageLine(loanTalk('seller', { loan: { round: 2, offer: 25, counter: 50, agreed: null } }), clubName)
   assert.ok(from(bidCountered, 'negotiations.loan-bid-countered'), bidCountered)
   assert.equal(bidCountered, 'Loan: they offered 25%, you asked 50%')
+})
+
+test('an agreed loan reads as agreed from either side, and one waiting for a place keeps its waiting line', () => {
+  for (const side of ['buyer', 'seller'] as const) {
+    const agreed = loanTalk(side, { turn: 'clone', loan: { round: 2, offer: 25, counter: 50, agreed: 50 } })
+    assert.equal(stageLine(agreed, clubName), 'Loan agreed: 50% of his wage. He answers as the day ends.')
+    const row = rowStatus(agreed, clubName)
+    assert.equal(row.state, 'agreed')
+    assert.equal(row.text, 'Loan agreed: 50% of his wage')
+    assert.equal(row.moneyK, null)
+  }
+  const waiting = loanTalk('seller', {
+    turn: 'clone', waits: { role: 'D', window: 'summer', season: 1, place: true }, loan: { round: 2, offer: 25, counter: 50, agreed: 50 },
+  })
+  const row = rowStatus(waiting, clubName)
+  assert.equal(row.state, 'waiting')
+  assert.equal(row.text, 'Loan asked · waiting for their answer')
 })
 
 test('an ended loan reads from its own keys, from each side and for a refusal', () => {

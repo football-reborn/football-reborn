@@ -9,6 +9,7 @@ import type { EngineEvent } from './events.ts'
 import { cupDateMatches, cupDatesOf, tieWinner } from './cups.ts'
 import { divisionOf, divisionTier, fixtureList, leagueDivisions, leagueOf, matchdayOf, userDivision, userLeague } from './fixtures.ts'
 import type { CloneId, ClubId, DnaId } from './ids.ts'
+import { pendingOf } from './pending.ts'
 import { stream } from './rng.ts'
 import { standings } from './standings.ts'
 import type { CupTie, DivisionId, IssueKey, IssueRecord, LeagueId, MoveKind, NewsItem, Phase, PressState, RecordKind, SectionId, Session, TransferNews, World } from './types.ts'
@@ -45,24 +46,29 @@ export function issueTag(key: IssueKey): string {
 }
 
 /**
- * WM-98: the renewal notice. The
- * issue of summer day 1 lists the user's clones whose contracts end this season; the issue that opens the winter window (matchday
- * 19's) lists them again with those whose contracts end next season. A renewal already agreed is left out; youth agreements are
- * included; an empty list is no item. The Home reads the same lists live, computed from the world, so a later renewal, release or sale
- * leaves them at once. A clone on loan counts for his owner, who holds his contract and may renew him.
+ * WM-98: the user's clones whose contracts end this season, as one notice: no renewal agreed, no pending transfer, youth
+ * agreements included; a clone on loan counts for his owner, who holds his contract and may renew him; an empty list is no item.
+ */
+export function contractsEndingList(world: World): NewsItem[] {
+  const user = world.userClubId
+  if (user === null) return []
+  const ids = Object.values(world.clones)
+    .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === user && c.contract && c.contract.renewalWageK === undefined
+      && c.contract.untilSeason === world.season && pendingOf(world, c.id) === undefined)
+    .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id - b.id).map((c) => c.id)
+  return ids.length ? [{ kind: 'contracts-ending', untilSeason: world.season, cloneIds: ids }] : []
+}
+
+/**
+ * WM-98: the renewal notice. The issue of summer day 1 lists the user's clones whose contracts end this season; the issue that
+ * opens the winter window (matchday 19's) lists them again. A renewal already agreed or a pending transfer is left out; youth
+ * agreements are included; an empty list is no item. The Home reads the same list live, computed from the world, so a later
+ * renewal, release, sale or agreed move leaves it at once.
  */
 export function contractsEnding(world: World, key: IssueKey): NewsItem[] {
-  const user = world.userClubId
   const summer = key.kind === 'window' && key.window === 'summer' && key.day === 1
   const winter = key.kind === 'matchday' && key.matchday === WM91.winterAfterMatchday
-  if (user === null || (!summer && !winter)) return []
-  const ending = (season: number): NewsItem[] => {
-    const ids = Object.values(world.clones)
-      .filter((c) => (c.loan ? c.loan.ownerId : c.clubId) === user && c.contract && c.contract.renewalWageK === undefined && c.contract.untilSeason === season)
-      .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.id - b.id).map((c) => c.id)
-    return ids.length ? [{ kind: 'contracts-ending', untilSeason: season, cloneIds: ids }] : []
-  }
-  return winter ? [...ending(world.season), ...ending(world.season + 1)] : ending(world.season)
+  return summer || winter ? contractsEndingList(world) : []
 }
 
 /** After every accepted command: the facts the next issue needs, into press.pending (§9.17 1). */

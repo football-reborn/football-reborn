@@ -33,9 +33,10 @@ export function byFit<R extends CloneRowView>(rows: readonly R[]): R[] {
   return [...withAt.map((x) => x.r), ...without]
 }
 /** the Market's Within your reach: a free agent or a loan-listed clone needs no fee; a club's clone stays when his asking price (or
- *  his market value, with none) is within `roomK` (a value equal to it counts as within); a clone in `always` stays. Input order kept. */
-export function withinReach<R extends CloneRowView>(rows: readonly R[], roomK: number, always?: ReadonlySet<number>): R[] {
-  return rows.filter((r) => always?.has(r.cloneId) || r.clubId === null || r.loanListed === true || (r.askingK ?? r.marketValueK) <= roomK)
+ *  his market value, with none) is within `roomK` (a value equal to it counts as within); a clone in `always` stays, and so does one
+ *  `signsFree` holds: he can be signed with no fee for next season (WM-253). Input order kept. */
+export function withinReach<R extends CloneRowView>(rows: readonly R[], roomK: number, always?: ReadonlySet<number>, signsFree?: (r: R) => boolean): R[] {
+  return rows.filter((r) => always?.has(r.cloneId) || signsFree?.(r) === true || r.clubId === null || r.loanListed === true || (r.askingK ?? r.marketValueK) <= roomK)
 }
 /** rows with `at` whose main position is not `at.slot` after every other row; each group keeps the input order. */
 export function inPositionFirst<R extends CloneRowView>(rows: readonly R[]): R[] {

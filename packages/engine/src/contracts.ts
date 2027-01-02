@@ -17,7 +17,7 @@ import { roleFactor } from './positions.ts'
 import { stream } from './rng.ts'
 import { setClub, signClone } from './shirts.ts'
 import { slotValue } from './strength.ts'
-import type { Clone, Contract, Session, TransferNews, World } from './types.ts'
+import type { Clone, Contract, PendingTransfer, Session, TransferNews, World } from './types.ts'
 
 
 /** WM-84: the fair wage at slot value `sv`, max(100, 625 × role × (sv / 150)^7) k a season / 38, in k per matchday, unrounded; role 1 is a forward's. */
@@ -118,28 +118,51 @@ export function expireContracts(world: World, arrivals?: TransferNews[]): Transf
   return news
 }
 /**
- * WM-253, WM-89: at the rollover, before the contracts end, each pre-contract in agreement order leaves the pending
+ * WM-253, WM-89, WM-41: at the rollover, before the contracts end, each pre-contract in agreement order leaves the pending
  * transfers: the clone, still at his club with both clubs in the world, signs for the buyer (WM-195, WM-244) on the agreed wage
- * for the agreed length from the new season, with one free-agent item of the rollover from his old club and no fee; one whose clone
- * retired lapses, and one whose buyer left the world lapses with the clone left to WM-89's expiry.
+ * for the agreed length from the new season when the buyer has a place, with one free-agent item of the rollover from his old
+ * club and no fee. The buyer's place counts his eligible clones of the new season that stay (not those whose contract ends in
+ * this expiry, nor those pending out) and the pre-contract arrivals already moved. With no place the clone's contract ends as
+ * WM-89 does and the pending transfer stays as a pending signing for the new season's summer window, with no seller. One whose
+ * clone retired lapses, and one whose buyer left the world lapses with the clone left to WM-89's expiry.
  */
 function preContractMoves(world: World, arrivals?: TransferNews[]): TransferNews[] {
   const all = pendingTransfers(world), pre = all.filter((t) => t.preContract)
   if (pre.length === 0) return []
-  const rest = all.filter((t) => !t.preContract)
-  if (rest.length) world.pendingTransfers = rest
-  else delete world.pendingTransfers
   const news: TransferNews[] = []
-  for (const t of pre) {
-    const c = Object.hasOwn(world.clones, t.cloneId) ? world.clones[t.cloneId] : undefined
-    if (!c || t.sellerId === null || c.clubId !== t.sellerId || !Object.hasOwn(world.clubs, t.buyerId) || !Object.hasOwn(world.clubs, t.sellerId)) continue
-    signClone(world, c, t.buyerId)
-    signingGain(world, c, t.buyerId)
-    c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
-    const item = newsItem(world, 'free-agent', c, t.sellerId, t.buyerId, t.wageK, t.years)
-    news.push(item)
-    arrivals?.push(item)
+  const pendingOut = new Set<CloneId>(all.filter((t) => t.sellerId !== null).map((t) => t.cloneId))
+  const stays = (c: Clone): boolean => {
+    if (c.clubId === null || ageOf(c, world.season) < WM39.eligibleAge || pendingOut.has(c.id)) return false
+    const contract = c.contract
+    return !(contract && contract.renewalWageK === undefined && contract.untilSeason < world.season)
   }
+  const out: PendingTransfer[] = []
+  for (const t of all) {
+    if (!t.preContract) { out.push(t); continue }
+    const c = Object.hasOwn(world.clones, t.cloneId) ? world.clones[t.cloneId] : undefined
+    if (!c || t.sellerId === null || c.clubId !== t.sellerId || !Object.hasOwn(world.clubs, t.buyerId) || !Object.hasOwn(world.clubs, t.sellerId)) {
+      pendingOut.delete(t.cloneId)
+      continue
+    }
+    const held = Object.values(world.clones).filter((x) => x.clubId === t.buyerId && stays(x)).length
+    if (held < WM41.max) {
+      pendingOut.delete(t.cloneId)
+      signClone(world, c, t.buyerId)
+      signingGain(world, c, t.buyerId)
+      c.contract = { wageK: t.wageK, untilSeason: world.season + t.years - 1, academy: false }
+      const item = newsItem(world, 'free-agent', c, t.sellerId, t.buyerId, t.wageK, t.years)
+      news.push(item)
+      arrivals?.push(item)
+    } else {
+      pendingOut.delete(t.cloneId)
+      const expired = expireContract(world, c)
+      if (expired) news.push(expired)
+      const { preContract: _pre, ...rest } = t
+      out.push({ ...rest, sellerId: null })
+    }
+  }
+  if (out.length) world.pendingTransfers = out
+  else delete world.pendingTransfers
   return news
 }
 /** WM-89, WM-98 for one clone at a club: a renewed contract takes its new wage, an ended one makes him a free agent (its expiry item). */
