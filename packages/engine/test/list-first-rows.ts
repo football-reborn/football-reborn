@@ -271,9 +271,9 @@ export function mkt044(): void {
 
 /**
  * MKT-045 (WM-109 need (1)): on season 1's summer-window day 1 with every AI club rich, an AI club cut by hand to one
- * goalkeeper and every free goalkeeper in `scan.talks`: with nobody listed it tries the goalkeeper p of the lowest market value of
- * its chain; with q further down the chain alone listed it tries q; with the free goalkeepers out of `scan.talks` again and q
- * listed it still tries a free goalkeeper first.
+ * goalkeeper and every free goalkeeper in three AI clubs' free-agent talks (WM-92, WM-97): with nobody listed it tries the
+ * goalkeeper p of the lowest market value of its chain; with q further down the chain alone listed it tries q; with the free
+ * goalkeepers out of those talks again and q listed it still tries a free goalkeeper first.
  */
 export function mkt045(): void {
   const s = career('mkt-045'), w = s.world, d = s.derived
@@ -289,7 +289,14 @@ export function mkt045(): void {
     c.freeSeasons = 0
   }
   const freeGks = Object.values(w.clones).filter((c) => c.clubId === null && eligible(c) && c.role === 'P')
-  const inTalks = (scan: Scan) => { for (const c of freeGks) scan.talks.add(c.id) }
+  const talkers = aiClubs(w).filter((j) => j !== k).slice(0, 3)
+  assert.equal(talkers.length, 3, 'three AI clubs to hold the free goalkeepers\' free-agent talks')
+  const inTalks = (scan: Scan) => {
+    for (const c of freeGks) {
+      scan.talks.add(c.id)
+      scan.bids.set(c.id, talkers.map((j) => ({ kind: 'free-agent', buyerId: j, cloneId: c.id, status: 'open' }) as Negotiation))
+    }
+  }
   const accept = (n: MarketNeed) => n.kind === 'role-minimum' && n.role === 'P'
   const ch = chain(s, k, base, accept, { setup: inTalks })
   assert.ok(ch.length >= 2, `club ${k}'s goalkeeper chain: ${ch.length}`)

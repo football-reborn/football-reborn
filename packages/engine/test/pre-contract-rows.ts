@@ -1051,9 +1051,10 @@ export function prc020(): void {
 }
 
 /**
- * PRC-021 (WM-253, WM-98): the card's preContractBlock names why a pre-contract is barred: another club's waiting deal
- * (`agreed`), a loan (`on-loan` or `on-loan-here`), or the user's own ended pre-contract (`ended`); it is null when he is not
- * expiring, outside the period, or the user holds an open talk with him.
+ * PRC-021 (WM-253, WM-98, WM-92, WM-270): the card's preContractBlock names why a pre-contract is barred: another club's waiting
+ * deal (`agreed`) or the user's own ended pre-contract (`ended`); it is null when he is not expiring, outside the period, or the
+ * user holds an open talk with him, and a clone on loan (at another club or at the user's) is offered a pre-contract with no
+ * block.
  */
 export function prc021(): void {
   const blockOf = (s: Session, cloneId: Clone['id']) => view<CloneCardView>(s, { type: 'clone', cloneId }).preContractBlock
@@ -1068,25 +1069,31 @@ export function prc021(): void {
     assert.equal(view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract, null)
     refused(s, { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }, 'clone-in-talks')
   }
-  // on-loan: another club's clone on loan elsewhere
+  // a loan elsewhere: the user may sign him on a pre-contract, with no block
   {
     const s = atWinter(), w = s.world, user = w.userClubId!
     rich(w, [user, ...ais(w)])
     const x = expiringNotRenewed(w, s), borrower = ais(w).find((k) => k !== x.clubId)!
     lendClone(w, x, borrower, 50)
-    assert.deepEqual(blockOf(s, x.id), { reason: 'on-loan', opens: null })
-    assert.equal(view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract, null)
-    refused(s, { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }, 'on-loan')
+    s.derived = buildDerived(w)
+    assert.equal(blockOf(s, x.id), null)
+    assert.ok(view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract, 'the card offers a pre-contract')
+    const dem = demand(w, s.derived, x.id)
+    ok(s, { type: 'open-negotiation', cloneId: x.id, wageK: 2 * dem.wageK, years: dem.years, preContract: true })
+    assert.equal(last(w).kind, 'pre-contract')
   }
-  // on-loan-here: the user's loanee at his club, owned by another club
+  // a loan at the user's club: the user may sign his loanee on a pre-contract, with no block
   {
     const s = atWinter(), w = s.world, user = w.userClubId!
     rich(w, [user, ...ais(w)])
     const x = expiringNotRenewed(w, s)
     lendClone(w, x, user, 50)
-    assert.deepEqual(blockOf(s, x.id), { reason: 'on-loan-here', opens: null })
-    assert.equal(view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract, null)
-    refused(s, { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }, 'own-clone')
+    s.derived = buildDerived(w)
+    assert.equal(blockOf(s, x.id), null)
+    assert.ok(view<CloneCardView>(s, { type: 'clone', cloneId: x.id }).preContract, 'the card offers a pre-contract')
+    const dem = demand(w, s.derived, x.id)
+    ok(s, { type: 'open-negotiation', cloneId: x.id, wageK: 2 * dem.wageK, years: dem.years, preContract: true })
+    assert.equal(last(w).kind, 'pre-contract')
   }
   // ended: the user's pre-contract with him ended in the window and still bars
   {

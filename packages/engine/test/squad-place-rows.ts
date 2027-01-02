@@ -204,7 +204,7 @@ export function neg050(): void {
     nl2.turn = 'buyer'
 
     // the seller, the free agent and the loan owner answer; the agreed free agent and loan wait for a place
-    step(s, nf)
+    step(s, nf, 3)   // WM-97: a free agent answers two days after the opening
     assert.deepEqual([nf.status, nf.turn], ['open', 'clone'])
     const wf = waitingOf(nf)
     assert.ok(wf, 'the agreed free agent waits')
@@ -349,7 +349,7 @@ export function neg053(): void {
   const nf = lastNeg(w)
   ok(s, { type: 'open-negotiation', cloneId: l.id, loanShare: 25 })
   const nl = lastNeg(w)
-  step(s, nf)
+  step(s, nf, 3)   // WM-97: a free agent answers two days after the opening
   assert.deepEqual([nf.status, nf.turn], ['open', 'clone'])
   const wf = waitingOf(nf)
   assert.ok(wf && wf.place === 1, 'the free agent waits first')
@@ -606,7 +606,7 @@ export function neg058(): void {
   const f = freeAgentFor(w), df = demand(w, s.derived, f.id)
   ok(s, { type: 'open-negotiation', cloneId: f.id, wageK: df.wageK, years: df.years })
   const nf = lastNeg(w)
-  step(s, nf)
+  step(s, nf, 3)   // WM-97: a free agent answers two days after the opening
   const l1 = loanableFor(w, user, [x.id, f.id]), l2 = loanableFor(w, user, [x.id, f.id, l1.id])
   ok(s, { type: 'open-negotiation', cloneId: l1.id, loanShare: 25 })
   const n1 = lastNeg(w)
@@ -671,6 +671,7 @@ export function neg069(): void {
     nf.hidden.score = 100
     delete nf.refusal
     nf.hidden.reservationWageK = 1
+    nf.openedDay = 24   // WM-97: heard on matchday 25, one matchday after opening
     step(s, nf, 25)
     assert.equal(nf.status, 'completed')
     const pf = pendingOf(w, f.id)

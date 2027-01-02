@@ -3271,6 +3271,8 @@ trim, shorts, socks and sleeves whose contrast is at least 3:1 against every col
 The print is always in one colour: on a striped shirt a band in the shirt colour, as wide as the torso, covers the stripes
 behind it; on a hooped shirt it lies inside the middle hoop, which is the shirt colour; on a halved or sashed shirt it lies on both
 colours where one print colour reads on both, else on the same band. A club with no sponsor shows a plain shirt.
+The app reads both clubs' kits, sponsors and logos as soon as the next opponent is known (`components/warm-shirts.ts`), so the pre-match
+draws its shirts from the first frame; one opened before they are read holds the shirt's place.
 
 **The logo on the shirt.** The app draws the logo into a canvas once per address and reads its pixels. A logo with
 transparency (a tenth of its pixels or more under half opacity) is printed from its shape: its alpha is a mask filled with the print

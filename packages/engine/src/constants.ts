@@ -305,7 +305,7 @@ export const WM96 = {
 // Windows and negotiations.
 /**
  * WM-92: an AI club's open purchase and free-agent negotiations at most, renewals not counted;
- * the user's club's; a clone's open purchase bids at most.
+ * the user's club's; a clone's open purchase bids and AI clubs' open free-agent talks at most.
  */
 export const WM92 = { maxOpen: 3, maxOpenUser: 12, maxBids: 3 } as const
 /**
@@ -355,6 +355,8 @@ export const WM95 = { age: 30, overpaid: 1.2, reservePct: 10, floorTimes: 2, flo
  */
 export const WM97 = {
   rwLo: 0.85, rwHi: 0.95, lengthPct: 5, walkPct: 60, leastPct: 70, offers: 3, ambZ: 0.5, playPct: 30, unsettledFrom: 20, placeRefusal: { most: 0.9, least: 0.5 }, firstContract: 0.9, idle: { share: 0.3, level: 0.75, fromMatchday: 10 },
+  // WM-97: a free agent answers no sooner than this many days after the first still-open signing with him opened
+  hearsDays: 2,
   floor: { ageFrom: 30, agePct: 2, ageMax: 10, starterPct: 5, reservePct: 5, ambitious: 0.5 },
   long: { pct: { 1: 6, 2: 6, 3: 3, 4: 0 } as Readonly<Record<number, number>>, max: 12 },
   raise: { lastSeason: 0.25, later: 0.5 },
@@ -417,12 +419,13 @@ export const WM107 = { theta: 0.1, sigma: 0.04, min: 8 } as const
 /**
  * WM-108: season-1 expected revenue = the WM-100 equal, popularity and mid-table merit shares + `homeMatches` × the WM-101 ticket revenue at
  * form 1.0 and the division's mean popularity as visitor; reserve `reservePct` of it; annual wage room = wageShare × expected revenue +
- * fromBudget × max(0, budget − reserve) − 38 × wage bill; an AI club's fee limit = feeShare × max(0, budget − reserve).
+ * fromBudget × max(0, budget − reserve) − 38 × wage bill; an AI club's fee limit = feeShare × max(0, budget − reserve); the room
+ * for a free agent's wage adds savedFee × the fee limit, as he costs no fee.
  * with `nextBill`, the wage bill of a purchase agreed on a matchday after the winter window, which moves in the next summer
  * window (WM-245), is the next season's: a contract that ends with this season and was not renewed leaves it, a renewed one counts
  * at its new wage, and the club's clones with a pending transfer out leave it.
  */
-export const WM108 = { homeMatches: 19, reservePct: 10, wageShare: 0.68, fromBudget: 0.15, feeShare: 0.6, nextBill: true } as const
+export const WM108 = { homeMatches: 19, reservePct: 10, wageShare: 0.68, fromBudget: 0.15, feeShare: 0.6, savedFee: 0.5, nextBill: true } as const
 /**
  * WM-109: an AI club opens at most one negotiation a day while it holds fewer than WM-92's open ones and fewer than WM-41's
  * maximum with its pending signings; an upgrade looks at its `weakest` weakest starters and needs a

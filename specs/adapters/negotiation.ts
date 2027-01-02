@@ -221,6 +221,11 @@ function freedCalm(s: Session, n: number): Clone[] {
   assert.equal(cs.length, n, 'clones with z ≤ 0.5 and a demand of 30k or more')
   return free(s, cs)
 }
+/** The AI clubs' free-agent talks with `cs` are refused by the clones' taste of −1000 (WM-97); the user's own talks keep their seeded taste. */
+function aiTasteOff(s: Session, cs: readonly Clone[]): void {
+  const ids = new Set(cs.map((c) => c.id))
+  s.harness = { answerU: plainSeller(s), taste: (n) => (n.buyerId !== user(s) && ids.has(n.cloneId) ? -1000 : undefined) }
+}
 /**
  * Other clubs' clones with z at most 0.5 whose R is above 70% of the market value and `affordable`, ascending id; not moved
  * this season, and willing to join the user's club.
@@ -311,13 +316,13 @@ export const rows: RowExecutors = {
     assert.deepEqual(negs(s).map((n) => [n.id, n.kind, n.turn, n.cloneId]), [[1, 'purchase', 'seller', target.id], [2, 'free-agent', 'clone', fa.id], [3, 'renewal', 'clone', mine.id]])
     const rounds = negs(s).map((n) => [n.fee?.round ?? null, n.terms?.round ?? null])
     const events = advance(s)
-    assert.deepEqual(updates(events).map((e) => (e as { negotiationId: number }).negotiationId), [1, 2, 3])
+    assert.deepEqual(updates(events).map((e) => (e as { negotiationId: number }).negotiationId), [1, 3])
     assert.equal(events[events.length - 1].type, 'phase-changed')
     assert.ok(events.findIndex((e) => e.type === 'phase-changed') > events.findLastIndex((e) => e.type === 'negotiation-updated'))
     negs(s).filter((n) => n.buyerId === user(s)).forEach((n, i) => {
       assert.equal(n.fee?.round ?? null, rounds[i][0], `negotiation ${n.id} fee round`)
       if (n.stage === 'terms' && n.kind !== 'purchase') assert.equal(n.terms?.round ?? null, rounds[i][1], `negotiation ${n.id} terms round`)
-      if (n.status === 'open') assert.equal(n.turn, 'buyer', `negotiation ${n.id} waits for the user`)
+      if (n.status === 'open') assert.equal(n.turn, n.kind === 'free-agent' ? 'clone' : 'buyer', `negotiation ${n.id} waits for the ${n.kind === 'free-agent' ? 'clone' : 'user'}`)
     })
   },
 
@@ -491,6 +496,7 @@ export const rows: RowExecutors = {
     for (const seed of ['neg-006-a', 'neg-006-b', 'neg-006-c', 'neg-006-d']) {
       const s = fixture(seed)
       const [f1, f2, f3] = freedCalm(s, 3)
+      aiTasteOff(s, [f1, f2, f3])
       const d1 = demandOf(s, f1), t1 = termsOf(s, f1), y1 = preferred(age(s, f1))
       const d2 = demandOf(s, f2), d3 = demandOf(s, f3), t3 = termsOf(s, f3), y3 = preferred(age(s, f3))
       const floor1 = termsFloorOf(t1.rw, y1, y1, d1, t1.leastPct), floor3 = termsFloorOf(t3.rw, y3, y3, d3, t3.leastPct)
@@ -498,6 +504,7 @@ export const rows: RowExecutors = {
       openSign(s, f2, Math.ceil(0.6 * d2) - 1)
       let offer = Math.ceil(0.61 * d3)
       openSign(s, f3, offer)
+      advance(s)
       advance(s)
       assert.deepEqual([neg(s, 1).status, s.world.clones[f1.id].clubId, s.world.clones[f1.id].contract!.wageK], ['completed', user(s), floor1], seed)
       assert.deepEqual([neg(s, 2).status, neg(s, 2).end], ['closed', 'terms'], seed)
@@ -528,12 +535,14 @@ export const rows: RowExecutors = {
       const sulk = others(s).find((c) => c.marketValueK >= 100 && c.joinedSeason !== s.world.season && affordable(s, c) && unchanged(() => scoreOf(s, u, c)) < -1)
       assert.ok(sulk, `${seed}: the purchase`)
       const fee = Math.ceil(reservation(s, sulk)) + 1
-      s.harness = { answerU: plainSeller(s), taste: (n) => (n.cloneId === bench.id ? -10 : undefined) }
+      s.harness = { answerU: plainSeller(s), taste: (n) => (n.cloneId === bench.id ? -10 : n.buyerId !== u && n.cloneId === star.id ? -1000 : undefined) }
       const why = { bench: unchanged(() => refusalOf(s, u, bench, -10)), sulk: unchanged(() => refusalOf(s, u, sulk)) }
       assert.ok(why.bench.score < -1)
       openSign(s, bench, demandOf(s, bench))
       openSign(s, star, demandOf(s, star))
       openBuy(s, sulk, fee)
+      advance(s)
+      // the clone who does not refuse answers two days after his offer opened (WM-97)
       advance(s)
       assert.deepEqual([neg(s, 1).status, neg(s, 1).end, neg(s, 1).refusal], ['closed', 'refused', why.bench.reason], `${seed} the free agent whose score is below −1`)
       assert.deepEqual([neg(s, 2).status, s.world.clones[star.id].clubId], ['completed', u], `${seed} the clone who scores 0 or more`)
@@ -563,6 +572,7 @@ export const rows: RowExecutors = {
     for (const seed of ['neg-008-a', 'neg-008-b', 'neg-008-d', 'neg-008-e']) {
       const s = fixture(seed)
       const [f1, f2] = freedCalm(s, 2)
+      aiTasteOff(s, [f1, f2])
       const off = (c: Clone) => { const p = preferred(age(s, c)); return p <= 3 ? p + 2 : p - 2 }
       const d1 = demandOf(s, f1), t1 = termsOf(s, f1), y1 = off(f1), pref1 = preferred(age(s, f1))
       const floor1 = termsFloorOf(t1.rw, y1, pref1, d1, t1.leastPct)
@@ -572,6 +582,8 @@ export const rows: RowExecutors = {
       const o2 = Math.max(3, Math.ceil(0.6 * d2), floor2 - 1)
       assert.ok(o2 < floor2 && o2 >= 0.6 * d2, `${seed}: the second offer ${o2} lies under the floor ${floor2} and at or above 60% of ${d2}`)
       openSign(s, f2, o2, y2)
+      // the clones answer two days after their offers opened (WM-97)
+      advance(s)
       advance(s)
       const c1 = s.world.clones[f1.id]
       assert.deepEqual([neg(s, 1).status, c1.contract!.wageK, c1.contract!.untilSeason], ['completed', floor1, s.world.season + y1 - 1], seed)
@@ -661,6 +673,7 @@ export const rows: RowExecutors = {
     const s = fixture('neg-010')
     toDay(s, 20)
     const [f] = freedCalm(s, 1)
+    aiTasteOff(s, [f])
     const t = dearCalm(s).find((c) => keepsSquad(s, c))!   // a sale that leaves its seller legal completes at once
     const R = reservation(s, t), rw = rwOf(s, f), d = demandOf(s, f), y = preferred(age(s, f))
     const floorF = termsFloorOf(rw, y, y, d, WM97.leastPct)
@@ -736,8 +749,9 @@ export const rows: RowExecutors = {
     openSign(s, mine, demandOf(s, mine))
     assert.equal(lastNeg(s).kind, 'renewal')
     advance(s)
-    // AI clubs bid for listed clones from season 1 (WM-109 need (4)); the user's own negotiations
-    assert.deepEqual(negs(s).filter((n) => n.kind !== 'renewal' && n.buyerId === user(s)).map((n) => [n.status, n.turn]), Array.from({ length: WM92.maxOpenUser }, () => ['open', 'buyer']))
+    // AI clubs bid for listed clones from season 1 (WM-109 need (4)); the user's purchases wait for him, the free agent for the clone (WM-97)
+    assert.deepEqual(negs(s).filter((n) => n.kind !== 'renewal' && n.buyerId === user(s)).map((n) => [n.status, n.turn]),
+      Array.from({ length: WM92.maxOpenUser }, (_, i) => ['open', i === WM92.maxOpenUser - 1 ? 'clone' : 'buyer']))
     rejected(s, { type: 'open-negotiation', cloneId: next.id, feeK: w.clones[next.id].marketValueK }, 'negotiation-limit')
     ok(s, { type: 'walk-away', negotiationId: 1 })
     openBuy(s, w.clones[next.id], w.clones[next.id].marketValueK)
@@ -851,6 +865,7 @@ export const rows: RowExecutors = {
     for (const seed of ['neg-014-a', 'neg-014-b', 'neg-014-c', 'neg-014-d']) {
       const s = fixture(seed), w = s.world, u = user(s)
       const [f] = freedCalm(s, 1)
+      aiTasteOff(s, [f])
       const t = dearCalm(s)[0]
       const seller = t.clubId!, R = reservation(s, t), fee = Math.ceil(R), rwF = rwOf(s, f)
       openBuy(s, t, fee)
@@ -865,17 +880,12 @@ export const rows: RowExecutors = {
         while (taken.has(m)) m++
         return m
       }
-      const freeNumber = roleNumber(shirtsBefore, w.clones[f.id])
-      const day1 = advance(s)
-      // the free agent signs on day 2's first step, with no fee
-      const fc = w.clones[f.id]
-      assert.deepEqual([fc.clubId, fc.shirt, fc.joinedSeason, fc.clubMatches, fc.freeSeasons], [u, freeNumber, w.season, 0, 0], seed)
-      assert.deepEqual(fc.contract, { wageK: Math.ceil(rwF), untilSeason: w.season + preferred(age(s, f)) - 1, academy: false })
-      assert.deepEqual(news(day1).filter((i) => i.toClubId === u), [{ season: w.season, window: 'summer', day: 2, kind: 'free-agent', cloneId: f.id, fromClubId: null, toClubId: u, feeK: 0, wageK: Math.ceil(rwF), years: preferred(age(s, f)), name: null }])
-      // the purchase completes when the user accepts the clone's ask
+      advance(s)
+      // the purchase's seller agrees the fee, opening personal terms on day 2
       assert.deepEqual([neg(s, 1).stage, neg(s, 1).turn], ['terms', 'buyer'])
-      const taken = new Set(Object.values(w.clones).filter((c) => c.clubId === u).map((c) => c.shirt))
-      const purchaseNumber = roleNumber(taken, w.clones[t.id])
+      // the free agent hears the offers for two days: he is still waiting on day 2 (WM-97)
+      assert.deepEqual([neg(s, 2).status, neg(s, 2).turn, w.clones[f.id].clubId], ['open', 'clone', null], seed)
+      const purchaseNumber = roleNumber(shirtsBefore, w.clones[t.id])
       const d = demandOf(s, t), years = preferred(age(s, t))
       const done = ok(s, { type: 'accept', negotiationId: 1 })
       const tc = w.clones[t.id]
@@ -887,6 +897,14 @@ export const rows: RowExecutors = {
       ])
       assert.deepEqual([w.clubs[u].finance.budgetK, w.clubs[u].finance.season.feesOutK], [before.buyer.budgetK - fee, before.buyer.season.feesOutK + fee])
       assert.deepEqual([w.clubs[seller].finance.budgetK, w.clubs[seller].finance.season.feesInK], [before.seller.budgetK + fee, before.seller.season.feesInK + fee])
+      // the free agent signs on day 3, two days after his offer opened, with no fee and the next free number
+      const taken = new Set(Object.values(w.clones).filter((c) => c.clubId === u).map((c) => c.shirt))
+      const freeNumber = roleNumber(taken, w.clones[f.id])
+      const day2 = advance(s)
+      const fc = w.clones[f.id]
+      assert.deepEqual([fc.clubId, fc.shirt, fc.joinedSeason, fc.clubMatches, fc.freeSeasons], [u, freeNumber, w.season, 0, 0], seed)
+      assert.deepEqual(fc.contract, { wageK: Math.ceil(rwF), untilSeason: w.season + preferred(age(s, f)) - 1, academy: false })
+      assert.deepEqual(news(day2).filter((i) => i.toClubId === u), [{ season: w.season, window: 'summer', day: 3, kind: 'free-agent', cloneId: f.id, fromClubId: null, toClubId: u, feeK: 0, wageK: Math.ceil(rwF), years: preferred(age(s, f)), name: null }])
       // completions that fail move nothing
       for (const fault of ['squad-full', 'insufficient-budget', 'seller-minimum'] as const) {
         const x = fixture(seed)

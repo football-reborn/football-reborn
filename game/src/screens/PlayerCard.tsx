@@ -180,6 +180,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
   const pending = held?.pending ?? null
   // a clone on loan at the user's club is the other side's (his owner's) to sell, so his card offers too
   const ownLoanee = held?.loan?.borrowerId === user
+  const lentTo = held?.loan && user !== null && held.loan.borrowerId !== user ? clubLabel(held.loan.borrowerId) : undefined
   const other = career !== null && row !== null && pending === null && (user === null || row.clubId !== user || ownLoanee)
   const blocked = other && !inDraft
     ? offerBlock({ user, phase: career.phase, academy: row.academy, talks: talks !== null, open: mine.size, bar: held?.talks?.bar }) : null
@@ -301,7 +302,7 @@ export function PlayerCard({ cloneId }: { cloneId: number }) {
         {takenBy !== null && <p className="m-0 px-4 py-2 font-semibold" role="status" data-testid="card-taken">{t('draft.taken-by', { club: takenBy })}</p>}
         {!followed && (renewal || offerKey || release || endLoanShown || blocked || candidate || next || renewalBlockShown) && (
           <div className="card-pop-foot" data-testid="card-actions">
-            {next && <NextSeasonNote testId="card-next-season" loaned={ownLoanee} />}
+            {next && <NextSeasonNote testId="card-next-season" loaned={ownLoanee} lentTo={lentTo} />}
             {blocked && career && (
               <p className="m-0 text-muted" data-testid="card-offer-reason" data-reason={blocked}>{offerBlockText(blocked, career.phase, career.season)}</p>
             )}

@@ -9,7 +9,7 @@ import {
   FORMATION_IDS, NEUTRAL_TACTICS, WM14, WM15, WM33, WM36, WM37, WM38, WM39, WM41, WM79, WM108, WM125, WM147, WM195,
   aiUpkeep, applyCommand, areaOf, dueAt, autoLineup, buildDerived, buildPackIndex, careerWorld, demand, drawCoaches, drawIntakeDna, emergencySign, classicNumbers, createCareer, createWorld, draftScore, enterSummary,
   freeAgents, intake, isSuspended, nameOf, newSeasonState, managersOf, openSession, openingLineups, nextStep, pendingDecisions, pendingOf, playMatchday, recordSeason, retireProbability, rollover,
-  runQuery, schedule, scorers, setClub, signClone, squadProblems, standings, startSeason, startYouthDraft, stream, worldHash, youthOrder, FIRST_CUP, LEAGUE, WM34, WM179,
+  runQuery, schedule, scorers, setClub, signClone, squadProblems, standings, startSeason, startYouthDraft, stream, wageRoomK, worldHash, youthOrder, FIRST_CUP, LEAGUE, WM34, WM179,
   type Clone, type CloneCardView, type CloneId, type ClubId, type Command, type DnaId, type EngineEvent, type MatchResult, type PackIndex, type Rejection, type Role, type RuntimePack,
   type SeasonRow, type Session, type World,
 } from '../../packages/engine/src/index.ts'
@@ -430,6 +430,7 @@ export const rows: RowExecutors = {
     const s = atSummary('lif-008-b')
     const w = s.world
     const { short, long } = upkeepFixture(s)
+    const freeBefore = new Set(freeAgents(w).filter((c) => c.role === 'D' && !pendingOf(w, c.id)).map((c) => c.id))
     const keptBefore = new Set(eligible(w, long).map((c) => c.id))
     const news = finishYouthDraft(s).flatMap((e) => (e.type === 'transfer-news' ? [e.item] : []))
     const expired = new Set(news.filter((i) => i.kind === 'expiry').map((i) => i.cloneId))
@@ -442,8 +443,16 @@ export const rows: RowExecutors = {
     for (const k of CLUBS.filter((k) => k !== w.userClubId)) assert.deepEqual(squadProblems(w, k), [], `club ${k}`)
     const signed = eligible(w, short).filter((c) => c.role === 'D' && c.joinedSeason === 2)
     assert.ok(signed.length > 0)
-    const stillFree = freeAgents(w).filter((c) => c.role === 'D')
-    for (const c of signed) for (const f of stillFree) assert.ok(draftScore(w, s.derived, c.id) >= draftScore(w, s.derived, f.id))
+    // WM-42: the short club signs the highest draftScore free defender whose demand × 38 fits its WM-108 wage room, else the lowest demand.
+    // Only defenders free before the rollover were candidates; another club's upkeep may release a better one later in the rollover.
+    const stillFree = freeAgents(w).filter((c) => c.role === 'D' && freeBefore.has(c.id))
+    const room = wageRoomK(w, short)
+    const fits = stillFree.filter((f) => MD * demand(w, s.derived, f.id).wageK <= room)
+    assert.ok(fits.length > 0, 'free defenders left whose demand fits the wage room')
+    for (const c of signed) for (const f of fits) {
+      const sc = draftScore(w, s.derived, c.id), sf = draftScore(w, s.derived, f.id)
+      assert.ok(sc > sf || (sc === sf && c.id < f.id), `signed ${c.id} (${sc}) below free ${f.id} (${sf}) whose demand fits the wage room`)
+    }
     const kept = eligible(w, long)
     assert.equal(kept.length, WM41.max)
     const released = [...keptBefore].filter((id) => w.clones[id] && !expired.has(id) && !sold.has(id) && !returned.has(id) && !free.has(id) && w.clones[id].clubId !== long && ageIn(w, w.clones[id]) >= WM39.eligibleAge)

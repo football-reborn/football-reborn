@@ -1,9 +1,9 @@
-// WM-92, WM-99, WM-109, WM-245: the plans of the free-signing spec (free-signing.spec.ts), played in Node with the game's own
+// WM-92, WM-97, WM-99, WM-109, WM-245: the plans of the free-signing spec (free-signing.spec.ts), played in Node with the game's own
 // engine and pack. `early` is season 1's matchday 5, about to be played, where the spec signs a free agent: on a copy it finds the
-// first free agent (highest market value, then lowest id) whose signing at twice his demand, opened on the matchday, completes into
-// a pending signing for the winter window. `late` is the same career played on to season 1's matchday 20 (after the winter window),
-// where a signing agreed on the matchday joins next summer. Both saves are career-950 and career-951, placed on the device by the
-// spec.
+// first free agent (highest market value, then lowest id) whose signing at twice his demand, opened on matchday 5, stays open as
+// matchday 5 is played and completes into a pending signing for the winter window as matchday 6 is played, against the other clubs
+// that may talk to him too. `late` is the same career played on to season 1's matchday 20 (after the winter window), where a
+// signing agreed on the matchday joins next summer. Both saves are career-950 and career-951, placed on the device by the spec.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
@@ -101,14 +101,20 @@ function trySigning(base: Session, id: CloneId): { ok: boolean; outcome: string;
   const n = (w.market?.negotiations ?? []).filter((x) => x.kind === 'free-agent' && x.cloneId === id && x.buyerId === user).at(-1)
   if (!n) return { ok: false, outcome: 'no talks', wageK, years }
   settleCopy(s, n.id)
-  const played = applyCommand(s, { type: 'play-matchday' } as Command)
-  if (!played.ok) return { ok: false, outcome: `play-matchday ${played.rejection.code}`, wageK, years }
-  settleCopy(s, n.id)
-  // a matchday in a cup week stops at its cup day; the talks of the matchday answer as the cup day closes it
-  if (w.phase.kind === 'cup-day') {
-    const cup = applyCommand(s, { type: 'play-cup-day' } as Command)
-    if (!cup.ok) return { ok: false, outcome: `play-cup-day ${cup.rejection.code}`, wageK, years }
+  // a signing opened on matchday 5 is answered as matchday 6 is played; a matchday in a cup week stops at its cup day first
+  for (const matchday of [5, 6]) {
+    const played = applyCommand(s, { type: 'play-matchday' } as Command)
+    if (!played.ok) return { ok: false, outcome: `play-matchday ${played.rejection.code}`, wageK, years }
     settleCopy(s, n.id)
+    if (w.phase.kind === 'cup-day') {
+      const cup = applyCommand(s, { type: 'play-cup-day' } as Command)
+      if (!cup.ok) return { ok: false, outcome: `play-cup-day ${cup.rejection.code}`, wageK, years }
+      settleCopy(s, n.id)
+    }
+    const now = (w.market?.negotiations ?? []).find((x) => x.id === n.id)
+    if (matchday === 5 && (!now || now.status !== 'open' || pendingOf(w, id))) {
+      return { ok: false, outcome: `after matchday 5: ${now ? `${now.status}${now.end ? `/${now.end}` : ''}` : 'no talks'}; pending ${pendingOf(w, id) ? 'yes' : 'none'}`, wageK, years }
+    }
   }
   const after = (w.market?.negotiations ?? []).find((x) => x.id === n.id)
   const p = pendingOf(w, id)

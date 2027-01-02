@@ -402,13 +402,15 @@ export type Answer = { agree: number } | { counter: number } | { close: 'rejecte
 
 /**
  * WM-92, WM-253: whether club `buyer` may open a negotiation of `kind` for a clone whose open negotiations are `open`: a
- * signing and a renewal need none open; a purchase needs every open one to be another club's purchase, in its fee stage or in
+ * renewal needs none open; a purchase needs every open one to be another club's purchase, in its fee stage or in
  * personal terms after its fee was agreed, loan or pre-contract, none a deal agreed and waiting for the seller's replacement
  * (WM-99); a pre-contract opens beside the clone's own club's renewal and other clubs' pre-contract, purchase and loan talks,
  * none waiting for a place, and an AI club
  * (`human` false) needs fewer than WM-92's 3 open pre-contracts by AI clubs (`ai`), while the user's club is held back by no
- * other club; a renewal opens beside pre-contract talks none waiting; an AI club (`human` false) also needs fewer than WM-92's
- * 3 open bids by AI clubs (`ai`), while the user's club is held back by no other club's bid.
+ * other club; WM-97: a free agent's signing opens beside other clubs' free-agent talks with him, none waiting, and an AI club
+ * (`human` false) needs fewer than WM-92's 3 open free-agent talks by AI clubs (`ai`), while the user's club is held back by
+ * no other club; a renewal opens beside pre-contract talks none waiting; an AI club (`human` false) also needs fewer than
+ * WM-92's 3 open bids by AI clubs (`ai`), while the user's club is held back by no other club's bid.
  */
 export function talksAllow(
   open: readonly Negotiation[], buyer: ClubId, kind: NegotiationKind, human = false, ai: (k: ClubId) => boolean = () => true,
@@ -418,6 +420,13 @@ export function talksAllow(
     if (human) return true
     let talks = 0
     for (const n of open) if (n.kind === 'pre-contract' && ai(n.buyerId)) talks++
+    return talks < WM92.maxBids
+  }
+  if (kind === 'free-agent') {
+    if (!open.every((n) => n.kind === 'free-agent' && n.buyerId !== buyer && !n.waiting)) return false
+    if (human) return true
+    let talks = 0
+    for (const n of open) if (n.kind === 'free-agent' && ai(n.buyerId)) talks++
     return talks < WM92.maxBids
   }
   if (kind === 'renewal') return open.every((n) => n.kind === 'pre-contract' && !n.waiting)
@@ -500,7 +509,13 @@ export function aiBid(n: Negotiation, deadline: boolean): Answer {
   return { counter: rival === null ? raised : Math.max(raised, Math.floor(Math.min(W, rival + 1))) }
 }
 
-/** WM-110, WM-111, WM-90: the most an AI buyer pays per matchday: the wage room per matchday, plus the current wage for a renewal. */
+/** WM-108: what the fee a club saves on a free agent adds to his annual wage room, a share of the fee limit. */
+const savedFeeK = (plan: { feeLimitK: number }): number => WM108.savedFee * Math.max(0, plan.feeLimitK)
+
+/**
+ * WM-110, WM-111, WM-90: the most an AI buyer pays per matchday: the wage room per matchday, plus the current wage for a
+ * renewal and the saved fee for a free agent (WM-108).
+ */
 export function maxWage(world: World, n: Negotiation, day: MarketDay): number {
   const c = world.clones[n.cloneId], broke = world.clubs[n.buyerId].finance.budgetK < 0
   const own = n.kind === 'renewal' ? c.contract!.wageK : 0
@@ -508,7 +523,9 @@ export function maxWage(world: World, n: Negotiation, day: MarketDay): number {
   const sell = n.hidden.sellId !== undefined ? world.clones[n.hidden.sellId] : undefined
   const saved = sell && sell.clubId === n.buyerId ? sell.contract?.wageK ?? 0 : 0
   // WM-253: a pre-contract's wage starts with the next season, so its room is on the next season's bill
-  const room = (n.kind === 'pre-contract' ? preContractRoomK(world, n.buyerId, day) : aiPlan(world, n.buyerId, day, n.kind === 'renewal').wageRoomK) / WM34.matchdays + own + saved
+  const plan = n.kind === 'pre-contract' ? null : aiPlan(world, n.buyerId, day, n.kind === 'renewal')
+  const roomK = plan === null ? preContractRoomK(world, n.buyerId, day) : plan.wageRoomK + (n.kind === 'free-agent' ? savedFeeK(plan) : 0)
+  const room = roomK / WM34.matchdays + own + saved
   if (n.kind === 'renewal') return broke ? Math.min(own, room) : room
   const minimum = n.hidden.need?.kind === 'role-minimum' || n.hidden.need?.kind === 'squad-minimum'
   return broke ? (minimum ? n.terms!.demandWageK : 0) : room
@@ -551,7 +568,7 @@ export interface Scan {
   /** The day's eligible clones at clubs and free agents with their slot values, read once a scan. */
   pool: { c: Clone; values: Float64Array }[] | null
   talks: Set<CloneId>
-  /** Each clone's open negotiations (up to 3 purchases, WM-92). */
+  /** Each clone's open negotiations (up to 3 purchase bids or AI clubs' free-agent talks, WM-92). */
   bids: Map<CloneId, Negotiation[]>
   /** Need (4): the day's surplus club clones with their slot values, read once a scan. */
   surplus: { c: Clone; values: Float64Array }[] | null
@@ -663,7 +680,7 @@ export function preContractPick(
     for (let j = 0; j < ranked.cs.length; j++) {
       const x = ranked.cs[j], gain = ranked.vs[j] - s.v
       if (gain < WM109.gainMin || (pick !== null && gain < pick.gain)) break
-      if (x.clubId === null || x.clubId === k || !eligible(x) || ended(x)) continue
+      if (x.clubId === null || ownerOf(x) === k || !eligible(x) || ended(x)) continue
       // WM-92, WM-253: an AI club opens none while 3 AI clubs' pre-contract talks for him are open, and none beside one waiting
       if (!talksAllow(scan.bids.get(x.id) ?? [], k, 'pre-contract', false, day.isAi)) continue
       // a strengthening candidate starts above every clone of his role who stays at the club next season or is coming to it
@@ -747,19 +764,22 @@ function candidateTests(world: World, d: Derived, k: ClubId, day: MarketDay, sca
     if (!scan.repl.has(r)) scan.repl.set(r, replacementFor(world, day, x, r, (id) => scan.talks.has(id)))
     return scan.repl.get(r)!
   }
-  // WM-92, WM-90: a free agent in no talks (a candidate on a matchday too), or a club clone in no talks or listed with talks that let this club bid, not failed with this buyer, not
-  // moved this season (such a clone is a candidate only on a matchday after the winter window, WM-109), not on loan (only his borrower may buy
-  // him, by aiOpen's own loanee needs), whose sale keeps its club legal or is replaced; whom the club judges likely enough to join it, his chance
+  // WM-92, WM-90, WM-97, WM-270: a free agent whose free-agent talks allow this club's signing (a candidate on a matchday too), or a club clone in no talks or listed with talks that let this club bid, not failed with this buyer, not
+  // moved this season (such a clone is a candidate only on a matchday after the winter window, WM-109), on loan only on a matchday after the winter window and never his owner's own lent clone
+  // (a borrower's loanee is aiOpen's own loanee need), whose sale keeps its owner legal or is replaced; for a clone on loan his owner's minimums are met without him; whom the club judges likely enough to join it, his chance
   // from what it sees (joinChance) at or above the need's bar (WM-97, WM-109)
-  const sellable = (x: Clone, bar: number) => x.clubId !== k && !x.loan && !scan.failed.has(`${k}:${x.id}`) && !scan.pending.has(x.id) && !skip?.(x)
-    && (x.clubId === null ? !scan.talks.has(x.id) :
+  const sellable = (x: Clone, bar: number) => x.clubId !== k && (!x.loan || (nextSummer && ownerOf(x) !== k)) && !scan.failed.has(`${k}:${x.id}`) && !scan.pending.has(x.id) && !skip?.(x)
+    && (x.clubId === null ? talksAllow(scan.bids.get(x.id) ?? [], k, 'free-agent', false, day.isAi) :
       (talksAllow(scan.bids.get(x.id) ?? [], k, 'purchase', false, day.isAi) && (day.listed(x) || !contested(x)) && (x.joinedSeason !== world.season || nextSummer) && !freeInSummer(world, x)
-        && ((roleCount(ownerOf(x)!, x.role) > WM41.roleMin[x.role] && squadCount(ownerOf(x)!) > WM41.min) || replacement(ownerOf(x)!, x.role) !== null)))
+        && ((x.loan
+          ? roleCount(ownerOf(x)!, x.role) >= WM41.roleMin[x.role] && squadCount(ownerOf(x)!) >= WM41.min
+          : roleCount(ownerOf(x)!, x.role) > WM41.roleMin[x.role] && squadCount(ownerOf(x)!) > WM41.min)
+          || replacement(ownerOf(x)!, x.role) !== null)))
     && joinChance(world, d, day, k, x) >= bar
   // a club clone with another club's bid open; a club joins those talks only for a target `lead` ahead of the best one in no
   // talks (none counting as a gain of 0), so a role or squad minimum, which has no gain, never joins them: WM-109's gainMin for
-  // bench cover (4), its joinLead for an upgrade (3) (gainMin before)
-  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan' && n.kind !== 'pre-contract')   // a loan or pre-contract talk is no bid
+  // bench cover (4), its joinLead for an upgrade (3) (gainMin before); a free agent's talks never contest him
+  const contested = (x: Clone) => x.clubId !== null && (scan.bids.get(x.id) ?? []).some((n) => n.kind !== 'loan' && n.kind !== 'pre-contract' && n.kind !== 'free-agent')   // a loan, pre-contract or free-agent talk is no bid
   const rivalOk = (gain: number, freeGain: number | null, lead: number) => gain - (freeGain ?? 0) >= lead
   // a club clone on a transfer list (WM-95), the user's or an AI club's; a free agent is on none
   const onList = (x: Clone) => x.clubId !== null && day.listed(x)
@@ -900,11 +920,16 @@ export function aiOpen(
   const pending = (r: Role | null) => mine.filter((n) => r === null || world.clones[n.cloneId].role === r).length
   // the free agent of the highest draft score whose demand fits the wage room, else the one of the lowest demand, else the club
   // clone of the lowest market value within the fee limit; each the first that qualifies in its index, ties to the lower id;
-  // a listed clone before any other, and an unlisted clone is not tested once one is held
+  // WM-97: a free agent in no talks before one in other clubs' talks; a listed clone before any other, and an unlisted clone
+  // is not tested once one is held
   const fill = (need: MarketNeed, r: Role | null): boolean => {
     let pick: Clone | null = null
-    for (const x of day.freeByScore(r)) if (WM34.matchdays * day.demand(x.id).wageK <= plan.wageRoomK && sellable(x, WM109.joinBar.need)) { pick = x; break }
-    if (!pick) for (const x of day.freeByWage(r)) if (sellable(x, WM109.joinBar.need)) { pick = x; break }
+    for (const inTalks of [false, true]) {
+      const fits = (x: Clone) => scan.talks.has(x.id) === inTalks
+      for (const x of day.freeByScore(r)) if (fits(x) && WM34.matchdays * day.demand(x.id).wageK <= plan.wageRoomK && sellable(x, WM109.joinBar.need)) { pick = x; break }
+      if (!pick) for (const x of day.freeByWage(r)) if (fits(x) && sellable(x, WM109.joinBar.need)) { pick = x; break }
+      if (pick) break
+    }
     if (pick) return open(pick, need, 0)
     if (broke) return false
     for (const x of day.clubByValue(r)) {
@@ -923,7 +948,11 @@ export function aiOpen(
   const gap = replacementGap(world, day, k, scan, pending, (r) => broke && replacement(k, r) !== null)
   if (gap !== null && !busy.has(`repl:${gap}`)) {
     const need: MarketNeed = { kind: 'replacement', role: gap }
-    const freeOne = (): Clone | null => { for (const x of day.freeByWage(gap)) if (sellable(x, WM109.joinBar.need)) return x; return null }
+    const freeOne = (): Clone | null => {
+      // WM-97: a free agent in no talks before one in other clubs' talks
+      for (const inTalks of [false, true]) for (const x of day.freeByWage(gap)) if (scan.talks.has(x.id) === inTalks && sellable(x, WM109.joinBar.need)) return x
+      return null
+    }
     const first = freeOne()
     if (first && WM34.matchdays * day.demand(first.id).wageK <= plan.wageRoomK && open(first, need, 0)) return
     if (!broke) {
@@ -967,7 +996,7 @@ export function aiOpen(
       if (!listed && free !== null && (free.listed || gain < free.gain)) continue   // `free` comes before any such clone
       // the cheap tests first: the wage room, the fee limit against the estimate's lower bound, then the sale itself
       const wages = WM34.matchdays * day.demand(x.id).wageK
-      if (wages > plan.wageRoomK || (x.clubId !== null && askLow(x) > plan.feeLimitK) || !sellable(x, WM109.joinBar.upgrade)) continue
+      if (wages > plan.wageRoomK + (x.clubId === null ? savedFeeK(plan) : 0) || (x.clubId !== null && askLow(x) > plan.feeLimitK) || !sellable(x, WM109.joinBar.upgrade)) continue
       const fee = x.clubId === null ? 0 : askEstimate(world, d, x, day, k), c: Candidate = { x, listed, gain, cost: fee + wages }
       if (fee > plan.feeLimitK) continue
       if (x.clubId !== null && (fee > limitBase(world, d, day, k, x, raw) || shut(x, raw))) continue   // above the WM-110 bid limit the talks would fail

@@ -579,3 +579,13 @@ on. The architecture's first choices, ADR-1 to ADR-7, are in [`architecture.md`]
 **Decision:** the owner may accept several loan offers for one clone; he answers them together and joins the club he scores highest. An AI owner's yeses of one day reach him together; the user's wait for the next day (WM-271).
 **Why:** with an answer at each yes, the order in which the owner accepted decided where he went; purchases already leave the choice to him (WM-97).
 **Consequence:** a loan the user's club accepts completes the day after, not at once.
+
+## DEC-160: A free agent hears several clubs and chooses
+**Decision:** several clubs may hold signing talks with one free agent, the user's and up to three AI clubs. He agrees no sooner than two days after the first offer, then answers all of them together and signs with the club he scores highest (WM-92, WM-97). An AI club may pay a free agent, as wages, half of what it could spend on a fee (WM-108).
+**Why:** with one club at a time, whoever opened first on the window's first day had him for his demand and could sell him for his full value. The best free agents ask wages few clubs had room for, while the clubs' fee money stayed unspent.
+**Consequence:** the user may lose a free agent he opened with first. A club short of a minimum turns first to free agents nobody is talking to (WM-109).
+
+## DEC-161: A loaned clone can be bought or pre-contracted from his owner
+**Decision:** any club, his borrower included, may buy a clone on loan from his owner by the ordinary purchase (a fee with the owner, then the clone's terms); the loan runs to its end and the move is a pending transfer for next season's summer window (WM-92, WM-245, WM-270). A loaned clone whose contract ends this season may open a pre-contract with any club but his owner, his borrower included (WM-253). New loans of a loaned clone stay refused `on-loan`, and an expiring clone is not bought after the winter window, on loan or not (WM-92). The user's club and the AI clubs follow the same rule.
+**Why:** a club could not buy a loaned clone unless it was his borrower, though the owner could sell him, and a borrower could not sign a loaned clone on a pre-contract, which left him with fewer choices than a clone not on loan.
+**Consequence:** a loaned clone's owner may receive bids from any club, and a loaned clone in his last season may choose among any club but his owner; the loan and its wage split stay until the rollover.

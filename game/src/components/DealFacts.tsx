@@ -295,7 +295,7 @@ export function DealFacts({ n, head = false, bids }: { n: NegotiationView; head?
       {days !== null && phase?.day != null && phase.day >= days && (
         <p className="m-0 text-danger" data-testid="deal-deadline" data-day={phase.day} data-days={days}>{t('deal.last-day', { day: phase.day, days })}</p>
       )}
-      {!head && n.nextSeason && <NextSeasonNote testId="deal-next-season" club={seller ? other : undefined} loaned={n.loaned} />}
+      {!head && n.nextSeason && <NextSeasonNote testId="deal-next-season" club={seller ? other : undefined} loaned={n.loaned} lentTo={n.lentTo != null ? club(n.lentTo) : undefined} />}
       {/* WM-245: a purchase or a free agent's signing agreed on a matchday or cup day joins as the next window opens */}
       {!head && (n.kind === 'purchase' || n.kind === 'free-agent') && !n.nextSeason && phase && inSeason(phase) && (
         <p className="m-0 font-semibold" data-testid="deal-joins" data-window={nextWindow(phase, season).window}>

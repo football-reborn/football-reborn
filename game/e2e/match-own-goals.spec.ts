@@ -19,7 +19,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The matches (seed:club index:matchday) of the match scan's sample (scan-N, club N − 1) that hold an own goal: in open play
  *  (scan-3, scan-18), from a free kick passed in, with a team-mate running to the same spot (scan-1), with a header (scan-14), with a
  *  header from a corner (scan-13) and from a throw-in (scan-20), and off a long ball (scan-6). */
-const SEEDS = 'scan-6:5:4,scan-3:2:3,scan-14:13:4,scan-20:19:1,scan-13:12:7,scan-18:17:1,scan-1:0:2'
+const SEEDS = 'scan-6:5:4,scan-3:2:3,scan-14:13:1,scan-20:19:1,scan-13:12:7,scan-18:17:1,scan-1:0:2'
 /** Matches whose goals from play are made own goals of the marker, each with one scored one on one with the keeper: round him (scan-3,
  *  scan-8) or with a shot (scan-11, scan-9). */
 const MADE = 'scan-3:2:5,scan-8:7:2,scan-11:10:3,scan-9:8:5'

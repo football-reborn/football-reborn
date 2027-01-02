@@ -86,6 +86,7 @@
 /* the pre-match shirt: 144 px wide, no wider than its column, its height from its 120 × 104 viewBox, left-aligned */
 .pm-shirt { display: block; width: 144px; max-width: 100%; min-width: 0; position: relative; }
 .pm-shirt svg { display: block; width: 100%; height: auto; }
+.pm-shirt-wait { aspect-ratio: 120 / 104; }
 /* the sponsor's link laid over the print, beside the shirt's image so the keyboard and a screen reader reach it */
 .pm-shirt-link { position: absolute; display: block; min-height: 24px; transform: translateY(-50%); }
 .pm-shirt-link:focus-visible { outline: 2px solid var(--color-own); outline-offset: 2px; }

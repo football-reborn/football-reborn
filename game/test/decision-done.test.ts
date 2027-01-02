@@ -19,7 +19,7 @@ const negotiation = (over: Partial<NegotiationView> = {}): NegotiationView => ({
   side: 'seller', stage: 'fee', turn: 'seller', status: 'open', end: null, refusal: null, openedDay: 1,
   fee: { round: 1, offerK: 5000, counterK: null, agreedK: null, rivalK: null },
   terms: null, facts: null, otherBids: 0, deadlineAnswersLeft: null, otherAgreed: false, talking: 0,
-  joins: null, nextSeason: false, loaned: false, waits: null, loan: null,
+  joins: null, nextSeason: false, loaned: false, lentTo: null, waits: null, loan: null,
   ...over,
 })
 

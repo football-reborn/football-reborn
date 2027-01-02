@@ -42,11 +42,13 @@ import { Tactics } from '../screens/Tactics.tsx'
 import { Transfers } from '../screens/Transfers.tsx'
 import { UserSeasons } from '../screens/UserSeasons.tsx'
 import { warmCrests } from '../components/Crest.tsx'
+import { useWarmShirts } from '../components/warm-shirts.ts'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ConsentNotice } from '../components/ConsentNotice.tsx'
 import { DraftReveal } from '../components/DraftReveal.tsx'
 import { MomentCard } from '../components/MomentCard.tsx'
 import { ErrorPanel } from '../components/ErrorPanel.tsx'
+import { SimulateSaid } from '../components/SimulateSaid.tsx'
 import { t } from '../i18n/t.ts'
 import { useCareer } from '../stores/career.ts'
 import { useLang } from '../stores/lang.ts'
@@ -341,6 +343,7 @@ export function App() {
   useScreenAnnouncement(screen, nav.move.n, lang)
   useDialogFocus()
   useFocusAboveFoot()
+  useWarmShirts()
   useEffect(() => { useSession.getState().start() }, [])
   useEffect(() => { listenEndedTalks(() => useCareer.getState().career?.season ?? 0) }, [])
   useEffect(() => { if (draw) warmCrests(draw.leagues.flatMap((l) => l.divisions.flatMap((d) => d.clubs))) }, [draw])
@@ -405,6 +408,7 @@ export function App() {
       <DealRevealHost />
       <MomentHost />
       </div>
+      <SimulateSaid />
       {/* the consent dialog stands above every screen and overlay from Start on; the intro does not show it */}
       {screen.name !== 'intro' && <ConsentNotice />}
       {screen.name !== 'intro' && !noticeOpen && <EditorAlmanacHost />}

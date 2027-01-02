@@ -70,8 +70,8 @@ function Side({ side, club, kit, home, line, formation, eleven, bench, out, prob
     <section className="flex min-w-0 flex-col gap-2" data-testid={`prematch-${side}`} data-club={club?.clubId ?? ''}>
       {/* the name on its own line, the shirt under it */}
       <h2 className="t-heading m-0 pm-name" data-fit=""><span className="block" data-name="">{club ? clubNameText(club, mode) : ''}</span></h2>
-      {/* the club's shirt under its name, in the kit it wears on the match page */}
-      {club && kit && <ClubShirt club={club} kit={kit} home={home} />}
+      {/* the club's shirt under its name, in the kit it wears on the match page; its place held until the kit is read */}
+      {club && (kit ? <ClubShirt club={club} kit={kit} home={home} /> : <div className="pm-shirt pm-shirt-wait" aria-hidden="true" />)}
       {/* on both sides "Manager:" stands on its line and the name's key under it, as close as a second line of text (.pm-manager) */}
       {club && <p className="pm-manager m-0 text-muted" data-testid="prematch-manager"><ManagerKey clubId={club.clubId} line /></p>}
       {line && line.played > 0 && (

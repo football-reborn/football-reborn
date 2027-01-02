@@ -8,7 +8,7 @@ import test from 'node:test'
 
 import { WM39, WM91, WM92 } from '@football-reborn/engine'
 
-import { answerMoment, buyerTalks, loanRefusalText, marketSquadFull, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget, preContractRefusalText, preContractTime, renewalBlockText } from '../src/app/offer.ts'
+import { answerMoment, buyerTalks, loanRefusalText, marketSquadFull, nextSeasonNoteKey, nextWindow, offerBlock, offerBlockText, offerTabs, overBudget, preContractRefusalText, preContractTime, renewalBlockText, termsAnswerKey, termsHears, termsWaitingKey } from '../src/app/offer.ts'
 import { en } from '../src/i18n/en.ts'
 import { formatDate, summerDayDate, t, winterDayDate } from '../src/i18n/t.ts'
 import { ELIGIBLE_AGE, OPEN_NEGOTIATIONS_MAX, WINDOW_DAYS, WINTER_AFTER_MATCHDAY, type NegotiationView, type PhaseView } from '../src/worker/protocol.ts'
@@ -100,7 +100,6 @@ test('the Offer sheet shows Buy now, Free in summer and Loan for a pre-contract 
   assert.deepEqual(offerTabs({ preContract: false, preContractBlock: ended, phase: summer(4) }), ['transfer', 'free', 'loan'])
   assert.deepEqual(offerTabs({ preContract: false, preContractBlock: ended, phase: matchday(20) }), ['free'])
   assert.deepEqual(offerTabs({ preContract: false, preContractBlock: { reason: 'agreed', opens: null }, phase: { name: 'winter-window', day: 1, matchday: null } }), ['transfer', 'free', 'loan'])
-  assert.deepEqual(offerTabs({ preContract: false, preContractBlock: { reason: 'on-loan', opens: null }, phase: matchday(20) }), ['free'])
 })
 
 // WM-99, WM-245: the fee against the budget less the committed fees, as the engine's completion check holds it
@@ -150,14 +149,21 @@ test('WM-91, WM-99: the other side answers at once on the deadline day, with the
 
 test('a barred pre-contract names its reason and, for an ended one, when it opens again', () => {
   assert.equal(preContractRefusalText({ reason: 'agreed', opens: null }, summer(2), 1), en['offer.free-refusal.agreed'])
-  assert.equal(preContractRefusalText({ reason: 'on-loan', opens: null }, summer(2), 1), en['offer.loan-refusal.on-loan'])
-  assert.equal(preContractRefusalText({ reason: 'on-loan-here', opens: null }, summer(2), 1), en['offer.loan-refusal.on-loan-here'])
   assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'day', day: 5, days: 3 } }, summer(2), 1),
     `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.day', { count: 3, date: formatDate(summerDayDate(1, 5)) })}`)
   assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'matchday' } }, matchday(20), 1),
     `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.matchday')}`)
   assert.equal(preContractRefusalText({ reason: 'ended', opens: { kind: 'after-window' } }, { name: 'winter-window', day: 10, matchday: null }, 1),
     `${en['offer.free-refusal.ended']} ${t('card.renewal-opens.after-window')}`)
+})
+
+test('the next-season note names the borrower for a third-club loan and keeps the loan lines for the user\'s own loanee', () => {
+  assert.deepEqual(nextSeasonNoteKey({}), { key: 'deal.next-season.buy' })
+  assert.deepEqual(nextSeasonNoteKey({ loaned: true }), { key: 'deal.next-season.buy-loan' })
+  assert.deepEqual(nextSeasonNoteKey({ lentTo: 'Borrower' }), { key: 'deal.next-season.buy-lent', club: 'Borrower' })
+  assert.deepEqual(nextSeasonNoteKey({ club: 'Buyer' }), { key: 'deal.next-season.sell', club: 'Buyer' })
+  assert.deepEqual(nextSeasonNoteKey({ club: 'Buyer', loaned: true }), { key: 'deal.next-season.sell-loan', club: 'Buyer' })
+  assert.deepEqual(nextSeasonNoteKey({ club: 'Buyer', lentTo: 'Borrower' }), { key: 'deal.next-season.sell-lent', club: 'Buyer' })
 })
 
 test('a failed renewal names its reason, the days and date it opens again and whether he leaves for nothing', () => {
@@ -182,4 +188,20 @@ test('WM-253: a clone in his last season can sign for next season from the winte
   assert.equal(at('cup-day', 30), true)
   assert.equal(at('summary', 38), false)
   assert.equal(preContractTime(undefined), false)
+})
+
+test('WM-97, WM-253: a free agent hears other clubs before he answers, except on the deadline day', () => {
+  const free = { phase: summer(2), negotiation: null, preContract: false, freeAgent: true }
+  assert.equal(termsHears(free), true)
+  assert.equal(termsAnswerKey(free), 'terms.answer-pre-contract')
+  assert.equal(t(termsAnswerKey(free)), 'He hears other clubs too before he answers.')
+  assert.equal(termsWaitingKey(free), 'terms.answer-pre-contract')
+  assert.equal(termsHears({ ...free, phase: summer(WINDOW_DAYS.summer) }), false)
+  assert.equal(termsAnswerKey({ ...free, phase: summer(WINDOW_DAYS.summer) }), 'terms.answer-now')
+  assert.equal(termsAnswerKey({ ...free, phase: matchday(3), negotiation: { kind: 'free-agent' } as NegotiationView }), 'terms.answer-pre-contract')
+  assert.equal(termsWaitingKey({ ...free, phase: matchday(3), negotiation: { kind: 'free-agent' } as NegotiationView }), 'terms.answer-pre-contract')
+  assert.equal(termsAnswerKey({ ...free, freeAgent: false, negotiation: { kind: 'renewal' } as NegotiationView }), 'terms.answer-next-day')
+  assert.equal(termsWaitingKey({ ...free, freeAgent: false, negotiation: { kind: 'purchase' } as NegotiationView }), 'terms.waiting')
+  assert.equal(termsAnswerKey({ ...free, freeAgent: false, preContract: true, negotiation: null }), 'terms.answer-pre-contract')
+  assert.equal(termsAnswerKey({ ...free, freeAgent: false, preContract: true, negotiation: null, phase: summer(WINDOW_DAYS.summer) }), 'terms.answer-now')
 })

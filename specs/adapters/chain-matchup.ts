@@ -41,7 +41,9 @@ const MAIN_GOLDEN_1 = {
   // a season with starts for two clubs keeps its split (WM-148)
   // the rollover drops the ended season's news and keeps its moves in `World.transfers` (WM-113)
   rollover: '8e655cc91109d6d1bac5f86d1f535e49',      // a DNA cools down 3 seasons (WM-40)
-  season2Day1: 'a7b863525949f04639673e49173b59c7',
+  // WM-97's hearsDays and WM-108's savedFee are set back to 1 and 0, as before DEC-160; a free agent still hears several clubs
+  // and chooses (WM-92, WM-97), a rule no constant switches off, so the hash moves with that rule (DEC-160)
+  season2Day1: 'dc4c3ffb3930d4bf3112f6ff1bb1cae8',
 }
 
 /**
@@ -145,6 +147,10 @@ export const rows: RowExecutors = {
   'MAT-109'() {
     const W232 = K.WM232 as { size: number }, W152 = WM152 as { gradient: number }, W175 = K.WM175 as { kScale: number }
     const was = [W232.size, W152.gradient, W175.kScale] as const, wasC = [...C.CONV]
+    const W108 = K.WM108 as unknown as { savedFee: number }, was108 = W108.savedFee
+    W108.savedFee = 0   // WM-108's saved fee for a free agent adds nothing to the wage room
+    const W97h = K.WM97 as unknown as { hearsDays: number }, was97h = W97h.hearsDays
+    W97h.hearsDays = 1   // a free agent answers the day after his offer opened, as before DEC-160 (WM-97)
     // WM-174's lane factors at 1, so a lost contest's throw-in rate is its line's alone
     const W174 = K.WM174 as unknown as { centre: number[]; wide: number[]; shared: number }, was174 = { centre: W174.centre, wide: W174.wide, shared: W174.shared }
     W174.centre = [1, 1, 1, 1, 1]; W174.wide = [1, 1, 1, 1, 1]
@@ -215,6 +221,6 @@ export const rows: RowExecutors = {
     Object.assign(fwMove, { centre: K.PRIORS.lineMove[5], wide: K.PRIORS.lineMove[5] })   // WM-153's one FW row for the three zones
     // WM-233: the user's manager reads developing and motivating 0 here, not his legend's
     const before90 = (s: Session) => { s.world.userManager!.develop = 0; s.world.userManager!.motivate = 0 }
-    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { Object.assign(WY, wasY); WR.placeRefusal = wasR; W98.retryDays = was98; W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198 }
+    try { assert.deepEqual(goldenCareer('golden-1', before90), MAIN_GOLDEN_1) } finally { Object.assign(WY, wasY); WR.placeRefusal = wasR; W98.retryDays = was98; W232.size = was[0]; W152.gradient = was[1]; W175.kScale = was[2]; wasC.forEach((c, i) => { C.CONV[i] = c }); Object.assign(W174, was174); W171.scale = was171; Object.assign(W234, was234); Object.assign(W106, was106); Object.assign(W240, was240); Object.assign(W244, was244); W41.max = was41; W109.joinLead = was109; W109.buyAge = wasBuyAge; Object.assign(W254, was254); W184.header = was184; W253.weakest = was253; Object.assign(W255, was255); W79.load = was79; Object.assign(W78, was78); W173.offset = was173; Object.assign(W97, was97); W95.reservePct = was95; Object.assign(W275, was275); Object.assign(W300, was300); Object.assign(W302, was302); W304.share = was304; W184l.lift = was184l; Object.assign(W199, was199); Object.assign(W100, was100); Object.assign(fwMove, wasMove); W198.score = was198; W108.savedFee = was108; W97h.hearsDays = was97h }
   },
 }

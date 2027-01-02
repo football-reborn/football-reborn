@@ -138,7 +138,7 @@ function pickInTalks(s: Session, skip: number): (Found & { others: number; feeK:
   return null
 }
 
-/** A clone of an AI club the Market bars: a move agreed first, then a renewal, then a loan. */
+/** A clone the Market bars: a move agreed first, then a renewal, then the user's own clone on loan at another club. */
 function pickBarred(w: World): (Found & { bar: string }) | null {
   const marks = talksMarks(w, Object.values(w.clones).filter((c) => c.clubId !== null))
   for (const bar of ['move-agreed', 'renewing', 'on-loan'] as const) {

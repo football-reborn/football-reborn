@@ -25,7 +25,7 @@ function loanTalk(side: 'buyer' | 'seller', over: Partial<NegotiationView> = {})
   return {
     negotiationId: 1, kind: 'loan', cloneId: 1, name: null, buyerId: BUYER, sellerId: SELLER, side, stage: 'fee', turn: side, status: 'open',
     end: null, refusal: null, openedDay: 1, fee: null, terms: null, facts: null, otherBids: 0, deadlineAnswersLeft: null, otherAgreed: false, talking: 0, joins: null,
-    waits: null, nextSeason: false, loaned: false, loan: { round: 1, offer: 25, counter: null, agreed: null }, ...over,
+    waits: null, nextSeason: false, loaned: false, lentTo: null, loan: { round: 1, offer: 25, counter: null, agreed: null }, ...over,
   }
 }
 

@@ -30,8 +30,8 @@ function checkOpen(session: Session, buyer: ClubId, deadline: boolean, cmd: Reco
   // WM-98: the user's renewal in any season of a contract or youth agreement whose renewal is not agreed
   if (kind === 'renewal' && (!c.contract || c.contract.renewalWageK !== undefined)) return reject('own-clone')
   if (kind !== 'renewal' && ageOf(c, world.season) < WM39.eligibleAge) return reject('academy')
-  // WM-270, WM-271: no purchase of a clone on loan; WM-92, WM-270: his borrower may buy him from his owner with a fee
-  if (c.loan && kind !== 'renewal' && (c.clubId !== buyer || cmd.feeK === undefined)) return reject('on-loan')
+  // WM-92, WM-270, WM-271: any club may buy a clone on loan from his owner with a fee; his owner's command stays a renewal
+  if (c.loan && kind !== 'renewal' && cmd.feeK === undefined) return reject('on-loan')
   if (kind === 'purchase' && freeInSummer(world, c)) return reject('free-in-summer')   // WM-92, WM-253
   // several clubs' bids; the user's club joins another club's talks, its fee stage or personal terms, whatever the
   // number of bids; WM-245: a clone with a pending transfer is in no other talks
@@ -62,9 +62,9 @@ function checkOpen(session: Session, buyer: ClubId, deadline: boolean, cmd: Reco
 function checkPreContract(session: Session, buyer: ClubId, deadline: boolean, c: Clone, cmd: Record<string, unknown>): Rejection | Plan {
   const { world, derived } = session
   if (!preContractPeriod(world)) return reject('pre-contract-closed')
-  if (c.clubId === buyer || c.loan?.ownerId === buyer) return reject('own-clone')
+  // WM-92, WM-253, WM-270: a clone on loan signs a pre-contract with any club but his owner, his borrower included
+  if (ownerOf(c) === buyer) return reject('own-clone')
   if (ageOf(c, world.season) < WM39.eligibleAge || c.contract?.academy) return reject('academy')
-  if (c.loan) return reject('on-loan')   // WM-270, WM-271: no pre-contract of a clone on loan
   if (c.clubId === null || !c.contract || c.contract.untilSeason !== world.season) return reject('not-expiring')
   if (!preContractable(world, c) || !talksAllow(openFor(world, c.id), buyer, 'pre-contract', true)) return reject('clone-in-talks')
   if (preContractEnded(world, buyer, c.id)) return reject('pre-contract-ended')

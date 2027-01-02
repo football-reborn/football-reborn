@@ -136,12 +136,12 @@ export function loanListingRefusal(world: World, user: ClubId, c: Clone): 'not-y
 }
 
 /**
- * WM-92, WM-253: on the matchdays after the winter window a clone in the last season of a professional contract, not on
- * loan, is not bought: a deal agreed then would move him next summer, when he leaves his club for nothing, so a club signs him on
+ * WM-92, WM-253: on the matchdays after the winter window a clone in the last season of a professional contract is not
+ * bought, on loan or not: a deal agreed then would move him next summer, when he leaves his club for nothing, so a club signs him on
  * a pre-contract. A renewal agreed has already moved his last season.
  */
 export const freeInSummer = (world: World, c: Clone): boolean =>
-  (matchdayOf(world.phase) ?? 0) > WM91.winterAfterMatchday && c.clubId !== null && !c.loan
+  (matchdayOf(world.phase) ?? 0) > WM91.winterAfterMatchday && c.clubId !== null
   && c.contract !== null && !c.contract.academy && c.contract.untilSeason === world.season
 
 /** WM-95: whether club clone `cloneId` is on its club's transfer list (the user's: listed by the user). */

@@ -4,5 +4,5 @@ import type { RowExecutors } from '../../scripts/conformance.ts'
 import { passedEach } from './game-ui.ts'
 
 export const rows: RowExecutors = Object.fromEntries(
-  [...Array.from({ length: 10 }, (_, i) => `UI-${3447 + i}`), 'UI-3480', 'UI-3481'].map((id) => [id, passedEach]),
+  [...Array.from({ length: 10 }, (_, i) => `UI-${3447 + i}`), 'UI-3480', 'UI-3481', 'UI-3491'].map((id) => [id, passedEach]),
 )

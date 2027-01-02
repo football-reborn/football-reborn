@@ -4,8 +4,10 @@
 // window day the owner agrees the fee and the clone's personal terms wait for the buyer, whose accept completes the talks with a
 // pending transfer for summer season 2 marked nextSeason and the loan still running. The plan is found on a copy of the e2e career,
 // never hard-coded.
-import { applyCommand, pendingDecisions, runQuery, todaysFriendly, type CloneId, type Command, type MarketView, type Session } from '../../packages/engine/src/index.ts'
+import { applyCommand, buildDerived, harnessAnswer, nextStep, passDeadline, pendingDecisions, runQuery, todaysFriendly, type Clone, type CloneId, type Command, type MarketView, type Session } from '../../packages/engine/src/index.ts'
+import { careerOn } from './boards-saves.ts'
 import { copyOf, e2eCareer } from './one-sale.ts'
+import { save, type Saved } from './season-saves.ts'
 
 /** The plan the spec replays: the clubs, the clone asked on loan, the share asked and the owner's counter (if any), the share the
  *  loan completes at, the window days the loan is asked, the purchase opens and it completes, the fee, and a control clone of the
@@ -155,6 +157,109 @@ export function loanBuyPlan(seed: string): LoanBuyPlan {
     }
   }
   throw new Error(`loanBuyPlan: no loan-buy plan on seed ${seed} among ${asks.length} loan-listed clones; tried:\n${tried.join('\n')}`)
+}
+
+/** A clone on loan at a third club, not the user's, for the UI-3493 and UI-3494 saves. */
+export interface ThirdClubTarget {
+  cloneId: number
+  /** The code and generation the Market's Name field finds, as the other prepared saves search it. */
+  code: string
+  owner: number
+  ownerName: string
+  borrower: number
+  borrowerName: string
+  season: number
+  day: number
+}
+export interface ThirdClubLoanPlan extends Saved, ThirdClubTarget { user: number; feeK: number }
+export interface ThirdClubPreContractPlan extends Saved, ThirdClubTarget { user: number }
+
+function apply(s: Session, cmd: Command): void {
+  const r = applyCommand(s, cmd)
+  if (!r.ok) throw new Error(`${cmd.type} rejected: ${r.rejection.code}`)
+}
+
+/** The career played by the engine, the user's club by the AI rule, to the first day of the winter window. */
+function playToWinter(s: Session): void {
+  const w = s.world, own = s.harness
+  s.harness = { userAi: true }
+  for (let n = 0; w.phase.kind !== 'winter-window'; n++) {
+    if (n > 2000 || w.phase.kind === 'season-end') throw new Error('season 1 did not reach its winter window')
+    const next = nextStep(s, 'season-end')
+    if ('stop' in next && next.stop !== 'decision') throw new Error(`stopped: ${next.stop}`)
+    if ('stop' in next && passDeadline(s)) continue
+    const cmd = 'stop' in next ? harnessAnswer(s) : next
+    if (cmd.type === 'advance-window-day' && todaysFriendly(w)) apply(s, { type: 'play-friendly' })
+    apply(s, cmd)
+  }
+  s.harness = own
+}
+
+/** A clone on loan at a club other than the user's, owned by another club, with a contract the user could sign. */
+function thirdClubLoans(s: Session, user: number): Clone[] {
+  return Object.values(s.world.clones)
+    .filter((c) => c && c.loan && c.clubId !== null && c.clubId !== user && c.loan.ownerId !== user && c.contract && !c.contract.academy)
+    .sort((a, b) => a.id - b.id)
+}
+
+function thirdClubTarget(s: Session, c: Clone): ThirdClubTarget {
+  const n = c.name, owner = c.loan!.ownerId, borrower = c.clubId!
+  return {
+    cloneId: c.id, code: `${n.dnaCode}-${n.generation}`, owner,
+    ownerName: s.pack.clubById.get(owner)?.name ?? '', borrower,
+    borrowerName: s.pack.clubById.get(borrower)?.name ?? '',
+    season: s.world.season, day: s.world.phase.kind === 'summer-window' || s.world.phase.kind === 'winter-window' ? s.world.phase.day : 0,
+  }
+}
+
+/** UI-3493: summer-window day 2 after the AI clubs' day-1 loans, a third-club loanee the user can open a next-season purchase fee with. */
+export async function thirdClubLoanPlan(seed = 'e2e-1'): Promise<ThirdClubLoanPlan> {
+  const { s, start, fingerprint } = careerOn(seed)
+  apply(s, { type: 'auto-complete-draft' })
+  s.harness = { userAi: true }
+  apply(s, { type: 'advance-window-day' })
+  delete s.harness
+  const w = s.world, user = w.userClubId!
+  if (w.phase.kind !== 'summer-window' || w.phase.day !== 2) throw new Error(`seed ${seed}: not on summer-window day 2: ${JSON.stringify(w.phase)}`)
+  const market = runQuery(s, { type: 'market', filter: {} }) as MarketView
+  const room = market.counters ? market.counters.budgetK - market.counters.committedK : 0
+  for (const c of thirdClubLoans(s, user)) {
+    const card = runQuery(s, { type: 'clone', cloneId: c.id })
+    if (card.kind !== 'clone-card' || card.talks?.bar != null || card.talks?.nextSeason !== true || card.preContract !== null || card.preContractBlock !== null) continue
+    if (c.marketValueK <= 0 || c.marketValueK > room) continue
+    const feeK = c.marketValueK
+    if (!applyCommand(copyOf(s), { type: 'open-negotiation', cloneId: c.id, feeK } as Command).ok) continue
+    const saved = await save(s, 'career-3493', start, fingerprint)
+    return { ...saved, user, ...thirdClubTarget(s, c), feeK }
+  }
+  throw new Error(`thirdClubLoanPlan: no third-club loanee the user can buy on seed ${seed}`)
+}
+
+/** UI-3494: winter-window day 1, a third-club loanee in his contract's last season with an offerable pre-contract. */
+export async function thirdClubPreContractPlan(seed = 'e2e-1'): Promise<ThirdClubPreContractPlan> {
+  const { s, start, fingerprint } = careerOn(seed)
+  apply(s, { type: 'auto-complete-draft' })
+  playToWinter(s)
+  const w = s.world, user = w.userClubId!
+  if (w.phase.kind !== 'winter-window' || w.phase.day !== 1) throw new Error(`seed ${seed}: not on winter-window day 1: ${JSON.stringify(w.phase)}`)
+  for (const c of thirdClubLoans(s, user)) {
+    const before = runQuery(s, { type: 'clone', cloneId: c.id })
+    if (before.kind !== 'clone-card' || before.talks?.bar != null) continue
+    const until = c.contract!.untilSeason
+    c.contract!.untilSeason = w.season
+    s.derived = buildDerived(w)
+    const card = runQuery(s, { type: 'clone', cloneId: c.id })
+    const ok = card.kind === 'clone-card' && card.preContract !== null && card.preContractBlock === null
+      && applyCommand(copyOf(s), { type: 'open-negotiation', cloneId: c.id, wageK: card.preContract.demandWageK, years: card.preContract.demandYears, preContract: true } as Command).ok
+    if (!ok) {
+      c.contract!.untilSeason = until
+      s.derived = buildDerived(w)
+      continue
+    }
+    const saved = await save(s, 'career-3494', start, fingerprint)
+    return { ...saved, user, ...thirdClubTarget(s, c) }
+  }
+  throw new Error(`thirdClubPreContractPlan: no third-club loanee with a pre-contract on seed ${seed}`)
 }
 
 if (process.argv[1] === import.meta.filename) console.log(JSON.stringify(loanBuyPlan(process.argv[2] ?? 'e2e-1')))

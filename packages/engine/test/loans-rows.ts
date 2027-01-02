@@ -700,11 +700,11 @@ export function loan008(): void {
 }
 
 /**
- * LOAN-009 (WM-270, WM-271, WM-274): the limits a loan puts on other talks. An AI clone lent to another AI club refuses the user's
- * purchase and (in the winter window, in his last season) pre-contract on-loan; one of the user's clones lent to an AI club may be
- * renewed by the user (kind renewal) while release-clone fails release-not-allowed; an AI clone lent to the user refuses
- * release-clone, set-listed, the user's renewal and set-loan-listed on-loan. set-loan-listed's own order, its unlisting and its
- * drop when the clone is lent; and the user's squad-full check counts a loan out.
+ * LOAN-009 (WM-92, WM-270, WM-271, WM-274): the limits a loan puts on other talks. An AI clone lent to another AI club may be
+ * bought by the user from his owner and (in the winter window, in his last season) pre-contracted; one of the user's clones lent
+ * to an AI club may be renewed by the user (kind renewal) while release-clone fails release-not-allowed; an AI clone lent to the
+ * user refuses release-clone, set-listed, the user's renewal and set-loan-listed on-loan. set-loan-listed's own order, its
+ * unlisting and its drop when the clone is lent; and the user's squad-full check counts a loan out.
  */
 export function loan009(): void {
   const base = career(SEED, { kind: 'summer-window', day: 2 }), w0 = base.world, user = w0.userClubId!
@@ -712,17 +712,25 @@ export function loan009(): void {
   const [A, B] = ais(w0)
   assert.ok(A !== undefined && B !== undefined, 'two AI clubs')
 
-  // an AI clone lent to another AI club: the user's purchase and pre-contract fail on-loan
+  // an AI clone lent to another AI club: the user buys him from his owner and, in the winter window of his last season, pre-contracts him
   const cAI = lowest(w0, (x) => x.clubId === A && clubEligible(w0, x) && !inTalks(w0, x.id) && x.joinedSeason !== w0.season)
   const sPur = copy(w0)
   lendClone(sPur.world, sPur.world.clones[cAI.id], B, 25)
-  refused(sPur, { type: 'open-negotiation', cloneId: cAI.id, feeK: 100 }, 'on-loan')
+  ok(sPur, { type: 'open-negotiation', cloneId: cAI.id, feeK: 100 })
+  const pur = (sPur.world.market?.negotiations ?? []).map((x) => x as unknown as LoanNegotiation).find((x) => x.cloneId === cAI.id && x.buyerId === user && x.status === 'open')
+  assert.ok(pur, 'the user\'s purchase of the loaned clone opened')
+  assert.deepEqual([pur.kind, pur.buyerId, pur.sellerId], ['purchase', user, A])
+  assert.equal(sPur.world.clones[cAI.id].clubId, B, 'the loaned clone stays at his borrower')
   const expAI = lowest(w0, (x) => x.clubId !== null && x.clubId !== user && clubEligible(w0, x) && x.contract!.untilSeason === w0.season && !inTalks(w0, x.id) && x.joinedSeason !== w0.season)
   const sPre = copy(w0)
   const lender = ais(w0).find((k) => k !== expAI.clubId)!
   lendClone(sPre.world, sPre.world.clones[expAI.id], lender, 25)
   sPre.world.phase = { kind: 'winter-window', day: 1 }
-  refused(sPre, { type: 'open-negotiation', cloneId: expAI.id, wageK: 100, years: 2, preContract: true }, 'on-loan')
+  sPre.derived = buildDerived(sPre.world)
+  ok(sPre, { type: 'open-negotiation', cloneId: expAI.id, wageK: 100, years: 2, preContract: true })
+  const pre = (sPre.world.market?.negotiations ?? []).map((x) => x as unknown as LoanNegotiation).find((x) => x.cloneId === expAI.id && x.buyerId === user && x.kind === 'pre-contract' && x.status === 'open')
+  assert.ok(pre, 'the user\'s pre-contract with the loaned clone opened')
+  assert.equal(sPre.world.clones[expAI.id].clubId, lender, 'the loaned clone stays at his borrower')
 
   // one of the user's clones lent to an AI club: his renewal opens as a renewal; release-clone fails release-not-allowed
   const uOwn = lowest(w0, (x) => x.clubId === user && eligible(w0, x) && x.contract !== null && !x.contract.academy && x.contract.renewalWageK === undefined && !inTalks(w0, x.id))
@@ -1226,7 +1234,7 @@ export function loan012(): void {
 
 /**
  * LOAN-013 (WM-275, WM-270, WM-241): a loanee is out of his borrower's sale candidates and its renewals due, loanPick never
- * returns a clone on loan, and the market's talks mark of a loanee is barred on-loan.
+ * returns a clone on loan, and the market's talks mark of a loanee reads next season with no bar.
  */
 export function loan013(): void {
   const s = career(SEED, { kind: 'summer-window', day: 2 }), w = s.world, user = w.userClubId!
@@ -1269,7 +1277,7 @@ export function loan013(): void {
   assertViewShape(mv)
   const mark = mv.talks.find((x) => x.cloneId === c.id)
   assert.ok(mark, 'the loanee has a talks mark')
-  assert.equal(mark.bar, 'on-loan')
+  assert.deepEqual(mark, { cloneId: c.id, others: 0, agreed: false, bar: null, nextSeason: true })
 }
 
 /**

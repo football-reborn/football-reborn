@@ -221,11 +221,13 @@ function fourCareer(): Session {
   return copySession(fourBase)
 }
 
-// seed brd-user-33: every row of this career but BRD-025 passes on it. Its matchday 10 and matchday 19 rounds fill one empty bench
+// seed brd-user-33: every row of this career but BRD-009, BRD-023 and BRD-025 passes on it. Its matchday 10 and matchday 19 rounds fill one empty bench
 // each, so no other club asks the row's nearest coach first.
 const TWO_SEED = 'brd-user-33'
 // BRD-025's own seed: on it no club offers the sacked user its bench before the next matchday, so no job offer stops that matchday.
 const LEFT_SEED = 'brd-user-34'
+// BRD-009's and BRD-023's own seed: on seed brd-user-33 their walk to the sacking meets a phase that is no league matchday.
+const SACKED_SEED = 'brd-user-35'
 const twoPacks = new Map<string, { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] }>()
 const twoGenerated = (seed: string): { pack: PackIndex; clubs: ReturnType<typeof generateWorld>['clubs'] } => {
   let two = twoPacks.get(seed)
@@ -720,7 +722,7 @@ export function brd008(): void {
 function toMatchday1Two(s: Session): void { toMatchday1(s) }
 
 export function brd009(): void {
-  const s = twoCareer()
+  const s = twoCareer(SACKED_SEED)
   toMatchday1Two(s)
   const oldClub = s.world.userClubId!
   const league = leagueOf(s.world, oldClub)
@@ -1729,7 +1731,7 @@ function brd023Sacked(before?: (s: Session, oldClub: ClubId) => void, seed = TWO
 }
 
 export function brd023(): void {
-  const { s } = brd023Sacked()
+  const { s } = brd023Sacked(undefined, SACKED_SEED)
   const sackedView = careerWithBoard(s)
   assert.equal(sackedView.board, null, 'no board without a club')
   assert.deepEqual(sackedView.sacking, expectedCareerSacking(s), 'the sacking record')

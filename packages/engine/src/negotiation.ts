@@ -142,7 +142,9 @@ function outbid(st: Step, n: Negotiation): EngineEvent[] {
  * `chose-other` with one item from the pre-contract's club to the buyer at its agreed fee. A loan done or waiting for a place
  * ends every other open loan and purchase of the clone `lent`, and every open pre-contract `lent`, with no item. A pre-contract
  * done or waiting for a place ends every other pre-contract talk `chose-other`, with one item from the rival club to the club he
- * chose and no fee, wage or length, and every other club's open purchase, loan and renewal `signed-elsewhere`.
+ * chose and no fee, wage or length, and every other club's open purchase, loan and renewal `signed-elsewhere`. WM-97: a
+ * free-agent signing done or waiting for a place ends every other open free-agent talk with him `chose-other`, with one item
+ * from the rival club to the club he chose and no fee, wage or length.
  */
 export function closeRivals(session: Session, n: Negotiation, day: number): EngineEvent[] {
   const { world } = session, p = windowPhase(world)
@@ -150,6 +152,12 @@ export function closeRivals(session: Session, n: Negotiation, day: number): Engi
     if (n.kind === 'pre-contract') {
       if (x.kind === 'renewal' || x.kind === 'purchase' || x.kind === 'loan') return ended(session, x, 'signed-elsewhere', day)
       if (x.kind !== 'pre-contract') return []
+      const events = ended(session, x, 'chose-other', day)
+      const item: TransferNews = { ...newsItem(world, 'chose-other', world.clones[n.cloneId], x.buyerId, n.buyerId, 0, 0), window: p ? windowName(p) : 'season', day, feeK: 0 }
+      return [...publishNews(world, [item]), ...events]
+    }
+    if (n.kind === 'free-agent') {
+      if (x.kind !== 'free-agent') return []
       const events = ended(session, x, 'chose-other', day)
       const item: TransferNews = { ...newsItem(world, 'chose-other', world.clones[n.cloneId], x.buyerId, n.buyerId, 0, 0), window: p ? windowName(p) : 'season', day, feeK: 0 }
       return [...publishNews(world, [item]), ...events]
@@ -214,10 +222,11 @@ export const preContractEnded = (world: World, buyerId: ClubId, cloneId: CloneId
  * WM-253: whether another club may open a pre-contract with clone `c` now, in the period: at a club, of eligible age, in
  * the last season of a professional contract (no youth agreement, no renewal agreed), with no pending transfer and in no open
  * talks but his own club's renewal and other clubs' pre-contract, purchase and loan talks, none waiting for a place (`open`, his open
- * negotiations). WM-92: the club's own open pre-contract and the AI clubs' cap are `talksAllow`'s.
+ * negotiations). WM-92, WM-270: a clone on loan is at a club and may sign a pre-contract with any club but his owner. WM-92:
+ * the club's own open pre-contract and the AI clubs' cap are `talksAllow`'s.
  */
 export const preContractable = (world: World, c: Clone, open: readonly Negotiation[] = openFor(world, c.id)): boolean =>
-  c.clubId !== null && !c.loan && c.contract !== null && !c.contract.academy && c.contract.untilSeason === world.season && ageOf(c, world.season) >= WM39.eligibleAge
+  c.clubId !== null && c.contract !== null && !c.contract.academy && c.contract.untilSeason === world.season && ageOf(c, world.season) >= WM39.eligibleAge
   && pendingOf(world, c.id) === undefined && open.every((n) => n.kind === 'renewal' || ((n.kind === 'pre-contract' || n.kind === 'purchase' || n.kind === 'loan') && !n.waiting))
 /**
  * WM-98: the clones of club `k` whose renewal talks may open now, in a window or on a matchday: in the last season of a
@@ -285,7 +294,7 @@ function answers(st: Step, n: Negotiation, side: 'buyer' | 'other'): boolean {
   a[side]++
   return true
 }
-/** WM-92: a negotiation for another club's clone is a purchase, one for a free agent a signing, one for the club's own clone a renewal. WM-270: a clone on loan is renewed by his owner alone. */
+/** WM-92: a negotiation for another club's clone is a purchase, one for a free agent a signing, one for the club's own clone a renewal. WM-270: a clone on loan is renewed by his owner alone, and bought from his owner by any club. */
 export const kindOf = (buyerId: ClubId, c: Clone): NegotiationKind =>
   (c.clubId === null ? 'free-agent' : ownerOf(c) === buyerId ? 'renewal' : 'purchase')
 
@@ -380,8 +389,8 @@ function reporting<T>(session: Session, page: string, run: () => T): T {
 export function answered(session: Session, n: Negotiation, answer: AnswerNews['answer'], day: number, joins?: PendingWindow | PendingTransfer, share?: LoanShare): void {
   const { world } = session
   if (n.buyerId !== world.userClubId || n.kind === 'renewal' || session.harness?.userAi) return
-  // WM-113: a pre-contract's answer names the clone's club, which is no party to the talks
-  const sellerId = n.kind === 'pre-contract' ? world.clones[n.cloneId]?.clubId ?? null : n.sellerId
+  // WM-113: a pre-contract's answer names the clone's owner, which is no party to the talks
+  const sellerId = n.kind === 'pre-contract' ? ownerOf(world.clones[n.cloneId]) : n.sellerId
   const item: AnswerNews = {
     season: world.season, page: pageNow(session, day), negotiationId: n.id, kind: n.kind, cloneId: n.cloneId, sellerId,
     answer, end: answer === 'ended' ? n.end : null, feeK: n.fee?.agreedK ?? n.fee?.offerK ?? 0,
@@ -702,31 +711,32 @@ function buyerBids(st: Step, n: Negotiation): EngineEvent[] {
 }
 
 /**
- * WM-253: whether the clone answers his pre-contract talks now: no sooner than two days after the first still-open
- * pre-contract with him opened, one matchday later outside the windows, and at once on the winter window's deadline day or
- * the season's last matchday.
+ * WM-253, WM-97: whether the clone answers his open `kind` talks now: no sooner than `hearsDays` days after the first
+ * still-open one with him opened, one matchday later outside the windows, and at once on the window's deadline day or the
+ * season's last matchday; a talk opened on a matchday and still open when a window begins is already heard.
  */
-function preContractReady(world: World, cloneId: CloneId, st: Step): boolean {
-  const days = openFor(world, cloneId).filter((n) => n.kind === 'pre-contract').map((n) => n.openedDay)
-  if (days.length === 0) return true
+function hearsReady(world: World, cloneId: CloneId, kind: 'pre-contract' | 'free-agent', st: Step): boolean {
+  const inWindow = windowPhase(world) !== null
+  const talks = openFor(world, cloneId).filter((n) => n.kind === kind), days = talks.map((n) => n.openedDay)
+  if (days.length === 0 || (inWindow && talks.some((n) => n.openedOnMatchday === true))) return true
   if (st.deadline || st.day >= WM34.matchdays) return true
-  return st.day >= Math.min(...days) + (windowPhase(world) ? WM253.hearsDays : 1)
+  return st.day >= Math.min(...days) + (inWindow ? (kind === 'free-agent' ? WM97.hearsDays : WM253.hearsDays) : 1)
 }
 
 /**
  * WM-97, WM-253: the clone answers the buyer's wage offer; an AI buyer answers its counter in the same move (WM-110). On the
  * deadline day each answer counts, and a side with none left gives none. When several clubs hold personal terms with the
- * clone for a purchase or a pre-contract, he answers all of them together on his turn, takes the move he scores highest
- * with the wage agreed (`agreedScore`), and the deal done or waiting closes the others `chose-other` through closeRivals.
- * A pre-contract waits for `preContractReady`; a refusal may still end it at once.
+ * clone for a purchase, a pre-contract or a free-agent signing, he answers all of them together on his turn, takes the move
+ * he scores highest with the wage agreed (`agreedScore`), and the deal done or waiting closes the others `chose-other`
+ * through closeRivals. A pre-contract or a free-agent signing waits for `hearsReady`; a refusal may still end it at once.
  */
 function cloneAnswers(st: Step, n: Negotiation): EngineEvent[] {
   const { world } = st.session
-  if (n.kind === 'purchase' || n.kind === 'pre-contract') {
+  if (n.kind === 'purchase' || n.kind === 'pre-contract' || n.kind === 'free-agent') {
     const group = openFor(world, n.cloneId)
       .filter((x) => x.kind === n.kind && x.stage === 'terms' && x.turn === 'clone' && !x.waiting && (x === n || !st.done.has(x.id)))
       .sort((a, b) => a.id - b.id)
-    if (n.kind === 'pre-contract' && !preContractReady(world, n.cloneId, st)) {
+    if ((n.kind === 'pre-contract' || n.kind === 'free-agent') && !hearsReady(world, n.cloneId, n.kind, st)) {
       const events: EngineEvent[] = []
       for (const x of group) {
         st.done.add(x.id)
@@ -748,10 +758,10 @@ function cloneAnswers(st: Step, n: Negotiation): EngineEvent[] {
 }
 
 /**
- * WM-97, WM-253: the clone answers all his open personal terms for one purchase or pre-contract together on his turn: each
- * talk ends refused or on terms, agrees at the offer or at an AI buyer's yes to his counter, or counters; of the agreed
- * moves he takes the one he scores highest with the wage agreed (ties to the earlier talk), and when that deal fails a
- * completion check he takes the next.
+ * WM-97, WM-253: the clone answers all his open personal terms for one purchase, pre-contract or free-agent signing together
+ * on his turn: each talk ends refused or on terms, agrees at the offer or at an AI buyer's yes to his counter, or counters;
+ * of the agreed moves he takes the one he scores highest with the wage agreed (ties to the earlier talk), and when that deal
+ * fails a completion check he takes the next.
  */
 function cloneAnswersTogether(st: Step, group: Negotiation[]): EngineEvent[] {
   const { session } = st, world = session.world

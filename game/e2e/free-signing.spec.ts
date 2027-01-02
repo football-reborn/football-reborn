@@ -1,10 +1,9 @@
-// UI-2650…UI-2654; WM-92, WM-99, WM-245: a free agent may be signed on a matchday and joins as the next window opens. The save
+// UI-2650…UI-2654; WM-92, WM-97, WM-99, WM-245: a free agent may be signed on a matchday and joins as the next window opens. The save
 // `early` is season 1's matchday 5, where the spec signs the planned free agent: his Search row and card say he joins in the winter
-// window, his terms sheet says the clone answers when the next matchday is played, and once agreed on the matchday his ended talk,
-// Search row, card, Squad arrival, Home notice and newspaper answer show the pending signing. The save `late` is season 1's
-// matchday 20 (after the winter window), where a signing agreed now joins next summer. Every screen is checked at the phone
-// (360×780) and the MatePad in landscape (1200×673) with no sideways scroll; `G250_SHOTS=<folder>` saves each as
-// `<screen>-<phone|landscape>.png`.
+// window, his terms sheet says he hears other clubs too before he answers, and as matchday 6 is played his ended talk, Search row,
+// card, Squad arrival, Home notice and newspaper answer show the pending signing. The save `late` is season 1's matchday 20 (after
+// the winter window), where a signing agreed now joins next summer. Every screen is checked at the phone (360×780) and the MatePad
+// in landscape (1200×673) with no sideways scroll; `G250_SHOTS=<folder>` saves each as `<screen>-<phone|landscape>.png`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
@@ -161,7 +160,7 @@ test.describe('a free agent signed on a matchday joins as the next window opens'
     })
   })
 
-  test('UI-2651: his terms sheet says he joins in the winter window and answers when the next matchday is played; an offer at the plan\'s wage and length leaves the open talk listed, at the phone and the MatePad in landscape', async () => {
+  test('UI-2651: his terms sheet says he joins in the winter window and hears other clubs before he answers; an offer at the plan\'s wage and length leaves the open talk listed, at the phone and the MatePad in landscape', async () => {
     test.setTimeout(900_000)
     const card = p.getByTestId('dialog-card')
     await card.getByTestId('btn-card-sign').tap()
@@ -170,7 +169,7 @@ test.describe('a free agent signed on a matchday joins as the next window opens'
     const joins = sheet.getByTestId('terms-joins')
     await expect(joins).toHaveAttribute('data-window', 'winter')
     await expect(joins).toHaveText(T('fee.joins.winter'))
-    await expect(sheet).toContainText(T('terms.answer-matchday'))
+    await expect(sheet.getByTestId('terms-answer')).toHaveText(T('terms.answer-pre-contract'))
     const wage = seasonK(plan.wageK)
     await sheet.getByTestId('input-terms-wage').fill(String(wage))
     await sheet.getByTestId(`btn-terms-years-${plan.years}`).tap()
@@ -200,7 +199,7 @@ test.describe('a free agent signed on a matchday joins as the next window opens'
     await expect(openJoins).toHaveAttribute('data-window', 'winter')
     await expect(openJoins).toHaveText(T('fee.joins.winter'))
     const waiting = open.getByTestId('terms-waiting')
-    await expect(waiting).toHaveText(T('terms.waiting-matchday'))
+    await expect(waiting).toHaveText(T('terms.answer-pre-contract'))
     await atSizes(p, 'open-talk', waiting, async () => {
       await expectNoSidewaysScroll(p)
       await expectShown(openJoins, waiting, open.getByTestId('terms-demand'))
@@ -214,25 +213,28 @@ test.describe('a free agent signed on a matchday joins as the next window opens'
     })
   })
 
-  test('UI-2652: after the matchday the talk ends pre-agreed for the winter window and his row, card and the Market counter show the pending signing, at the phone and the MatePad in landscape', async () => {
+  test('UI-2652: as the next matchday is played the talk ends pre-agreed for the winter window and his row, card and the Market counter show the pending signing, at the phone and the MatePad in landscape', async () => {
     test.setTimeout(900_000)
-    await p.getByTestId('tab-home').tap()
-    await expect(p.getByTestId('screen-home')).toBeVisible()
-    await homeAfter(p, 600_000)
-    await answerDecisions(p, negId)
-    await fixLineup(p)
-    await expect(goKey(p, 'play-matchday')).toBeEnabled({ timeout: 60_000 })
-    await playMatchday(p)
-    await homeAfter(p, 600_000)
-    await answerDecisions(p, negId)
-    await fixLineup(p)
-    // matchday 5 is a cup week; the talks of the matchday answer as the cup day closes it
-    if (await goKey(p, 'play-cup-day').isVisible()) {
-      await expect(goKey(p, 'play-cup-day')).toBeEnabled({ timeout: 60_000 })
-      await playCupDay(p)
+    // a signing opened on matchday 5 is answered as matchday 6 is played
+    for (let n = 0; n < 2; n++) {
+      await p.getByTestId('tab-home').tap()
+      await expect(p.getByTestId('screen-home')).toBeVisible()
       await homeAfter(p, 600_000)
       await answerDecisions(p, negId)
       await fixLineup(p)
+      await expect(goKey(p, 'play-matchday')).toBeEnabled({ timeout: 60_000 })
+      await playMatchday(p)
+      await homeAfter(p, 600_000)
+      await answerDecisions(p, negId)
+      await fixLineup(p)
+      // a matchday in a cup week stops at its cup day
+      if (await goKey(p, 'play-cup-day').isVisible()) {
+        await expect(goKey(p, 'play-cup-day')).toBeEnabled({ timeout: 60_000 })
+        await playCupDay(p)
+        await homeAfter(p, 600_000)
+        await answerDecisions(p, negId)
+        await fixLineup(p)
+      }
     }
 
     await p.getByTestId('tab-market').tap()

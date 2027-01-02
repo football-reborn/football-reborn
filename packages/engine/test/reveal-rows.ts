@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import * as engine from '../src/index.ts'
 import {
-  WM34, WM39, WM253, ageOf, applyCommand, assertViewShape, buildPackIndex, createCareer, demand, freeAgents, pendingDecisions, preContractable, releaseKeepsSquad,
+  WM34, WM39, WM97, WM253, ageOf, applyCommand, assertViewShape, buildPackIndex, createCareer, demand, freeAgents, pendingDecisions, preContractable, releaseKeepsSquad,
   retireProbability, runQuery, saleKeepsSquad, stream, worldHash,
   type Clone, type CloneId, type ClubId, type Command, type EngineEvent, type EventView, type Session, type World,
 } from '../src/index.ts'
@@ -156,7 +156,9 @@ export function vis039(): void {
   for (const c of signs) {
     const d = demand(w, s.derived, c.id)
     check(s, ok(s, { type: 'open-negotiation', cloneId: c.id, wageK: 2 * d.wageK, years: d.years }), 'command', seen)
-    mine.set(talksFor(s, c.id)!.id, LEVEL(stature(w, c.id)))
+    const sn = talksFor(s, c.id)!
+    sn.openedDay -= WM97.hearsDays   // WM-97: the free agent hears the opening on the next day
+    mine.set(sn.id, LEVEL(stature(w, c.id)))
   }
   noLevelBefore(s, targets)
   settle(s, mine)

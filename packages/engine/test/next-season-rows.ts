@@ -428,10 +428,11 @@ export function nxt004(): void {
 
 /**
  * NXT-005: the user, borrower of a clone on loan, may open a purchase with his owner at summer-window day 1; his card and
- * talks mark read next season with no loan offer, his own loan ask and pre-contract are still refused, the purchase opens with the
- * owner as seller and no own facts; agreed the next day it is a pending transfer for summer season 2 marked nextSeason and loaned,
- * the loan, shirt, wage split and budget unchanged, the fee committed; the ended view carries loaned and nextSeason; at next summer
- * the loan returns him to his owner and the purchase moves him back to the borrower with the purchase item and both card moves.
+ * talks mark read next season with no loan offer, his own loan ask is refused own-clone and his pre-contract refused not-expiring
+ * (he is not expiring), the purchase opens with the owner as seller and no own facts; agreed the next day it is a pending transfer
+ * for summer season 2 marked nextSeason and loaned, the loan, shirt, wage split and budget unchanged, the fee committed; the ended
+ * view carries loaned and nextSeason; at next summer the loan returns him to his owner and the purchase moves him back to the
+ * borrower with the purchase item and both card moves.
  */
 export function nxt005(): void {
   const s = career('nxt-005'), w = s.world, user = w.userClubId!
@@ -453,7 +454,7 @@ export function nxt005(): void {
   refused(s, { type: 'open-negotiation', cloneId: x.id, loanShare: 0 }, 'own-clone')
   const pre = copy(w)
   pre.world.phase = { kind: 'winter-window', day: 1 }
-  refused(pre, { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }, 'own-clone')
+  refused(pre, { type: 'open-negotiation', cloneId: x.id, wageK: 100, years: 2, preContract: true }, 'not-expiring')
 
   ok(s, { type: 'open-negotiation', cloneId: x.id, feeK })
   const n = w.market!.negotiations.at(-1)!
@@ -926,8 +927,8 @@ export function nxt009(): void {
 /**
  * NXT-010 (WM-92, WM-109, WM-253): after the winter window a purchase of a clone in his contract's last season is refused
  * free-in-summer, on matchdays 20 and 38, while it opens in the summer window, on matchday 19 and in the winter window; a renewal
- * agreed, a youth agreement, a loan to the user or a season more opens; no AI club opens a purchase of a clone in
- * his last season but his borrower.
+ * agreed, a youth agreement or a season more opens, while a loan to the user is refused free-in-summer too; no AI club opens a
+ * purchase of a clone in his last season, his borrower included.
  */
 export function nxt010(): void {
   const s = career('nxt-010'), w = s.world, user = w.userClubId!
@@ -955,7 +956,7 @@ export function nxt010(): void {
   refused(at({ kind: 'matchday', next: 20 }), purchase, 'free-in-summer')
   refused(at({ kind: 'matchday', next: 38 }), purchase, 'free-in-summer')
 
-  // on matchday 20: a renewal agreed, a youth agreement, a loan to the user and a season more open
+  // on matchday 20: a renewal agreed, a youth agreement and a season more open, while a loan to the user is refused free-in-summer too
   const renewed = at({ kind: 'matchday', next: 20 })
   renewed.world.clones[x.id].contract = { ...renewed.world.clones[x.id].contract!, untilSeason: w.season + 2, renewalWageK: renewed.world.clones[x.id].contract!.wageK }
   renewed.derived = buildDerived(renewed.world)
@@ -967,13 +968,13 @@ export function nxt010(): void {
   const lent = at({ kind: 'matchday', next: 20 })
   lendClone(lent.world, lent.world.clones[x.id], user, 50)
   lent.derived = buildDerived(lent.world)
-  opens(lent, 'x lent to the user')
+  refused(lent, purchase, 'free-in-summer')
   const longer = at({ kind: 'matchday', next: 20 })
   longer.world.clones[x.id].contract = { ...longer.world.clones[x.id].contract!, untilSeason: w.season + 1 }
   longer.derived = buildDerived(longer.world)
   opens(longer, 'a season more')
 
-  // on matchday 20 every AI club rich and every club clone in his last season: no AI club opens a purchase but his borrower
+  // on matchday 20 every AI club rich and every club clone in his last season: no AI club opens a purchase, his borrower included
   const all = copy(w)
   all.world.phase = { kind: 'matchday', next: 20 }
   for (const k of aiClubs(all.world)) all.world.clubs[k].finance.budgetK = RICH
@@ -984,9 +985,7 @@ export function nxt010(): void {
     const c = copy(all.world)
     const before = new Set((c.world.market?.negotiations ?? []).map((n) => n.id))
     aiOpenFor(c, k, marketDay(c.world, c.derived), newScan(c.world), 20, { matchday: true })
-    for (const n of (c.world.market?.negotiations ?? []).filter((m) => !before.has(m.id) && m.kind === 'purchase')) {
-      const bought = c.world.clones[n.cloneId]
-      assert.ok(bought.loan !== undefined && bought.clubId === k, `AI club ${k} opens a purchase of clone ${n.cloneId}, who is not his borrower`)
-    }
+    const opened = (c.world.market?.negotiations ?? []).filter((m) => !before.has(m.id) && m.kind === 'purchase')
+    assert.deepEqual(opened.map((m) => [k, m.cloneId]), [], `AI club ${k} opens a purchase of a clone in his last season`)
   }
 }

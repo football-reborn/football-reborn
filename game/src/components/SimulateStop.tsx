@@ -9,7 +9,7 @@ import { clubNameText, type NameMode } from '../i18n/names.ts'
 import { cupDate, formatDate, t } from '../i18n/t.ts'
 import { cupName, divisionName } from './competition-names.ts'
 import { useCareer } from '../stores/career.ts'
-import { useLeague } from '../stores/league.ts'
+import { useLeague, type Stop } from '../stores/league.ts'
 import { useNames } from '../stores/names.ts'
 import { MATCHDAYS, type CareerView, type ClubRowView, type NextCupView } from '../worker/protocol.ts'
 import { divisionTier } from '../app/world-shape.ts'
@@ -51,18 +51,28 @@ function cupText(n: NextCupView, season: number, clubs: readonly ClubRowView[], 
   return t('home.stopped.cup', { ...params, club: clubNameText(club, mode), venue: t(n.neutral ? 'home.stopped.cup-venue.neutral' : n.home ? 'home.stopped.cup-venue.home' : 'home.stopped.cup-venue.away') })
 }
 
-export function SimulateStop() {
+/** The stop's text: the matchday a cancelled run stopped after, the match a run stopped before, or the reason's line. */
+export function stopText(stop: Stop | null, career: CareerView | null, clubs: readonly ClubRowView[], mode: NameMode): string | null {
+  if (!stop) return null
+  return stop.reason === 'cancelled' && stop.matchday ? t('home.stopped-after', { matchday: stop.matchday })
+    : stop.reason === 'match' ? matchText(career, clubs, mode) : t(`home.stopped.${stop.reason}`)
+}
+
+/** The text of the last stop, read from the stores as they are now. */
+export function useStopText(): string | null {
   const stop = useLeague((s) => s.stop)
   const career = useCareer((s) => s.career)
   const clubs = useCareer((s) => s.clubs)
   const mode = useNames((s) => s.mode)
-  const text = stop
-    ? (stop.reason === 'cancelled' && stop.matchday ? t('home.stopped-after', { matchday: stop.matchday })
-      : stop.reason === 'match' ? matchText(career, clubs?.clubs ?? [], mode) : t(`home.stopped.${stop.reason}`))
-    : null
-  // the status region stays in place before the next stop's line replaces its content
+  return stopText(stop, career, clubs?.clubs ?? [], mode)
+}
+
+export function SimulateStop() {
+  const stop = useLeague((s) => s.stop)
+  const text = useStopText()
+  // the wrapper stays in place before the next stop's line replaces its content
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" data-testid="simulate-stop-live">
+    <div data-testid="simulate-stop-live">
       {stop && <p className={`panel m-0${stop.reason === 'decision' ? ' panel-need' : ''}`} data-testid="simulate-stop" data-reason={stop.reason}>{text}</p>}
     </div>
   )

@@ -1,10 +1,11 @@
 // UI-413…UI-415, DEC-37. One career on seed e2e-1 on an Android phone (360×780, DPR 3, touch), at Home after the draft: on
-// summer-window day 1 the user bids for a clone of stature 6 or more and for one below 6, and offers a free agent of stature 6 or
-// more his demand, the three reveal.ts finds by playing the same career in the engine. Next window day: the free agent signs and
-// his reveal plays at his level over Home, and a tap skips it. The bids' sellers agreed, so each waits for the user's personal
-// terms: Accept on the first one's decision card plays its reveal, and Accept on the second one's terms sheet plays none. The
-// reveal's own end is held while it is checked, so the tap is what ends it. `G17S_SHOTS=<folder>` saves the purchase's reveal at
-// the phone and the MatePad in landscape (1200×673) and portrait (789×1084) as `reveal-purchase-<phone|landscape|portrait>.png`.
+// summer-window day 1 the user offers a free agent of stature 6 or more his demand; on day 2 he bids for a clone of stature 6 or
+// more and for one below 6, the three reveal.ts finds by playing the same career in the engine. Next window day: the free agent
+// signs as day 3 begins and his reveal plays at his level over Home, and a tap skips it. The bids' sellers agreed, so each waits
+// for the user's personal terms: Accept on the first one's decision card plays its reveal, and Accept on the second one's terms
+// sheet plays none. The reveal's own end is held while it is checked, so the tap is what ends it. `G17S_SHOTS=<folder>` saves the
+// purchase's reveal at the phone and the MatePad in landscape (1200×673) and portrait (789×1084) as
+// `reveal-purchase-<phone|landscape|portrait>.png`.
 import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
@@ -113,15 +114,7 @@ test.describe('a purchase or a signing of a legend of stature 6 or more plays th
     p = await context.newPage()
     await toHome(p, SEED)
     await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 1 }))
-    // day 1: the two bids at the plan's fees, then the free agent's terms at his demand
-    for (const d of [plan.high, plan.low]) {
-      await offerFrom(p, d)
-      await expect(p.getByTestId('negotiation-dialog')).toBeVisible()
-      await fillFee(p, d.feeK)
-      await expect(p.getByTestId('fee-sends')).toHaveAttribute('data-k', String(d.feeK))
-      await p.getByTestId('btn-fee-offer').tap()
-      await expect(p.getByTestId('negotiation-dialog')).toHaveCount(0)
-    }
+    // day 1: the free agent's terms at his demand, who answers as day 3 begins (WM-97)
     await offerFrom(p, plan.free, false)
     const sheet = p.getByTestId('terms-sheet')
     await expect(sheet).toBeVisible()
@@ -130,6 +123,20 @@ test.describe('a purchase or a signing of a legend of stature 6 or more plays th
     await expect(offer).toHaveAttribute('data-k', (await p.getByTestId('terms-demand').getAttribute('data-k'))!)
     await offer.tap()
     await expect(sheet).toHaveCount(0)
+    await p.getByTestId('tab-home').tap()
+    await expect(p.locator('[data-testid="btn-simulate"]:enabled:not([data-held]), [data-testid="btn-decisions-waiting"]').first()).toBeVisible({ timeout: 60_000 })
+    await answerDecisions(p)
+    await goKey(p, 'advance-window-day').tap()
+    await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 2 }), { timeout: 60_000 })
+    // day 2: the two bids at the plan's fees, whose sellers agree as day 3 begins
+    for (const d of [plan.high, plan.low]) {
+      await offerFrom(p, d)
+      await expect(p.getByTestId('negotiation-dialog')).toBeVisible()
+      await fillFee(p, d.feeK)
+      await expect(p.getByTestId('fee-sends')).toHaveAttribute('data-k', String(d.feeK))
+      await p.getByTestId('btn-fee-offer').tap()
+      await expect(p.getByTestId('negotiation-dialog')).toHaveCount(0)
+    }
     // no reveal before a deal is agreed
     await expect(p.getByTestId('draft-reveal')).toHaveCount(0)
     await p.getByTestId('tab-home').tap()
@@ -138,11 +145,11 @@ test.describe('a purchase or a signing of a legend of stature 6 or more plays th
     await watchReveals(p)
     await holdRevealEnd(p, true)
     await goKey(p, 'advance-window-day').tap()
-    await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 2 }), { timeout: 60_000 })
+    await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: 3 }), { timeout: 60_000 })
   })
   test.afterAll(async () => { await p.context().close() })
 
-  test('UI-414: a free agent of stature 6 or more who signs on the next window day plays the reveal at his level over Home, and a tap skips it', async () => {
+  test('UI-414: a free agent of stature 6 or more who signs two window days after his offer plays the reveal at his level over Home, and a tap skips it', async () => {
     await revealPlaysAndSkips(p, plan.free)
     // the free agent's alone: the two purchases waiting for the user's terms play nothing yet
     expect(await revealsSeen(p)).toEqual([{ level: plan.free.level, name: cloneNameText(plan.free.name, 'dna') }])

@@ -3,12 +3,12 @@
     "createWorld": "bfde2726e24b5aa7c3d5ba610fa332db",
     "matchday1": "1cad60bbd71ccbdd5fb59417c4cd059f",
     "matchday1WithoutPress": "16f3346ba3e1013c1cdccbb475d6d239",
-    "lastMatchday": "bb58d23177b9439b9df69b3604d9ac59",
-    "lastMatchdayWithoutPress": "a79f8be10b2ac602e43bb2ed456e4a84",
-    "rollover": "29513f055a7ff0a97e4a4385a22edcd3",
-    "rolloverWithoutPress": "9501359565d0088dab200dec47e79723",
-    "season2Day1": "113a1f3440c22b21cf0b89e0fccc4a23",
-    "season2Day1WithoutPress": "174bf2596bdb22936c683a9efbf65828"
+    "lastMatchday": "4e6916ee1025df41c7973a04f483a5a3",
+    "lastMatchdayWithoutPress": "cb0653a4869626a2ec88f67284c5a2d7",
+    "rollover": "98476538fdc48d47eb83bb779d23603b",
+    "rolloverWithoutPress": "877efd5f705813fb9c10e84b9613d4e2",
+    "season2Day1": "69ea96180b41b3c31c606d34a550a899",
+    "season2Day1WithoutPress": "24b084ac6165d2cf020ca55e11f366c0"
   },
   "golden-2": {
     "createWorld": "831c6b95350e4c51968ae34bff556def",
@@ -25,11 +25,11 @@
     "createWorld": "e8b0fc25b47dec48eb154fa06610f4dd",
     "matchday1": "515b4dcd0683d00001eed4f816f0217e",
     "matchday1WithoutPress": "96488faf1762f6ac52f87e0fd2d417b9",
-    "lastMatchday": "744adfd7eb9d241866bf693291f7f03c",
-    "lastMatchdayWithoutPress": "6b4ebe96f78ea0c2cf04be788ce7a66f",
-    "rollover": "33271360401f4ffd328390a5fa8be6e9",
-    "rolloverWithoutPress": "f3e9393c38b48412581cb2be1e0199c6",
-    "season2Day1": "52b98b04d9466e61fd1bab915734d385",
-    "season2Day1WithoutPress": "4d12b33c67a703e47f0eee60abb611d4"
+    "lastMatchday": "fee389592b544287b623ddfd6a229ae9",
+    "lastMatchdayWithoutPress": "9c9a1b23154ca2719fb23283c5e33179",
+    "rollover": "0605ddcc4cd1a9dbe730488a196e7b13",
+    "rolloverWithoutPress": "338bc3b8b58dc904ff4eb76366f24a0b",
+    "season2Day1": "d98a392f3f0bad48045f73197d7aba1e",
+    "season2Day1WithoutPress": "3c60160f9cd35bf177439c8367002a17"
   }
 }

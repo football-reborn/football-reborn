@@ -23,7 +23,7 @@ test('PRC-017: another club\'s pre-contract leaves an expiring clone open to the
 test('PRC-018: a pre-contract agreed first ends the open purchase and loan signed-elsewhere, leaving one pending transfer', prc018)
 test('PRC-019: a purchase first ends the pre-contract chose-other with its item; a loan first ends it lent', prc019)
 test('PRC-020: an ended pre-contract waits WM98.retryDays in a window, drops at the next matchday outside one, and the AI pick follows the same bar', prc020)
-test('PRC-021: the card\'s preContractBlock names an agreed deal, a loan, or the user\'s ended pre-contract, and is null otherwise', prc021)
+test('PRC-021: the card\'s preContractBlock names an agreed deal or the user\'s ended pre-contract, offers a loaned clone and is null otherwise', prc021)
 // WM-253, WM-108, WM-111: unit tests of the AI's wage bill of a pre-contract
 test('a signed pre-contract\'s wage is in the buyer\'s next-season bill only; a pending purchase\'s in both', preContractWageNextSeason)
 test('a starter in open renewal talks stays for the AI\'s pre-contract pick, his ask in the next-season bill of its room', renewalTalksStay)

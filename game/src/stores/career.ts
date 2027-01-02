@@ -109,8 +109,8 @@ export const useCareer = create<Career>((set, get) => ({
   },
   async simulate(target, then, choices) {
     set({ busy: true, error: null })
-    useLeague.getState().simulating(target)   // the progress pushes and the stop's reason
     const current = get().career
+    useLeague.getState().simulating(target, current?.userClubId ?? null)   // the progress pushes and the stop's reason
     const picked = current !== null && current.userClubId !== null ? choices ?? simulatePartsOf(useSimulateParts.getState()) : undefined
     try {
       const r = await request<Extract<ResultView, { stop: unknown; career: unknown }>>({

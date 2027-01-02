@@ -1,7 +1,7 @@
 // whether the user can make an offer for a clone that is not his, another club's or a free agent, and when not, why, as far as the
 // UI holds the facts: WM-99's reasons the card and Market's search know, in WM-99's order. The talks that bar an offer (a deal
-// agreed, a renewal, another club's signing) and a move this season are in the views too, so the row and the card say why; another
-// club's purchase bars none. A full squad and the budget are not in these views; the engine's rejection names them on the dialog.
+// agreed, a renewal, a loan) and a move this season are in the views too, so the row and the card say why; another club's
+// purchase or signing talk bars none (WM-92, WM-97). A full squad and the budget are not in these views; the engine's rejection names them on the dialog.
 // The deadline day opens talks as any window day does. WM-245: on a matchday an offer for another club's clone is open, and the
 // deal agreed moves him on the first day of the next window. WM-92, WM-99, WM-245: a free agent's signing opens there too, and
 // agreed on a matchday or cup day joins as the next window opens. WM-98: a failed renewal's card line names why and when it opens
@@ -29,6 +29,29 @@ export const deadlineDay = (phase: PhaseView | null | undefined): boolean =>
 export type AnswerMoment = 'now' | 'cup-day' | 'matchday' | 'next-day'
 export const answerMoment = (phase: PhaseView | null | undefined): AnswerMoment =>
   phase?.name === 'cup-day' ? 'cup-day' : phase?.name === 'matchday' ? 'matchday' : deadlineDay(phase) ? 'now' : 'next-day'
+
+/** WM-97, WM-253: the talks a terms sheet may show the hearing line for: a pre-contract or a free agent's signing, open or about to open. */
+export interface TermsHears {
+  phase: PhaseView | null | undefined
+  negotiation?: Pick<NegotiationView, 'kind'> | null
+  preContract?: boolean
+  freeAgent?: boolean
+}
+/** WM-97, WM-253: whether the clone hears other clubs before he answers: a pre-contract or a free agent's signing, except on the deadline day. */
+export function termsHears(o: TermsHears): boolean {
+  const pre = o.negotiation ? o.negotiation.kind === 'pre-contract' : o.preContract === true
+  const signing = o.negotiation ? o.negotiation.kind === 'free-agent' : o.freeAgent === true
+  return (pre || signing) && answerMoment(o.phase) !== 'now'
+}
+/** WM-97, WM-253: the terms sheet's line for the clone's answer, naming the hearing of other clubs when he waits for them. */
+export function termsAnswerKey(o: TermsHears): Key {
+  return termsHears(o) ? 'terms.answer-pre-contract' : `terms.answer-${answerMoment(o.phase)}` as Key
+}
+/** WM-97, WM-253: the terms sheet's line while the clone waits for his answer. */
+export function termsWaitingKey(o: TermsHears): Key {
+  if (termsHears(o)) return 'terms.answer-pre-contract'
+  return o.phase?.name === 'cup-day' ? 'terms.waiting-cup-day' : inSeason(o.phase) ? 'terms.waiting-matchday' : 'terms.waiting'
+}
 
 /** The user's open purchase and free-agent talks as the buyer, by clone: WM-92's count, renewals left out. */
 export function buyerTalks(items: readonly NegotiationView[] | null | undefined): Map<number, NegotiationView> {
@@ -76,7 +99,7 @@ export function offerBlockText(block: OfferBlock, phase: PhaseView, season: numb
     case 'no-club': return t('card.offer-reason.no-club')
     case 'academy': return t('card.offer-reason.academy')
     case 'negotiation-limit': return t('card.offer-reason.negotiation-limit', { max: OPEN_NEGOTIATIONS_MAX })
-    case 'move-agreed': case 'renewing': case 'signing': case 'on-loan': return t(`card.offer-reason.${block}` as Key)
+    case 'move-agreed': case 'renewing': case 'on-loan': return t(`card.offer-reason.${block}` as Key)
     case 'window-closed': {
       const next = nextWindow(phase, season)
       return next.window === 'winter'
@@ -118,6 +141,18 @@ export function loanRefusalText(code: string, phase: PhaseView, season: number):
 /** WM-99, WM-245: how far a purchase fee is above the budget less the fees committed to the buyer's pending arrivals, the figure the
  *  engine checks; null when the fee is within it. */
 export const overBudget = (spendK: number, feeK: number): number | null => (feeK > spendK ? feeK - spendK : null)
+
+/** WM-92, WM-270: the next-season note's key and its `{club}`: a buyer's note names the borrower when the clone is on loan at a
+ *  third club, a seller's names the buyer; a loan at the user's club keeps the loan-buy and loan-sell lines. */
+export interface NextSeasonNoteInput { club?: string; loaned?: boolean; lentTo?: string }
+export function nextSeasonNoteKey(o: NextSeasonNoteInput): { key: Key; club?: string } {
+  if (o.club === undefined) {
+    if (o.lentTo !== undefined) return { key: 'deal.next-season.buy-lent', club: o.lentTo }
+    return { key: o.loaned ? 'deal.next-season.buy-loan' : 'deal.next-season.buy' }
+  }
+  if (o.lentTo !== undefined) return { key: 'deal.next-season.sell-lent', club: o.club }
+  return { key: o.loaned ? 'deal.next-season.sell-loan' : 'deal.next-season.sell', club: o.club }
+}
 
 /** WM-253: whether another club's clone in the last season of his contract can sign for next season now: the winter window and
  *  the matchdays after it. */
@@ -162,11 +197,10 @@ export function renewalBlockText(block: NonNullable<CloneCardView['renewalBlock'
 }
 
 /**
- * WM-253, WM-98: why another club's clone's pre-contract is barred now, in one line: a loan's own refusal, or a deal agreed or
- * the user's last pre-contract talks failed, with when it opens again for the latter.
+ * WM-253, WM-98: why another club's clone's pre-contract is barred now, in one line: a deal agreed or the user's last pre-contract
+ * talks failed, with when it opens again for the latter.
  */
 export function preContractRefusalText(block: NonNullable<CloneCardView['preContractBlock']>, phase: PhaseView | null | undefined, season: number): string {
-  if (block.reason === 'on-loan' || block.reason === 'on-loan-here') return t(`offer.loan-refusal.${block.reason}` as Key)
   const reason = t(`offer.free-refusal.${block.reason}` as Key)
   return block.opens === null ? reason : `${reason} ${opensText(block.opens, phase, season)}`
 }

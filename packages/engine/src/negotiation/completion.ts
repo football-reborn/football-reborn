@@ -11,7 +11,7 @@ import {
   answered, askSeller, availableK, closeRivals, completionCheck, ended, engineAnswers, memoOf, mustWait, negotiations, nextPlace, openFor, placeFree, replacementFor, updated, windowName, windowPhase,
   type Step,
 } from '../negotiation.ts'
-import { dueAt, joinsWindow, moves, pendingOf, pendingTransfers, placesTakenThisSeason } from '../pending.ts'
+import { dueAt, joinsWindow, moves, ownerOf, pendingOf, pendingTransfers, placesTakenThisSeason } from '../pending.ts'
 import { signingGain } from '../popularity.ts'
 import { signClone } from '../shirts.ts'
 import type { Clone, Negotiation, PendingTransfer, PendingWindow, Session, TransferNews, World } from '../types.ts'
@@ -130,7 +130,7 @@ export function completeDeal(session: Session, n: Negotiation, wageK: number, ye
     items.push(bought)
   }
   n.status = 'completed'
-  return [...publishNews(world, items), updated(n, 'completed'), ...(n.kind === 'purchase' ? closeRivals(session, n, day) : [])]
+  return [...publishNews(world, items), updated(n, 'completed'), ...(n.kind === 'purchase' || n.kind === 'free-agent' ? closeRivals(session, n, day) : [])]
 }
 /** WM-311: whether `n`'s fee plus the agreed fees of the user's other open purchases that may still complete is over available. */
 function groupOver(world: World, n: Negotiation, feeK: number, available: number): boolean {
@@ -172,7 +172,8 @@ function preAgree(session: Session, n: Negotiation, wageK: number, years: number
  * WM-92, WM-99, WM-113, WM-245: a free-agent signing whose personal terms are agreed on matchday `day`, outside a window:
  * the clone stays a free agent and a pending signing (a pending transfer with `sellerId` null and fee 0) waits for the next
  * window, this season's winter one up to matchday 19, else next season's summer one. The negotiation ends completed with one
- * pre-agreement item from no club (WM-113).
+ * pre-agreement item from no club (WM-113); WM-97: every other club's open free-agent talk with him ends `chose-other`
+ * through closeRivals.
  */
 function preSign(session: Session, n: Negotiation, wageK: number, years: number, day: number): EngineEvent[] {
   const { world } = session
@@ -182,24 +183,26 @@ function preSign(session: Session, n: Negotiation, wageK: number, years: number,
   })
   n.status = 'completed'
   const item: TransferNews = { ...newsItem(world, 'pre-agreement', c, null, n.buyerId, wageK, years), window: 'season', day, feeK: 0, bidders: 1, joins }
-  return [...publishNews(world, [item]), updated(n, 'completed')]
+  return [...publishNews(world, [item]), updated(n, 'completed'), ...closeRivals(session, n, day)]
 }
 
 /**
- * WM-253: a pre-contract agreed on window day or matchday `day`: the clone stays at his club and a pending transfer with fee
- * 0 waits for the rollover (WM-89), next season's summer window as its window; agreedMatchday the matchday about to be played (19
- * in the winter window). His club's open renewal and every other club's open purchase and loan end `signed-elsewhere` and every
+ * WM-253: a pre-contract agreed on window day or matchday `day`: the clone stays at his club (or at his borrower while on loan)
+ * and a pending transfer with fee 0 waits for the rollover (WM-89), next season's summer window as its window; agreedMatchday the
+ * matchday about to be played (19 in the winter window). WM-92, WM-270: a clone on loan has his owner as its seller, the club he
+ * leaves at the rollover. His club's open renewal and every other club's open purchase and loan end `signed-elsewhere` and every
  * other pre-contract talk ends `chose-other` through closeRivals (WM-92); the negotiation ends completed with one pre-contract item (WM-113).
  */
 function signPreContract(session: Session, n: Negotiation, wageK: number, years: number, day: number): EngineEvent[] {
   const { world } = session
   const c = world.clones[n.cloneId], w = windowPhase(world), joins: PendingWindow = { window: 'summer', season: world.season + 1 }
+  const owner = ownerOf(c)!
   ;(world.pendingTransfers ??= []).push({
-    cloneId: c.id, buyerId: n.buyerId, sellerId: c.clubId!, feeK: 0, wageK, years, agreedSeason: world.season,
+    cloneId: c.id, buyerId: n.buyerId, sellerId: owner, feeK: 0, wageK, years, agreedSeason: world.season,
     agreedMatchday: w ? WM91.winterAfterMatchday : day, ...joins, bidders: 1, preContract: true,
   })
   n.status = 'completed'
-  const item: TransferNews = { ...newsItem(world, 'pre-contract', c, c.clubId, n.buyerId, wageK, years), window: w ? windowName(w) : 'season', day, joins }
+  const item: TransferNews = { ...newsItem(world, 'pre-contract', c, owner, n.buyerId, wageK, years), window: w ? windowName(w) : 'season', day, joins }
   return [...publishNews(world, [item]), updated(n, 'completed'), ...closeRivals(session, n, day)]
 }
 

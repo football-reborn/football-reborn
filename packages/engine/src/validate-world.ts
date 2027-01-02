@@ -688,12 +688,13 @@ function rules(w: WorldJson, r: Report): void {
     club(n.sellerId, `${path}.sellerId`, 'negotiation')
     const c = w.clones[n.cloneId]
     const where = n.kind === 'purchase' || n.kind === 'loan' ? n.sellerId : n.kind === 'renewal' ? n.buyerId : null
+    const owner = c?.loan ? c.loan.ownerId : c?.clubId ?? null
     if (!c) r.add('negotiation', `${path}.cloneId`, `clone ${n.cloneId} is not a living clone`)
-    // WM-253: a pre-contract's clone is at a club other than the buyer; WM-271: a renewal's clone is at the buyer or lent by it
-    // WM-92, WM-270: a purchase's clone is at its seller or, on loan at its buyer, at the buyer
-    else if (n.kind === 'pre-contract' ? c.clubId === null || c.clubId === n.buyerId
+    // WM-253: a pre-contract's clone has an owner other than the buyer (his borrower may be the buyer); WM-271: a renewal's clone
+    // is at the buyer or lent by it; WM-92, WM-270: a purchase's clone is at its seller or on loan from its seller at any club
+    else if (n.kind === 'pre-contract' ? c.clubId === null || owner === n.buyerId
       : n.kind === 'renewal' ? !(c.clubId === n.buyerId || c.loan?.ownerId === n.buyerId)
-      : n.kind === 'purchase' ? !(c.clubId === where || (c.clubId === n.buyerId && c.loan?.ownerId === n.sellerId))
+      : n.kind === 'purchase' ? !(c.clubId === n.sellerId || c.loan?.ownerId === n.sellerId)
       : c.clubId !== where) {
       r.add('negotiation', `${path}.cloneId`, `a ${n.kind} of clone ${n.cloneId}, which is at club ${c.clubId}`)
     }

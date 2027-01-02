@@ -36,8 +36,8 @@ async function afterRun(p: Page): Promise<void> {
 }
 
 /**
- * Market ▸ free agents: the first row not yet asked is offered one season at SEASON_WAGE_K and answers on the next window day;
- * a free agent with ambition who would not start refuses to talk (WM-97), so the next row is asked. The one who signs is
+ * Market ▸ free agents: the first row not yet asked is offered one season at SEASON_WAGE_K and answers two window days later
+ * (WM-97); a free agent with ambition who would not start refuses to talk, so the next row is asked. The one who signs is
  * released from Squad.
  */
 async function signAndRelease(p: Page): Promise<void> {
@@ -70,12 +70,14 @@ async function signAndRelease(p: Page): Promise<void> {
     await p.getByTestId('btn-terms-offer').tap()
     await expect(p.getByTestId('terms-sheet')).toHaveCount(0)
     await p.getByTestId('btn-card-close').tap()
-    // the next window day: the free agent answers
-    await p.getByTestId('tab-home').tap()
-    await homeSettled(p, 60_000)
-    const day = await p.getByTestId('home-phase').innerText()
-    await nextWindowDay(p)
-    await expect(p.getByTestId('home-phase')).not.toHaveText(day, { timeout: 60_000 })
+    // two window days later: the free agent answers (WM-97)
+    for (let d = 0; d < 2; d++) {
+      await p.getByTestId('tab-home').tap()
+      await homeSettled(p, 60_000)
+      const day = await p.getByTestId('home-phase').innerText()
+      await nextWindowDay(p)
+      await expect(p.getByTestId('home-phase')).not.toHaveText(day, { timeout: 60_000 })
+    }
     await p.getByTestId('tab-market').tap()
     const signed = await expect(p.getByTestId('market-squad')).toHaveAttribute('data-count', String(squad + 1), { timeout: 15_000 }).then(() => true, () => false)
     if (signed) id = next

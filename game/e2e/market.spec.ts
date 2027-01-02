@@ -146,6 +146,8 @@ test.describe('the summer transfer window on the Market', () => {
     await expect(sheet).toHaveCount(0)
     await page.getByTestId('btn-card-close').tap()
     await expect(page.getByTestId('market-open')).toHaveAttribute('data-count', '1')   // WM-92 counts a free agent's talks
+    // WM-97: a free agent hears the offer two window days before he answers
+    await nextDay(page)
     await nextDay(page)
     await toMarket(page)
     await expect(page.getByTestId('market-squad')).toHaveAttribute('data-count', String(squad + 1))
@@ -165,7 +167,7 @@ test.describe('the summer transfer window on the Market', () => {
     test.setTimeout(300_000)
     await toMarket(page)
     await maxValue(page, 3000)
-    // the rows that take an offer at the market value now: a clone on loan has no Offer, and one with an asking price starts at it
+    // the rows that take a plain offer at the market value now: a clone whose offer is for next season, or one with an asking price, is left out
     const rows = page.locator('[data-testid="market-list"] li:has([data-testid^="btn-market-offer-"][data-kind="offer"]:not([data-next="true"])):not(:has([data-testid="row-asking"])) [data-testid^="row-clone-"]')
     const offered = () => rows.evaluateAll((rs) => rs.map((r) => Number(r.getAttribute('data-testid')!.replace('row-clone-', ''))))
     await expect(rows.first()).toBeVisible()
@@ -1152,10 +1154,10 @@ test.describe('an offer from the card and from the search on an Android phone at
   test('UI-224: a bench clone listed from his card\'s For sale box shows For sale on the card and the lineup; the window days bring a bid for him to Home, whose Negotiate opens the talks', async () => {
     test.setTimeout(900_000)
     await openOwnSquad(p)
-    // the bench's first clone: on seed e2e-2 he draws a bid within the window when listed alone on day 4 (WM-109's need (4) asks a
+    // the bench's last clone: on seed e2e-5 he draws a bid within the window when listed alone on day 4 (WM-109's need (4) asks a
     // gain over the buyer's bench cover within its bid limit; for a clone on the user's list any gain, whether or not he would
-    // start there)
-    const first = p.locator('li[data-section="bench"] [data-testid^="open-card-"]').first()
+    // start there).
+    const first = p.locator('li[data-section="bench"] [data-testid^="open-card-"]').last()
     const id = Number((await first.getAttribute('data-testid'))!.replace('open-card-', ''))
     await p.getByTestId(`open-card-${id}`).tap()
     await expect(p.getByTestId('dialog-card')).toHaveAttribute('data-current', 'true')

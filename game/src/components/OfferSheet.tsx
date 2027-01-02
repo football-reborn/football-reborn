@@ -63,12 +63,13 @@ export function OfferSheet({ cloneId, name, marketValueK, loanFirst, transferRef
     : card.loanOffer ? card.loanOffer.refusal : 'not-loanable'
   const loanRefusal = phase === null ? undefined
     : refusalCode === null ? null : { code: refusalCode, text: loanRefusalText(refusalCode, phase, season) }
-  // after the winter window a clone in his contract's last season, not on loan, is only signed on a free for next season
-  const freeInSummer = card.preContract === null && card.preContractBlock === null && card.row.clubId !== null && !card.row.academy && card.loan === null
+  // after the winter window a clone in his contract's last season is only signed on a free for next season, a loan at a third club too
+  const freeInSummer = card.preContract === null && card.preContractBlock === null && card.row.clubId !== null && !card.row.academy
     && card.row.contractEnd === season && phase !== null && phase.matchday !== null && phase.matchday > WINTER_AFTER_MATCHDAY
   const refusal = freeInSummer ? { code: 'free-in-summer', text: t('rejection.free-in-summer') } : transferRefusal
   const label: Record<OfferTab, Key> = {
-    transfer: card.preContract || card.preContractBlock ? 'offer.tab.buy-now' : 'offer.tab.transfer',
+    // a loaned clone's purchase brings him next season, so it is not a buy for now
+    transfer: (card.preContract || card.preContractBlock) && card.loan === null ? 'offer.tab.buy-now' : 'offer.tab.transfer',
     free: 'offer.tab.free',
     loan: 'offer.tab.loan',
   }

@@ -17,11 +17,12 @@ import { it } from '../src/i18n/it.ts'
 import { nl } from '../src/i18n/nl.ts'
 import { pl } from '../src/i18n/pl.ts'
 import { pt } from '../src/i18n/pt.ts'
+import { t } from '../src/i18n/t.ts'
 import { tr } from '../src/i18n/tr.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
 import {
-  answerDecisions, answerStop, bootReady, closeFilters, closeMoments, fillFee, goKey, homeOnSeed, homeSettled, lineupAutoPick, nextWindowDay, offlineGitHub,
-  openFilters, openOwnSquad, passIntro, playMatchday, resumeSave, simulateToMatchday, toTransfer,
+  answerDecisions, answerStop, bootReady, closeFilters, closeMoments, fillFee, goKey, homeAfter, homeOnSeed, homeSettled, lineupAutoPick, nextWindowDay, offlineGitHub,
+  openFilters, openOwnSquad, passIntro, playMatchday, resumeSave, simulate, simulateToMatchday, toTransfer,
 } from './flow.ts'
 import { seasonSaves } from './season-saves.ts'
 
@@ -1437,6 +1438,83 @@ test('UI-3456: 200% text has no horizontal scroll and cuts no control off', asyn
     await page.waitForTimeout(1_000)
     await doubleText(page)
     expect(await layoutFaults(page), 'live match at 200% text').toEqual([])
+  } finally {
+    await context.close()
+  }
+})
+
+test('UI-3491: simulate-said says the run start once, then the stop line with the user\'s tally and position, and the visible stop line has no live role', async ({ browser, baseURL }) => {
+  test.setTimeout(600_000)
+  const save = (await seasonSaves()).late
+  const context = await newChosenContext(browser, { ...PHONE, baseURL })
+  const page = await context.newPage()
+  const rowOf = async (): Promise<{ position: number; played: number; won: number; drawn: number; lost: number }> => {
+    const row = page.getByTestId('league-table').locator('li[data-own="true"]')
+    await expect(row).toBeVisible({ timeout: 60_000 })
+    return row.evaluate((el) => {
+      const cells = [...el.querySelectorAll<HTMLElement>(':scope > span')].map((s) => (s.textContent ?? '').trim())
+      return {
+        position: Number(el.getAttribute('data-position')),
+        played: Number(el.getAttribute('data-played')),
+        won: Number(cells[3]),
+        drawn: Number(cells[4]),
+        lost: Number(cells[5]),
+      }
+    })
+  }
+  try {
+    await resumeSave(page, save)
+    await expect(page.getByTestId('screen-home')).toBeVisible({ timeout: 120_000 })
+    await homeSettled(page, 120_000)
+    await page.getByTestId('tab-league').tap()
+    await expect(page.getByTestId('screen-league')).toBeVisible()
+    await expect(page.getByTestId('tables-division')).toHaveAttribute('data-current', 'true', { timeout: 60_000 })
+    const before = await rowOf()
+    await page.getByTestId('tab-home').tap()
+    await expect(page.getByTestId('screen-home')).toBeVisible()
+    await expect(page.getByTestId('btn-simulate')).toBeEnabled()
+
+    const said = page.getByTestId('simulate-said')
+    await expect(said).toHaveText('')
+    await simulate(page, 'season-end', { lineup: true, captains: true, tactics: true, talks: true })
+    await expect(said).toHaveText(t('simulate.said.start'))
+    // the run goes on and the line keeps the start text
+    const live = page.getByTestId('live-run')
+    await expect(live).toBeVisible({ timeout: 60_000 })
+    await expect.poll(async () => Number(await live.getAttribute('data-matchday') ?? 0), { timeout: 120_000 }).toBeGreaterThanOrEqual(1)
+    await expect(said).toHaveText(t('simulate.said.start'))
+    await expect(page.getByTestId('btn-cancel')).toBeVisible()
+    await page.getByTestId('btn-cancel').tap()
+    await homeAfter(page, 120_000)
+    await expect(page.getByTestId('screen-home')).toBeVisible()
+    const stopLine = page.getByTestId('simulate-stop')
+    await expect(stopLine).toBeVisible()
+    const stopLineText = (await stopLine.innerText()).trim()
+    // the visible stop line is not a live region of its own
+    await expect(page.getByTestId('simulate-stop-live')).not.toHaveAttribute('role')
+    await expect(page.getByTestId('simulate-stop-live')).not.toHaveAttribute('aria-live')
+    await expect(page.getByTestId('simulate-stop-live')).not.toHaveAttribute('aria-atomic')
+    await expect(stopLine).not.toHaveAttribute('role')
+
+    await page.getByTestId('tab-league').tap()
+    await expect(page.getByTestId('screen-league')).toBeVisible()
+    await expect(page.getByTestId('tables-division')).toHaveAttribute('data-current', 'true', { timeout: 60_000 })
+    const after = await rowOf()
+    const matchdays = after.played - before.played
+    const won = after.won - before.won
+    const drawn = after.drawn - before.drawn
+    const lost = after.lost - before.lost
+    expect(matchdays, 'the run played at least one league matchday').toBeGreaterThanOrEqual(1)
+    expect(won + drawn + lost).toBe(matchdays)
+    const summary = t('simulate.said.summary', {
+      matchdays: t('simulate.said.matchdays', { count: matchdays }),
+      won: t('simulate.said.won', { count: won }),
+      drawn: t('simulate.said.drawn', { count: drawn }),
+      lost: t('simulate.said.lost', { count: lost }),
+    })
+    const places = t('simulate.said.places').split(',')
+    const position = t('simulate.said.position', { place: places[after.position - 1] })
+    await expect(said).toHaveText(`${stopLineText} ${summary} ${position}`)
   } finally {
     await context.close()
   }

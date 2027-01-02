@@ -1,4 +1,4 @@
-// specs/game-ui-sponsors.tsv UI-850…UI-852, UI-854, UI-856…UI-858, UI-861, UI-862, UI-1246; runtime-design §12.10: the shirt
+// specs/game-ui-sponsors.tsv UI-850…UI-852, UI-854, UI-856…UI-858, UI-861, UI-862, UI-1246, UI-3495; runtime-design §12.10: the shirt
 // sponsors' names, logos and links come from the publisher's list (SPONSORS_URL of game/test/settings.env), answered here, never by
 // the website. One career on seed e2e-1 on the phone (360×780, DPR 3): it reads a list that names every slot, with a logo and a
 // link each (UI-850, UI-857), shows the kept list offline (UI-851), takes a list that renames its slot with a logo that is missing
@@ -6,7 +6,7 @@
 // on the match page's boards, with no sponsor in its head (UI-858), each place measured at the phone and the MatePad landscape
 // (UI-861). A list that gives the user's club's slot a logo with transparency and a link prints the logo on its club's pre-match
 // shirt in the print colour, the print opening its site in a new tab, while a slot with no logo and no link prints its name
-// (UI-1246). Start reads the list again after an hour (UI-856); a career that never read a list shows the build's default
+// (UI-1246). The pre-match's first frame draws both shirts with their logos (UI-3495). Start reads the list again after an hour (UI-856); a career that never read a list shows the build's default
 // (UI-852). A career on seed e2e-5, whose sponsor contract ends with season 1, is simulated to season 2, whose first issue puts
 // the sponsor news on the Home, measured at both sizes (UI-862).
 import { expect, test, type BrowserContext, type Page, type Request, type Route } from '@playwright/test'
@@ -121,12 +121,17 @@ async function reloadCareer(page: Page): Promise<void> {
 }
 
 /** Home's matchday card: the pre-match on matchday 1, advancing the window day by day until it is offered. */
-async function toPreMatch(page: Page): Promise<void> {
+async function toMatchday(page: Page): Promise<void> {
   for (;;) {
     await homeSettled(page, 60_000)
     if (await goKey(page, 'play-matchday').isVisible()) break
     await nextWindowDay(page)
   }
+}
+
+/** The Home's next matchday, then its pre-match, ready. */
+async function toPreMatch(page: Page): Promise<void> {
+  await toMatchday(page)
   await goKey(page, 'play-matchday').tap()
   await expect(page.getByTestId('prematch')).toHaveAttribute('data-ready', 'true')
 }
@@ -341,6 +346,31 @@ test.describe.serial('a career that reads, keeps and shows the sponsors list', (
     await expect.poll(async () => (await otherPrint.locator('text').allTextContents()).map((t) => t.trim()).join(' ')).toBe(`Plainline ${oBrand}`)
     await expect(other.getByTestId('prematch-shirt-logo')).toHaveCount(0)
     await expect(other.locator('a')).toHaveCount(0)
+  })
+
+  test('UI-3495: the pre-match opened from the Home draws both clubs\' shirts with their sponsors\' logos from its first frame', async () => {
+    test.setTimeout(600_000)
+    site.list = LIST_A
+    site.missing.clear()
+    await reloadCareer(page)
+    await toMatchday(page)
+    await page.waitForTimeout(1500)   // the time a player takes to reach Play: the shirts are read meanwhile
+    // what stands on the page as the pre-match is first put there, before the browser paints it
+    await page.evaluate(() => {
+      const w = window as unknown as { firstShirts?: { shirts: number; logos: number } }
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector('[data-testid="prematch-own"]')) return
+        seen.disconnect()
+        w.firstShirts = {
+          shirts: document.querySelectorAll('[data-testid="prematch-shirt"]').length,
+          logos: document.querySelectorAll('[data-testid="prematch-shirt-logo"]').length,
+        }
+      })
+      seen.observe(document.body, { childList: true, subtree: true })
+    })
+    await goKey(page, 'play-matchday').tap()
+    await expect(page.getByTestId('prematch')).toHaveAttribute('data-ready', 'true')
+    expect(await page.evaluate(() => (window as unknown as { firstShirts?: unknown }).firstShirts)).toEqual({ shirts: 2, logos: 2 })
   })
 
   test('UI-858: the pre-match shows each club\'s shirt with its sponsor\'s logo printed across the chest and no sponsor\'s box, the match page\'s head shows no sponsor, and the boards round the pitch carry the home club\'s sponsor, the away club\'s, then the league\'s others', async () => {

@@ -72,7 +72,12 @@ test('a run through the cup day ends on the cup date\'s round results, with the 
   assert.ok(league.attendance === null || (league.result !== null && league.result.matchday !== md), 'the cup date\'s round shows no attendance')
   assert.notEqual(league.result?.matchday, md, 'the league result is not read for the cup match\'s run')
   assert.deepEqual(useLeague.getState().runEvents(), events)
-  assert.deepEqual(useLeague.getState().stop, { reason: 'target-reached', target, matchday: md })
+  const stop = useLeague.getState().stop
+  assert.equal(stop?.reason, 'target-reached')
+  assert.deepEqual(stop?.target, target)
+  assert.equal(stop?.matchday, md)
+  assert.equal(stop?.tally?.matchdays, 1, 'the run counted the league matchday it played')
+  assert.equal((stop?.tally?.won ?? 0) + (stop?.tally?.drawn ?? 0) + (stop?.tally?.lost ?? 0), 1)
   // Home's Result key then opens Sunday's summary, with the home match's attendance from the run's events
   openResult(md)
   assert.deepEqual(useNav.getState().stack.at(-1), { name: 'matchday-result', matchday: md })

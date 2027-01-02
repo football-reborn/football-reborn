@@ -1,6 +1,6 @@
 // a watched match whose first half ends on a corner or free kick headed clear, or on a goal kick won by the other side (the last
 // action before the half-time stop, which the hosted page builds with no next action known), stopped at 45' and opened again, is
-// not an empty page: specs/game-ui-match.tsv UI-419…UI-421. The career of seed e2e-4 in the fourth league, with the first club of
+// not an empty page: specs/game-ui-match.tsv UI-419…UI-421. The career of seed e2e-1 in the fourth league, with the first club of
 // its first division, the known one first, that has such a match within its first three matchdays (freeze-ref.ts finds
 // the club and the matchday), on the phone, a minute every 40 ms. The first career follows that match through half-time to its
 // result; the second makes the page fail midway (a minute it cannot build) and reloads it from the panel, then makes it fail again
@@ -13,9 +13,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { PHONE } from './devices.ts'
 import { answerDecisions, bootReady, goKey, homeSettled, newCareer, nextWindowDay, playMatchday, watchMatchday } from './flow.ts'
 
-// club 641 has such a half-time at matchday 2; it is tried first, and the others after it when the bank or the rules change
-const SEED = 'e2e-4'
-const KNOWN_CLUB = '641'
+// club 238 has such a half-time at matchday 1; it is tried first, and the others after it when the bank or the rules change
+const SEED = 'e2e-1'
+const KNOWN_CLUB = '238'
 const LEAGUE = 3
 const REF = fileURLToPath(new URL('./freeze-ref.ts', import.meta.url))
 const MATCH_MS = 120_000

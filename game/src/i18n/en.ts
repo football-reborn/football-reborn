@@ -658,6 +658,18 @@ export const en = {
   'simulate.line.next-window-end': 'Plays {what}; stops at the season review, or sooner when a decision waits.',
   'simulate.line.season-end': 'Plays {what}; stops at the season review, or sooner when a decision waits.',
   'simulate.held': 'A decision waits on Home. Answer it first, or leave bids and talks to your manager.',
+  'simulate.said.start': 'Simulation started.',
+  'simulate.said.summary': '{matchdays}: {won}, {drawn}, {lost}.',
+  'simulate.said.matchdays.one': '{count} matchday',
+  'simulate.said.matchdays.other': '{count} matchdays',
+  'simulate.said.won.one': '{count} win',
+  'simulate.said.won.other': '{count} wins',
+  'simulate.said.drawn.one': '{count} draw',
+  'simulate.said.drawn.other': '{count} draws',
+  'simulate.said.lost.one': '{count} defeat',
+  'simulate.said.lost.other': '{count} defeats',
+  'simulate.said.position': 'The team is in {place} place.',
+  'simulate.said.places': 'first,second,third,fourth,fifth,sixth,seventh,eighth,ninth,tenth,eleventh,twelfth,thirteenth,fourteenth,fifteenth,sixteenth,seventeenth,eighteenth,nineteenth,twentieth',
 
   // the tabs (runtime-design §12.1)
   'tab.home': 'Home',
@@ -1844,9 +1856,11 @@ export const en = {
   'deal.joins.summer': 'A deal agreed now takes effect on the first day of the summer window.',
   'deal.next-season.buy': 'He moved this season. A deal agreed now moves him to your club in next summer\'s window.',
   'deal.next-season.sell': 'He moved this season. A deal agreed now moves him to {club} in next summer\'s window.',
-  // a clone on loan at the club buying him for next season
+  // a clone on loan at the club buying him for next season, or at a third club
   'deal.next-season.buy-loan': 'He is on loan at your club until the end of the season. A deal agreed now makes him yours from next summer\'s window.',
   'deal.next-season.sell-loan': 'He is on loan at {club}. A deal agreed now moves him there for good in next summer\'s window.',
+  'deal.next-season.buy-lent': 'He is on loan until the end of the season at {club}. A deal agreed now brings him to your club in next summer\'s window.',
+  'deal.next-season.sell-lent': 'He is on loan until the end of the season. A deal agreed now moves him to {club} in next summer\'s window.',
   'deal.last-day': 'Window day {day} of {days}: the talks end tonight',
   'deal.answers-left': 'Deadline day: {count} answers left today',
   'deal.answer-left': 'Deadline day: 1 answer left today',
@@ -1997,7 +2011,6 @@ export const en = {
   'market.in-talks': 'In talks',
   'market.bar.move-agreed': 'Move agreed',
   'market.bar.renewing': 'Renewing',
-  'market.bar.signing': 'Signing elsewhere',
   'market.bar.on-loan': 'On loan',
   'market.tab.search': 'Search',
   'market.tab.negotiations': 'Negotiations',
@@ -2198,8 +2211,7 @@ export const en = {
   // the talks or the move that bar an offer, on the card; the row's short form under market.bar
   'card.offer-reason.move-agreed': 'His move to another club is agreed.',
   'card.offer-reason.renewing': 'His club is renewing his contract.',
-  'card.offer-reason.signing': 'He is in signing talks with another club.',
-  'card.offer-reason.on-loan': 'He is on loan, so he cannot move until he returns to his club at the end of the season.',   // WM-270
+  'card.offer-reason.on-loan': 'He is on loan until the end of the season.',
   // a Market row's keys name the deal: Offer opens the offer sheet, Sign a free agent
   'market.row-offer': 'Offer',
   'market.row-offer-label': 'Make an offer for {name}',
@@ -2235,7 +2247,7 @@ export const en = {
   'offer.free-refusal.ended': 'You did not agree on a contract for next season.',
   'offer.loan-refusal.window-closed.summer': 'Loans are agreed in the transfer windows: the next opens on {date}, the summer window of season {season}.',
   'offer.loan-refusal.window-closed.winter': 'Loans are agreed in the transfer windows: the next opens on {date}, the winter window after matchday {matchday}.',
-  'offer.loan-refusal.on-loan': 'He is on loan at this club until the end of the season.',
+  'offer.loan-refusal.on-loan': 'He is on loan until the end of the season.',
   'offer.loan-refusal.on-loan-here': 'He is already on loan at your club until the end of the season.',
   'offer.loan-refusal.lent-this-season': 'He has already been on loan this season.',
   'offer.loan-refusal.academy': 'He is in the academy until he turns 16.',
@@ -2484,7 +2496,7 @@ export const en = {
   'rejection.free-in-summer': 'His contract is ending: until the season ends he can only be signed on a free, for next season.',
   'rejection.lent-this-season': 'He has already been on loan this season.',
   'rejection.not-loanable': 'That clone cannot be loaned.',   // WM-271
-  'rejection.on-loan': 'That clone is on loan: only the club he plays for can buy him, and he cannot be listed or released until he returns.',
+  'rejection.on-loan': 'That clone is on loan: he cannot be lent, listed or released until he returns.',
   'rejection.not-on-loan-here': 'That clone is not on loan at your club.',   // WM-270
   'rejection.negotiation-limit': 'You already have {max} open negotiations; end one first.',
   'rejection.invalid-amount': 'That amount is not valid.',

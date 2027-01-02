@@ -24,7 +24,7 @@ function talk(over: Partial<NegotiationView> = {}): NegotiationView {
   return {
     negotiationId: 1, kind: 'purchase', cloneId: 11, name: NAME, buyerId: BUYER, sellerId: SELLER, side: 'buyer', stage: 'fee', turn: 'buyer',
     status: 'closed', end: 'refused', refusal: null, openedDay: 3, fee: null, terms: null, facts: null, otherBids: 0,
-    deadlineAnswersLeft: null, otherAgreed: false, talking: 0, joins: null, nextSeason: false, loaned: false, waits: null, ...over,
+    deadlineAnswersLeft: null, otherAgreed: false, talking: 0, joins: null, nextSeason: false, loaned: false, lentTo: null, waits: null, ...over,
   }
 }
 

@@ -83,6 +83,7 @@ export function NegotiationDialog(props: NegotiationDialogProps) {
 export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = false, counterOnly = false, onClose, panel = false, hidden = false, refusal = null }: FeeSheetProps) {
   const mode = useNames((s) => s.mode)
   const clubOf = useClubName()
+  const user = useCareer((s) => s.career?.userClubId ?? null)
   const { busy, error, command } = useCareer()
   const counters = useMarket((s) => s.view?.counters ?? null)
   // on a matchday or cup day the deal waits for the next window, and the other side answers when the match is played
@@ -124,13 +125,16 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
   // his club, from his card, which a first offer's heading names as the Loan tab's does; his owner's when he is on loan here
   const [ownerId, setOwnerId] = useState<number | null>(null)
   const [cardLoaned, setCardLoaned] = useState(false)
+  const [cardLentTo, setCardLentTo] = useState<number | null>(null)
   useEffect(() => {
     const v = useCareer.getState().career?.version ?? -1
     if (v < 0) return
     let live = true
     void useSquad.getState().refresh(cloneId, v).then((card) => {
       if (live) {
-        setListed(card.row.listed); setNotForSale(card.row.notForSale === true); setAskingK(card.row.askingK); setTalks(card.talks); setOwnerId(card.loan?.ownerId ?? card.row.clubId ?? null); setCardLoaned(card.loan != null)
+        const borrower = card.loan?.borrowerId ?? null
+        setListed(card.row.listed); setNotForSale(card.row.notForSale === true); setAskingK(card.row.askingK); setTalks(card.talks); setOwnerId(card.loan?.ownerId ?? card.row.clubId ?? null)
+        setCardLoaned(borrower !== null && borrower === user); setCardLentTo(borrower !== null && borrower !== user ? borrower : null)
         // a new offer for a clone listed with an asking price starts at that price, not at his market value
         if (negotiation === null && !touched.current && card.row.askingK !== null && card.row.askingK > 0) setFeeK(card.row.askingK)
       }
@@ -189,7 +193,7 @@ export function FeeSheet({ cloneId, name, marketValueK, negotiation, over = fals
             )}
             {negotiation?.facts && <DealFacts n={negotiation} head />}
             {next
-              ? <NextSeasonNote testId="fee-next-season" club={seller ? other : undefined} loaned={negotiation === null ? cardLoaned : negotiation.loaned} />
+              ? <NextSeasonNote testId="fee-next-season" club={seller ? other : undefined} loaned={negotiation === null ? cardLoaned : negotiation.loaned} lentTo={negotiation?.lentTo != null ? clubOf(negotiation.lentTo) : negotiation === null && cardLentTo !== null ? clubOf(cardLentTo) : undefined} />
               : joins && (
                 <p className="m-0 mb-3 font-semibold" data-testid="fee-joins" data-window={joins.window} data-season={joins.season}>
                   {t(`fee.${seller ? 'leaves' : 'joins'}.${joins.window}` as Key)}

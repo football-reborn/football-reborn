@@ -23,7 +23,7 @@ import { cloneNameText } from '../i18n/names.ts'
 import { DealFrame } from './DealFrame.tsx'
 import { useClubName } from './club-name.ts'
 import { contractEnd, formatCredits, t } from '../i18n/t.ts'
-import { answerMoment, inSeason, marketSquadFull, signingJoins, waitsParams } from '../app/offer.ts'
+import { marketSquadFull, signingJoins, termsAnswerKey, termsWaitingKey, waitsParams } from '../app/offer.ts'
 import { useNav } from '../app/screens.ts'
 import { useCareer } from '../stores/career.ts'
 import { useMarket } from '../stores/market.ts'
@@ -124,11 +124,10 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
   const other = negotiation?.side === 'seller' ? buyer : seller
   const yearsText = (n: number) => t('news.n-years', { count: n })
   // on the cup day the clone answers after the cup match
-  // WM-253: a pre-contract's first answer waits for the other clubs, except on the deadline day
+  // WM-253: a pre-contract's first answer waits for the other clubs, except on the deadline day; WM-97: so does a free agent's signing
   const pre = negotiation ? negotiation.kind === 'pre-contract' : preContract
-  const moment = answerMoment(phase)
-  const hears = pre && moment !== 'now'
-  const waitingKey: Key = hears ? 'terms.answer-pre-contract' : phase?.name === 'cup-day' ? 'terms.waiting-cup-day' : inSeason(phase) ? 'terms.waiting-matchday' : 'terms.waiting'
+  const hears = { phase, negotiation, preContract, freeAgent }
+  const waitingKey: Key = termsWaitingKey(hears)
   const content = (
     <>
         <h2 id="terms-title" className="t-heading m-0 mb-3">{lineWithName((x) => {
@@ -146,7 +145,7 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
           <>
         {negotiation?.facts && <DealFacts n={negotiation} head />}
         {next
-          ? <NextSeasonNote testId="terms-next-season" club={negotiation?.side === 'seller' ? other : undefined} loaned={negotiation?.loaned === true} />
+          ? <NextSeasonNote testId="terms-next-season" club={negotiation?.side === 'seller' ? other : undefined} loaned={negotiation?.loaned === true} lentTo={negotiation?.lentTo != null ? clubName(negotiation.lentTo) : undefined} />
           : joins && (
             <p className="m-0 mb-3 font-semibold" data-testid="terms-joins" data-window={joins.window} data-season={joins.season}>
               {t(`fee.${negotiation?.side === 'seller' ? 'leaves' : 'joins'}.${joins.window}` as Key)}
@@ -204,7 +203,7 @@ export function TermsSheet({ cloneId, name, demandWageK, demandYears, negotiatio
         {early && (
           <p className="t-label m-0 mb-2" id="terms-extends" data-testid="terms-extends" data-until={until ?? ''} data-min={minYears}>{t('terms.extends', { end: contractEnd(until ?? 0) })}</p>
         )}
-        <p className="m-0 mb-2 text-muted" data-testid="terms-answer">{t(`terms.answer-${hears ? 'pre-contract' : moment}`)}</p>
+        <p className="m-0 mb-2 text-muted" data-testid="terms-answer">{t(termsAnswerKey(hears))}</p>
         </>}
         <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="terms-alert">
           {rejection && error && <p className="m-0 mb-2 text-danger" data-testid={`terms-rejection-${error.reason}`}>{rejection}</p>}

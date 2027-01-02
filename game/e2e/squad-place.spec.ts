@@ -82,7 +82,7 @@ const lastNeg = (w: Session['world']): Negotiation => {
   if (!n) throw new Error('no negotiation was opened')
   return n
 }
-const step = (s: Session, n: Negotiation) => stepNegotiation(s, n, false, 1, marketDay(s.world, s.derived))
+const step = (s: Session, n: Negotiation, day = 1) => stepNegotiation(s, n, false, day, marketDay(s.world, s.derived))
 
 function join(w: Session['world'], c: Clone, k: ClubId): void {
   setClub(w, c, k)
@@ -179,7 +179,8 @@ async function buildWaiting(): Promise<WaitingSave> {
   const d = demand(w, s.derived, f.id)
   ok(s, { type: 'open-negotiation', cloneId: f.id, wageK: d.wageK, years: d.years })
   const nf = lastNeg(w)
-  step(s, nf)
+  step(s, nf, 3)   // WM-97: a free agent answers two window days after the opening
+  w.phase = { kind: 'summer-window', day: 3 }   // the answer is told on the page of day 3, as advancing there would
   const rel = releasableFor(w, user)
   const saved = await save(s, 'career-3161', start, fingerprint)
   return { ...saved, purchase: targetOf(s, p), purchaseNegotiationId: n.id, free: targetOf(s, f), freeNegotiationId: nf.id, releasableId: rel.id }

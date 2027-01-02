@@ -17,7 +17,11 @@ export type Attendance = Extract<EventView, { type: 'attendance' }>
 /** The events of the user's club a matchday brings, in the order the engine sent them: injuries and changes of stars. */
 export type NewsEvent = Extract<EventView, { type: 'injury' } | { type: 'stars-changed' }>
 
-export interface Stop { reason: StopReason | 'cancelled'; target: SimulateTarget; matchday: number | null }
+/** the league matchdays a run played, counted from its progress pushes: the matchdays, the user's wins, draws and losses and
+ *  his position in the table of the last one; null until a matchday is counted. */
+export interface Tally { matchdays: number; won: number; drawn: number; lost: number; position: number | null }
+
+export interface Stop { reason: StopReason | 'cancelled'; target: SimulateTarget; matchday: number | null; tally: Tally | null }
 
 /** the day a running simulation last passed and the user's division as it left it, from its pushes; null when none runs or before
  *  its first step. `next` is the phase a matchday or cup day led to, null after another step. */
@@ -61,7 +65,7 @@ export interface League {
   loadFriendly(day: number): Promise<void>
   /** the events of the last matchday a `simulate-to` run played, from its pushes, for that matchday's summary (the attendance). */
   runEvents(): EventView[]
-  simulating(target: SimulateTarget): void
+  simulating(target: SimulateTarget, userClubId: number | null): void
   stopped(reason: StopReason | 'cancelled'): void
   clearStop(): void
 }
@@ -71,6 +75,42 @@ let listening = false
  *  events come with two pushes when the user's club played a cup match on its date. */
 let pending: EventView[] = []
 let lastRound: EventView[] = []
+/** the run's tally, the last matchday it counted and the user's club, reset by simulating(). */
+let tally: Tally | null = null
+let lastCounted: number | null = null
+let runClubId: number | null = null
+
+/**
+ * The tally after one `simulate-progress` push: a league matchday not yet counted whose round carries that matchday's results with a
+ * fixture of the user's club adds the matchday, his win, draw or loss and his position in the round's table; anything else leaves
+ * the tally and `last` as they were. A cup day pushes its matchday again, so it adds nothing.
+ */
+export function countRound(
+  tally: Tally | null,
+  last: number | null,
+  push: { matchday: number; passed: PhaseView; round: LiveRoundView | null },
+  userClubId: number | null,
+): { tally: Tally | null; last: number | null } {
+  if (userClubId === null || push.matchday === last || push.passed.name !== 'matchday') return { tally, last }
+  const round = push.round
+  if (!round || !round.result || round.result.matchday !== push.matchday) return { tally, last }
+  const fixture = round.result.fixtures.find((f) => f.homeId === userClubId || f.awayId === userClubId)
+  if (!fixture) return { tally, last }
+  const own = fixture.homeId === userClubId ? fixture.homeGoals : fixture.awayGoals
+  const other = fixture.homeId === userClubId ? fixture.awayGoals : fixture.homeGoals
+  const row = round.table.rows.find((r) => r.clubId === userClubId)
+  const held: Tally = tally ?? { matchdays: 0, won: 0, drawn: 0, lost: 0, position: null }
+  return {
+    tally: {
+      matchdays: held.matchdays + 1,
+      won: held.won + (own > other ? 1 : 0),
+      drawn: held.drawn + (own === other ? 1 : 0),
+      lost: held.lost + (own < other ? 1 : 0),
+      position: row ? row.position : held.position,
+    },
+    last: push.matchday,
+  }
+}
 
 /** The events of the user's club a matchday brings: training injuries and changes of stars. */
 const newsOf = (events: EventView[], userClubId: number | null): NewsEvent[] =>
@@ -133,7 +173,7 @@ export const useLeague = create<League>((set, get) => ({
     set({ friendly: await request<FriendlyResultView>({ kind: 'query', body: { type: 'friendly-result', day } }) })
   },
   runEvents: () => lastRound,
-  simulating(target) {
+  simulating(target, userClubId) {
     if (!listening) {
       listening = true
       engine().onPush((p) => {
@@ -142,17 +182,26 @@ export const useLeague = create<League>((set, get) => ({
         else if (p.push === 'simulate-progress') {
           lastRound = p.matchday === get().progress ? [...lastRound, ...pending] : pending
           pending = []
+          const counted = countRound(tally, lastCounted, p, runClubId)
+          tally = counted.tally
+          lastCounted = counted.last
           set({ progress: p.matchday, live: { passed: p.passed, next: p.phase, round: p.round } })
         } else if (p.push === 'simulate-day') set({ live: { passed: p.passed, next: null, round: p.round } })
       })
     }
     pending = []
     lastRound = []
+    tally = null
+    lastCounted = null
+    runClubId = userClubId
     set({ progress: 0, live: null, target, stop: null })
   },
   stopped(reason) {
     const { target, progress } = get()
-    set({ stop: { reason, target: target ?? 'next-decision', matchday: progress || null }, progress: null, live: null, target: null })
+    set({ stop: { reason, target: target ?? 'next-decision', matchday: progress || null, tally }, progress: null, live: null, target: null })
+    tally = null
+    lastCounted = null
+    runClubId = null
   },
   clearStop: () => set({ stop: null }),
 }))

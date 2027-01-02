@@ -322,8 +322,9 @@ export function car057(): void {
     const s = afterDraft('car-057-0', 0), user = s.world.userClubId!, cloneId = 50 as CloneId
     const d = demand(s.world, s.derived, cloneId)
     ok(s, { type: 'open-negotiation', cloneId, wageK: Math.max(3, Math.floor(d.wageK * 0.7)), years: d.years })
-    ok(s, { type: 'advance-window-day' })
     const n = s.world.market!.negotiations.find((x) => x.cloneId === cloneId && x.kind === 'free-agent')!
+    n.openedDay -= WM97.hearsDays   // WM-97: the clone hears the opening on the next day
+    ok(s, { type: 'advance-window-day' })
     assert.equal(n.status, 'open'); assert.equal(n.turn, 'buyer'); assert.equal(n.stage, 'terms')
     assert.ok(n.terms!.askWageK > n.terms!.offerWageK!, 'the clone\'s counter waits')
     const offerYears = n.terms!.offerYears ?? n.terms!.demandYears

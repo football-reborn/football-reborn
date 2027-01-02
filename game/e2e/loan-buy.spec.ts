@@ -8,13 +8,19 @@
 // › Transfers lists the pre-agreement with the fee, and the Finances pane keeps his loan at the same share. Every screen is checked
 // at the phone (360×780) and the MatePad in landscape (1200×673); `G292_SHOTS=<folder>` saves each as
 // `<screen>-<phone|landscape>.png`.
+//
+// UI-3493, UI-3494: a clone on loan at a third club, not the user's, from the prepared saves of loan-buy-plan.ts. In the summer
+// window his card and offer sheet name the owner and the borrower, the fee opens a next-season purchase talk, and the Loan tab
+// refuses with on-loan; in the winter window his offer sheet has Transfer, Free in summer and Loan, and Free in summer opens the
+// pre-contract form and sends it. `G465_SHOTS=<folder>` saves their screens as `<screen>-<phone|landscape>.png`.
+import fs from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
 import { formatCredits } from '../src/i18n/t.ts'
 import { MATEPAD_LANDSCAPE, PHONE } from './devices.ts'
-import { openEnded, answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, nextWindowDay, openFilters, openOwnSquad, openTransfers, toLoanTab, toTransfer, toHome } from './flow.ts'
-import { loanBuyPlan } from './loan-buy-plan.ts'
+import { openEnded, answerDecisions, closeFilters, homeAfter, inWindow, lineupAutoPick, nextWindowDay, openFilters, openOwnSquad, openTransfers, resumeSave, toLoanTab, toTransfer, toHome } from './flow.ts'
+import { loanBuyPlan, thirdClubLoanPlan, thirdClubPreContractPlan, type ThirdClubLoanPlan, type ThirdClubPreContractPlan } from './loan-buy-plan.ts'
 import { newChosenContext } from './context.ts'
 import { resize, expectNoSidewaysScroll, expectShown } from './layout.ts'
 
@@ -26,18 +32,22 @@ const SIZES = [
   { tag: 'landscape', size: MATEPAD_LANDSCAPE.viewport },
 ] as const
 const SHOTS = process.env.G292_SHOTS
+const SHOTS_465 = process.env.G465_SHOTS
 /** A catalogue key's text. */
 const T = (key: string): string => (en as Record<string, string>)[key]
 const fill = (text: string, params: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(params[k]))
 
-/** At each size: `at` brought to the centre, `check` run, and with G292_SHOTS and a `screen` the screen saved as `<screen>-<size>.png`; the phone's size after. */
-async function atSizes(p: Page, screen: string | null, at: Locator, check: () => Promise<void>): Promise<void> {
+/** At each size: `at` brought to the centre, `check` run, and with `shots` and a `screen` the screen saved as `<screen>-<size>.png`; the phone's size after. */
+async function atSizes(p: Page, screen: string | null, at: Locator, check: () => Promise<void>, shots = SHOTS): Promise<void> {
   for (const s of SIZES) {
     await resize(p, s.size)
     await at.evaluate((e) => e.scrollIntoView({ block: 'center' }))
     await p.waitForTimeout(150)
     await test.step(`${screen ?? 'check'} at the ${s.tag}`, check)
-    if (SHOTS && screen) await p.screenshot({ path: `${SHOTS}/${screen}-${s.tag}.png` })
+    if (shots && screen) {
+      fs.mkdirSync(shots, { recursive: true })
+      await p.screenshot({ path: `${shots}/${screen}-${s.tag}.png` })
+    }
   }
   await resize(p, PHONE.viewport)
 }
@@ -67,6 +77,19 @@ async function findRow(p: Page, id: number): Promise<Locator> {
     if (await more.isVisible()) await more.tap()
     else await p.waitForTimeout(250)
   }
+  await expect(row).toHaveCount(1)
+  await row.scrollIntoViewIfNeeded()
+  return row
+}
+
+/** A clone's row in Search found by his code, the target the prepared save gives. */
+async function findCode(p: Page, target: { cloneId: number; code: string }): Promise<Locator> {
+  await toMarketSearch(p)
+  const field = p.getByTestId('input-market-name')
+  await field.fill('', { timeout: 10_000 })
+  await field.pressSequentially(target.code.toLowerCase())
+  await expect(p.getByTestId('market-count')).toHaveAttribute('data-count', '1', { timeout: 10_000 })
+  const row = p.getByTestId(`row-clone-${target.cloneId}`)
   await expect(row).toHaveCount(1)
   await row.scrollIntoViewIfNeeded()
   return row
@@ -418,5 +441,179 @@ test.describe('buying a clone on loan for next season', () => {
       await expectNoSidewaysScroll(p)
       await expectShown(loanRow, loanRow.getByTestId('row-mark'), loanRow.getByTestId('loan-part'))
     })
+  })
+})
+
+test.describe('a clone on loan at a third club in the summer window', () => {
+  test.describe.configure({ mode: 'serial' })
+  let p: Page
+  let plan: ThirdClubLoanPlan
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(300_000)
+    plan = await thirdClubLoanPlan(SEED)
+    const context = await newChosenContext(browser, { ...PHONE, baseURL: process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
+    p = await context.newPage()
+    await resumeSave(p, plan)
+    await expect(p.getByTestId('screen-home')).toBeVisible({ timeout: 120_000 })
+    await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.summer-window'], { day: plan.day }))
+  })
+  test.afterAll(async () => { await p?.context().close() })
+
+  test('UI-3493: a third-club loanee\'s card and offer sheet name the borrower and his owner, his next-season purchase talk opens, and the Loan tab refuses with on-loan, at the phone and the MatePad in landscape', async () => {
+    test.setTimeout(600_000)
+    const row = await findCode(p, plan)
+    await row.tap()
+    const card = p.getByTestId('dialog-card')
+    await expect(card).toHaveAttribute('data-clone', String(plan.cloneId))
+    await expect(card).toHaveAttribute('data-current', 'true', { timeout: 30_000 })
+    await expect(card.getByTestId('card-name')).toBeVisible()
+    const loan = card.getByTestId('card-loan')
+    await expect(loan).toBeVisible()
+    await expect(loan).toHaveAttribute('data-owner', String(plan.owner))
+    await expect(loan).toHaveAttribute('data-borrower', String(plan.borrower))
+    const note = card.getByTestId('card-next-season')
+    await expect(note).toHaveAttribute('data-next', 'true')
+    await expect(note).toContainText(en['market.next-season'])
+    await expect(note).toContainText(fill(T('deal.next-season.buy-lent'), { club: plan.borrowerName }))
+    const offer = card.getByTestId('btn-card-offer')
+    await expect(offer).toHaveText(en['card.offer-next'])
+    await atSizes(p, 'third-card', note, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(note, loan, offer, card.getByTestId('card-name'))
+      const box = await offer.boundingBox()
+      expect(box, 'the offer key has a box').not.toBeNull()
+      expect(box!.height, 'the offer key is at least 44 px high').toBeGreaterThanOrEqual(44)
+    }, SHOTS_465)
+    await offer.tap()
+    const sheet = p.getByTestId('offer-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toHaveAttribute('data-clone', String(plan.cloneId))
+    await expect(sheet).toHaveAttribute('data-tab', 'transfer')
+    const title = sheet.locator('#fee-title')
+    await expect(title).toContainText(plan.ownerName)
+    await expect(title).not.toContainText(plan.borrowerName)
+    const feeNext = sheet.getByTestId('fee-next-season')
+    await expect(feeNext).toHaveAttribute('data-next', 'true')
+    await expect(feeNext).toContainText(en['market.next-season'])
+    await expect(feeNext).toContainText(fill(T('deal.next-season.buy-lent'), { club: plan.borrowerName }))
+    await expect(sheet.getByTestId('input-fee')).toBeVisible()
+    await atSizes(p, 'third-offer-sheet', feeNext, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(title, feeNext, sheet.getByTestId('input-fee'), sheet.getByTestId('btn-fee-offer'))
+    }, SHOTS_465)
+    await toLoanTab(p)
+    const refusal = p.getByTestId('loan-refusal')
+    await expect(refusal).toBeVisible()
+    await expect(refusal).toHaveAttribute('data-reason', 'on-loan')
+    await expect(refusal).toHaveText(T('offer.loan-refusal.on-loan'))
+    const loanTitle = sheet.locator('#loan-title')
+    await expect(loanTitle).toContainText(plan.ownerName)
+    await expect(loanTitle).not.toContainText(plan.borrowerName)
+    await expect(sheet.locator('[data-testid^="loan-share-"]')).toHaveCount(0)
+    await expect(sheet.getByTestId('btn-loan-ask')).toHaveCount(0)
+    await atSizes(p, 'third-offer-loan', refusal, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(sheet.getByTestId('tab-offer-transfer'), sheet.getByTestId('tab-offer-loan'), refusal, sheet.getByTestId('btn-loan-back'))
+    }, SHOTS_465)
+    await toTransfer(p)
+    await sheet.getByTestId('input-fee').fill(String(plan.feeK / 1000))
+    await expect(sheet.getByTestId('fee-sends')).toHaveAttribute('data-k', String(plan.feeK))
+    await sheet.getByTestId('btn-fee-offer').tap()
+    await expect(sheet).toHaveCount(0)
+    await p.getByTestId('btn-card-close').tap()
+    await expect(card).toHaveCount(0)
+
+    await p.getByTestId('tab-market').tap()
+    await expect(p.getByTestId('screen-market')).toBeVisible()
+    await p.getByTestId('tab-market-negotiations').tap()
+    const talk = p.locator(`[data-testid="negotiation"][data-clone="${plan.cloneId}"][data-side="buyer"]`)
+    await expect(talk).toBeVisible()
+    await expect(talk).toContainText(plan.ownerName)
+    const tag = talk.getByTestId('negotiation-next-season')
+    await expect(tag).toContainText(en['market.next-season'])
+    await atSizes(p, null, talk, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(talk, tag)
+    }, SHOTS_465)
+  })
+})
+
+test.describe('a clone on loan at a third club in his last season', () => {
+  test.describe.configure({ mode: 'serial' })
+  let p: Page
+  let plan: ThirdClubPreContractPlan
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(300_000)
+    plan = await thirdClubPreContractPlan(SEED)
+    const context = await newChosenContext(browser, { ...PHONE, baseURL: process.env.GAME_URL ?? 'http://127.0.0.1:2101' })
+    p = await context.newPage()
+    await resumeSave(p, plan)
+    await expect(p.getByTestId('screen-home')).toBeVisible({ timeout: 120_000 })
+    await expect(p.getByTestId('home-phase')).toContainText(fill(en['phase.winter-window'], { day: plan.day }))
+  })
+  test.afterAll(async () => { await p?.context().close() })
+
+  test('UI-3494: a third-club loanee in his last season has Transfer, Free in summer and Loan in his offer sheet, and the Free in summer tab opens the pre-contract form and sends it, at the phone and the MatePad in landscape', async () => {
+    test.setTimeout(600_000)
+    const row = await findCode(p, plan)
+    await row.tap()
+    const card = p.getByTestId('dialog-card')
+    await expect(card).toHaveAttribute('data-clone', String(plan.cloneId))
+    await expect(card).toHaveAttribute('data-current', 'true', { timeout: 30_000 })
+    await expect(card.getByTestId('card-name')).toBeVisible()
+    const loan = card.getByTestId('card-loan')
+    await expect(loan).toBeVisible()
+    await expect(loan).toHaveAttribute('data-owner', String(plan.owner))
+    await expect(loan).toHaveAttribute('data-borrower', String(plan.borrower))
+    const offer = card.getByTestId('btn-card-offer')
+    await expect(offer).toBeVisible()
+    await atSizes(p, 'third-winter-card', offer, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(offer, loan, card.getByTestId('card-name'))
+    }, SHOTS_465)
+    await offer.tap()
+    const sheet = p.getByTestId('offer-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toHaveAttribute('data-clone', String(plan.cloneId))
+    await expect(sheet).toHaveAttribute('data-tab', 'transfer')
+    await expect(sheet.getByTestId('tab-offer-transfer')).toHaveText(en['offer.tab.transfer'])
+    await expect(sheet.getByTestId('tab-offer-free')).toHaveText(en['offer.tab.free'])
+    await expect(sheet.getByTestId('tab-offer-loan')).toHaveText(en['offer.tab.loan'])
+    const title = sheet.locator('#fee-title')
+    await expect(title).toContainText(plan.ownerName)
+    await expect(title).not.toContainText(plan.borrowerName)
+    const feeNext = sheet.getByTestId('fee-next-season')
+    await expect(feeNext).toHaveAttribute('data-next', 'true')
+    await expect(feeNext).toContainText(fill(T('deal.next-season.buy-lent'), { club: plan.borrowerName }))
+    await atSizes(p, 'third-winter-offer-sheet', feeNext, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(title, feeNext, sheet.getByTestId('tab-offer-transfer'), sheet.getByTestId('tab-offer-free'), sheet.getByTestId('tab-offer-loan'))
+    }, SHOTS_465)
+    await sheet.getByTestId('tab-offer-free').tap()
+    const terms = p.getByTestId('terms-sheet')
+    await expect(terms).toBeVisible()
+    const pre = terms.getByTestId('terms-pre-contract')
+    await expect(pre).toHaveText(en['terms.pre-contract'])
+    await expect(terms.getByTestId('terms-next-season')).toHaveCount(0)
+    await expect(terms.getByTestId('btn-terms-offer')).toBeVisible()
+    await atSizes(p, 'third-winter-terms', pre, async () => {
+      await expectNoSidewaysScroll(p)
+      await expectShown(pre, terms.getByTestId('btn-terms-offer'))
+    }, SHOTS_465)
+    await terms.getByTestId('btn-terms-offer').tap()
+    await expect(terms).toHaveCount(0)
+    await expect(sheet).toHaveCount(0)
+    await expect(card).toBeVisible()
+    await p.getByTestId('btn-card-close').tap()
+    await expect(card).toHaveCount(0)
+
+    await p.getByTestId('tab-market').tap()
+    await expect(p.getByTestId('screen-market')).toBeVisible()
+    await p.getByTestId('tab-market-negotiations').tap()
+    if ((await p.getByTestId('btn-negotiations-open').getAttribute('aria-pressed')) !== 'true') await p.getByTestId('btn-negotiations-open').tap()
+    const talk = p.locator(`[data-testid="negotiation"][data-kind="pre-contract"][data-clone="${plan.cloneId}"]`)
+    await expect(talk).toBeVisible()
   })
 })

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 import * as engine from '../../packages/engine/src/index.ts'
 import {
-  WM15, WM18, WM34, WM39, WM91, WM92, WM96, WM97, WM99, WM119, WM275, WM310, WM312,
+  WM15, WM18, WM34, WM39, WM91, WM92, WM96, WM97, WM99, WM108, WM119, WM275, WM310, WM312,
   ageOf, ambitionZ, applyCommand, autoLineup, buildDerived, committedK, demand, buildPackIndex, createCareer, draftScore, enterSummary, fairWage, freeAgents,
   fundamentalValue, managersOf, matchdayOf, openingLineups, pendingDecisions, schedule, slotValue, stream, worldHash,
   type Clone, type ClubId, type Command, type EngineEvent, type Lineup, type MatchResult, type Negotiation, type PackIndex, type Rejection, type Role,
@@ -433,8 +433,10 @@ const contested = (x: Clone, bids: Bids) => x.clubId !== null && (bids.get(x.id)
  * whose chance of joining k, from what k sees, is at least the need's bar.
  */
 function sellable(s: Session, k: ClubId, x: Clone, talks: Set<number>, failed: Set<string>, bids: Bids = new Map(), bar: number = BAR.need): boolean {
-  if (x.clubId === k || talks.has(x.id) || failed.has(`${k}:${x.id}`) || joinOf(s, k, x) < bar) return false
-  if (x.clubId === null) return true
+  if (x.clubId === k || failed.has(`${k}:${x.id}`) || joinOf(s, k, x) < bar) return false
+  // WM-97: a free agent's signing opens beside other clubs' free-agent talks, up to WM-92's 3 AI talks and none by the same buyer
+  if (x.clubId === null) { const by = bids.get(x.id) ?? []; return by.length < WM92.maxBids && !by.includes(k) }
+  if (talks.has(x.id)) return false
   const by = bids.get(x.id) ?? []
   if (listed(s, x) ? by.length >= WM92.maxBids || by.includes(k) : by.length > 0) return false
   if (x.joinedSeason === s.world.season) return false
@@ -462,9 +464,13 @@ const belowFloor = (s: Session, k: ClubId, x: Clone, gain: number): boolean =>
 function fillPick(s: Session, k: ClubId, r: Role | null, talks: Set<number>, failed: Set<string>, bids: Bids = new Map()): Clone | null {
   const p = planOf(s, k), w = s.world
   const fas = free(s).filter((x) => (r === null || x.role === r) && sellable(s, k, x, talks, failed, bids))
-  const fits = fas.filter((x) => MD * demandOf(s, x).wageK <= p.wageRoomK)
-  if (fits.length) return minBy(fits, (x) => [-draftScore(w, s.derived, x.id), x.id])
-  if (fas.length) return minBy(fas, (x) => [demandOf(s, x).wageK, x.id])
+  // WM-97: a free agent in no talks before one in other clubs' talks; then the highest draftScore whose demand fits, else the lowest demand
+  for (const inTalks of [false, true]) {
+    const pool = fas.filter((x) => talks.has(x.id) === inTalks)
+    const fits = pool.filter((x) => MD * demandOf(s, x).wageK <= p.wageRoomK)
+    if (fits.length) return minBy(fits, (x) => [-draftScore(w, s.derived, x.id), x.id])
+    if (pool.length) return minBy(pool, (x) => [demandOf(s, x).wageK, x.id])
+  }
   if (w.clubs[k].finance.budgetK < 0) return null
   // a minimum has no gain, so it never joins another club's talks
   return minBy(clubClones(s).filter((x) => (r === null || x.role === r) && x.marketValueK <= p.feeLimitK && !contested(x, bids) && sellable(s, k, x, talks, failed, bids)), (x) => [listed(s, x) ? 0 : 1, x.marketValueK, x.id])
@@ -500,7 +506,9 @@ function upgradePick(s: Session, k: ClubId, talks: Set<number>, failed: Set<stri
       if (gain < 8 || !sellable(s, k, x, talks, failed, bids, BAR.upgrade)) continue
       if (x.clubId !== null && belowFloor(s, k, x, raw)) continue
       const fee = x.clubId === null ? 0 : feeFor(s, k, x), wage = demandOf(s, x).wageK
-      if (fee > p.feeLimitK || MD * wage > p.wageRoomK || (x.clubId !== null && fee > limitOf(s, k, x, raw))) continue
+      // WM-108: a free agent's wage room adds savedFee × the fee limit, as he costs no fee
+      const room = p.wageRoomK + (x.clubId === null ? WM108.savedFee * Math.max(0, p.feeLimitK) : 0)
+      if (fee > p.feeLimitK || MD * wage > room || (x.clubId !== null && fee > limitOf(s, k, x, raw))) continue
       const cost = fee + MD * wage
       const c: Cand = { x, listed: x.clubId !== null && listed(s, x), gain, cost }
       if (better(c, best)) best = c
@@ -581,9 +589,9 @@ function dayOpenings(s: Session, talks: Set<number>, order: ClubId[], isAi: (k: 
       const p = openingOf(s, k, talks, failed, mine, bids)
       if (!p) continue
       out.push({ buyer: k, pick: p })
-      // a club clone takes fee-stage bids from different clubs (sellable says which); a free agent one negotiation
+      // a club clone takes fee-stage bids from different clubs (sellable says which); a free agent also takes up to 3 AI talks (WM-92, WM-97)
       if (p.from === null) talks.add(p.clone.id)
-      else bids.set(p.clone.id, [...(bids.get(p.clone.id) ?? []), k])
+      bids.set(p.clone.id, [...(bids.get(p.clone.id) ?? []), k])
     }
   })
   return out
@@ -1313,7 +1321,7 @@ export const rows: RowExecutors = {
       assert.deepEqual([at('discard', academy.id).season, at('discard', academy.id).window, at('discard', academy.id).day], [1, 'summer', 1])
       assert.deepEqual(at('discard', academy.id).name, academy.name)
       assert.deepEqual([at('release', release.id).window, at('release', release.id).day, at('release', release.id).name], ['summer', 1, null])
-      assert.deepEqual([at('free-agent', fa.id).window, at('free-agent', fa.id).day], ['summer', 2], 'the clone accepts on day 2')
+      assert.deepEqual([at('free-agent', fa.id).window, at('free-agent', fa.id).day], ['summer', 3], 'the clone accepts on day 3, two days after the offer opened')
       assert.deepEqual([at('renewal', renew.id).window, at('renewal', renew.id).day], ['summer', 2])
       assert.deepEqual([at('purchase', target.id).season, at('purchase', target.id).window, at('purchase', target.id).day], [1, 'summer', 3])
       for (const x of items.filter((i) => i.kind === 'expiry' || i.kind === 'upkeep')) assert.deepEqual([x.season, x.window, x.day], [2, 'rollover', 0])

@@ -1,9 +1,9 @@
-// UI-679, WM-95: the user may list a clone who joined his club this season, and a sale then leaves next summer. On an Android phone
-// (360×780, DPR 3, touch), a career of seed e2e-1 signs the Market's first free agent at his demand on summer-window day 1; on day
-// 2 the new clone's card shows the For sale and For loan boxes enabled and unticked, the line that a sale leaves next summer, and
-// no For sale mark, while a drafted clone's For sale box is enabled with no such line. `G147_RED=1` marks the row as expected to
-// fail, for the run on main's code. `G147_SHOTS=<folder>` saves the card at the phone and at the MatePad in landscape as
-// `arrival-list-phone.png` and `arrival-list-landscape.png` there.
+// UI-679, WM-95, WM-97: the user may list a clone who joined his club this season, and a sale then leaves next summer. On an Android
+// phone (360×780, DPR 3, touch), a career of seed e2e-1 signs the Market's first free agent at his demand on summer-window day 1; on
+// day 3, when he answers, the new clone's card shows the For sale and For loan boxes enabled and unticked, the line that a sale
+// leaves next summer, and no For sale mark, while a drafted clone's For sale box is enabled with no such line. `G147_RED=1` marks
+// the row as expected to fail, for the run on main's code. `G147_SHOTS=<folder>` saves the card at the phone and at the MatePad in
+// landscape as `arrival-list-phone.png` and `arrival-list-landscape.png` there.
 import { expect, test, type Page } from '@playwright/test'
 
 import { en } from '../src/i18n/en.ts'
@@ -65,8 +65,10 @@ test.describe('The For sale box on the card of a clone who joined the user\'s cl
       await p.getByTestId('btn-terms-offer').tap()
       await expect(p.getByTestId('terms-sheet')).toHaveCount(0)
       await p.getByTestId('btn-card-close').tap()
+      // WM-97: the free agent answers two window days after the offer
       await nextDay(p)
-      // day 2: he is the user's clone, joined this season
+      await nextDay(p)
+      // day 3: he is the user's clone, joined this season
       expect(await openOwnSquad(p), `clone ${id} signed`).toContain(id)
       await openCard(p, id)
       const list = p.getByTestId('btn-card-list'), loanList = p.getByTestId('btn-card-loan-list')

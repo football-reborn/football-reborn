@@ -3,6 +3,7 @@
 // picks, the signings and the forced sales. Each writer does nothing unless the session runs a marked command and the world holds
 // a report; a new run opens one. WM-259: a simulation's run opens one too, and its matches count only with the lineup part.
 import { delegatedParts } from './delegation.ts'
+import { ownerOf } from './loans.ts'
 import type { LoanShare, ManagerReportLine, Negotiation, PendingWindow, Session, World } from './types.ts'
 
 /** WM-259: a new run starts its report: the season it runs in, no matches and no lines yet. */
@@ -85,7 +86,8 @@ export function reportTalks(session: Session, n: Negotiation, agreed?: ReportAgr
     return
   }
   const kind: ManagerReportLine['kind'] = n.kind === 'free-agent' ? 'signing' : n.kind
-  const clubId = n.kind === 'pre-contract' ? clone?.clubId ?? null : n.sellerId
+  // WM-253, WM-270: a pre-contract's club is the clone's owner while he is on loan
+  const clubId = n.kind === 'pre-contract' ? (clone ? ownerOf(clone) : null) : n.sellerId
   const offerK = n.kind === 'purchase' ? n.fee?.offerK ?? null : n.terms?.offerWageK ?? null
   const askK = n.kind === 'purchase' ? n.fee?.counterK ?? null : n.terms?.askWageK ?? null
   const outcome: ManagerReportLine['outcome'] = agreed ? 'done' : n.kind === 'purchase' && feeK !== null ? 'fell-through' : 'no-deal'

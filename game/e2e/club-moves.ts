@@ -10,8 +10,8 @@
 // clone at his market value, accepts the seller's fee (or counter) and the clone's wage at his ask, and the save is the matchday
 // after the one the pre-agreement is dated on, whose notice lists it, checked on a copy to list nothing once that matchday is
 // played (`career-2483`); `window` is made on a copy of the `quiet` point through the game's own commands: the user lists a bench
-// clone at half his value, accepts an AI club's bid for him, buys a clone an AI club lists and, once the sale is completed, signs a
-// free agent at his demand; the first window day, from the window's second to the day before its last, whose notice shows the sale
+// clone at half his value, accepts an AI club's bid for him, buys a clone an AI club lists and, as he accepts the bid, offers a
+// free agent his demand; the first window day, from the window's second to the day before its last, whose notice shows the sale
 // and the purchase with their fees and the free signing is saved (`career-2480`); `cut` is a window day from the second with an
 // earlier same-window move outside the notice's two days and a recent move inside them (`career-1310`), found naturally or made on
 // a copy by signing a free agent at his demand. The code of the tree that runs it plays and saves the career, so the run on main's
@@ -159,8 +159,8 @@ async function save(store: MemoryStore, s: Session, careerId: string, start: Car
 /**
  * Builds the window save on a copy of the quiet point through the game's own commands: for each bench clone of the user's club,
  * dearest first, lists him at half his market value, accepts the best AI club's bid for him, the same day buys the cheapest clone
- * an AI club lists at his value and accepts the seller's terms at the clone's ask, once the sale is completed signs the dearest
- * free agent at his demand, and saves the first window day whose notice shows the sale and the purchase with their fees and the
+ * an AI club lists at his value and accepts the seller's terms at the clone's ask, offers the dearest free agent his demand as soon
+ * as the bid is accepted, and saves the first window day whose notice shows the sale and the purchase with their fees and the
  * free signing. Other replies are walked away from and the emergency fill signed.
  */
 async function makeWindow(
@@ -221,8 +221,8 @@ async function makeWindow(
           if (r.ok) record(r.events, tt)
         }
       }
-      const sale = talk(saleId)
-      if (sale?.status === 'completed' && freeId === null) {
+      // the free agent answers two window days after the offer (WM-97), so it goes out with the sale's acceptance
+      if (saleId !== null && freeId === null) {
         const w = t.world
         const free = Object.values(w.clones)
           .filter((x) => x.clubId === null && ageOf(x, w.season) >= WM39.eligibleAge)
